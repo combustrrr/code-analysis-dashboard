@@ -1,0 +1,74 @@
+{
+  "schema_version": "1",
+  "baseline_version": "2026.08.28",
+  "assessment_date": "2026-12-01",
+  "review_due": "2027-03-01",
+  "scope": "Release and dependency governance; this is not a project-wide conformance claim.",
+  "controls": [
+    {
+      "id": "OSPS-BR-01.01",
+      "status": "met",
+      "evidence": ["scripts/code_analysis/audit_workflows.py", ".github/workflows/release.yml"]
+    },
+    {
+      "id": "OSPS-BR-01.03",
+      "status": "met",
+      "evidence": ["docs/architecture/SYSTEM_OVERVIEW.md", ".github/workflows/release.yml"]
+    },
+    {
+      "id": "OSPS-BR-02.01",
+      "status": "met",
+      "evidence": ["SUPPORT.md", ".github/workflows/release.yml"]
+    },
+    {
+      "id": "OSPS-BR-04.01",
+      "status": "met",
+      "evidence": ["CHANGELOG.md", "docs/operations/RELEASES.md"]
+    },
+    {
+      "id": "OSPS-BR-05.01",
+      "status": "met",
+      "evidence": ["analysis-ui/package-lock.json", ".ci/requirements.txt"]
+    },
+    {
+      "id": "OSPS-BR-06.01",
+      "status": "met",
+      "evidence": [".github/workflows/release.yml", "docs/operations/RELEASES.md"]
+    },
+    {
+      "id": "OSPS-DO-03.01",
+      "status": "met",
+      "evidence": ["docs/operations/RELEASES.md"]
+    },
+    {
+      "id": "OSPS-DO-04.01",
+      "status": "met",
+      "evidence": ["SUPPORT.md"]
+    },
+    {
+      "id": "OSPS-DO-05.01",
+      "status": "met",
+      "evidence": ["SUPPORT.md", "SECURITY.md"]
+    },
+    {
+      "id": "OSPS-DO-06.01",
+      "status": "met",
+      "evidence": ["docs/governance/SUPPLY_CHAIN_BASELINE.md"]
+    },
+    {
+      "id": "OSPS-VM-05.01",
+      "status": "met",
+      "evidence": ["config/supply-chain/dependency-policy.json", "docs/governance/SUPPLY_CHAIN_BASELINE.md"]
+    },
+    {
+      "id": "OSPS-VM-05.03",
+      "status": "partial",
+      "evidence": [".github/workflows/dependency-review.yml", "docs/governance/SUPPLY_CHAIN_BASELINE.md"]
+    },
+    {
+      "id": "OSPS-AC-03.01",
+      "status": "unverified",
+      "evidence": ["docs/governance/SUPPLY_CHAIN_BASELINE.md"]
+    }
+  ]
+}

@@ -1,10 +1,12 @@
 # Security Policy
 
-## Supported version
+## Supported versions
 
-Security fixes are applied to the current `main` branch and the production
-deployment built from it. Historical revisions and archived scanner artifacts
-are retained for provenance but are not supported release lines.
+The current support windows, end-of-life rules, and security remediation targets are
+defined in [SUPPORT.md](SUPPORT.md). Until the first official GitHub Release is published,
+security fixes are applied to the current `main` branch and its production deployment.
+Historical revisions, revoked releases, and archived scanner artifacts remain available
+for provenance but are not supported unless `SUPPORT.md` explicitly says otherwise.
 
 ## Reporting a vulnerability
 
