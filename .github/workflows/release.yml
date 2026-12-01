@@ -1,0 +1,274 @@
+name: Versioned release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build credentialless release candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: analysis-ui/package-lock.json
+      - name: Validate immutable release identity and reviewed changelog
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: >-
+          python -m scripts.code_analysis.release_governance validate
+          --tag "$RELEASE_TAG" --source-sha "$SOURCE_SHA"
+      - name: Refuse an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists; assets are immutable." >&2
+            exit 1
+          fi
+      - name: Install locked UI dependencies
+        working-directory: analysis-ui
+        run: npm ci --ignore-scripts
+      - name: Enforce high-severity dependency threshold for runtime and build inputs
+        working-directory: analysis-ui
+        run: npm audit --audit-level=high
+      - name: Build production UI
+        working-directory: analysis-ui
+        env:
+          VITE_APPLICATION_MODE: repositories
+          VITE_LAUNCH_ENDPOINT: https://code-analysis-launcher.icsarthak9.workers.dev
+          VITE_DEFAULT_EXECUTION_REPOSITORY: combustrrr/code-analysis-dashboard
+          VITE_DEFAULT_PROJECT_ID: '1360051890'
+        run: npm run build
+      - name: Build deterministic application bundles twice
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          python -m scripts.code_analysis.release_governance build --tag "$RELEASE_TAG" --source-sha "$SOURCE_SHA" --repository "$REPOSITORY" --ui-dist analysis-ui/dist --output release-build
+          python -m scripts.code_analysis.release_governance build --tag "$RELEASE_TAG" --source-sha "$SOURCE_SHA" --repository "$REPOSITORY" --ui-dist analysis-ui/dist --output release-repro
+          python -m scripts.code_analysis.release_governance compare --left release-build --right release-repro
+      - name: Generate UI SPDX SBOM
+        uses: anchore/sbom-action@cbc38865ddc58538a945a03d89c790e960422bf2 # v0.24.4
+        with:
+          path: release-build/stage/ui
+          format: spdx-json
+          output-file: release-build/assets/code-analysis-dashboard-ui-${{ github.ref_name }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Generate Worker SPDX SBOM
+        uses: anchore/sbom-action@cbc38865ddc58538a945a03d89c790e960422bf2 # v0.24.4
+        with:
+          path: release-build/stage/worker
+          format: spdx-json
+          output-file: release-build/assets/code-analysis-dashboard-worker-${{ github.ref_name }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Generate scanner-contract SPDX SBOM
+        uses: anchore/sbom-action@cbc38865ddc58538a945a03d89c790e960422bf2 # v0.24.4
+        with:
+          path: release-build/stage/scanner-contracts
+          format: spdx-json
+          output-file: release-build/assets/code-analysis-dashboard-scanner-contracts-${{ github.ref_name }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Finalize manifest, hashes, and retained provenance fields
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          RUN_ID: ${{ github.run_id }}
+          SOURCE_SHA: ${{ github.sha }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: >-
+          python -m scripts.code_analysis.release_governance finalize
+          --tag "$RELEASE_TAG" --source-sha "$SOURCE_SHA" --repository "$REPOSITORY"
+          --assets release-build/assets --run-id "$RUN_ID" --run-attempt "$RUN_ATTEMPT"
+          --workflow-ref "$WORKFLOW_REF"
+      - name: Verify complete release candidate
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: >-
+          python -m scripts.code_analysis.release_governance verify
+          --tag "$RELEASE_TAG" --source-sha "$SOURCE_SHA" --repository "$REPOSITORY"
+          --assets release-build/assets
+      - name: Retain unsigned candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-candidate-${{ github.sha }}-${{ github.run_attempt }}
+          path: release-build/assets/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+
+  attest:
+    name: Sign and attest release candidate
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - name: Require configured protected release environment
+        env:
+          RELEASE_ENVIRONMENT_GUARD: ${{ vars.RELEASE_ENVIRONMENT_GUARD }}
+        run: test "$RELEASE_ENVIRONMENT_GUARD" = protected-release-v1
+      - name: Download exact candidate
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-candidate-${{ github.sha }}-${{ github.run_attempt }}
+          path: release-assets
+      - name: Verify candidate hashes before signing
+        working-directory: release-assets
+        run: sha256sum --check SHA256SUMS
+      - name: Sign SLSA provenance for every release asset
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: release-assets/SHA256SUMS
+      - name: Sign release identity and build-input predicate
+        id: release-predicate
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: release-assets/SHA256SUMS
+          predicate-type: https://github.com/combustrrr/code-analysis-dashboard/blob/main/docs/operations/RELEASES.md#release-attestation-predicate-v1
+          predicate-path: release-assets/release-manifest.json
+      - name: Bind UI SBOM to UI artifact
+        id: ui-sbom
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release-assets/code-analysis-dashboard-ui-${{ github.ref_name }}.tar.gz
+          sbom-path: release-assets/code-analysis-dashboard-ui-${{ github.ref_name }}.spdx.json
+      - name: Bind Worker SBOM to Worker artifact
+        id: worker-sbom
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release-assets/code-analysis-dashboard-worker-${{ github.ref_name }}.tar.gz
+          sbom-path: release-assets/code-analysis-dashboard-worker-${{ github.ref_name }}.spdx.json
+      - name: Bind scanner-contract SBOM to scanner artifact
+        id: scanner-sbom
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release-assets/code-analysis-dashboard-scanner-contracts-${{ github.ref_name }}.tar.gz
+          sbom-path: release-assets/code-analysis-dashboard-scanner-contracts-${{ github.ref_name }}.spdx.json
+      - name: Retain offline Sigstore bundles
+        env:
+          PROVENANCE_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+          RELEASE_BUNDLE: ${{ steps.release-predicate.outputs.bundle-path }}
+          SCANNER_SBOM_BUNDLE: ${{ steps.scanner-sbom.outputs.bundle-path }}
+          UI_SBOM_BUNDLE: ${{ steps.ui-sbom.outputs.bundle-path }}
+          WORKER_SBOM_BUNDLE: ${{ steps.worker-sbom.outputs.bundle-path }}
+        run: |
+          mkdir attestation-bundles
+          cp "$PROVENANCE_BUNDLE" attestation-bundles/provenance.sigstore.json
+          cp "$RELEASE_BUNDLE" attestation-bundles/release-predicate.sigstore.json
+          cp "$UI_SBOM_BUNDLE" attestation-bundles/ui-sbom.sigstore.json
+          cp "$WORKER_SBOM_BUNDLE" attestation-bundles/worker-sbom.sigstore.json
+          cp "$SCANNER_SBOM_BUNDLE" attestation-bundles/scanner-contracts-sbom.sigstore.json
+      - name: Retain signed candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-release-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            release-assets/
+            attestation-bundles/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+
+  consumer-acceptance:
+    name: Clean consumer verification
+    needs: attest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      attestations: read
+      contents: read
+    steps:
+      - name: Download signed candidate without a source checkout
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-release-${{ github.sha }}-${{ github.run_attempt }}
+      - name: Verify hashes, signer, source, release predicate, and SBOMs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREDICATE_TYPE: https://github.com/combustrrr/code-analysis-dashboard/blob/main/docs/operations/RELEASES.md#release-attestation-predicate-v1
+          RELEASE_TAG: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+          SIGNER_WORKFLOW: ${{ github.repository }}/.github/workflows/release.yml
+          SOURCE_REF: ${{ github.ref }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          (cd release-assets && sha256sum --check SHA256SUMS)
+          jq --exit-status --arg tag "$RELEASE_TAG" --arg sha "$SOURCE_SHA" --arg repo "$REPOSITORY" '.release.id == $tag and .source.sha == $sha and .source.repository == $repo' release-assets/release-manifest.json
+          while read -r _ name; do
+            case "$name" in
+              *[!A-Za-z0-9._-]*|'') echo "Unsafe asset name: $name" >&2; exit 1 ;;
+            esac
+            gh attestation verify "release-assets/$name" --repo "$REPOSITORY" --signer-workflow "$SIGNER_WORKFLOW" --source-digest "$SOURCE_SHA" --source-ref "$SOURCE_REF" --deny-self-hosted-runners >/dev/null
+          done < release-assets/SHA256SUMS
+          for artifact in release-assets/*.tar.gz; do
+            gh attestation verify "$artifact" --repo "$REPOSITORY" --signer-workflow "$SIGNER_WORKFLOW" --source-digest "$SOURCE_SHA" --source-ref "$SOURCE_REF" --predicate-type https://spdx.dev/Document/v2.3 --deny-self-hosted-runners >/dev/null
+          done
+          first_archive="release-assets/code-analysis-dashboard-ui-$RELEASE_TAG.tar.gz"
+          gh attestation verify "$first_archive" --repo "$REPOSITORY" --signer-workflow "$SIGNER_WORKFLOW" --source-digest "$SOURCE_SHA" --source-ref "$SOURCE_REF" --predicate-type "$PREDICATE_TYPE" --deny-self-hosted-runners --format json > verified-release-predicate.json
+          jq --exit-status --slurpfile expected release-assets/release-manifest.json 'any(.[]; .verificationResult.statement.predicate == $expected[0])' verified-release-predicate.json
+
+  publish:
+    name: Publish immutable GitHub Release
+    needs: consumer-acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Require configured protected release environment
+        env:
+          RELEASE_ENVIRONMENT_GUARD: ${{ vars.RELEASE_ENVIRONMENT_GUARD }}
+        run: test "$RELEASE_ENVIRONMENT_GUARD" = protected-release-v1
+      - name: Download accepted signed candidate
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-release-${{ github.sha }}-${{ github.run_attempt }}
+      - name: Refuse replacement and publish exact accepted assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists; assets will not be replaced." >&2
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" release-assets/* attestation-bundles/* --repo "$REPOSITORY" --verify-tag --fail-on-no-commits --title "$RELEASE_TAG" --notes-file release-assets/release-notes.md

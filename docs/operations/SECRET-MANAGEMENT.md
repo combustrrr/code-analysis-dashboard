@@ -20,6 +20,11 @@ The second command reads names only from GitHub and Cloudflare. It also fails if
 manifest secret name has been placed in a GitHub Actions Variable. Worker deployment
 performs the Cloudflare name check using the protected `production` Environment.
 
+`RELEASE_ENVIRONMENT_GUARD` is a reviewed, non-secret variable scoped to the protected
+`release` Environment. Its fixed value only prevents an absent or auto-created environment
+from signing or publishing; it is not an authentication factor and must never replace the
+required reviewer, tag deployment policy, or immutable-release setting.
+
 The intended value-store boundaries are:
 
 | Store | Examples | Boundary |

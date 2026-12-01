@@ -7,6 +7,10 @@ Workflow ownership is grouped by responsibility:
 - `05`-`10`: aggregation, canaries, discovery, and reconciliation.
 - `11`-`12`: generated source-analysis and diagnostics workflows.
 - `13`-`15`: scanner updates, compatibility, and tooling promotion.
+- `dependency-review.yml`: pull-request vulnerability, license, and exception policy.
+- `scorecard.yml`: retained OpenSSF Scorecard observations and OSPS-baseline input.
+- `release.yml`: protected versioned archives, SBOMs, attestations, clean verification,
+  and immutable GitHub Release publication.
 - `16`-`24`: optional scanner producers.
 - `reusable-*.yml`: immutable workflow implementations referenced by installed wrappers.
 - `pages.yml`: static UI build and publication.

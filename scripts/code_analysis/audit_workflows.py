@@ -158,8 +158,109 @@ def audit_source_credentials(relative: str, document: dict[str, Any]) -> list[st
                 errors.append(f"{relative}: source job {job_name} receives forbidden credential reference {forbidden}")
     return errors
 
+
+def audit_supply_chain_workflows() -> list[str]:
+    """Keep release writes isolated from builds and enforce governance gates."""
+    errors: list[str] = []
+
+    def load(name: str) -> dict[str, Any]:
+        path = WORKFLOWS / name
+        if not path.is_file():
+            errors.append(
+                f".github/workflows/{name}: required supply-chain workflow is missing"
+            )
+            return {}
+        source = path.read_text(encoding="utf-8")
+        document = yaml.safe_load(re.sub(r"(?m)^on:", '"on":', source, count=1))
+        return document if isinstance(document, dict) else {}
+
+    release = load("release.yml")
+    dependency = load("dependency-review.yml")
+    load("scorecard.yml")
+    release_jobs = release.get("jobs") or {}
+    if release.get("permissions") != {}:
+        errors.append(
+            ".github/workflows/release.yml: top-level permissions must remain empty"
+        )
+    tags = ((release.get("on") or {}).get("push") or {}).get("tags")
+    if tags != ["v*.*.*"]:
+        errors.append(".github/workflows/release.yml: releases must remain tag-only")
+    required_jobs = {"build", "attest", "consumer-acceptance", "publish"}
+    if not required_jobs.issubset(release_jobs):
+        errors.append(".github/workflows/release.yml: release gate chain is incomplete")
+    else:
+        build = release_jobs["build"]
+        if build.get("environment") or build.get("permissions") != {"contents": "read"}:
+            errors.append(
+                ".github/workflows/release.yml: build must be credentialless and read-only"
+            )
+        if "${{ secrets." in json.dumps(build, sort_keys=True):
+            errors.append(
+                ".github/workflows/release.yml: build must not receive repository secrets"
+            )
+        attest = release_jobs["attest"]
+        publish = release_jobs["publish"]
+        consumer = release_jobs["consumer-acceptance"]
+        if attest.get("needs") != "build" or attest.get("environment") != "release":
+            errors.append(
+                ".github/workflows/release.yml: attestation must follow build in release environment"
+            )
+        if consumer.get("needs") != "attest" or consumer.get("environment"):
+            errors.append(
+                ".github/workflows/release.yml: clean consumer gate must be isolated after attestation"
+            )
+        if (
+            publish.get("needs") != "consumer-acceptance"
+            or publish.get("environment") != "release"
+        ):
+            errors.append(
+                ".github/workflows/release.yml: publication must follow consumer gate in release environment"
+            )
+        for job_name, job in (("consumer-acceptance", consumer),):
+            if any(
+                value == "write" for value in (job.get("permissions") or {}).values()
+            ):
+                errors.append(
+                    f".github/workflows/release.yml: {job_name} must not have write permission"
+                )
+            if "actions/checkout@" in json.dumps(job, sort_keys=True):
+                errors.append(
+                    f".github/workflows/release.yml: {job_name} must not check out source"
+                )
+        if attest.get("permissions", {}).get("attestations") != "write":
+            errors.append(
+                ".github/workflows/release.yml: attestation write permission is missing"
+            )
+        if publish.get("permissions", {}).get("contents") != "write":
+            errors.append(
+                ".github/workflows/release.yml: publication content permission is missing"
+            )
+        for job_name, job in (("attest", attest), ("publish", publish)):
+            if "RELEASE_ENVIRONMENT_GUARD" not in json.dumps(job, sort_keys=True):
+                errors.append(
+                    f".github/workflows/release.yml: {job_name} must fail closed without the configured environment"
+                )
+    if dependency.get("permissions") != {"contents": "read"}:
+        errors.append(
+            ".github/workflows/dependency-review.yml: dependency review must be read-only"
+        )
+    if ".github/dependency-review-config.yml" not in json.dumps(
+        dependency, sort_keys=True
+    ):
+        errors.append(
+            ".github/workflows/dependency-review.yml: governed config is not enforced"
+        )
+    try:
+        from scripts.code_analysis.release_governance import validate_policy
+
+        validate_policy(ROOT)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        errors.append(f"supply-chain policy validation failed: {exc}")
+    return errors
+
+
 def audit() -> list[str]:
-    errors = [*audit_service_layout(), *audit_runtime_isolation()]
+    errors = [*audit_service_layout(), *audit_runtime_isolation(), *audit_supply_chain_workflows()]
     for path in sorted(WORKFLOWS.glob("*.y*ml")):
         relative = path.relative_to(ROOT).as_posix()
         try:

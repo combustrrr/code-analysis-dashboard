@@ -8,6 +8,11 @@ vulnerabilities privately as described in [SECURITY.md](SECURITY.md), and see
 [ACCESSIBILITY.md](ACCESSIBILITY.md) for the accessibility commitment and known
 limitations.
 
+Official version support is defined in [SUPPORT.md](SUPPORT.md). Release assets, SBOMs,
+attestations, consumer verification, and revocation are documented in the
+[release runbook](docs/operations/RELEASES.md); a deployment from `main` is not by itself
+an official consumer release.
+
 ## License and ownership
 
 Copyright (c) 2026 Sarthak Prasad Kulkarni. All rights reserved. This repository

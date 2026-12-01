@@ -1,0 +1,203 @@
+import json
+import tempfile
+import unittest
+from datetime import date
+from pathlib import Path
+
+from scripts.code_analysis import release_governance as release
+
+SHA = "a" * 40
+REPOSITORY = "owner/repository"
+TAG = "v1.2.3"
+
+
+class ReleaseGovernanceTests(unittest.TestCase):
+    def _release_fixture(
+        self,
+        assets: Path,
+        tag: str,
+        source_sha: str,
+        repository: str = REPOSITORY,
+        revocations: list[dict[str, str]] | None = None,
+    ) -> None:
+        assets.mkdir(exist_ok=True)
+        source = assets.parent / f"{assets.name}-source.txt"
+        source.write_text(f"payload for {tag}", encoding="utf-8")
+        for component in release.COMPONENTS:
+            rows = [(source, "payload.txt")]
+            if component == "scanner-contracts":
+                registry = assets.parent / f"{assets.name}-revocations.json"
+                registry.write_text(
+                    json.dumps(
+                        {
+                            "schema_version": "1",
+                            "revoked_releases": revocations or [],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                rows.append(
+                    (registry, "config/supply-chain/revoked-releases.json")
+                )
+            release._build_archive(
+                assets / f"code-analysis-dashboard-{component}-{tag}.tar.gz",
+                f"code-analysis-dashboard-{component}-{tag}",
+                rows,
+                release._metadata(tag, source_sha, repository, component),
+                assets / f"stage-{component}",
+            )
+            (
+                assets / f"code-analysis-dashboard-{component}-{tag}.spdx.json"
+            ).write_text(json.dumps({"spdxVersion": "SPDX-2.3"}), encoding="utf-8")
+        (assets / "release-notes.md").write_text(f"# {tag}\n", encoding="utf-8")
+        release.finalize_release(
+            tag,
+            source_sha,
+            repository,
+            assets,
+            "123",
+            "1",
+            f"{repository}/.github/workflows/release.yml@refs/tags/{tag}",
+        )
+
+    def test_identity_is_strict_stable_semver_and_exact_sha(self):
+        self.assertEqual(release.validate_identity(TAG, SHA), "1.2.3")
+        for tag in ("1.2.3", "v01.2.3", "v1.2", "v1.2.3-rc.1", "v1.2.3.4"):
+            with self.subTest(tag=tag), self.assertRaises(release.ReleaseError):
+                release.validate_identity(tag, SHA)
+        with self.assertRaises(release.ReleaseError):
+            release.validate_identity(TAG, "A" * 40)
+
+    def test_changelog_requires_dated_reviewed_category(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "CHANGELOG.md"
+            path.write_text(
+                "# Changelog\n\n## [1.2.3] - 2026-12-01\n\n### Security\n\n- Safe disclosure.\n\n## [1.2.2] - 2026-11-01\n\n### Fixed\n\n- Prior.\n",
+                encoding="utf-8",
+            )
+            notes = release.changelog_notes(TAG, path)
+            self.assertIn("Safe disclosure", notes)
+            self.assertNotIn("Prior", notes)
+            path.write_text(
+                "# Changelog\n\n## [1.2.3] - 2026-12-01\n", encoding="utf-8"
+            )
+            with self.assertRaises(release.ReleaseError):
+                release.changelog_notes(TAG, path)
+
+    def test_deterministic_archive_has_normalized_metadata_and_safe_paths(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "input.txt"
+            source.write_text("same bytes\n", encoding="utf-8")
+            metadata = b'{"release":{"id":"v1.2.3"}}\n'
+            for name in ("one.tar.gz", "two.tar.gz"):
+                release._build_archive(
+                    root / name,
+                    "component-v1.2.3",
+                    [(source, "nested/input.txt")],
+                    metadata,
+                    root / f"stage-{name}",
+                )
+            self.assertEqual(
+                release._sha256(root / "one.tar.gz"),
+                release._sha256(root / "two.tar.gz"),
+            )
+            release.compare_release(
+                root / "stage-one.tar.gz", root / "stage-two.tar.gz"
+            )
+
+    def test_finalize_and_verify_require_every_archive_sbom_and_hash(self):
+        with tempfile.TemporaryDirectory() as directory:
+            assets = Path(directory)
+            self._release_fixture(assets, TAG, SHA)
+            release.verify_release(TAG, SHA, REPOSITORY, assets)
+            archive = assets / f"code-analysis-dashboard-ui-{TAG}.tar.gz"
+            archive.write_bytes(archive.read_bytes() + b"tampered")
+            with self.assertRaisesRegex(release.ReleaseError, "digest mismatch"):
+                release.verify_release(TAG, SHA, REPOSITORY, assets)
+
+    def test_corrected_release_exercise_retains_old_provenance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            revoked = root / "revoked"
+            corrected = root / "corrected"
+            self._release_fixture(revoked, "v1.2.3", "a" * 40)
+            self._release_fixture(
+                corrected,
+                "v1.2.4",
+                "b" * 40,
+                revocations=[
+                    {
+                        "release": "v1.2.3",
+                        "source_sha": "a" * 40,
+                        "revoked_at": "2026-12-01T00:00:00Z",
+                        "owner": "maintainer",
+                        "reason": "designated correction exercise",
+                        "advisory": "https://example.invalid/advisory",
+                        "replacement": "v1.2.4",
+                    }
+                ],
+            )
+            evidence = release.correction_evidence(
+                revoked, corrected, root / "exercise.json"
+            )
+            self.assertTrue(evidence["historical_provenance_preserved"])
+            self.assertIn(
+                "release-manifest.json", evidence["revoked"]["retained_assets"]
+            )
+            self.assertTrue((revoked / "SHA256SUMS").is_file())
+            self.assertEqual(
+                evidence["revocation_record"]["replacement"], "v1.2.4"
+            )
+            with self.assertRaisesRegex(release.ReleaseError, "later patch"):
+                release.correction_evidence(corrected, revoked)
+
+    def test_policy_rejects_expired_exception_and_missing_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config/supply-chain").mkdir(parents=True)
+            (root / ".github").mkdir()
+            policy = {
+                "vulnerability": {"block_at_or_above": "high", "scopes": ["runtime"]},
+                "licenses": {"deny": ["AGPL-3.0-only"]},
+                "exceptions": {"maximum_days": 90},
+            }
+            (root / "config/supply-chain/dependency-policy.json").write_text(
+                json.dumps(policy)
+            )
+            exception = {
+                "schema_version": "1",
+                "exceptions": [
+                    {
+                        "id": "temporary",
+                        "type": "dependency",
+                        "value": "npm/example",
+                        "owner": "maintainer",
+                        "rationale": "bounded test",
+                        "scope": "development",
+                        "expires": "2026-11-30",
+                    }
+                ],
+            }
+            (root / "config/supply-chain/dependency-exceptions.json").write_text(
+                json.dumps(exception)
+            )
+            (root / ".github/dependency-review-config.yml").write_text("{}")
+            (root / "config/supply-chain/osps-baseline.json").write_text("{}")
+            (root / "config/supply-chain/revoked-releases.json").write_text(
+                json.dumps({"schema_version": "1", "revoked_releases": []})
+            )
+            with self.assertRaisesRegex(release.ReleaseError, "expired"):
+                release.validate_policy(root, today=date(2026, 12, 1))
+
+    def test_checked_in_supply_chain_policy_is_internally_consistent(self):
+        release.validate_policy(release.ROOT, today=date(2026, 12, 1))
+
+    def test_workflow_audit_enforces_release_trust_separation(self):
+        from scripts.code_analysis.audit_workflows import audit_supply_chain_workflows
+
+        self.assertEqual(audit_supply_chain_workflows(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

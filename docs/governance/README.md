@@ -10,6 +10,8 @@ Policies that define how the service and its documentation are changed safely.
 | Production acceptance | [Production readiness](../operations/PRODUCTION_READINESS.md) |
 | Source ownership boundary | [Upstream synchronization](../architecture/UPSTREAM_SYNC_BOUNDARY.md) |
 | Credentials and rotation | [Secret management](../operations/SECRET-MANAGEMENT.md) |
+| Dependency policy, Scorecard, and OSPS assessment | [Supply-chain baseline](SUPPLY_CHAIN_BASELINE.md) |
+| Release support and end of life | [Version support](../../SUPPORT.md) |
 
 Configured product repositories are read-only in the current service. Branch protection
 is never bypassed. Independent external-owner onboarding is not live-proven until its
