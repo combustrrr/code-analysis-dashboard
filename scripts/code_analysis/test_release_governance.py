@@ -68,6 +68,13 @@ class ReleaseGovernanceTests(unittest.TestCase):
         with self.assertRaises(release.ReleaseError):
             release.validate_identity(TAG, "A" * 40)
 
+    def test_custom_predicate_type_is_query_compatible(self):
+        self.assertEqual(
+            release.PREDICATE_TYPE,
+            "https://github.com/combustrrr/code-analysis-dashboard/attestations/release-manifest/v1",
+        )
+        self.assertNotIn("#", release.PREDICATE_TYPE)
+
     def test_changelog_requires_dated_reviewed_category(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "CHANGELOG.md"

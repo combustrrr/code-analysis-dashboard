@@ -61,8 +61,11 @@ Release retains hashes, SBOMs, manifests, notes, and offline attestation bundles
 
 ## Release attestation predicate v1
 
-The custom predicate URI is this heading's permanent URL. The JSON predicate is the exact
-`release-manifest.json` and contains:
+The custom predicate URI is
+`https://github.com/combustrrr/code-analysis-dashboard/attestations/release-manifest/v1`.
+It intentionally has no URI fragment because GitHub's attestation query API rejects
+fragment-bearing predicate filters. This heading documents that stable identifier. The
+JSON predicate is the exact `release-manifest.json` and contains:
 
 - release ID/version and immutable-asset intent;
 - repository, exact source SHA, and tag ref;
@@ -98,6 +101,12 @@ workflow, source digest/ref, transparency timestamp, and artifact digest.
 If any pre-publication job fails, do not move or recreate the tag. Fix the cause through a
 new reviewed commit and choose a new patch version. A failed or partial candidate is not an
 official release.
+
+The `v1.0.0` candidate at source SHA
+`b40970b836138108d7a61fa1c11cc0d82333d24b` stopped at clean consumer verification in
+workflow run `46713952789`, attempt `1`: GitHub rejected the fragment-bearing custom
+predicate query before publication. The fixed tag and retained signed workflow candidate
+remain historical evidence; no GitHub Release was created and the tag must not be reused.
 
 ## Consumer verification
 
