@@ -21,8 +21,13 @@ unknown schema versions fail closed.
 
 ## Supported versions
 
-Until the first GitHub Release is published, only the deployed `main` revision receives
-best-effort maintenance and there is no supported consumer release. After publication:
+The current release status is:
+
+| Version | Status | Functional fixes | Security fixes | End of support |
+|---|---|---|---|---|
+| `v1.0.0` | Current | Yes | Yes | Not scheduled |
+
+The standing support policy is:
 
 | Release line | Functional fixes | Security fixes | Support window |
 |---|---|---|---|
