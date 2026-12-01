@@ -29,6 +29,11 @@ uses Semantic Versioning.
   provisioned and otherwise remain annotated, while artifact attestations are always
   signed and independently verified.
 
+### Fixed
+
+- Pinned OpenSSF Scorecard v2.6.0 to its peeled repository commit rather than its
+  annotated tag object so upstream workflow-identity verification can succeed.
+
 Before creating a tag, move reviewed entries into a dated `## [X.Y.Z] - YYYY-MM-DD`
 section. Security entries describe user impact and upgrade action only after coordinated
 disclosure is approved; embargoed details remain in the private advisory.
