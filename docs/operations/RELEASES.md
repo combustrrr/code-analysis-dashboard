@@ -81,10 +81,13 @@ workflow, source digest/ref, transparency timestamp, and artifact digest.
 2. Update the supported-version table and any compatibility/deprecation statement.
 3. Confirm CI, scanner compatibility, dependency review, and the latest Scorecard run.
    Scorecard is an observation source, not proof of security or OSPS conformance.
-4. Merge through protected `main`, then create and push an annotated tag at that exact SHA:
+4. Merge through protected `main`, then create and push an annotated tag at that exact
+   SHA. Use a repository-recognized signing identity when one is provisioned; otherwise
+   use an unsigned annotated tag and rely on the protected branch plus the separately
+   signed artifact attestations. Never create an unverifiable ad hoc signing identity:
 
    ```shell
-   git tag -s vX.Y.Z <exact-40-character-sha> -m "Code Analysis Dashboard vX.Y.Z"
+   git tag -a vX.Y.Z <exact-40-character-sha> -m "Code Analysis Dashboard vX.Y.Z"
    git push origin vX.Y.Z
    ```
 
