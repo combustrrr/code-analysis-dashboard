@@ -41,6 +41,6 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Publish Scorecard observations to code scanning
-        uses: github/codeql-action/upload-sarif@e274593ecfcbcdc39c8f034978d84614cebcb71d # v4.39.5
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: scorecard-results.sarif

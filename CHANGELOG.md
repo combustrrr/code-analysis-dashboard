@@ -31,8 +31,9 @@ uses Semantic Versioning.
 
 ### Fixed
 
-- Pinned OpenSSF Scorecard v2.6.0 to its peeled repository commit rather than its
-  annotated tag object so upstream workflow-identity verification can succeed.
+- Pinned OpenSSF Scorecard v2.6.0 and the CodeQL SARIF uploader v4.39.5 to their
+  peeled repository commits rather than annotated tag objects so upstream
+  workflow-identity verification can succeed.
 
 Before creating a tag, move reviewed entries into a dated `## [X.Y.Z] - YYYY-MM-DD`
 section. Security entries describe user impact and upgrade action only after coordinated
