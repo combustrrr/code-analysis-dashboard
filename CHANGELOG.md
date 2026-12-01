@@ -23,6 +23,12 @@ uses Semantic Versioning.
   dependency audit gate for both runtime and development inputs. No secret values or
   embargoed vulnerability details are disclosed by this entry.
 
+### Changed
+
+- Clarified that release tags use a repository-recognized signing identity when one is
+  provisioned and otherwise remain annotated, while artifact attestations are always
+  signed and independently verified.
+
 Before creating a tag, move reviewed entries into a dated `## [X.Y.Z] - YYYY-MM-DD`
 section. Security entries describe user impact and upgrade action only after coordinated
 disclosure is approved; embargoed details remain in the private advisory.
