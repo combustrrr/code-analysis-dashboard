@@ -1,6 +1,15 @@
 name: Scanner compatibility
 on:
   pull_request:
+  push:
+    paths:
+      - '.ci/**'
+      - 'config/code-analysis/**'
+      - 'scripts/code_analysis/**'
+      - 'sonar-project.properties'
+      - '.github/workflows/0*.yml'
+      - '.github/workflows/1[1-5]-*.yml'
+      - '.github/workflows/reusable-*.yml'
   workflow_dispatch:
 permissions:
   contents: read

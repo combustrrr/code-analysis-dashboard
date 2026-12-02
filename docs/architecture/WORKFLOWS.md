@@ -41,8 +41,10 @@ publication credentials.
 | `09-coderabbit-advisory-refresh.yml` | Completed CodeRabbit GitHub App check, verified by stable App ID and exact same-repository PR head | Retains separate PR advisory evidence |
 | `06-canary-validation.yml` | Canary-source changes | Validates scanner rule coverage |
 | `13-scanner-updates.yml` | Daily; manual | Reconciles scanner dependency pins |
-| `14-scanner-compatibility.yml` | Pull request; manual | Validates scanner and workflow compatibility |
+| `14-scanner-compatibility.yml` | Applicable branch push; pull request; manual | Validates scanner and workflow compatibility without vendor credentials |
 | `15-tooling-rollout.yml` | Main tooling change; daily; manual | Proposes an immutable tooling-pin promotion and waits boundedly for its exact-head check |
+| `ci.yml` | Every branch push; pull request | Runs credentialless repository validation for each pushed commit and proposed merge |
+| `sonar-governance.yml` | Protected manual dispatch | Sets and verifies the bounded SonarQube Cloud rolling new-code period; it is not a scanner execution path |
 | `pages.yml` | Main UI change; manual | Builds and deploys GitHub Pages |
 | `worker-deploy.yml` | Main Worker change; pull request | Validates and deploys the Worker |
 | `execution-cutover.yml` | Manual | Protected queue/reset cutover procedure |
@@ -76,5 +78,9 @@ workflows are generated with `python -m scripts.code_analysis.generate_reusable_
 - Vendor credentials are confined to `reusable-vendor.yml`.
 - Publication credentials are confined to the coordinator's trusted publication job.
 - No workflow writes findings, commits, comments, checks, or SARIF to analyzed sources.
+- Ordinary branch-push CI and scanner compatibility remain credentialless. SonarQube
+  Cloud automatic analysis is the sole repository Sonar analysis method; the manual
+  governance workflow changes only project policy and runs behind the protected
+  production environment. CodeRabbit remains available only for open pull requests.
 - Generated reports retain source, SHA, request, workflow run/attempt, tooling, and profile
   provenance. Incomplete scanner evidence remains explicit.

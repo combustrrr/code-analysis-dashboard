@@ -11,6 +11,8 @@ import os
 import sys
 from pathlib import Path
 
+import yaml
+
 from scripts.deployment.secret_contract import contract_errors
 
 
@@ -210,6 +212,10 @@ def deployment_workflow_errors(root: Path) -> list[str]:
     coordinator = (root / ".github/workflows/code-analysis-coordinator.yml").read_text(encoding="utf-8")
     pages = (root / ".github/workflows/pages.yml").read_text(encoding="utf-8")
     ci = (root / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    ci_document = yaml.safe_load(ci)
+    ci_triggers = ci_document.get("on", ci_document.get(True, {}))
+    push_trigger = ci_triggers.get("push") if isinstance(ci_triggers, dict) else None
+    covers_main_push = isinstance(ci_triggers, dict) and "push" in ci_triggers and _push_covers_main(push_trigger)
     errors = []
     required_ci_commands = (
         "python -m unittest discover",
@@ -220,7 +226,12 @@ def deployment_workflow_errors(root: Path) -> list[str]:
         "npm run test:unit",
         "npm run build",
     )
-    if "pull_request:" not in ci or "branches: [main]" not in ci or "name: CI\n" not in ci:
+    if (
+        not isinstance(ci_triggers, dict)
+        or "pull_request" not in ci_triggers
+        or not covers_main_push
+        or "name: CI\n" not in ci
+    ):
         errors.append("Repository-wide CI lacks pull request, main, or aggregate status coverage")
     if any(command not in ci for command in required_ci_commands):
         errors.append("Repository-wide CI does not cover every required service, launcher, and UI check")
@@ -250,6 +261,22 @@ def deployment_workflow_errors(root: Path) -> list[str]:
             or "cp -n" not in pages):
         errors.append("Pages deployment does not retain preceding hashed assets for cached clients")
     return errors
+
+
+def _push_covers_main(push_trigger: object) -> bool:
+    """Return whether a GitHub push trigger includes branch main."""
+    if push_trigger is None:
+        return True
+    if not isinstance(push_trigger, dict):
+        return False
+    branches = push_trigger.get("branches")
+    ignored = push_trigger.get("branches-ignore")
+    if branches is not None:
+        return isinstance(branches, list) and "main" in branches
+    if isinstance(ignored, list) and "main" in ignored:
+        return False
+    # A tags-only filter disables branch push events.
+    return not ("tags" in push_trigger and "branches-ignore" not in push_trigger)
 
 
 def check_deployment_workflows() -> bool:

@@ -15,6 +15,9 @@ uses Semantic Versioning.
 - Required exact-head SonarQube Cloud result inspection and CodeRabbit consultation on
   maintainer-authored pull requests, with skipped, unavailable, and quota-blocked states
   kept distinct from completed review.
+- Added credentialless CI feedback for every branch push, scanner compatibility on
+  scanner-relevant commits, and a protected manual workflow that verifies the SonarQube
+  Cloud rolling new-code policy without running a conflicting second analysis method.
 
 ## [1.0.1] - 2026-12-02
 

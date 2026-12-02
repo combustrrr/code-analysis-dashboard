@@ -6,6 +6,12 @@ remain explicit: CodeRabbit requires an open pull request, while repository
 secret-protection posture requires a separately provisioned read-only security
 credential and is never granted to a source-executing job.
 
+Repository branch pushes run ordinary CI and, when scanner-owned surfaces change,
+credentialless scanner compatibility. Those checks provide fast commit feedback; they
+are not a replacement for an admitted immutable-SHA dashboard analysis and must not be
+reported as execution of the full scanner catalog. SonarQube Cloud automatic analysis
+covers pull requests and `main`, while CodeRabbit remains limited to open pull requests.
+
 Fast analysis remembers only the user's last revision selection. It recomputes
 the complete selectable channel set at launch time, so an older request that used
 fewer scanners cannot suppress a scanner that is now ready. Configure analysis

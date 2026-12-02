@@ -122,9 +122,12 @@ canonical-scope duplicate enforcement are tracked in
 ### Scanner and vendor tokens
 
 - `SNYK_TOKEN`, `SONAR_TOKEN`, `SONAR_API_TOKEN`, `SCANNER_UPDATE_TOKEN` — rotate at the provider,
-  then update the GitHub repository secret.
+  then update the GitHub repository secret. `SONAR_API_TOKEN` also serves the protected
+  manual Sonar project-governance workflow; it requires project administration only for
+  the configured dashboard project and is never exposed to a source-executing job.
 - `SCANNER_UPDATE_TOKEN` requires Contents, Pull requests, Workflows, Issues, and
-  Commit statuses read/write; metadata, checks, and Administration read access.
+  Commit statuses read/write; metadata, checks, Administration, and **Dependabot alerts:
+  read** access. Grant it only for this repository.
 
 ## No-secret logging policy
 

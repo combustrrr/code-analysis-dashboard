@@ -1,5 +1,4 @@
 import json
-import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -8,7 +7,6 @@ from unittest.mock import patch
 import yaml
 
 from scripts.code_analysis import maintenance_health as health
-
 
 NOW = datetime(2026, 12, 1, 18, 0, tzinfo=timezone.utc)
 
@@ -272,6 +270,12 @@ class MaintenanceHealthTests(unittest.TestCase):
         self.assertIn("Dependabot alerts read access", workflow)
         guide = Path("docs/operations/SCANNER-MAINTENANCE.md").read_text(encoding="utf-8")
         self.assertIn("Dependabot alerts read", guide)
+        secret_guide = Path("docs/operations/SECRET-MANAGEMENT.md").read_text(encoding="utf-8")
+        self.assertIn("Dependabot alerts:", secret_guide)
+        manifest = json.loads(Path("config/secret-manifest-v1.json").read_text(encoding="utf-8"))
+        updater = next(secret for secret in manifest["secrets"] if secret["name"] == "SCANNER_UPDATE_TOKEN")
+        self.assertIn("Dependabot alerts read", updater["required_scope"])
+        self.assertIn("Repository-scoped", updater["required_scope"])
 
 
 if __name__ == "__main__":
