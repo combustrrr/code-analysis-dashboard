@@ -19,18 +19,7 @@ PINS = {
 RETIRE_VERSION = '6.1.2'
 MAX_NATIVE_BYTES = 20_000_000
 MAX_FINDINGS = 50_000
-TRUSTED_EXECUTABLES = {'python', 'python.exe', 'npx', 'npx.cmd', 'actionlint',
-                       'actionlint.exe', 'shellcheck', 'shellcheck.exe'}
-
-
-def run(argv: list[str], *, cwd: Path, allowed: set[int], timeout: int = 600) -> subprocess.CompletedProcess[str]:
-    if (not argv or Path(argv[0]).name.lower() not in TRUSTED_EXECUTABLES
-            or len(argv) > 10_000 or any(not value or len(value) > 4096 or '\x00' in value for value in argv)):
-        raise ValueError('scanner command is outside the trusted bounded argument contract')
-    completed = subprocess.run(
-        argv, cwd=cwd, text=True, capture_output=True,
-        timeout=timeout, check=False, shell=False, env={**os.environ, 'NO_COLOR': '1'},
-    )
+def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[int]) -> subprocess.CompletedProcess[str]:
     if completed.returncode not in allowed:
         raise RuntimeError('scanner execution failed')
     if len(completed.stdout.encode()) + len(completed.stderr.encode()) > MAX_NATIVE_BYTES:
@@ -46,8 +35,12 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
         return [executable], RETIRE_VERSION
     package, executable, version = PINS[channel]
     if os.environ.get('ADDITIVE_SCANNER_SKIP_INSTALL') != '1':
-        run([sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check',
-             '--no-input', package], cwd=cwd, allowed={0}, timeout=600)
+        completed = subprocess.run(
+            [sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', package],
+            cwd=cwd, text=True, capture_output=True, timeout=600, check=False, shell=False,
+            env={**os.environ, 'NO_COLOR': '1'},
+        )
+        validate_process(completed, {0})
     modules = {'ext-pip-audit': 'pip_audit', 'ext-detect-secrets': 'detect_secrets',
                'ext-yamllint': 'yamllint'}
     command = [sys.executable, '-m', modules[channel]] if channel in modules else [executable]
@@ -91,8 +84,12 @@ def pip_audit(executable: list[str], source: Path, native: Path) -> list[dict]:
     documents = []
     findings = []
     for manifest in manifests[:100]:
-        completed = run([*executable, '--format=json', '--requirement', str(manifest)],
-                        cwd=source, allowed={0, 1}, timeout=600)
+        completed = subprocess.run(
+            [*executable, '--format=json', '--requirement', str(manifest)], cwd=source,
+            text=True, capture_output=True, timeout=600, check=False, shell=False,
+            env={**os.environ, 'NO_COLOR': '1'},
+        )
+        validate_process(completed, {0, 1})
         document = json.loads(completed.stdout or '[]')
         documents.append({'manifest': clean_path(source, str(manifest)), 'result': document})
         dependencies = document.get('dependencies', []) if isinstance(document, dict) else document
@@ -107,8 +104,12 @@ def pip_audit(executable: list[str], source: Path, native: Path) -> list[dict]:
 
 
 def detect_secrets(executable: list[str], source: Path, native: Path) -> list[dict]:
-    completed = run([*executable, 'scan', '--all-files', '--force-use-all-plugins'],
-                    cwd=source, allowed={0})
+    completed = subprocess.run(
+        [*executable, 'scan', '--all-files', '--force-use-all-plugins'], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0})
     document = json.loads(completed.stdout or '{}')
     sanitized = {'version': document.get('version'), 'plugins_used': document.get('plugins_used', []), 'results': {}}
     findings = []
@@ -126,7 +127,11 @@ def detect_secrets(executable: list[str], source: Path, native: Path) -> list[di
 
 
 def yamllint(executable: list[str], source: Path, native: Path) -> list[dict]:
-    completed = run([*executable, '-f', 'parsable', '.'], cwd=source, allowed={0, 1})
+    completed = subprocess.run(
+        [*executable, '-f', 'parsable', '.'], cwd=source, text=True, capture_output=True,
+        timeout=600, check=False, shell=False, env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
     native.write_text(completed.stdout, encoding='utf-8')
     findings = []
     for line in completed.stdout.splitlines():
@@ -148,8 +153,12 @@ def actionlint(executable: list[str], source: Path, native: Path) -> list[dict]:
     if not workflows:
         native.write_text('', encoding='utf-8')
         return []
-    completed = run([*executable, '-oneline', *map(str, workflows[:1000])],
-                    cwd=source, allowed={0, 1})
+    completed = subprocess.run(
+        [*executable, '-oneline', *map(str, workflows[:1000])], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
     native.write_text(completed.stdout, encoding='utf-8')
     findings = []
     for line in completed.stdout.splitlines():
@@ -172,8 +181,12 @@ def shellcheck(executable: list[str], source: Path, native: Path) -> list[dict]:
     if not files:
         native.write_text('[]', encoding='utf-8')
         return []
-    completed = run([*executable, '--format=json1', *map(str, files[:5000])],
-                    cwd=source, allowed={0, 1})
+    completed = subprocess.run(
+        [*executable, '--format=json1', *map(str, files[:5000])], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
     document = json.loads(completed.stdout or '[]')
     native.write_text(json.dumps(document, sort_keys=True), encoding='utf-8')
     rows = document.get('comments', []) if isinstance(document, dict) else document
@@ -184,8 +197,13 @@ def shellcheck(executable: list[str], source: Path, native: Path) -> list[dict]:
 
 
 def retire(executable: list[str], source: Path, native: Path) -> list[dict]:
-    completed = run([*executable, '--yes', f'retire@{RETIRE_VERSION}', '--path', str(source),
-                     '--outputformat', 'json', '--exitwith', '0'], cwd=source, allowed={0}, timeout=600)
+    completed = subprocess.run(
+        [*executable, '--yes', f'retire@{RETIRE_VERSION}', '--path', str(source),
+         '--outputformat', 'json', '--exitwith', '0'], cwd=source, text=True,
+        capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0})
     document = json.loads(completed.stdout or '[]')
     native.write_text(json.dumps(document, sort_keys=True), encoding='utf-8')
     findings = []
