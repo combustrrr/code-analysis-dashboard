@@ -6,11 +6,28 @@ uses Semantic Versioning.
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-01
+## [1.0.1] - 2026-12-02
 
 ### Added
 
-- First supported coordinated release of the dashboard UI, Cloudflare Worker, and
+- First published supported release for the coordinated dashboard UI,
+  Cloudflare Worker, and scanner-contract archives, including their hashes, SPDX SBOMs,
+  signed attestations, offline bundles, and clean consumer verification.
+
+### Fixed
+
+- Replaced the fragment-bearing custom release-predicate URI with a stable query-compatible
+  URI. The `v1.0.0` candidate stopped safely at clean verification and was never published;
+  its fixed tag and workflow evidence remain intact.
+
+## [1.0.0] - 2026-12-01
+
+**Failed candidate:** the clean consumer gate rejected the custom predicate query, so no
+GitHub Release was published and this version is not supported.
+
+### Added
+
+- Prepared coordinated release archives for the dashboard UI, Cloudflare Worker, and
   scanner contracts.
 - Deterministic release archives, per-artifact SPDX SBOMs, signed provenance and SBOM
   attestations, retained offline Sigstore bundles, and clean consumer verification.

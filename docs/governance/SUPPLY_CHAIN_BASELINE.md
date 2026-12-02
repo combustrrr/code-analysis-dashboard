@@ -1,6 +1,6 @@
 # Supply-chain and dependency baseline
 
-Status: assessed 2026-12-01; review due 2027-03-01.
+Status: assessed 2026-12-02; review due 2027-03-01.
 
 ## Dependency policy
 
@@ -41,13 +41,16 @@ scoped to release and dependency governance. It records `met`, `partial`, `gap`,
 `not_applicable`, or `unverified` with repository evidence. CI fails when its review date
 expires or evidence paths disappear.
 
-The current partial item is `OSPS-VM-05.03`: the workflow exists, but it is not fully met
-until `Dependency review` is enabled as a required `main` protection check and a hosted run
-is retained. `OSPS-AC-03.01` remains unverified in the repository because primary-branch
-protection is privileged external state. A live 2026-12-01 check found strict `CI` and
-`Scanner compatibility` status requirements, but no required pull-request review and no
+`OSPS-VM-05.03` is met for this scoped baseline: a live 2026-12-02 check confirmed that
+`Dependency review` is a required status check on strict `main` protection, and hosted
+runs retain the governed vulnerability and license result. Recheck the external setting
+before relying on it because checked-in workflow text cannot prove current protection.
+
+`OSPS-AC-03.01` remains unverified in the repository because primary-branch protection is
+privileged external state. The live check found strict `CI`, `Scanner compatibility`, and
+`Dependency review` status requirements, but no required pull-request review and no
 administrator enforcement; keep this item unverified until the intended protection policy
-is explicitly chosen. Do not promote external settings from checked-in workflow text alone.
+is explicitly chosen.
 
 Release controls for unique versions, reviewed change logs, standardized dependency
 management, signed hashes, verification instructions, support/EOL, and remediation policy

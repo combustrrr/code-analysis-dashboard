@@ -22,7 +22,7 @@ SAFE_ASSET = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 COMPONENTS = ("ui", "worker", "scanner-contracts")
 PREDICATE_TYPE = (
     "https://github.com/combustrrr/code-analysis-dashboard/"
-    "blob/main/docs/operations/RELEASES.md#release-attestation-predicate-v1"
+    "attestations/release-manifest/v1"
 )
 
 
