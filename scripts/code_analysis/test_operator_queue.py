@@ -7,10 +7,36 @@ from unittest.mock import patch
 
 from scripts.code_analysis.operator_queue import preferred_intents
 from scripts.code_analysis.capabilities import detect_paths
+from scripts.code_analysis.scanner_catalog import applicable, contract_by_channel
 from scripts.code_analysis.executable_surface import WORKFLOW_PATHS
 
 
 class OperatorQueueTests(unittest.TestCase):
+    def test_extension_selection_has_literal_absent_and_present_expectations(self):
+        document = {
+            'tooling_sha': 'a' * 40,
+            'workflow_definition': {'schema_version': 'workflow-definition-v1', 'sha': 'a' * 40,
+                                    'digest': 'b' * 64, 'workflows': {path: 'c' * 64 for path in WORKFLOW_PATHS}},
+            'execution_repository': {'id': 1},
+            'projects': [{'id': '7', 'source_repository': {'id': 9, 'full_name': 'owner/source'},
+                          'preferred_branch': 'main', 'profile': {'mode': 'portable'},
+                          'enabled_scanners': ['semgrep', 'ext-shellcheck'], 'deferred_channels': {}}],
+        }
+
+        def selected(tree_path):
+            def github(path):
+                if path == 'repos/owner/source':
+                    return {'id': 9, 'private': False}
+                if path == 'repos/owner/source/branches/main':
+                    return {'commit': {'sha': 'b' * 40}}
+                return {'truncated': False, 'tree': [{'type': 'blob', 'path': tree_path}]}
+            with patch.dict(os.environ, {'PROJECT_ID': ''}), patch(
+                    'scripts.code_analysis.operator_queue.github', side_effect=github):
+                return preferred_intents(document, 'c' * 40)[0]['requested_channels']
+
+        self.assertEqual(selected('src/app.py'), ['semgrep'])
+        self.assertEqual(selected('scripts/check.sh'), ['ext-shellcheck', 'semgrep'])
+
     def test_operator_and_launcher_share_capability_inventory_semantics(self):
         paths = ['.github/workflows/ci.yml', 'backend/app.py', 'frontend/package.json',
                  'scripts/check.sh', 'deploy/main.tf', 'Dockerfile', '.mcp/config.json']
@@ -85,9 +111,15 @@ class OperatorQueueTests(unittest.TestCase):
             intents = preferred_intents(document, 'c' * 40)
 
         requested = [set(intent['requested_channels']) for intent in intents]
-        expected = set(document['projects'][0]['enabled_scanners']) - {'coderabbit-ai-advisory'}
+        contracts = contract_by_channel()
         self.assertEqual(len(requested), len(document['projects']))
-        self.assertTrue(all(channels == expected for channels in requested))
+        for project, intent in zip(document['projects'], intents, strict=True):
+            capabilities = set(intent['source_capabilities']['capabilities'])
+            expected = {channel for channel in project['enabled_scanners']
+                        if channel != 'coderabbit-ai-advisory'
+                        and applicable(contracts[channel], capabilities)}
+            self.assertEqual(set(intent['requested_channels']), expected)
+            self.assertTrue(set(document['scanner_catalog']['baseline_channels']) <= expected)
         self.assertTrue(all(intent['scanner_catalog'] == document['scanner_catalog'] for intent in intents))
         self.assertTrue(all(intent['analysis_key']['scanner_catalog_digest'] == document['scanner_catalog']['digest'] for intent in intents))
 
