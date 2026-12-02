@@ -41,13 +41,13 @@ export class AuthExchangeStore{
    if(recent.length>=LAUNCH_RATE_LIMIT){const retry_after=Math.max(1,Math.ceil((recent[0]+LAUNCH_RATE_WINDOW_MS-timestamp)/1000));return json({error:'launch_rate_limited',retry_after_seconds:retry_after},429);}
    const key=analysisKey(intent),activeId=await s.get(`queue:active:${key}`),existing=activeId?await s.get(`queue:id:${activeId}`):null;
    if(existing&&active(existing)){
-    if(intent.run_again===true)return json({error:'analysis_active',request_id:existing.request_id},409);
     const immutable=['project_id','source_repository','source_repository_id','source_sha','tooling_sha','profile_digest','profile_mode'],contextConflict=immutable.some(field=>String(existing.intent[field])!==String(intent[field]))||existing.intent.workflow_definition?.digest!==intent.workflow_definition?.digest;
     if(contextConflict){
      const timestamp=now(),liveLease=Object.values(existing.channels||{}).some(value=>value.status==='analyzing'&&Number(value.lease_expires_at)>timestamp);
      if(liveLease)return json({error:'active_context_conflict',request_id:existing.request_id},409);
      existing.status='superseded';existing.completed_at=new Date(timestamp).toISOString();existing.updated_at=existing.completed_at;existing.claims={};existing.result={reason:'Superseded after the prior immutable tooling context lost every live lease.'};await s.put(`queue:id:${existing.request_id}`,existing);await s.delete(`queue:active:${key}`);
     }else{
+     if(intent.run_again===true)return json({error:'analysis_active',request_id:existing.request_id},409);
      existing.submissions={...(existing.submissions||{}),[intent.idempotency_key]:intent};const added=[];for(const channel of [...new Set(intent.requested_channels)].sort())if(!existing.channels[channel]){existing.channels[channel]={status:'preparing',attempts:0};added.push(channel);}existing.intent.requested_channels=Object.keys(existing.channels).sort();existing.updated_at=new Date().toISOString();await s.put(`queue:id:${existing.request_id}`,existing);await s.put(dedupeKey,existing.request_id);return json({...existing,duplicate:true,channels_added:added});
     }
    }
