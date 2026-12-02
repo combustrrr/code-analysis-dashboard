@@ -9,6 +9,7 @@ import uuid
 from pathlib import Path
 
 from scripts.code_analysis.network_access import open_url
+from scripts.code_analysis.capabilities import detect_paths, identity as capability_identity
 
 PR_ONLY_CHANNELS = {"coderabbit-ai-advisory"}
 
@@ -40,6 +41,12 @@ def preferred_intents(document: dict, execution_sha: str) -> list[dict]:
         if repository["id"] != source["id"] or repository["private"]:
             raise ValueError("configured source identity or visibility changed")
         target_sha = branch_row["commit"]["sha"].lower()
+        tree = github(f"repos/{source['full_name']}/git/trees/{target_sha}?recursive=1")
+        if tree.get('truncated') or not isinstance(tree.get('tree'), list) or len(tree['tree']) > 200_000:
+            raise ValueError('immutable source capability inventory is incomplete')
+        paths = [row['path'] for row in tree['tree']
+                 if row.get('type') == 'blob' and isinstance(row.get('path'), str)]
+        source_capabilities = capability_identity(detect_paths(paths, project.get('profile', {})))
         request_id = str(uuid.uuid4())
         channels = sorted(channel for channel in project["enabled_scanners"] if channel not in PR_ONLY_CHANNELS and channel not in project.get("deferred_channels", {}))
         profile_digest = stable_digest(project["profile"])
@@ -51,8 +58,9 @@ def preferred_intents(document: dict, execution_sha: str) -> list[dict]:
             "resolved_selection": {"repository": source["full_name"], "repository_id": source["id"], "kind": "commit", "ref": target_sha},
             "source_sha": target_sha, "target_sha": target_sha, "pr_context": None, "requested_channels": channels,
             "tooling_sha": document["tooling_sha"], "workflow_definition": document["workflow_definition"], "profile_digest": profile_digest,
+            "scanner_catalog": document.get("scanner_catalog"), "source_capabilities": source_capabilities,
             "profile_mode": project["profile"]["mode"],
-            "analysis_key": {"project_id": str(project["id"]), "source_repository_id": source["id"], "target_sha": target_sha, "tooling_sha": document["tooling_sha"], "workflow_definition_digest": document["workflow_definition"]["digest"], "profile_digest": profile_digest},
+            "analysis_key": {"project_id": str(project["id"]), "source_repository_id": source["id"], "target_sha": target_sha, "tooling_sha": document["tooling_sha"], "workflow_definition_digest": document["workflow_definition"]["digest"], "scanner_catalog_digest": (document.get("scanner_catalog") or {}).get("digest"), "source_capability_digest": source_capabilities["digest"], "profile_digest": profile_digest},
             "actor_id": 0, "idempotency_key": request_id, "run_again": True,
             "preview_id": str(uuid.uuid4()), "created_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat().replace("+00:00", "Z"),
             "requested_execution_sha": execution_sha,

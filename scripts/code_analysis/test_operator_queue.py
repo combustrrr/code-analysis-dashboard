@@ -1,14 +1,25 @@
 import json
 import os
+import subprocess
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 from scripts.code_analysis.operator_queue import preferred_intents
+from scripts.code_analysis.capabilities import detect_paths
 from scripts.code_analysis.executable_surface import WORKFLOW_PATHS
 
 
 class OperatorQueueTests(unittest.TestCase):
+    def test_operator_and_launcher_share_capability_inventory_semantics(self):
+        paths = ['.github/workflows/ci.yml', 'backend/app.py', 'frontend/package.json',
+                 'scripts/check.sh', 'deploy/main.tf', 'Dockerfile', '.mcp/config.json']
+        profile = {'mode': 'portable', 'python_test_command': ['pytest']}
+        script = "import('./analysis-launcher/profile-policy.mjs').then(m=>console.log(JSON.stringify(m.detectedCapabilities(JSON.parse(process.argv[1]),JSON.parse(process.argv[2])))))"
+        launcher = json.loads(subprocess.check_output(
+            ['node', '-e', script, json.dumps(paths), json.dumps(profile)], text=True))
+        self.assertEqual(detect_paths(paths, profile), launcher)
+
     def test_preferred_branch_batch_is_explicit_and_serialized(self):
         workflow = Path('.github/workflows/preferred-branch-analysis.yml').read_text(encoding='utf-8')
         self.assertIn('workflow_dispatch:', workflow)
@@ -36,7 +47,9 @@ class OperatorQueueTests(unittest.TestCase):
         def github(path):
             if path == "repos/owner/source":
                 return {"id": 9, "private": False}
-            return {"commit": {"sha": "b" * 40}}
+            if path == "repos/owner/source/branches/main":
+                return {"commit": {"sha": "b" * 40}}
+            return {"truncated": False, "tree": [{"type": "blob", "path": "src/app.py"}]}
 
         with patch.dict(os.environ, {"PROJECT_ID": ""}), patch(
                 "scripts.code_analysis.operator_queue.github", side_effect=github):
@@ -44,6 +57,8 @@ class OperatorQueueTests(unittest.TestCase):
 
         self.assertEqual(intent["requested_channels"], ["semgrep", "snyk", "sonarqube-cloud"])
         self.assertNotIn("coderabbit-ai-advisory", intent["requested_channels"])
+        self.assertEqual(intent['source_capabilities']['capabilities'], ['language:any-codeql', 'language:python', 'repository'])
+        self.assertEqual(intent['analysis_key']['source_capability_digest'], intent['source_capabilities']['digest'])
 
     def test_production_preferred_batch_submits_one_uniform_catalog(self):
         document = json.loads(Path('.github/code-analysis/projects.json').read_text(encoding='utf-8'))
@@ -57,7 +72,13 @@ class OperatorQueueTests(unittest.TestCase):
             full_name = '/'.join(parts[1:3])
             if len(parts) == 3:
                 return {'id': repositories[full_name], 'private': False}
-            return {'commit': {'sha': 'b' * 40}}
+            if parts[3] == 'branches':
+                return {'commit': {'sha': 'b' * 40}}
+            return {'truncated': False, 'tree': [
+                {'type': 'blob', 'path': '.github/workflows/ci.yml'},
+                {'type': 'blob', 'path': 'src/app.py'},
+                {'type': 'blob', 'path': 'package.json'},
+            ]}
 
         with patch.dict(os.environ, {'PROJECT_ID': ''}), patch(
                 'scripts.code_analysis.operator_queue.github', side_effect=github):
@@ -67,6 +88,8 @@ class OperatorQueueTests(unittest.TestCase):
         expected = set(document['projects'][0]['enabled_scanners']) - {'coderabbit-ai-advisory'}
         self.assertEqual(len(requested), len(document['projects']))
         self.assertTrue(all(channels == expected for channels in requested))
+        self.assertTrue(all(intent['scanner_catalog'] == document['scanner_catalog'] for intent in intents))
+        self.assertTrue(all(intent['analysis_key']['scanner_catalog_digest'] == document['scanner_catalog']['digest'] for intent in intents))
 
 
 if __name__ == "__main__":
