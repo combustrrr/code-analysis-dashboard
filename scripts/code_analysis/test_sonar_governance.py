@@ -1,6 +1,9 @@
 import json
 import os
 import unittest
+import urllib.error
+from email.message import Message
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -10,6 +13,19 @@ from scripts.code_analysis import configure_sonar_new_code as governance
 
 
 class SonarGovernanceTests(unittest.TestCase):
+    def test_provider_error_is_classified_without_retaining_response(self):
+        error = urllib.error.HTTPError(
+            "https://sonarcloud.io/api/settings/values",
+            403,
+            "Forbidden",
+            Message(),
+            BytesIO(b'{"errors":[{"msg":"private account detail"}]}'),
+        )
+        with patch.object(governance, "open_url", side_effect=error):
+            status, payload = governance._request("/api/settings/values", "secret")
+        self.assertEqual(status, 403)
+        self.assertIsNone(payload)
+
     def test_configure_sets_and_verifies_bounded_days_without_token_evidence(self):
         values = {
             "sonar.leak.period": "previous_version",

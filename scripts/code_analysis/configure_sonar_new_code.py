@@ -34,10 +34,17 @@ def _request(path: str, token: str, data: bytes | None = None) -> tuple[int, Any
     try:
         with open_url(request, timeout=30, allowed_hosts={"sonarcloud.io"}) as response:
             payload = response.read()
-            return response.status, json.loads(payload) if payload else None
+            if not payload:
+                return response.status, None
+            try:
+                return response.status, json.loads(payload)
+            except json.JSONDecodeError:
+                return response.status, None
     except urllib.error.HTTPError as error:
         # Provider bodies may contain account details. Retain only the status code.
         return error.code, None
+    except urllib.error.URLError:
+        return 0, None
 
 
 def _setting_values(project: str, token: str) -> tuple[int, dict[str, str]]:
