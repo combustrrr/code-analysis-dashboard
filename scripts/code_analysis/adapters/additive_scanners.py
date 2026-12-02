@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -20,12 +19,17 @@ PINS = {
 RETIRE_VERSION = '6.1.2'
 MAX_NATIVE_BYTES = 20_000_000
 MAX_FINDINGS = 50_000
+TRUSTED_EXECUTABLES = {'python', 'python.exe', 'npx', 'npx.cmd', 'actionlint',
+                       'actionlint.exe', 'shellcheck', 'shellcheck.exe'}
 
 
 def run(argv: list[str], *, cwd: Path, allowed: set[int], timeout: int = 600) -> subprocess.CompletedProcess[str]:
+    if (not argv or Path(argv[0]).name.lower() not in TRUSTED_EXECUTABLES
+            or len(argv) > 10_000 or any(not value or len(value) > 4096 or '\x00' in value for value in argv)):
+        raise ValueError('scanner command is outside the trusted bounded argument contract')
     completed = subprocess.run(
         argv, cwd=cwd, text=True, capture_output=True,
-        timeout=timeout, check=False, env={**os.environ, 'NO_COLOR': '1'},
+        timeout=timeout, check=False, shell=False, env={**os.environ, 'NO_COLOR': '1'},
     )
     if completed.returncode not in allowed:
         raise RuntimeError('scanner execution failed')
@@ -125,12 +129,16 @@ def yamllint(executable: list[str], source: Path, native: Path) -> list[dict]:
     completed = run([*executable, '-f', 'parsable', '.'], cwd=source, allowed={0, 1})
     native.write_text(completed.stdout, encoding='utf-8')
     findings = []
-    pattern = re.compile(r'^(.*?):(\d+):(\d+): \[(warning|error)\] (.*?) \(([^)]+)\)$')
     for line in completed.stdout.splitlines():
-        match = pattern.match(line)
-        if match:
-            findings.append(finding(match[6], match[5], 'MEDIUM' if match[4] == 'error' else 'LOW',
-                                    clean_path(source, match[1]), match[2], native_id=f'{match[2]}:{match[3]}'))
+        prefix, separator, diagnostic = line.partition('] ')
+        location, level_separator, level = prefix.rpartition(' [')
+        message, rule_separator, rule = diagnostic.rpartition(' (')
+        parts = location.removesuffix(':').rsplit(':', 2)
+        if (separator and level_separator and rule_separator and rule.endswith(')')
+                and len(parts) == 3 and parts[1].isdigit() and parts[2].isdigit()
+                and level in {'warning', 'error'}):
+            findings.append(finding(rule[:-1], message, 'MEDIUM' if level == 'error' else 'LOW',
+                                    clean_path(source, parts[0]), parts[1], native_id=f'{parts[1]}:{parts[2]}'))
     return findings
 
 
@@ -144,13 +152,16 @@ def actionlint(executable: list[str], source: Path, native: Path) -> list[dict]:
                     cwd=source, allowed={0, 1})
     native.write_text(completed.stdout, encoding='utf-8')
     findings = []
-    pattern = re.compile(r'^(.*?):(\d+):(\d+): (.*?) \[([^]]+)]$')
     for line in completed.stdout.splitlines():
-        match = pattern.match(line)
-        if match:
-            severity = 'HIGH' if 'untrusted' in match[4].lower() or match[5] == 'expression' else 'MEDIUM'
-            findings.append(finding(match[5], match[4], severity, clean_path(source, match[1]),
-                                    match[2], native_id=f'{match[2]}:{match[3]}:{match[5]}'))
+        content, rule_separator, rule = line.rpartition(' [')
+        location, message_separator, message = content.rpartition(': ')
+        parts = location.rsplit(':', 2)
+        if (rule_separator and message_separator and rule.endswith(']') and len(parts) == 3
+                and parts[1].isdigit() and parts[2].isdigit()):
+            rule = rule[:-1]
+            severity = 'HIGH' if 'untrusted' in message.lower() or rule == 'expression' else 'MEDIUM'
+            findings.append(finding(rule, message, severity, clean_path(source, parts[0]),
+                                    parts[1], native_id=f'{parts[1]}:{parts[2]}:{rule}'))
     return findings
 
 

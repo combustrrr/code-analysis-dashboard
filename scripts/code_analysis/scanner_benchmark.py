@@ -35,6 +35,11 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
         if channel == "ext-pip-audit":
             fixture = next(isolated_source.glob("requirements-*.fixture"))
             fixture.rename(isolated_source / "requirements.txt")
+        if channel == "ext-actionlint":
+            workflow_root = isolated_source / ".github" / "workflows"
+            workflow_root.mkdir(parents=True, exist_ok=True)
+            fixture = next(isolated_source.glob("workflow-*.fixture"))
+            fixture.rename(workflow_root / "evaluation.yml")
         request = root / "request.json"
         output = root / "channel.json"
         request.write_text(json.dumps({"channel": channel, "target": {
