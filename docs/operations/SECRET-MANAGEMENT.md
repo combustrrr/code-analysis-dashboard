@@ -126,7 +126,8 @@ canonical-scope duplicate enforcement are tracked in
   manual Sonar project-governance workflow; it requires project administration only for
   the configured dashboard project and is never exposed to a source-executing job.
 - `SCANNER_UPDATE_TOKEN` requires Contents, Pull requests, Workflows, Issues, and
-  Commit statuses read/write; metadata, checks, and Administration read access.
+  Commit statuses read/write; metadata, checks, Administration, and **Dependabot alerts:
+  read** access. Grant it only for this repository.
 
 ## No-secret logging policy
 
