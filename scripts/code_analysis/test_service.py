@@ -686,6 +686,11 @@ class MonitoringTests(unittest.TestCase):
         self.assertIn("potential projects failed|Missing required packages", dependency)
         self.assertIn('[[ "$scan_exit" -le 1 ]]', dependency)
 
+    def test_semgrep_runtime_uses_compatible_click_pin(self):
+        security=Path("config/code-analysis/workflow-templates/02-security-sast.yml").read_text(encoding="utf-8")
+        self.assertIn("semgrep==1.187.0 click==8.4.2", security)
+        self.assertNotIn("semgrep==1.187.0 click==8.5.1", security)
+
     def test_manual_cross_branch_jobs_never_execute_target_only_analysis_tooling(self):
         quality=Path("config/code-analysis/workflow-templates/01-code-quality.yml").read_text(encoding="utf-8")
         self.assertIn("python .analysis-tooling/scripts/code_analysis/audit_workflows.py",
