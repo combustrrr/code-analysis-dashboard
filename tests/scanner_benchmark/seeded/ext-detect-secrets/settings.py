@@ -1,1 +1,1 @@
-api_token = "AKIAIOSFODNN7EXAMPLE"
+password = "correct-horse-battery-staple-2026"

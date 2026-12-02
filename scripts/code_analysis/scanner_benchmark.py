@@ -32,6 +32,9 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
         root = Path(directory)
         isolated_source = root / "source"
         shutil.copytree(source, isolated_source)
+        if channel == "ext-pip-audit":
+            fixture = next(isolated_source.glob("requirements-*.fixture"))
+            fixture.rename(isolated_source / "requirements.txt")
         request = root / "request.json"
         output = root / "channel.json"
         request.write_text(json.dumps({"channel": channel, "target": {
