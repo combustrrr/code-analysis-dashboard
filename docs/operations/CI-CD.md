@@ -38,7 +38,10 @@ new credentials or bypassing required checks.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every pull request and every push to `main`.
+`.github/workflows/ci.yml` runs on every pull request and every branch push. This gives
+each pushed commit a credentialless repository result before or after a pull request is
+opened. Concurrency cancels an older run for the same branch when a newer commit arrives;
+it does not substitute the newer result for the exact head that is eventually reviewed.
 Its independent jobs validate:
 
 - Python service and scanner-contract tests;
@@ -64,15 +67,48 @@ issue route changes. A later asynchronous detail/source response must not schedu
 second reset after the panel becomes interactive; this removes hosted-runner timing
 dependence without retrying or weakening the protected behavior.
 
-The final `CI` job succeeds only when every lane succeeds. Branch protection requires
-that stable status together with `Scanner compatibility` before ordinary pull requests
-can merge.
+The final `CI` job succeeds only when every lane succeeds. Scanner-relevant branch pushes
+also run `14-scanner-compatibility.yml`; pull requests run that check for every diff so
+branch protection always receives its stable result. Both workflows are read-only and
+receive no vendor, publication, or deployment credential. Branch protection requires
+the aggregate `CI` status together with `Scanner compatibility` before ordinary pull
+requests can merge.
 
-SonarQube Cloud is an external static-analysis check. For each pull request, inspect its
-quality-gate conclusion plus linked new issues and security hotspots for the exact head.
-A passing gate is analysis evidence, not human or AI approval. Documentation-only diffs
-may report zero new-code coverage without failing because they add no executable lines;
-the gate conclusion and linked issues remain authoritative for that analysis.
+SonarQube Cloud automatic analysis is the single Sonar analysis method for this
+repository. It analyzes pull requests and `main` commits outside GitHub Actions. Do not
+add a concurrent CI-based SonarScanner job: SonarQube Cloud rejects CI analysis while
+automatic analysis is enabled. For each pull request and merged `main` commit, inspect
+the quality-gate conclusion plus linked new issues and security hotspots for the exact
+SHA. A passing gate is analysis evidence, not human or AI approval. Documentation-only
+diffs may report zero new-code coverage without failing because they add no executable
+lines; the gate conclusion and linked issues remain authoritative for that analysis.
+
+The project uses a 30-day rolling new-code definition because automatic analysis does
+not supply a meaningful `sonar.projectVersion`; a `previous_version` definition would
+otherwise keep historical issues classified as new indefinitely. This period implements
+clean-as-you-code gating only. It does not delete, accept, resolve, or hide overall
+findings, whose reconciliation remains tracked in issue #205. A maintainer may reconcile
+the setting with `sonar-governance.yml`. That workflow is manual, runs behind the
+protected `production` environment, checks out only the default-branch helper, reads the
+existing `SONAR_API_TOKEN`, retains secret-free verification evidence, and restores the
+previous settings if the provider's required two-step update fails partway. Values must
+remain between 1 and 90 days.
+
+CodeRabbit is an open-pull-request reviewer rather than a branch-commit scanner. Every
+material commit receives CI feedback when pushed; once those commits are proposed to
+`main`, obtain CodeRabbit's exact-head review manually if its automatic hosted trigger is
+skipped. Do not represent a branch push as CodeRabbit-reviewed before an actual PR review
+exists.
+
+### Feedback stages
+
+| Stage | Required feedback | Meaning |
+| --- | --- | --- |
+| Local change | Focused tests and the documented repository baseline | Developer feedback before push; not hosted evidence |
+| Branch push | `CI`; `Scanner compatibility` when scanner surfaces changed | Exact pushed-commit compatibility without credentials |
+| Pull request | Required CI/compatibility/dependency checks, Sonar automatic analysis, CodeRabbit review | Proposed-merge evidence for the exact head |
+| Protected `main` | CI, Sonar automatic analysis, applicable Scorecard/tooling workflows | Post-merge release/deployment readiness evidence |
+| CD | Scoped Pages, Worker, tooling, or release workflow | Destination-specific validation and deployment evidence |
 
 ## Continuous delivery
 

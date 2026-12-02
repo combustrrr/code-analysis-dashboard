@@ -11,6 +11,8 @@ import os
 import sys
 from pathlib import Path
 
+import yaml
+
 from scripts.deployment.secret_contract import contract_errors
 
 
@@ -210,6 +212,15 @@ def deployment_workflow_errors(root: Path) -> list[str]:
     coordinator = (root / ".github/workflows/code-analysis-coordinator.yml").read_text(encoding="utf-8")
     pages = (root / ".github/workflows/pages.yml").read_text(encoding="utf-8")
     ci = (root / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    ci_document = yaml.safe_load(ci)
+    ci_triggers = ci_document.get("on", ci_document.get(True, {}))
+    push_trigger = ci_triggers.get("push") if isinstance(ci_triggers, dict) else None
+    push_branches = push_trigger.get("branches") if isinstance(push_trigger, dict) else None
+    covers_main_push = (
+        isinstance(ci_triggers, dict)
+        and "push" in ci_triggers
+        and (push_branches is None or "main" in push_branches)
+    )
     errors = []
     required_ci_commands = (
         "python -m unittest discover",
@@ -220,7 +231,12 @@ def deployment_workflow_errors(root: Path) -> list[str]:
         "npm run test:unit",
         "npm run build",
     )
-    if "pull_request:" not in ci or "branches: [main]" not in ci or "name: CI\n" not in ci:
+    if (
+        not isinstance(ci_triggers, dict)
+        or "pull_request" not in ci_triggers
+        or not covers_main_push
+        or "name: CI\n" not in ci
+    ):
         errors.append("Repository-wide CI lacks pull request, main, or aggregate status coverage")
     if any(command not in ci for command in required_ci_commands):
         errors.append("Repository-wide CI does not cover every required service, launcher, and UI check")

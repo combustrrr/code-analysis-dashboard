@@ -2,7 +2,8 @@
 
 Workflow ownership is grouped by responsibility:
 
-- `ci.yml`: repository-wide service, launcher, UI, build, and workflow validation.
+- `ci.yml`: repository-wide service, launcher, UI, build, and workflow validation on
+  every pull request and branch push.
 - `01`-`04`: baseline quality, security, dependency, and health checks.
 - `05`-`10`: aggregation, canaries, discovery, and reconciliation.
 - `11`-`12`: generated source-analysis and diagnostics workflows.
@@ -11,6 +12,8 @@ Workflow ownership is grouped by responsibility:
   scanner, tooling, and Dependabot maintenance.
 - `dependency-review.yml`: pull-request vulnerability, license, and exception policy.
 - `scorecard.yml`: retained OpenSSF Scorecard observations and OSPS-baseline input.
+- `sonar-governance.yml`: protected, manual reconciliation of the SonarQube Cloud
+  rolling new-code period; it configures policy but does not execute source analysis.
 - `release.yml`: protected versioned archives, SBOMs, attestations, clean verification,
   and immutable GitHub Release publication.
 - `16`-`24`: optional scanner producers.

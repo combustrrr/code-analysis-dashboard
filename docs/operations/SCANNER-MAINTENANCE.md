@@ -125,7 +125,9 @@ only in an explicit, separately tested maintenance change.
 
 `14-scanner-compatibility.yml` runs service/extension regression tests, workflow
 checks, and native-output canaries with read-only permissions and no scanner or
-publication secrets. Stable major, minor, patch, digest, and pin updates can
+publication secrets. It runs for every pull request and for scanner-relevant branch
+pushes so intermediate commits receive native compatibility feedback before merge.
+Stable major, minor, patch, digest, and pin updates can
 auto-merge only after that required check and every other branch protection passes.
 The grouped PR makes the exact scanner stack the unit that is tested and promoted.
 Add a scanner's real compatibility test before registering its pin for automatic merge.
