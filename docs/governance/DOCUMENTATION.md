@@ -59,13 +59,31 @@ consequences. Accepted ADRs are historical records. Create a new ADR to supersed
 
 ## Required metadata
 
-New architecture, governance, and decision documents include:
+Architecture, governance, decision, and roadmap documents include:
 
 - a clear title;
 - status (`Proposed`, `Accepted`, `Superseded`, `Deprecated`, or `Authoritative`);
 - last-reviewed or decision date;
 - owner when operational responsibility matters;
 - links to related contracts, tests, or runbooks.
+
+Directory indexes are the lifecycle catalog for documents whose status is inherited
+from their location. Every file in `docs/current/` must appear in its index as either a
+current contract or a historical evidence snapshot; every architecture page must appear
+in its index with an explicit lifecycle.
+
+## Deprecated, historical, and deferred material
+
+- Keep a deprecated document only when it preserves useful design history. Put a
+  `Deprecated` banner before any instructions, link the authoritative replacement, and
+  rewrite present-tense claims that could be mistaken for current behavior.
+- A dated audit is historical evidence after the implementation or test environment
+  changes. It must not be cited as current deployment health; link the repeatable check.
+- Record postponed implementation in `docs/roadmap/`, never in `docs/current/`. State
+  what remains authoritative, why work is deferred, and the acceptance gates required
+  before the proposal can become current behavior.
+- Do not delete accepted ADRs or rewrite them as though a later decision had always
+  applied. Supersede them with another ADR.
 
 ## Change triggers
 

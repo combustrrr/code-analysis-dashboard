@@ -1,5 +1,9 @@
 # Code Analysis Dashboard - Roadmap & Architectural Improvements
 
+Status: **Proposed** (section lifecycle labels distinguish current baselines from future work)
+
+Last reviewed: 2026-12-02
+
 This document outlines planned improvements to scale the dashboard, increase security coverage, and mitigate CI/CD resource bottlenecks.
 
 ## Current boundary
@@ -30,26 +34,19 @@ To further increase coverage beyond the currently integrated AI agents (Codex, F
 
 All new tools will follow the established pipeline: `Workflow Execution -> SARIF/JSON Output -> Python Normalizer -> Unified Dashboard State`.
 
-## 2. Hybrid Artifact Storage (Cloudflare R2 + GitHub Artifacts) - Partially implemented
-**The Problem:** Running 15+ parallel security scanners generates massive raw output files (e.g., SQLite databases, large SARIFs). Relying solely on `actions/upload-artifact` risks hitting the GitHub free-tier 500MB storage limit and bottlenecks execution during artifact packaging/downloading.
+## 2. Artifact storage - Current baseline, maintenance only
 
-**Current implementation:**
+The R2 migration is no longer a future roadmap feature. ADR-0005 accepts R2 for
+repository-qualified current report assets and temporary producer artifacts; GitHub
+Actions artifacts remain separate execution evidence. The authoritative limits,
+retention, compatibility, and credential boundaries live in the
+[system overview](../architecture/SYSTEM_OVERVIEW.md),
+[data-handling inventory](../architecture/DATA_HANDLING_INVENTORY.md), and
+[migration guide](../MIGRATION.md).
 
-- Producer artifacts bypass GitHub artifact ZIPs and upload to the R2 `temp-runs/`
-  prefix.
-- A one-day lifecycle rule removes temporary producer data.
-- The Worker caps individual assets at 100 MB and current compressed report manifests
-  at 900 MB.
-- Durable current reports are served from R2. GitHub Releases remain only where the
-  queue or compatibility path still requires them.
-
-**Remaining hybrid work:**
-
-- Remaining metadata-only GitHub artifact use may be retained where it is useful for
-  execution summaries; large scanner outputs should continue using R2.
-- **Cloudflare R2 as the Artifact Broker:** Workflows will bypass `actions/upload-artifact` for large files. Instead, they will use S3-compatible commands (`aws s3 cp`) to upload raw findings directly to a temporary Cloudflare R2 prefix (e.g., `s3://dashboard-bucket/temp-runs/<run_id>/`). 
-- **GitHub Artifacts for Metadata:** GitHub Artifacts will be strictly reserved for lightweight metadata and execution summaries.
-- **Cost & Retention Mitigation:** R2 provides a generous 10GB free tier. By applying a 1-day auto-delete lifecycle rule on the `temp-runs/` prefix, we eliminate the artifact bottleneck entirely without incurring storage costs. The final aggregated state (`unified-findings.json`) will remain permanently in Cloudflare KV/R2 to power the frontend UI indefinitely.
+Future storage work must start from measured capacity, latency, and cost evidence. Free
+tier availability is not guaranteed, and the deprecated original
+[R2 RFC](../architecture/R2_ARTIFACT_MIGRATION_RFC.md) is not an operator procedure.
 
 
 ## 3. Triage & False Positive Suppression Engine (OWASP Alignment) - Planned
@@ -64,3 +61,10 @@ We will implement a hybrid suppression engine to allow developers and security e
 To enforce actionable security outcomes, we will track the remediation velocity of vulnerabilities.
 - **Implementation:** Configure SLAs (e.g., Critical bugs must be fixed in 48 hours). 
 - **Visibility:** Repositories violating SLAs will be flagged (color-coded red/amber) on the dashboard to immediately draw attention to non-compliant projects.
+
+## 5. UI renovation - Deferred
+
+Landing-page and application-shell visual renovation is intentionally postponed. It is
+not required for the current correctness, supply-chain, or operational work and must be
+delivered independently if resumed. See the
+[deferred UI renovation record](DEFERRED_UI_RENOVATION.md) for scope and re-entry gates.
