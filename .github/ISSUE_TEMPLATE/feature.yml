@@ -27,3 +27,15 @@ body:
     attributes:
       label: Security and provenance considerations
       description: Note effects on read-only analysis, credential isolation, immutable revisions, and incomplete evidence.
+  - type: textarea
+    id: existing-solutions
+    attributes:
+      label: Existing solutions considered
+      description: Identify native platform capabilities, existing repository components, standards, or maintained products/libraries that may solve the need. Note why adoption or custom implementation appears appropriate.
+    validations:
+      required: true
+  - type: textarea
+    id: delivery
+    attributes:
+      label: Delivery, documentation, and rollback
+      description: Identify likely authoritative docs, migration or compatibility needs, rollout verification, rollback, cost/quota, and handover implications.

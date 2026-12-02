@@ -4,6 +4,11 @@ This repository owns the external code-analysis service. Read
 docs/architecture/SYSTEM_OVERVIEW.md, README.md, and docs/MIGRATION.md before changing
 deployment wiring.
 
+Follow `docs/governance/ENGINEERING-CHANGES.md` for every repository change. Classify
+risk, reuse a suitable existing solution before building custom code, update the mapped
+authoritative documentation, retain verification and rollback evidence, and comment
+material findings on related issues.
+
 - Record material operational changes in the relevant `docs/current/` or `docs/operations/` guide.
 - Do not copy product backend/webui runtime files here. Check out the configured
   source at its immutable SHA in isolated scanner jobs.
