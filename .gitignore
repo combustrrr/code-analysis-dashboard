@@ -18,4 +18,5 @@ analysis-ui/.lighthouseci-routes-mobile/
 analysis-ui/.test-public/
 
 .verification/
-.superdesign/tmp/
+.kilo/
+.superdesign/
