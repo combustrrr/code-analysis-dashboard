@@ -14,3 +14,7 @@ immutable source reference in the same change.
 
 Use the package modules from the repository root. Generated workflows 11 and 12 must
 be produced by `generate_source_workflow.py`, not edited manually.
+
+`code_analysis/maintenance_health.py` evaluates the versioned maintenance policy using
+GitHub metadata only. It is operational monitoring code: it does not execute analyzed
+source and must never receive scanner, vendor, or publication credentials.

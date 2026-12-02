@@ -6,6 +6,7 @@
     "contracts": [
       "config/code-analysis/required-channels.json",
       "config/code-analysis/proposal-tool-catalog.json",
+      "config/code-analysis/maintenance-policy.json",
       "config/code-analysis/service.json",
       "config/code-analysis/threat-guidance.json"
     ],
@@ -52,6 +53,7 @@
     ],
     "infrastructure_adapters": [
       "scripts/code_analysis/github_service.py",
+      "scripts/code_analysis/maintenance_health.py",
       ".github/workflows/code-analysis-coordinator.yml",
       ".github/workflows/11-source-analysis.yml",
       "config/code-analysis/dashboard-pages.yml",

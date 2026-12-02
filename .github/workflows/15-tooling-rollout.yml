@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -r .ci/requirements.txt
-      - run: python -m unittest scripts.code_analysis.test_scanner_updates scripts.code_analysis.test_portable_profile scripts.code_analysis.test_projects scripts.code_analysis.test_repository_service scripts.code_analysis.test_tooling_promotion
+      - run: python -m unittest scripts.code_analysis.test_scanner_updates scripts.code_analysis.test_maintenance_health scripts.code_analysis.test_portable_profile scripts.code_analysis.test_projects scripts.code_analysis.test_repository_service scripts.code_analysis.test_tooling_promotion
       - run: python -m scripts.code_analysis.scanner_smoke
       - run: python -m scripts.code_analysis.audit_workflows
   promote:

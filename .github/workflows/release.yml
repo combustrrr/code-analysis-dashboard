@@ -159,7 +159,7 @@ jobs:
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: release-assets/SHA256SUMS
-          predicate-type: https://github.com/combustrrr/code-analysis-dashboard/blob/main/docs/operations/RELEASES.md#release-attestation-predicate-v1
+          predicate-type: https://github.com/combustrrr/code-analysis-dashboard/attestations/release-manifest/v1
           predicate-path: release-assets/release-manifest.json
       - name: Bind UI SBOM to UI artifact
         id: ui-sbom
@@ -221,7 +221,7 @@ jobs:
       - name: Verify hashes, signer, source, release predicate, and SBOMs
         env:
           GH_TOKEN: ${{ github.token }}
-          PREDICATE_TYPE: https://github.com/combustrrr/code-analysis-dashboard/blob/main/docs/operations/RELEASES.md#release-attestation-predicate-v1
+          PREDICATE_TYPE: https://github.com/combustrrr/code-analysis-dashboard/attestations/release-manifest/v1
           RELEASE_TAG: ${{ github.ref_name }}
           REPOSITORY: ${{ github.repository }}
           SIGNER_WORKFLOW: ${{ github.repository }}/.github/workflows/release.yml

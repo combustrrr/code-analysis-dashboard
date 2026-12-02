@@ -1,0 +1,49 @@
+{
+  "schema_version": "maintenance-policy-v1",
+  "alert": {
+    "title": "[maintenance-health] Scheduled dependency maintenance requires attention",
+    "labels": ["bug", "dependencies"]
+  },
+  "lanes": [
+    {
+      "id": "scanner-updates",
+      "name": "Scanner dependency updates",
+      "workflow": "13-scanner-updates.yml",
+      "event": "schedule",
+      "schedule": {"kind": "daily", "hour_utc": 4, "minute_utc": 23},
+      "freshness_hours": 36,
+      "max_start_delay_hours": 12,
+      "max_gap_hours": 30,
+      "triage_hours": 24,
+      "candidate_max_age_hours": 168,
+      "candidate_prefix": "scanner-updates/",
+      "required_checks": ["CI", "Scanner compatibility"]
+    },
+    {
+      "id": "tooling-rollout",
+      "name": "Adopt validated scanner tooling",
+      "workflow": "15-tooling-rollout.yml",
+      "event": "schedule",
+      "schedule": {"kind": "daily", "hour_utc": 4, "minute_utc": 53},
+      "freshness_hours": 36,
+      "max_start_delay_hours": 12,
+      "max_gap_hours": 30,
+      "triage_hours": 24,
+      "candidate_max_age_hours": 48,
+      "candidate_prefix": "tooling-rollout/",
+      "required_checks": ["CI", "Scanner compatibility"]
+    },
+    {
+      "id": "dependabot-ui",
+      "name": "Dependabot Updates",
+      "cadence_source": "candidate",
+      "schedule": {"kind": "weekly", "weekday_utc": 6, "hour_utc": 23, "minute_utc": 17},
+      "freshness_hours": 192,
+      "max_start_delay_hours": 12,
+      "triage_hours": 48,
+      "candidate_max_age_hours": 240,
+      "candidate_prefix": "dependabot/",
+      "required_checks": ["CI", "Scanner compatibility"]
+    }
+  ]
+}

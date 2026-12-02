@@ -51,6 +51,12 @@ a fixed-host check because text rasterization varies across ephemeral GitHub run
 the cross-runner visual-regression gate remains tracked in issue #159. Failed browser
 runs upload bounded `test-results/` diagnostics for seven days.
 
+The issue-detail acceptance test protects panel-local scrolling, stable page position,
+deep links, and focus restoration. The panel resets to its top only when the selected
+issue route changes. A later asynchronous detail/source response must not schedule a
+second reset after the panel becomes interactive; this removes hosted-runner timing
+dependence without retrying or weakening the protected behavior.
+
 The final `CI` job succeeds only when every lane succeeds. Branch protection requires
 that stable status together with `Scanner compatibility` before ordinary pull requests
 can merge.
@@ -74,6 +80,29 @@ tests and are adopted through an exact-head promotion instead of being executed 
 from an unvalidated commit.
 
 Documentation-only changes run CI but do not trigger a production deployment.
+
+## Scheduled maintenance health
+
+`maintenance-health.yml` is an operational monitor rather than a deployment path. It
+uses only the repository-scoped `GITHUB_TOKEN` with Actions, Checks, Contents, Pull
+requests read access plus Issues write access for one owned alert. It checks the policy
+in `config/code-analysis/maintenance-policy.json`, retains a JSON snapshot, and
+distinguishes launcher execution from update-candidate validation, merge, and tooling
+adoption. Scanner and publication credentials are not available to this workflow.
+
+Actions lanes use workflow-run cadence evidence. Because native Dependabot scheduling
+does not create an Actions run, its weekly candidate creation is recorded as candidate
+cadence evidence; absence remains a visible missing signal. Closed historical candidates
+are not carried forward as the outcome of a later no-op cycle, while unresolved open
+candidates remain actionable.
+
+The monitor is triggered both by completed scanner-update/tooling-rollout workflows and
+by an independent daily schedule. A blocked candidate inside its triage window is
+`in_progress`, never fully healthy, but does not alert yet. An actionable
+`needs_attention` snapshot fails visibly and reconciles a single marker-owned
+`[maintenance-health]` issue. When no actionable breach remains, the monitor closes
+that issue. Required CI and Scanner compatibility checks remain authoritative;
+monitoring never merges a pull request or weakens branch protection.
 
 ## Failure and rollback
 

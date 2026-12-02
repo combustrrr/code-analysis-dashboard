@@ -1,10 +1,27 @@
 # OWASP Source Code Analysis (SAST) Architecture
 
+Status: **Proposed** (with a deployed auditing subset identified below)
+
+Last reviewed: 2026-12-02
+
+Authoritative current behavior: [system overview](SYSTEM_OVERVIEW.md),
+[scanner coverage](../current/SCANNER_COVERAGE.md), and
+[read-only analysis](../operations/READ_ONLY_ANALYSIS.md).
+
 This document defines the proposed enterprise architecture for the Code Analysis Dashboard, specifically designed to align with the **OWASP Source Code Analysis** methodology. It is a forward-looking blueprint; the deployed fork-focused service does not yet implement every capability described here, and upstream Kavach onboarding is deferred under issue #194.
+
+| Capability | Lifecycle |
+|---|---|
+| Asynchronous, read-only auditing with explicit incomplete evidence | Current |
+| Isolated SAST/SCA scanner channels | Current where enabled and configured |
+| `.securityignore.yml` suppression | Proposed; not accepted input |
+| Analyst false-positive/risk-acceptance persistence | Proposed; no current write path |
+| Build-blocking enforcement | Proposed; no current branch-protection authority |
+| SLA countdowns and automated alerts | Proposed; no current policy engine |
 
 ## 1. Architectural Philosophy
 
-According to OWASP, SAST is most effective when it is automated, comprehensive, and tuned to reduce alert fatigue. Our architecture implements this through a decoupled, asynchronous pipeline that aggregates results from 15+ specialized scanners (deterministic and AI-driven) into a unified, actionable dashboard.
+According to OWASP, SAST is most effective when it is automated, comprehensive, and tuned to reduce alert fatigue. The deployed auditing subset uses a decoupled, asynchronous pipeline and a reviewed scanner-channel catalog. Scanner availability remains explicit per project and target; this page does not promise that every proposed or configured channel completed successfully.
 
 ## 2. SDLC Integration ("Shift-Left")
 

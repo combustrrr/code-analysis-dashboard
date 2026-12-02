@@ -1,7 +1,7 @@
 {
   "schema_version": "1",
   "baseline_version": "2026.08.28",
-  "assessment_date": "2026-12-01",
+  "assessment_date": "2026-12-02",
   "review_due": "2027-03-01",
   "scope": "Release and dependency governance; this is not a project-wide conformance claim.",
   "controls": [
@@ -62,7 +62,7 @@
     },
     {
       "id": "OSPS-VM-05.03",
-      "status": "partial",
+      "status": "met",
       "evidence": [".github/workflows/dependency-review.yml", "docs/governance/SUPPLY_CHAIN_BASELINE.md"]
     },
     {

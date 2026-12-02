@@ -1,6 +1,15 @@
 # Route-wide Lighthouse audit
 
+Status: **Historical evidence snapshot; not a current deployment-health claim**
+
 Audit date: 2026-10-30
+
+Last lifecycle review: 2026-12-02
+
+The values below are retained for provenance. UI, fixture, browser, dependency, and
+deployment changes after the audit can invalidate them. Rerun the documented commands
+against the current reviewed source and separately verify the deployed Pages site before
+citing current performance or accessibility health.
 
 The audit uses the exact production build with fixture-backed authenticated screens. Each canonical screen is measured three times with both Lighthouse desktop and mobile profiles. Values below are medians. Raw reports are written to `analysis-ui/.lighthouseci-routes/` and `analysis-ui/.lighthouseci-routes-mobile/`; these generated directories are intentionally ignored by Git.
 

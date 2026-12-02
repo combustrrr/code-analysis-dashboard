@@ -14,6 +14,7 @@ reasoning, operator procedures, and future plans do not get mixed together.
 | Understand repository and security policy | [Governance](governance/README.md) |
 | Change deployment or storage wiring | [Migration boundaries](MIGRATION.md) |
 | Review proposed future work | [Roadmap](roadmap/README.md) |
+| Check whether a document is current, proposed, or deprecated | Directory indexes and [documentation governance](governance/DOCUMENTATION.md) |
 
 ## Documentation map
 
@@ -37,6 +38,8 @@ docs/
 - Production readiness records acceptance evidence and known limitations.
 - Roadmap items are proposals and are never proof of availability.
 - Deployment evidence belongs in its change or release record, not in product documentation.
+- Deprecated pages retain history but begin with a replacement link and are not operator procedures.
+- Deferred implementation belongs in the roadmap; it does not alter current product contracts.
 
 See [documentation governance](governance/DOCUMENTATION.md) for ownership, metadata,
 review triggers, naming rules, and the ADR process.
