@@ -21,9 +21,14 @@ class ScannerCatalogTests(unittest.TestCase):
         accepted = set(projects['projects'][0]['enabled_scanners'])
         additions = {'ext-pip-audit', 'ext-detect-secrets', 'ext-yamllint',
                      'ext-actionlint', 'ext-shellcheck', 'ext-retirejs'}
-        self.assertEqual(len(accepted), 33)
         self.assertEqual(len(channels), 39)
-        self.assertEqual(channels - accepted, additions)
+        if projects.get('scanner_catalog') is None:
+            self.assertEqual(len(accepted), 33)
+            self.assertEqual(channels - accepted, additions)
+        else:
+            self.assertEqual(len(accepted), 39)
+            self.assertEqual(accepted, channels)
+            self.assertEqual(projects['scanner_catalog'], identity())
         self.assertEqual(identity()['channel_count'], 39)
         self.assertFalse(catalog['selection_policy']['repository_name_rules'])
 
