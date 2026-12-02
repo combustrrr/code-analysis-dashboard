@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from scripts.code_analysis.operator_queue import preferred_intents
 from scripts.code_analysis.capabilities import detect_paths
+from scripts.code_analysis.scanner_catalog import applicable, contract_by_channel
 from scripts.code_analysis.executable_surface import WORKFLOW_PATHS
 
 
@@ -85,9 +86,15 @@ class OperatorQueueTests(unittest.TestCase):
             intents = preferred_intents(document, 'c' * 40)
 
         requested = [set(intent['requested_channels']) for intent in intents]
-        expected = set(document['projects'][0]['enabled_scanners']) - {'coderabbit-ai-advisory'}
+        contracts = contract_by_channel()
         self.assertEqual(len(requested), len(document['projects']))
-        self.assertTrue(all(channels == expected for channels in requested))
+        for project, intent in zip(document['projects'], intents, strict=True):
+            capabilities = set(intent['source_capabilities']['capabilities'])
+            expected = {channel for channel in project['enabled_scanners']
+                        if channel != 'coderabbit-ai-advisory'
+                        and applicable(contracts[channel], capabilities)}
+            self.assertEqual(set(intent['requested_channels']), expected)
+            self.assertTrue(set(document['scanner_catalog']['baseline_channels']) <= expected)
         self.assertTrue(all(intent['scanner_catalog'] == document['scanner_catalog'] for intent in intents))
         self.assertTrue(all(intent['analysis_key']['scanner_catalog_digest'] == document['scanner_catalog']['digest'] for intent in intents))
 

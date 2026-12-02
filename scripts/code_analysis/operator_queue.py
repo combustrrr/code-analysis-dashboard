@@ -10,6 +10,7 @@ from pathlib import Path
 
 from scripts.code_analysis.network_access import open_url
 from scripts.code_analysis.capabilities import detect_paths, identity as capability_identity
+from scripts.code_analysis.scanner_catalog import applicable, contract_by_channel
 
 PR_ONLY_CHANNELS = {"coderabbit-ai-advisory"}
 
@@ -48,7 +49,14 @@ def preferred_intents(document: dict, execution_sha: str) -> list[dict]:
                  if row.get('type') == 'blob' and isinstance(row.get('path'), str)]
         source_capabilities = capability_identity(detect_paths(paths, project.get('profile', {})))
         request_id = str(uuid.uuid4())
-        channels = sorted(channel for channel in project["enabled_scanners"] if channel not in PR_ONLY_CHANNELS and channel not in project.get("deferred_channels", {}))
+        contracts = contract_by_channel()
+        capability_names = set(source_capabilities['capabilities'])
+        if set(project['enabled_scanners']) - set(contracts):
+            raise ValueError('configured scanner is absent from the governed catalog')
+        channels = sorted(channel for channel in project["enabled_scanners"]
+                          if channel not in PR_ONLY_CHANNELS
+                          and channel not in project.get("deferred_channels", {})
+                          and applicable(contracts[channel], capability_names))
         profile_digest = stable_digest(project["profile"])
         intent = {
             "schema_version": "analysis-request-v4", "request_id": request_id,
