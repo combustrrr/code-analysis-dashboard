@@ -5,13 +5,13 @@
     "full_name": "combustrrr/code-analysis-dashboard",
     "private": false
   },
-  "tooling_sha": "c5b2136f52c20c752cd75bbff79064b70db7219e",
+  "tooling_sha": "3571c4134b525f9b005f63b77ac8840573155b92",
   "workflow_definition": {
     "schema_version": "workflow-definition-v1",
-    "sha": "c5b2136f52c20c752cd75bbff79064b70db7219e",
-    "digest": "d65709a62fbe5d81f438a59c12a0230e7d038a53e22ad4ebcb973edc324bdc76",
+    "sha": "3571c4134b525f9b005f63b77ac8840573155b92",
+    "digest": "65af551d117d7b9f032a5034c94abe4c2651b9ee287bcd8a9bacf631c0da86cd",
     "workflows": {
-      ".github/workflows/code-analysis-coordinator.yml": "68d2cd6b8d6818732bcb0f01507db425cbed9cc07d58e1d48c1cc6988651637f",
+      ".github/workflows/code-analysis-coordinator.yml": "6b428e8b839d293d6df56b760af38c3df1a7fd70f34572eba9d4a406568882e0",
       ".github/workflows/reusable-source.yml": "0429cce687c88f82501428bfcd9dfea21cfaf51fa4e6872e6824e1a937825ba1",
       ".github/workflows/reusable-source-full.yml": "7721b49058d7e10e0e64d26b62cb84c1969686814f84c22786024f750ce673bd",
       ".github/workflows/reusable-vendor.yml": "1aaaa02f61edce27565e796034ebd57202d80f63b24bbb0ef7e6e5e4acb57a71"
@@ -61,10 +61,28 @@
           "run",
           "test"
         ],
-        "frontend_build_command": ["npm", "run", "build:app"],
-        "frontend_preview_command": ["npm", "run", "preview", "--", "--host", "127.0.0.1", "--port", "4178"],
+        "frontend_build_command": [
+          "npm",
+          "run",
+          "build:app"
+        ],
+        "frontend_preview_command": [
+          "npm",
+          "run",
+          "preview",
+          "--",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          "4178"
+        ],
         "frontend_preview_url": "http://127.0.0.1:4178/",
-        "frontend_lighthouse_budgets": {"performance": 0.9, "accessibility": 0.95, "lcp_ms": 2500, "cls": 0.1},
+        "frontend_lighthouse_budgets": {
+          "performance": 0.9,
+          "accessibility": 0.95,
+          "lcp_ms": 2500,
+          "cls": 0.1
+        },
         "api_command": [
           "python",
           "-m",
@@ -133,12 +151,38 @@
         "mode": "code-analysis-dashboard",
         "python_root": "scripts/code_analysis",
         "javascript_root": "analysis-ui",
-        "javascript_install_command": ["npm", "ci", "--ignore-scripts"],
-        "javascript_test_command": ["npm", "run", "test:unit"],
-        "frontend_build_command": ["npm", "run", "build"],
-        "frontend_preview_command": ["npx", "--no-install", "vite", "preview", "--host", "127.0.0.1", "--port", "4178"],
+        "javascript_install_command": [
+          "npm",
+          "ci",
+          "--ignore-scripts"
+        ],
+        "javascript_test_command": [
+          "npm",
+          "run",
+          "test:unit"
+        ],
+        "frontend_build_command": [
+          "npm",
+          "run",
+          "build"
+        ],
+        "frontend_preview_command": [
+          "npx",
+          "--no-install",
+          "vite",
+          "preview",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          "4178"
+        ],
         "frontend_preview_url": "http://127.0.0.1:4178/",
-        "frontend_lighthouse_budgets": {"performance": 0.95, "accessibility": 1.0, "lcp_ms": 1200, "cls": 0.0},
+        "frontend_lighthouse_budgets": {
+          "performance": 0.95,
+          "accessibility": 1.0,
+          "lcp_ms": 1200,
+          "cls": 0.0
+        },
         "commands": {
           "eslint": {
             "cwd": "analysis-ui",
