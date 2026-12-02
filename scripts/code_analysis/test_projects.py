@@ -39,15 +39,22 @@ class ProjectTests(unittest.TestCase):
         builtins = {channel for channels in GROUPS.values() for channel in channels}
         effective = builtins | {row['channel'] for row in registry(service)}
         accepted = set(document['projects'][0]['enabled_scanners'])
-        self.assertEqual(effective - accepted, {
+        pending_promotion = {
             'ext-pip-audit', 'ext-detect-secrets', 'ext-yamllint',
             'ext-actionlint', 'ext-shellcheck', 'ext-retirejs',
-        })
+        }
+        if document.get('scanner_catalog') is None:
+            self.assertEqual(effective - accepted, pending_promotion)
+        else:
+            self.assertEqual(accepted, effective)
         for project in document['projects']:
             # New adapters become active only through the protected tooling
             # promotion that updates the catalog identity and membership atomically.
             self.assertEqual(set(project['enabled_scanners']), accepted)
-            self.assertLess(set(project['enabled_scanners']), effective)
+            if document.get('scanner_catalog') is None:
+                self.assertLess(set(project['enabled_scanners']), effective)
+            else:
+                self.assertEqual(set(project['enabled_scanners']), effective)
             self.assertEqual(project['deferred_channels'], {})
 
     def test_project_specific_scanner_catalogs_and_deferrals_are_rejected(self):
