@@ -29,6 +29,13 @@ request. Completed same-repository reviews are retained as pull-request overlays
 regardless of target branch, and the `overlay_only` boundary keeps them out of
 canonical branch publication.
 
+For maintainer-authored, non-draft pull requests targeting `main`, manual review is
+required when CodeRabbit offers it after skipping automatic review. Wait for the exact
+head review and resolve or disposition its findings before merge. If the hosted service
+remains unavailable after the explicit request, record that state rather than calling it
+a pass; use the risk-appropriate independent or deliberate self-review without granting
+new credentials or bypassing required checks.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`.
@@ -60,6 +67,12 @@ dependence without retrying or weakening the protected behavior.
 The final `CI` job succeeds only when every lane succeeds. Branch protection requires
 that stable status together with `Scanner compatibility` before ordinary pull requests
 can merge.
+
+SonarQube Cloud is an external static-analysis check. For each pull request, inspect its
+quality-gate conclusion plus linked new issues and security hotspots for the exact head.
+A passing gate is analysis evidence, not human or AI approval. Documentation-only diffs
+may report zero new-code coverage without failing because they add no executable lines;
+the gate conclusion and linked issues remain authoritative for that analysis.
 
 ## Continuous delivery
 
