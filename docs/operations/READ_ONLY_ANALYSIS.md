@@ -38,12 +38,14 @@ execution; the configured branch is not treated as a permanent revision pin.
    reconciliation recovers durable accepted requests only and never starts scans from
    discovered refs. Refreshing the UI is read-only.
 7. Inspect the current source-only report and any separate current PR overlay. Source-only
-   identity uses configured project/repository, SHA, tooling, and profile; overlay identity
-   uses project, PR, head repository/SHA, base SHA, tooling, and profile. Matching channel
+   identity uses configured project/repository, SHA, tooling, workflow-definition digest,
+   and profile; overlay identity uses project, PR, head repository/SHA, base SHA, tooling,
+   workflow-definition digest, and profile. Matching channel
    evidence is reused unless **Run again** is selected. A same-SHA success replaces only
    its selected channels; a different SHA replaces the one current report only after its
    first valid channel result. Check source SHA, channel status, workflow run/attempt,
-   tooling, and explicit unavailable/deferred/not-applicable status before interpreting
+   tooling, coordinator head/workflow/run/attempt, called-workflow hashes, and explicit
+   unavailable/deferred/not-applicable status before interpreting
    finding counts. Only `COMPLETED`, `COMPLETED_OPTIONAL`, `CONFIGURED_COMPLETE`,
    and `POLICY_FINDINGS` are reusable completion evidence. `NOT_APPLICABLE`,
    `DEFERRED`, and `NOT_SELECTED` never satisfy or replace a selected channel; see the

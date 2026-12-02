@@ -7,6 +7,7 @@ import os
 import re
 from pathlib import Path
 
+from scripts.code_analysis.executable_surface import runtime_status
 from scripts.code_analysis.hosted import target
 
 EXECUTION_REPOSITORY_ID = 1360051890
@@ -56,17 +57,46 @@ def scanner_target(claim: dict) -> dict:
                  base_sha=context.get("base_sha") if kind == "pr" else None,
                  base_branch=context.get("base_branch") if kind == "pr" else None,
                  kind=kind)
+    workflow_provenance = claim.get("workflow_provenance")
+    queue_intent = {**intent, "workflow_provenance": workflow_provenance}
     row.update(project_id=intent["project_id"], tooling_sha=intent["tooling_sha"],
                profile_digest=intent["profile_digest"], profile_mode=intent["profile_mode"],
                requested_channels=intent.get("requested_channels", []),
                execution_channels=intent.get("requested_channels", []),
                dispatch_id=expected_dispatch_id(intent["request_id"], intent.get("requested_channels", [])),
-               queue_intent=intent)
+               workflow_provenance=workflow_provenance, queue_intent=queue_intent)
     sonar_organization, sonar_project_key = SONAR_PROJECTS[str(intent["project_id"])]
     row.update(sonar_organization=sonar_organization, sonar_project_key=sonar_project_key,
                sonar_main_branch=branch if str(intent["project_id"]) in SONAR_MANAGED_MAIN_BRANCH else "",
                sonar_analysis_mode="ci_exact_revision")
     return row
+
+
+def workflow_definition_status(claim: dict, root: Path, execution_sha: str) -> dict:
+    raw_intent = claim.get("intent")
+    intent: dict = raw_intent if isinstance(raw_intent, dict) else {}
+    provenance = claim.get("workflow_provenance")
+    if not isinstance(provenance, dict):
+        return {"status": "unavailable", "reason": "workflow claim provenance is unavailable"}
+    raw_expected = intent.get("workflow_definition")
+    expected: dict = raw_expected if isinstance(raw_expected, dict) else {}
+    required_match = {
+        "coordinator_head_sha": execution_sha,
+        "workflow_path": ".github/workflows/code-analysis-coordinator.yml",
+        "approved_tooling_sha": intent.get("tooling_sha"),
+        "workflow_definition_sha": expected.get("sha"),
+        "workflow_definition_digest": expected.get("digest"),
+        "called_workflows": expected.get("workflows"),
+    }
+    if any(provenance.get(key) != value for key, value in required_match.items()):
+        return {**provenance, "status": "invalid", "reason": "workflow claim provenance mismatches the admitted request"}
+    if type(provenance.get("workflow_run_id")) is not int or provenance["workflow_run_id"] <= 0:
+        return {**provenance, "status": "unavailable", "reason": "workflow run identity is unavailable"}
+    if type(provenance.get("workflow_run_attempt")) is not int or provenance["workflow_run_attempt"] <= 0:
+        return {**provenance, "status": "unavailable", "reason": "workflow run attempt is unavailable"}
+    status, reason, observed = runtime_status(root, expected, execution_sha)
+    return {**provenance, "status": status, "reason": reason or None,
+            "observed_workflow_definition_digest": observed.get("digest") if observed else None}
 
 
 def expected_dispatch_id(request_id: str, channels: list[str]) -> str:
@@ -83,13 +113,18 @@ def main() -> None:
     execution_sha = os.environ.get("GITHUB_SHA", "").lower()
     if not re.fullmatch(r"[0-9a-f]{40}", execution_sha):
         raise ValueError("coordinator execution revision is unavailable")
+    provenance = workflow_definition_status(claim, Path.cwd(), execution_sha)
     row["execution_sha"] = execution_sha
+    row["workflow_provenance"] = provenance
+    row["queue_intent"]["workflow_provenance"] = provenance
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as stream:
             stream.write("request_id=" + claim["request_id"] + "\n")
             stream.write("project_id=" + str(claim["intent"]["project_id"]) + "\n")
             stream.write("tooling_sha=" + claim["intent"]["tooling_sha"] + "\n")
+            stream.write("provenance_valid=" + ("true" if provenance["status"] == "valid" else "false") + "\n")
+            stream.write("provenance_status=" + provenance["status"] + "\n")
             stream.write("profile_mode=" + claim["intent"]["profile_mode"] + "\n")
             stream.write("generation=" + str(claim["generation"]) + "\n")
             stream.write("lease_token=" + claim["lease_token"] + "\n")

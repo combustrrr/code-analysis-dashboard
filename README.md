@@ -131,7 +131,8 @@ trusted projects need refreshing; it is not scheduled automatically. Scheduled
 coordinator reconciliation recovers already accepted durable requests and never
 discovers a branch or pull request. Each immutable
 `analysis-request-v4` envelope pins the configured project, selected revision SHA,
-tooling/profile digests, selected channels, actor, and idempotency key. Matching channel
+tooling SHA, workflow-definition revision/digest and called-workflow hashes, profile
+digest, selected channels, actor, and idempotency key. Matching channel
 evidence is reused unless **Run again** is selected. Same-SHA publication replaces only
 validated selected channels; unselected channels are `NOT_SELECTED`, distinct from
 `NOT_APPLICABLE`, `DEFERRED`, and failures. Source-only evidence is retained separately

@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.code_analysis.operator_queue import preferred_intents
+from scripts.code_analysis.executable_surface import WORKFLOW_PATHS
 
 
 class OperatorQueueTests(unittest.TestCase):
@@ -19,6 +20,8 @@ class OperatorQueueTests(unittest.TestCase):
     def test_public_preferred_analysis_includes_approved_vendor_lanes(self):
         document = {
             "tooling_sha": "a" * 40,
+            "workflow_definition": {"schema_version": "workflow-definition-v1", "sha": "a" * 40,
+                                    "digest": "b" * 64, "workflows": {path: "c" * 64 for path in WORKFLOW_PATHS}},
             "execution_repository": {"id": 1},
             "projects": [{
                 "id": "7",

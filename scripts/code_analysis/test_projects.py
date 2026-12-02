@@ -9,18 +9,26 @@ from scripts.code_analysis.projects import (
     validate,
 )
 from scripts.code_analysis.report_assets import shard, verify_asset
+from scripts.code_analysis.executable_surface import WORKFLOW_PATHS, identity as workflow_identity
 
 
 def config():
     return {'schema_version': 'analysis-projects-v1',
             'execution_repository': {'id': 1, 'full_name': 'owner/runner', 'private': False},
             'tooling_sha': 'a' * 40,
+            'workflow_definition': {'schema_version': 'workflow-definition-v1', 'sha': 'a' * 40,
+                                    'digest': 'b' * 64, 'workflows': {path: 'c' * 64 for path in WORKFLOW_PATHS}},
             'projects': [{'id': '2', 'source_repository': {'id': 2, 'full_name': 'source/project', 'private': False},
                           'relationship': 'observer', 'preferred_branch': 'main', 'profile': {'mode': 'portable'},
                           'enabled_scanners': ['semgrep'], 'deferred_channels': {}}]}
 
 
 class ProjectTests(unittest.TestCase):
+    def test_approved_workflow_definition_matches_its_pinned_revision(self):
+        document = json.loads(Path('.github/code-analysis/projects.json').read_text())
+        approved = document['workflow_definition']
+        self.assertEqual(approved, workflow_identity(Path('.'), approved['sha'], ref=approved['sha']))
+
     def test_every_project_uses_the_full_service_scanner_catalog(self):
         from scripts.code_analysis.applicability import GROUPS
         from scripts.code_analysis.extensions import registry

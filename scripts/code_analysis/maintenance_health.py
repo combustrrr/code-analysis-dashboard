@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from scripts.code_analysis import github_service as github
-from scripts.code_analysis.promote_tooling import relevant
+from scripts.code_analysis.executable_surface import relevant, runtime_status, validate as validate_workflow_definition
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_POLICY = ROOT / "config" / "code-analysis" / "maintenance-policy.json"
@@ -243,12 +243,22 @@ def tooling_pending(root: Path = ROOT) -> tuple[bool, str]:
     pin = projects.get("tooling_sha")
     if not isinstance(pin, str) or len(pin) != 40:
         raise ValueError("configured tooling SHA is not immutable")
+    definition = validate_workflow_definition(projects.get("workflow_definition"))
     git = "git"
     subprocess.run([git, "cat-file", "-e", f"{pin}^{{commit}}"], cwd=root, check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    changed = subprocess.check_output([git, "diff", "--name-only", pin, "HEAD"],
-                                      cwd=root, text=True).splitlines()
+    changed = set(subprocess.check_output([git, "diff", "--name-only", pin, "HEAD"],
+                                         cwd=root, text=True).splitlines())
+    definition_changed = subprocess.check_output(
+        [git, "diff", "--name-only", definition["sha"], "HEAD"], cwd=root, text=True,
+    ).splitlines()
+    changed.update(definition_changed)
+    status, _reason, _observed = runtime_status(root, definition, subprocess.check_output(
+        [git, "rev-parse", "HEAD"], cwd=root, text=True,
+    ).strip())
     pending = sorted(path for path in changed if relevant(path))
+    if status != "valid":
+        pending.append("<workflow-definition-identity>")
     return bool(pending), pin
 
 

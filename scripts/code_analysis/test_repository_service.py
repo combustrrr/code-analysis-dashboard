@@ -304,7 +304,8 @@ class PublicationCompletenessTests(unittest.TestCase):
                                     'ai_advisories':[advisory,unrelated]},
                    'findings.json':[{'id':'advisory-1'},{'id':'other-1'}],
                    'details/0.json':[{'id':'advisory-1'},{'id':'other-1'}]}
-        report={'tooling_sha':'c'*40,'profile_digest':'d'*64,'generated_at':'2026-10-16T00:00:00Z'}
+        provenance={'status':'valid','workflow_definition_digest':'e'*64}
+        report={'tooling_sha':'c'*40,'workflow_provenance':provenance,'profile_digest':'d'*64,'generated_at':'2026-10-16T00:00:00Z'}
         row={'project_id':'1267340546','repository':'owner/source','head_sha':'a'*40,'pr_context':context}
         overlay=build_pr_overlay(documents,report,row)
         self.assertEqual(overlay['schema_version'],'analysis-pr-overlay-v1')
@@ -312,9 +313,10 @@ class PublicationCompletenessTests(unittest.TestCase):
         self.assertEqual(overlay['findings'],[{'id':'advisory-1'}])
         self.assertEqual(overlay['details'],[{'id':'advisory-1'}])
         self.assertEqual([value['observation_id'] for value in overlay['observations']],['cr-1'])
-        self.assertNotEqual(overlay['overlay_key'],pr_overlay_key('1267340546',{**context,'base_sha':'e'*40},'a'*40,'c'*40,'d'*64))
-        self.assertNotEqual(overlay['overlay_key'],pr_overlay_key('1267340546',context,'a'*40,'f'*40,'d'*64))
-        intent={'project_id':'1267340546','target_sha':'a'*40,'tooling_sha':'c'*40,'profile_digest':'d'*64,'pr_context':context}
+        self.assertNotEqual(overlay['overlay_key'],pr_overlay_key('1267340546',{**context,'base_sha':'e'*40},'a'*40,'c'*40,'e'*64,'d'*64))
+        self.assertNotEqual(overlay['overlay_key'],pr_overlay_key('1267340546',context,'a'*40,'f'*40,'e'*64,'d'*64))
+        self.assertNotEqual(overlay['overlay_key'],pr_overlay_key('1267340546',context,'a'*40,'c'*40,'f'*64,'d'*64))
+        intent={'project_id':'1267340546','target_sha':'a'*40,'tooling_sha':'c'*40,'workflow_provenance':provenance,'profile_digest':'d'*64,'pr_context':context}
         self.assertTrue(matching_pr_overlay(overlay,intent))
         self.assertFalse(matching_pr_overlay(overlay,{**intent,'pr_context':{**context,'base_sha':'e'*40}}))
         self.assertFalse(matching_pr_overlay(overlay,{**intent,'pr_context':{**context,'head_repository_id':999}}))
@@ -336,13 +338,14 @@ class PublicationCompletenessTests(unittest.TestCase):
                   'observations':[{'observation_id':'cr-1','scanner_family':'CodeRabbit','rule':'review','file':'src/app.ts','start_line':4}],
                   'canonical_findings':[],'ai_advisories':[{'stable_id':'advisory-1','observation_ids':['cr-1'],'severity':'LOW'}],
                   'finding_count':1,'observation_count':1,'publication_gate':{'satisfied':False,'channel_ids':[]}}
-        report={'analyzed_sha':'a'*40,'status':'complete','channels':channels,'tooling_sha':'d'*40,
+        workflow_provenance={'status':'valid','workflow_definition_digest':'f'*64}
+        report={'analyzed_sha':'a'*40,'status':'complete','channels':channels,'tooling_sha':'d'*40,'workflow_provenance':workflow_provenance,
                 'profile_digest':'e'*64,'generated_at':'2026-10-16T00:00:00Z'}
         state={'project_id':'1267340546','last_request_id':'request-overlay','targets':[{
             'id':'pr-7','project_id':'1267340546','repository':'owner/source','source_repository':'fork/source',
             'head_sha':'a'*40,'kind':'commit','status':'collected','scan_run_id':12,'run_attempt':1,
             'client_request_id':'request-overlay','requested_channels':['coderabbit-ai-advisory'],
-            'execution_channels':['coderabbit-ai-advisory'],'profile_digest':'e'*64,'tooling_sha':'d'*40,
+            'execution_channels':['coderabbit-ai-advisory'],'profile_digest':'e'*64,'tooling_sha':'d'*40,'workflow_provenance':workflow_provenance,
             'pr_context':context}]}
 
         def collect(_config,_row,destination):
@@ -449,6 +452,11 @@ class PublicationCompletenessTests(unittest.TestCase):
             'scan_run_id': i + 1, 'run_attempt': 1, 'kind': 'branch', 'branch': f'branch-{i}',
             'source_repository': 'owner/source', 'client_request_id': f'request-{i}',
             'requested_channels':['semgrep'],
+            'workflow_provenance': {'status':'valid','coordinator_head_sha':'c'*40,
+                                    'workflow_path':'.github/workflows/code-analysis-coordinator.yml',
+                                    'workflow_run_id':99,'workflow_run_attempt':2,
+                                    'approved_tooling_sha':'a'*40,'workflow_definition_sha':'d'*40,
+                                    'workflow_definition_digest':'e'*64,'called_workflows':{}},
         } for i in range(12)]
         # Simulate discovery replacing the request-labelled row with its stable
         # branch identity before publication. The accepted receipt must still
@@ -483,6 +491,7 @@ class PublicationCompletenessTests(unittest.TestCase):
         self.assertEqual(target['original_target_id'], 'target-7')
         self.assertEqual(target['branch'], 'branch-7')
         self.assertEqual(target['head_sha'], rows[7]['head_sha'])
+        self.assertEqual(target['workflow_provenance'], rows[7]['workflow_provenance'])
         self.assertEqual(len(result['recent_runs']), 10)
         self.assertEqual(write.call_args.args[2]['current_target_id'], 'current:1')
 

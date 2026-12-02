@@ -1,6 +1,8 @@
 import unittest
+from pathlib import Path
 
-from scripts.code_analysis.queue_contract import scanner_target
+from scripts.code_analysis.executable_surface import WORKFLOW_PATHS, identity
+from scripts.code_analysis.queue_contract import scanner_target, workflow_definition_status
 
 
 class QueueContractTests(unittest.TestCase):
@@ -8,13 +10,22 @@ class QueueContractTests(unittest.TestCase):
         request_id = "11111111-1111-4111-8111-111111111111"
         # Fixed sentinel verifies lease propagation; it is not accepted outside this in-memory test.
         lease_token = "lease-token"
-        return {"request_id": request_id, "generation": 4, "lease_token": lease_token, "intent": {
+        definition = identity(Path('.'), 'd' * 40)
+        provenance = {"status": "pending_validation", "coordinator_head_sha": "d" * 40,
+                      "workflow_path": ".github/workflows/code-analysis-coordinator.yml",
+                      "workflow_run_id": 123, "workflow_run_attempt": 2,
+                      "approved_tooling_sha": "b" * 40,
+                      "workflow_definition_sha": definition["sha"],
+                      "workflow_definition_digest": definition["digest"],
+                      "called_workflows": definition["workflows"]}
+        return {"request_id": request_id, "generation": 4, "lease_token": lease_token,
+                "workflow_provenance": provenance, "intent": {
             "schema_version": "analysis-request-v4", "request_id": request_id,
             "idempotency_key": request_id, "actor_id": 73,
             "execution_repository_id": 1360051890,
             "project_id": "1278177697", "source_repository": "combustrrr/Agentic-Kibana",
             "source_repository_id": 1278177697, "source_sha": "a" * 40, "target_sha": "a" * 40,
-            "tooling_sha": "b" * 40, "profile_digest": "c" * 64,
+            "tooling_sha": "b" * 40, "workflow_definition": definition, "profile_digest": "c" * 64,
             "profile_mode": "portable", "selection": {"kind": "branch", "ref": "Testing"},
             "resolved_selection": {"repository": "combustrrr/Agentic-Kibana",
                                    "repository_id": 1278177697, "kind": "commit", "ref": "a" * 40},
@@ -26,12 +37,25 @@ class QueueContractTests(unittest.TestCase):
         row = scanner_target(claim)
         self.assertEqual(row["head_sha"], "a" * 40)
         self.assertEqual(row["source_repository"], "combustrrr/Agentic-Kibana")
-        self.assertEqual(row["queue_intent"], claim["intent"])
+        self.assertEqual(row["queue_intent"]["workflow_provenance"], claim["workflow_provenance"])
         self.assertEqual(row["execution_channels"], ["semgrep"])
         self.assertEqual(row["sonar_organization"], "combustrrr")
         self.assertEqual(row["sonar_project_key"], "combustrrr_Agentic-Kibana-ci-v3")
         self.assertEqual(row["sonar_analysis_mode"], "ci_exact_revision")
         self.assertEqual(row["sonar_main_branch"], "Testing")
+
+    def test_runtime_definition_mismatch_is_explicitly_invalid(self):
+        claim = self.intent()
+        claim["intent"]["workflow_definition"]["digest"] = "e" * 64
+        claim["workflow_provenance"]["workflow_definition_digest"] = "e" * 64
+        result = workflow_definition_status(claim, Path('.'), "d" * 40)
+        self.assertEqual(result["status"], "invalid")
+
+    def test_missing_definition_provenance_is_explicitly_unavailable(self):
+        claim = self.intent()
+        claim.pop("workflow_provenance")
+        result = workflow_definition_status(claim, Path('.'), "d" * 40)
+        self.assertEqual(result["status"], "unavailable")
 
     def test_each_project_has_a_trusted_sonar_identity(self):
         expected = {

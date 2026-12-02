@@ -6,6 +6,17 @@
     "private": false
   },
   "tooling_sha": "c5b2136f52c20c752cd75bbff79064b70db7219e",
+  "workflow_definition": {
+    "schema_version": "workflow-definition-v1",
+    "sha": "c5b2136f52c20c752cd75bbff79064b70db7219e",
+    "digest": "3005ad3de4af43ba805559e1b085d36aaca0d3a70d18c0cc5288a57d3227d6a6",
+    "workflows": {
+      ".github/workflows/code-analysis-coordinator.yml": "68d2cd6b8d6818732bcb0f01507db425cbed9cc07d58e1d48c1cc6988651637f",
+      ".github/workflows/reusable-source.yml": "0429cce687c88f82501428bfcd9dfea21cfaf51fa4e6872e6824e1a937825ba1",
+      ".github/workflows/reusable-source-full.yml": "7721b49058d7e10e0e64d26b62cb84c1969686814f84c22786024f750ce673bd",
+      ".github/workflows/reusable-vendor.yml": "1aaaa02f61edce27565e796034ebd57202d80f63b24bbb0ef7e6e5e4acb57a71"
+    }
+  },
   "projects": [
     {
       "id": "1278177697",
