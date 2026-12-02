@@ -19,6 +19,7 @@ Authoritative current-state material for the deployed service.
 | Threat reports | [Threat reports](THREAT_REPORTS.md) | Current |
 | Community health | [Community health configuration](COMMUNITY_HEALTH.md) | Current |
 | Scheduled scanner and dependency outcomes | [Scanner maintenance](../operations/SCANNER-MAINTENANCE.md) | Current operations contract |
+| Universal scanner catalog and evaluation | [Scanner coverage](SCANNER_COVERAGE.md), [measured evaluation](SCANNER_EVALUATION.md) | Current selection and admission contract |
 | Route performance audit from 2026-10-30 | [Lighthouse route audit](LIGHTHOUSE_ROUTE_AUDIT.md) | Historical evidence; rerun before use |
 
 The checked-in project registry targets `combustrrr/Agentic-Kibana` and

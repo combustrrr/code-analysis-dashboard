@@ -1,0 +1,163 @@
+"""Offline-corpus evaluation for additive credentialless scanner adapters."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import psutil
+
+from scripts.code_analysis.adapters.additive_scanners import PINS
+from scripts.code_analysis.scanner_catalog import contract_by_channel, identity
+
+ROOT = Path(__file__).resolve().parents[2]
+CHANNELS = (*PINS, "ext-retirejs")
+
+
+def canonical(findings: list[dict]) -> list[tuple]:
+    """Return stable finding identities without timestamps or process metadata."""
+    return sorted((row.get("rule_id"), row.get("file"), row.get("start_line"),
+                   row.get("native_result_id"), row.get("message")) for row in findings)
+
+
+def execute(channel: str, source: Path) -> tuple[dict, dict]:
+    """Execute one already-installed adapter and retain bounded resource metrics."""
+    with tempfile.TemporaryDirectory(prefix="scanner-evaluation-") as directory:
+        root = Path(directory)
+        isolated_source = root / "source"
+        shutil.copytree(source, isolated_source)
+        if channel == "ext-pip-audit":
+            fixture = next(isolated_source.glob("requirements-*.fixture"))
+            fixture.rename(isolated_source / "requirements.txt")
+        if channel == "ext-actionlint":
+            workflow_root = isolated_source / ".github" / "workflows"
+            workflow_root.mkdir(parents=True, exist_ok=True)
+            fixture = next(isolated_source.glob("workflow-*.fixture"))
+            fixture.rename(workflow_root / "evaluation.yml")
+        request = root / "request.json"
+        output = root / "channel.json"
+        request.write_text(json.dumps({"channel": channel, "target": {
+            "source_repository": "offline/evaluation", "head_sha": "a" * 40,
+        }}), encoding="utf-8")
+        env = {**os.environ, "ADDITIVE_SCANNER_SKIP_INSTALL": "1"}
+        started = time.perf_counter()
+        process = subprocess.Popen([
+            sys.executable, "-m", "scripts.code_analysis.adapters.additive_scanners",
+            "--request", str(request), "--output", str(output), "--source", str(isolated_source),
+        ], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        observed = psutil.Process(process.pid)
+        peak_rss = 0
+        cpu_seconds = 0.0
+        while process.poll() is None:
+            try:
+                family = [observed, *observed.children(recursive=True)]
+                peak_rss = max(peak_rss, sum(item.memory_info().rss for item in family))
+                cpu_seconds = max(cpu_seconds, sum(sum(item.cpu_times()[:2]) for item in family))
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                pass
+            time.sleep(0.02)
+        stdout, stderr = process.communicate()
+        if process.returncode:
+            raise RuntimeError(f"{channel} evaluation failed: {(stderr or stdout)[-500:]}")
+        result = json.loads(output.read_text(encoding="utf-8"))
+        native = root / "native.json"
+        metrics = {
+            "duration_seconds": round(time.perf_counter() - started, 4),
+            "cpu_seconds": round(cpu_seconds, 4),
+            "peak_rss_bytes": peak_rss,
+            "result_bytes": output.stat().st_size,
+            "native_bytes": native.stat().st_size,
+        }
+        return result, metrics
+
+
+def install() -> None:
+    packages = [value[0] for value in PINS.values()]
+    subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check",
+                    "--no-input", *packages], cwd=ROOT, check=True)
+    # Prime the exact npm package without scanning source. Its package cache is
+    # then reused by both reproducibility runs.
+    npx = shutil.which("npx")
+    if not npx:
+        raise RuntimeError("npx is required for Retire.js evaluation")
+    subprocess.run([npx, "--yes", "retire@6.1.2", "--version"], cwd=ROOT,
+                   check=True, stdout=subprocess.DEVNULL)
+
+
+def evaluate(corpus: Path) -> dict:
+    contracts = contract_by_channel()
+    rows = []
+    all_keys: dict[tuple, set[str]] = {}
+    for channel in CHANNELS:
+        seeded = corpus / "seeded" / channel
+        held_out = corpus / "held-out" / channel
+        first, first_metrics = execute(channel, seeded)
+        repeated, repeated_metrics = execute(channel, seeded)
+        clean, clean_metrics = execute(channel, held_out)
+        first_keys = canonical(first.get("findings", []))
+        repeat_keys = canonical(repeated.get("findings", []))
+        clean_keys = canonical(clean.get("findings", []))
+        for key in first_keys:
+            all_keys.setdefault(key, set()).add(channel)
+        row = {
+            "channel": channel,
+            "tool_version": (PINS[channel][2] if channel in PINS else "6.1.2"),
+            "seeded_expected": 1, "seeded_detected": len(first_keys),
+            "true_positives": min(1, len(first_keys)),
+            "false_negatives": max(0, 1 - len(first_keys)),
+            "false_positives": len(clean_keys),
+            "precision": round(1 / (1 + len(clean_keys)), 4) if first_keys else 0.0,
+            "recall": 1.0 if first_keys else 0.0,
+            "reproducible": first_keys == repeat_keys,
+            "runs": [first_metrics, repeated_metrics, clean_metrics],
+            "network_policy": contracts[channel]["network"],
+            "credentials": contracts[channel]["credentials"],
+            "license": contracts[channel]["license"],
+            "cost": contracts[channel]["cost"],
+        }
+        row["promotion_eligible"] = (row["recall"] == 1 and row["false_positives"] == 0
+                                     and row["reproducible"] and row["credentials"] == "none")
+        rows.append(row)
+    for row in rows:
+        own = {key for key, channels in all_keys.items() if channels == {row["channel"]}}
+        row["unique_seeded_findings"] = len(own)
+    return {
+        "schema_version": "scanner-evaluation-v1",
+        "catalog": identity(),
+        "corpus": "offline-seeded-and-held-out-v1",
+        "thresholds": {"recall": 1.0, "false_positives": 0, "reproducible": True,
+                       "credentials": "none"},
+        "channels": rows,
+        "summary": {"evaluated": len(rows),
+                    "promotion_eligible": sum(row["promotion_eligible"] for row in rows)},
+        "limitations": [
+            "The bounded corpus validates adapter behavior; it is not a population estimate for arbitrary repositories.",
+            "Network destinations are governed by the job contract; this harness records policy and does not packet-capture traffic.",
+            "Resource values are host-specific and are used for regression comparison, not universal capacity promises.",
+        ],
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--corpus", type=Path, default=ROOT / "tests/scanner_benchmark")
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--install", action="store_true")
+    args = parser.parse_args()
+    if args.install:
+        install()
+    result = evaluate(args.corpus)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    if result["summary"]["promotion_eligible"] != result["summary"]["evaluated"]:
+        raise SystemExit("one or more additive scanners missed promotion thresholds")
+
+
+if __name__ == "__main__":
+    main()

@@ -370,7 +370,7 @@ def generate(config: dict[str, Any] | None = None) -> str:
         steps += [{'name': 'Run trusted scanner adapter', 'env': environment,
                    'run': 'python -m scripts.code_analysis.extension_runner ' + channel},
                   {'uses': UPLOAD, 'if': 'always()', 'with': {'name': channel,
-                   'path': '.extension-output/' + channel + '.channel-evidence', 'retention-days': 7,
+                   'path': '.extension-output/' + channel + '.channel-evidence\n.extension-output/' + channel + '-native/', 'retention-days': 7,
                    'if-no-files-found': 'error'}}]
         jobs[channel] = {'name': extension['name'], 'needs': ['identity'],
                          'if': "${{ contains(fromJSON(needs.identity.outputs.jobs), '" + channel + "') }}",

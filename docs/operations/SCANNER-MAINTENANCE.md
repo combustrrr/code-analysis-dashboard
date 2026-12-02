@@ -11,6 +11,12 @@ The existing finding and observation contract remains the dashboard interface.
 
 ## Add a channel
 
+The service uses an additive, coverage-maximizing catalog. Do not remove or replace an
+accepted scanner merely because another tool overlaps it. Prefer an existing maintained
+adapter or upstream output format over building a scanner. A new entry must declare its
+layer, immutable-source capabilities, execution/network/credential/cost profile, license,
+pin source, native format, SARIF support, overlap, and expected incremental value.
+
 1. Copy `config/code-analysis/scanner-extension.example.json` into a new entry in
    `scanner_extensions` in `config/code-analysis/service.json`. Use a unique
    `ext-...` channel and scanner name. Commit the entry with its trusted adapter.
@@ -23,10 +29,22 @@ The existing finding and observation contract remains the dashboard interface.
 4. Emit a result with source repository, source SHA, status, reason, and findings.
    Each finding has rule ID, explanation, severity, file, and line; include native
    IDs and tool/ruleset versions where supplied by the scanner. Never invent them.
-5. Run `python -m scripts.code_analysis.generate_source_workflow`, the extension
+5. Add seeded and held-out cases, then run
+   `python -m scripts.code_analysis.scanner_benchmark --install --output <path>`.
+   Promotion requires full seeded recall, zero held-out findings, reproducible results,
+   and credentialless execution unless a separately reviewed isolated-vendor profile
+   applies. Record resource and artifact bounds; do not call an unmeasured discovery
+   candidate operational.
+6. Run `python -m scripts.code_analysis.generate_source_workflow`, the extension
    tests, and workflow policy checks. Commit the config, adapter, and generated
    workflows together. Validate a real branch and an applicable PR before claiming
    the channel is operational.
+
+The protected tooling promotion is the activation boundary. It advances the tooling
+and workflow identities, catalog digest, and identical project membership in one PR.
+Never manually enable a new adapter in only one project. Rollback reverts the executable
+change and promotes the last complete compatible identity; retained reports are never
+relabeled.
 
 Each extension gets its own job, timeout, artifact, and private working directory.
 An adapter crash, timeout, missing result, malformed result, or wrong revision is

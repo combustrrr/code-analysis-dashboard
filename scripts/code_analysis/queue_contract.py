@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -9,6 +10,9 @@ from pathlib import Path
 
 from scripts.code_analysis.executable_surface import runtime_status
 from scripts.code_analysis.hosted import target
+from scripts.code_analysis.scanner_catalog import (
+    validate_identity as validate_scanner_catalog,
+)
 
 EXECUTION_REPOSITORY_ID = 1360051890
 PROJECTS = {
@@ -27,9 +31,43 @@ def scanner_target(claim: dict) -> dict:
     if not isinstance(intent, dict) or intent.get("schema_version") != "analysis-request-v4":
         raise ValueError("invalid queue envelope")
     required = ("request_id", "project_id", "source_repository", "source_repository_id",
-                "source_sha", "tooling_sha", "profile_digest", "profile_mode")
+                "source_sha", "tooling_sha", "profile_digest", "profile_mode",
+                "source_capabilities")
     if any(not intent.get(key) for key in required):
         raise ValueError("incomplete queue envelope")
+    # During a protected rollout, the launcher may be deployed before the
+    # pin-only catalog promotion. Old tooling remains executable without a
+    # catalog identity; promoted tooling always carries and validates one.
+    catalog = (validate_scanner_catalog(intent["scanner_catalog"])
+               if intent.get("scanner_catalog") is not None else None)
+    capabilities = intent["source_capabilities"]
+    if (not isinstance(capabilities, dict)
+            or capabilities.get("schema_version") != "source-capability-identity-v1"
+            or capabilities.get("inventory_schema_version") != "source-capabilities-v1"
+            or not re.fullmatch(r"[a-f0-9]{64}", str(capabilities.get("digest", "")))
+            or not isinstance(capabilities.get("file_count"), int)
+            or not 0 <= capabilities["file_count"] <= 200_000
+            or not isinstance(capabilities.get("capabilities"), list)
+            or capabilities["capabilities"] != sorted(set(capabilities["capabilities"]))
+            or not all(isinstance(value, str) and value for value in capabilities["capabilities"])
+            or not isinstance(capabilities.get("evidence"), dict)
+            or set(capabilities["evidence"]) != set(capabilities["capabilities"])
+            or any(not isinstance(paths, list) or paths != sorted(set(paths)) or len(paths) > 100
+                   or not all(isinstance(path, str) and path for path in paths)
+                   for paths in capabilities["evidence"].values())):
+        raise ValueError("source capability identity is invalid")
+    inventory = {"schema_version": capabilities["inventory_schema_version"],
+                 "capabilities": capabilities["capabilities"],
+                 "evidence": capabilities["evidence"], "file_count": capabilities["file_count"]}
+    observed_digest = hashlib.sha256(json.dumps(
+        inventory, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    if observed_digest != capabilities["digest"]:
+        raise ValueError("source capability digest is invalid")
+    if sorted(intent["requested_channels"]) != intent["requested_channels"]:
+        raise ValueError("requested scanner channels must be canonical")
+    if (catalog is not None
+            and not set(intent["requested_channels"]) <= set(catalog["baseline_channels"] + catalog["extension_channels"])):
+        raise ValueError("requested scanner is outside the immutable catalog")
     expected = PROJECTS.get(str(intent["project_id"]))
     if (intent.get("execution_repository_id") != EXECUTION_REPOSITORY_ID
             or expected != (intent["source_repository"], intent["source_repository_id"])
@@ -61,6 +99,7 @@ def scanner_target(claim: dict) -> dict:
     queue_intent = {**intent, "workflow_provenance": workflow_provenance}
     row.update(project_id=intent["project_id"], tooling_sha=intent["tooling_sha"],
                profile_digest=intent["profile_digest"], profile_mode=intent["profile_mode"],
+               scanner_catalog=catalog, source_capabilities=capabilities,
                requested_channels=intent.get("requested_channels", []),
                execution_channels=intent.get("requested_channels", []),
                dispatch_id=expected_dispatch_id(intent["request_id"], intent.get("requested_channels", [])),

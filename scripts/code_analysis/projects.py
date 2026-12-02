@@ -4,7 +4,12 @@ from __future__ import annotations
 import copy
 import re
 
-from scripts.code_analysis.executable_surface import validate as validate_workflow_definition
+from scripts.code_analysis.executable_surface import (
+    validate as validate_workflow_definition,
+)
+from scripts.code_analysis.scanner_catalog import (
+    validate_identity as validate_scanner_catalog,
+)
 
 SCHEMA = 'analysis-projects-v1'
 PROTECTED_SOURCE = 'arydestroyer/kavach-agenticsoc'
@@ -31,6 +36,10 @@ def validate(document: dict) -> dict:
     if not SHA.fullmatch(result.get('tooling_sha', '')):
         raise ValueError('Shared tooling must use an immutable revision')
     result['workflow_definition'] = validate_workflow_definition(result.get('workflow_definition'))
+    catalog_identity = None
+    if result.get('scanner_catalog') is not None:
+        catalog_identity = validate_scanner_catalog(result['scanner_catalog'])
+        result['scanner_catalog'] = catalog_identity
     projects = result.get('projects')
     if not isinstance(projects, list) or not projects:
         raise ValueError('At least one project is required')
@@ -82,6 +91,9 @@ def validate(document: dict) -> dict:
             )
             validate_profile(project['profile'])
         project['source_repository'] = source
+    if catalog_identity is not None and shared_scanners != set(
+            catalog_identity['baseline_channels'] + catalog_identity['extension_channels']):
+        raise ValueError('Configured scanners must match the immutable catalog identity')
     result['execution_repository'] = execution
     result.pop('max_parallel_analyses', None)
     return result

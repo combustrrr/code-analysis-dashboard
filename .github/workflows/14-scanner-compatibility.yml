@@ -6,6 +6,7 @@ on:
       - '.ci/**'
       - 'config/code-analysis/**'
       - 'scripts/code_analysis/**'
+      - 'tests/scanner_benchmark/**'
       - 'sonar-project.properties'
       - '.github/workflows/0*.yml'
       - '.github/workflows/1[1-5]-*.yml'
@@ -34,3 +35,12 @@ jobs:
           python -m scripts.code_analysis.audit_workflows
       - name: Exercise native scanner output compatibility
         run: python -m scripts.code_analysis.scanner_smoke
+      - name: Measure additive scanner candidates on seeded and held-out corpora
+        run: python -m scripts.code_analysis.scanner_benchmark --install --output scanner-evaluation.json
+      - name: Retain scanner evaluation evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v6
+        with:
+          name: scanner-evaluation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: scanner-evaluation.json
+          if-no-files-found: error
+          retention-days: 30

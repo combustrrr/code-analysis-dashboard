@@ -1,0 +1,263 @@
+"""Pinned credentialless adapters that add independent scanner coverage."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+PINS = {
+    'ext-pip-audit': ('pip-audit==2.10.1', 'pip-audit', '2.10.1'),
+    'ext-detect-secrets': ('detect-secrets==1.5.0', 'detect-secrets', '1.5.0'),
+    'ext-yamllint': ('yamllint==1.38.0', 'yamllint', '1.38.0'),
+    'ext-actionlint': ('actionlint-py==1.7.12.25', 'actionlint', '1.7.12'),
+    'ext-shellcheck': ('shellcheck-py==0.11.0.1', 'shellcheck', '0.11.0'),
+}
+RETIRE_VERSION = '6.1.2'
+MAX_NATIVE_BYTES = 20_000_000
+MAX_FINDINGS = 50_000
+def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[int]) -> subprocess.CompletedProcess[str]:
+    if completed.returncode not in allowed:
+        raise RuntimeError('scanner execution failed')
+    if len(completed.stdout.encode()) + len(completed.stderr.encode()) > MAX_NATIVE_BYTES:
+        raise ValueError('scanner output exceeds the bounded native evidence limit')
+    return completed
+
+
+def install(channel: str, cwd: Path) -> tuple[list[str], str]:
+    if channel == 'ext-retirejs':
+        executable = shutil.which('npx')
+        if not executable:
+            raise RuntimeError('npx is required for the pinned Retire.js adapter')
+        return [executable], RETIRE_VERSION
+    package, executable, version = PINS[channel]
+    if os.environ.get('ADDITIVE_SCANNER_SKIP_INSTALL') != '1':
+        completed = subprocess.run(
+            [sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', package],
+            cwd=cwd, text=True, capture_output=True, timeout=600, check=False, shell=False,
+            env={**os.environ, 'NO_COLOR': '1'},
+        )
+        validate_process(completed, {0})
+    modules = {'ext-pip-audit': 'pip_audit', 'ext-detect-secrets': 'detect_secrets',
+               'ext-yamllint': 'yamllint'}
+    command = [sys.executable, '-m', modules[channel]] if channel in modules else [executable]
+    return command, version
+
+
+def clean_path(source: Path, value: str) -> str:
+    candidate = Path(value)
+    if candidate.is_absolute():
+        try:
+            candidate = candidate.resolve().relative_to(source.resolve())
+        except ValueError as error:
+            raise ValueError('scanner path escapes immutable source') from error
+    normalized = candidate.as_posix().removeprefix('./')
+    if not normalized or '..' in Path(normalized).parts or '\x00' in normalized:
+        raise ValueError('scanner path is unsafe')
+    return normalized
+
+
+def finding(rule: object, message: object, severity: str, file: str, line: object,
+            *, native_id: object = '') -> dict:
+    try:
+        start_line = max(0, int(str(line or 0)))
+    except ValueError:
+        start_line = 0
+    result = {
+        'rule_id': str(rule or 'scanner-diagnostic')[:200],
+        'message': str(message or 'Scanner diagnostic retained.')[:2000],
+        'severity': severity,
+        'file': file,
+        'start_line': start_line,
+    }
+    if native_id:
+        result['native_result_id'] = str(native_id)[:300]
+    return result
+
+
+def pip_audit(executable: list[str], source: Path, native: Path) -> list[dict]:
+    manifests = sorted(path for path in source.rglob('requirements*.txt')
+                       if not any(part in {'.git', '.venv', 'venv', 'node_modules'} for part in path.parts))
+    documents = []
+    findings = []
+    for manifest in manifests[:100]:
+        completed = subprocess.run(
+            [*executable, '--format=json', '--requirement', str(manifest)], cwd=source,
+            text=True, capture_output=True, timeout=600, check=False, shell=False,
+            env={**os.environ, 'NO_COLOR': '1'},
+        )
+        validate_process(completed, {0, 1})
+        document = json.loads(completed.stdout or '[]')
+        documents.append({'manifest': clean_path(source, str(manifest)), 'result': document})
+        dependencies = document.get('dependencies', []) if isinstance(document, dict) else document
+        for dependency in dependencies:
+            for vulnerability in dependency.get('vulns', []):
+                rule = vulnerability.get('id') or 'dependency-vulnerability'
+                description = vulnerability.get('description') or f"{dependency.get('name', 'Dependency')} {dependency.get('version', '')} is affected by {rule}."
+                findings.append(finding(rule, description, 'UNKNOWN', clean_path(source, str(manifest)), 1,
+                                        native_id=f"{dependency.get('name')}@{dependency.get('version')}:{rule}"))
+    native.write_text(json.dumps(documents, sort_keys=True), encoding='utf-8')
+    return findings
+
+
+def detect_secrets(executable: list[str], source: Path, native: Path) -> list[dict]:
+    completed = subprocess.run(
+        [*executable, 'scan', '--all-files', '--force-use-all-plugins'], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0})
+    document = json.loads(completed.stdout or '{}')
+    sanitized = {'version': document.get('version'), 'plugins_used': document.get('plugins_used', []), 'results': {}}
+    findings = []
+    for file, rows in (document.get('results') or {}).items():
+        safe = clean_path(source, file)
+        sanitized['results'][safe] = []
+        for row in rows:
+            public = {'type': row.get('type'), 'line_number': row.get('line_number'),
+                      'is_verified': row.get('is_verified', False)}
+            sanitized['results'][safe].append(public)
+            findings.append(finding(row.get('type'), 'Potential secret detected; value withheld.',
+                                    'HIGH', safe, row.get('line_number'), native_id=row.get('type')))
+    native.write_text(json.dumps(sanitized, sort_keys=True), encoding='utf-8')
+    return findings
+
+
+def yamllint(executable: list[str], source: Path, native: Path) -> list[dict]:
+    completed = subprocess.run(
+        [*executable, '-f', 'parsable', '.'], cwd=source, text=True, capture_output=True,
+        timeout=600, check=False, shell=False, env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
+    native.write_text(completed.stdout, encoding='utf-8')
+    findings = []
+    for line in completed.stdout.splitlines():
+        prefix, separator, diagnostic = line.partition('] ')
+        location, level_separator, level = prefix.rpartition(' [')
+        message, rule_separator, rule = diagnostic.rpartition(' (')
+        parts = location.removesuffix(':').rsplit(':', 2)
+        if (separator and level_separator and rule_separator and rule.endswith(')')
+                and len(parts) == 3 and parts[1].isdigit() and parts[2].isdigit()
+                and level in {'warning', 'error'}):
+            findings.append(finding(rule[:-1], message, 'MEDIUM' if level == 'error' else 'LOW',
+                                    clean_path(source, parts[0]), parts[1], native_id=f'{parts[1]}:{parts[2]}'))
+    return findings
+
+
+def actionlint(executable: list[str], source: Path, native: Path) -> list[dict]:
+    workflow_root = source / '.github' / 'workflows'
+    workflows = sorted(path for path in workflow_root.glob('*.y*ml') if path.is_file()) if workflow_root.exists() else []
+    if not workflows:
+        native.write_text('', encoding='utf-8')
+        return []
+    completed = subprocess.run(
+        [*executable, '-oneline', *map(str, workflows[:1000])], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
+    native.write_text(completed.stdout, encoding='utf-8')
+    findings = []
+    for line in completed.stdout.splitlines():
+        content, rule_separator, rule = line.rpartition(' [')
+        location, message_separator, message = content.rpartition(': ')
+        parts = location.rsplit(':', 2)
+        if (rule_separator and message_separator and rule.endswith(']') and len(parts) == 3
+                and parts[1].isdigit() and parts[2].isdigit()):
+            rule = rule[:-1]
+            severity = 'HIGH' if 'untrusted' in message.lower() or rule == 'expression' else 'MEDIUM'
+            findings.append(finding(rule, message, severity, clean_path(source, parts[0]),
+                                    parts[1], native_id=f'{parts[1]}:{parts[2]}:{rule}'))
+    return findings
+
+
+def shellcheck(executable: list[str], source: Path, native: Path) -> list[dict]:
+    files = sorted(path for path in source.rglob('*') if path.is_file()
+                   and path.suffix.lower() in {'.sh', '.bash', '.zsh', '.ksh'}
+                   and not any(part in {'.git', 'node_modules', 'vendor'} for part in path.parts))
+    if not files:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    completed = subprocess.run(
+        [*executable, '--format=json1', *map(str, files[:5000])], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
+    document = json.loads(completed.stdout or '[]')
+    native.write_text(json.dumps(document, sort_keys=True), encoding='utf-8')
+    rows = document.get('comments', []) if isinstance(document, dict) else document
+    levels = {'error': 'HIGH', 'warning': 'MEDIUM', 'info': 'LOW', 'style': 'INFO'}
+    return [finding(f"SC{row.get('code')}", row.get('message'), levels.get(row.get('level'), 'UNKNOWN'),
+                    clean_path(source, row.get('file', '')), row.get('line'),
+                    native_id=f"{row.get('line')}:{row.get('column')}:SC{row.get('code')}") for row in rows]
+
+
+def retire(executable: list[str], source: Path, native: Path) -> list[dict]:
+    completed = subprocess.run(
+        [*executable, '--yes', f'retire@{RETIRE_VERSION}', '--path', '.',
+         '--outputformat', 'json', '--exitwith', '0'], cwd=source, text=True,
+        capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0})
+    document = json.loads(completed.stdout or '[]')
+    native.write_text(json.dumps(document, sort_keys=True), encoding='utf-8')
+    findings = []
+    for file_result in document if isinstance(document, list) else document.get('data', []):
+        safe = clean_path(source, file_result.get('file', 'package.json'))
+        for component in file_result.get('results', []):
+            component_name = component.get('component', 'javascript-library')
+            component_version = component.get('version', '')
+            for vulnerability in component.get('vulnerabilities', []):
+                identifiers = vulnerability.get('identifiers') or {}
+                rule = next(iter(identifiers.get('CVE', []) or identifiers.get('githubID', []) or []), 'retirejs-vulnerability')
+                native_severity = vulnerability.get('severity', 0) or 0
+                if isinstance(native_severity, str) and not native_severity.replace('.', '', 1).isdigit():
+                    severity = {'critical': 'CRITICAL', 'high': 'HIGH', 'medium': 'MEDIUM',
+                                'moderate': 'MEDIUM', 'low': 'LOW'}.get(native_severity.lower(), 'UNKNOWN')
+                else:
+                    severity = 'HIGH' if float(native_severity) >= 7 else 'MEDIUM'
+                information = vulnerability.get('info') or [f'{component_name} {component_version} is vulnerable.']
+                message = information[0] if isinstance(information, list) else information
+                findings.append(finding(rule, message,
+                                        severity, safe, 1, native_id=f'{component_name}@{component_version}:{rule}'))
+    return findings
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--request', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--source', type=Path, required=True)
+    args = parser.parse_args()
+    request = json.loads(args.request.read_text(encoding='utf-8'))
+    channel = request.get('channel')
+    if channel not in set(PINS) | {'ext-retirejs'}:
+        raise ValueError('unsupported additive scanner channel')
+    target = request['target']
+    executable, version = install(channel, args.output.parent)
+    native = args.output.parent / 'native.json'
+    functions = {
+        'ext-pip-audit': pip_audit, 'ext-detect-secrets': detect_secrets,
+        'ext-yamllint': yamllint, 'ext-actionlint': actionlint,
+        'ext-shellcheck': shellcheck,
+    }
+    findings = retire(executable, args.source, native) if channel == 'ext-retirejs' else functions[channel](executable, args.source, native)
+    if len(findings) > MAX_FINDINGS or native.stat().st_size > MAX_NATIVE_BYTES:
+        raise ValueError('scanner evidence exceeds the bounded result limit')
+    for row in findings:
+        row.update(tool_version=version, ruleset_version=version)
+    result = {
+        'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
+        'status': 'COMPLETED', 'reason': 'Pinned credentialless scanner completed; sanitized native evidence retained.',
+        'findings': findings, 'native_artifacts': ['native.json'],
+    }
+    args.output.write_text(json.dumps(result, sort_keys=True), encoding='utf-8')
+
+
+if __name__ == '__main__':
+    main()

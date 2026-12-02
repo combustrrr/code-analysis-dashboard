@@ -3,13 +3,14 @@ import json
 import unittest
 from pathlib import Path
 
+from scripts.code_analysis.executable_surface import WORKFLOW_PATHS
+from scripts.code_analysis.executable_surface import identity as workflow_identity
 from scripts.code_analysis.projects import (
     native_feedback_allowed,
     service_config,
     validate,
 )
 from scripts.code_analysis.report_assets import shard, verify_asset
-from scripts.code_analysis.executable_surface import WORKFLOW_PATHS, identity as workflow_identity
 
 
 def config():
@@ -35,10 +36,18 @@ class ProjectTests(unittest.TestCase):
 
         document = validate(json.loads(Path('.github/code-analysis/projects.json').read_text()))
         service = json.loads(Path('config/code-analysis/service.json').read_text())
-        expected = ({channel for channels in GROUPS.values() for channel in channels}
-                    | {row['channel'] for row in registry(service)})
+        builtins = {channel for channels in GROUPS.values() for channel in channels}
+        effective = builtins | {row['channel'] for row in registry(service)}
+        accepted = set(document['projects'][0]['enabled_scanners'])
+        self.assertEqual(effective - accepted, {
+            'ext-pip-audit', 'ext-detect-secrets', 'ext-yamllint',
+            'ext-actionlint', 'ext-shellcheck', 'ext-retirejs',
+        })
         for project in document['projects']:
-            self.assertEqual(set(project['enabled_scanners']), expected)
+            # New adapters become active only through the protected tooling
+            # promotion that updates the catalog identity and membership atomically.
+            self.assertEqual(set(project['enabled_scanners']), accepted)
+            self.assertLess(set(project['enabled_scanners']), effective)
             self.assertEqual(project['deferred_channels'], {})
 
     def test_project_specific_scanner_catalogs_and_deferrals_are_rejected(self):

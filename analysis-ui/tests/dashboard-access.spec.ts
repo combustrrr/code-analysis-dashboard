@@ -560,9 +560,9 @@ test('authorized user follows one repository project from selection through publ
   await page.getByRole('link',{name:'Run analysis'}).click();
   await page.getByRole('button',{name:/Configure analysis/}).click();
   await page.getByLabel('Full commit SHA').fill(sha);
-  await page.getByRole('button',{name:'Choose scanner channels'}).click();
-  await expect(page.getByText('1 selected · 2 available · 3 configured')).toBeVisible();
-  await expect(page.getByText('All 3 configured scanner channels')).toBeVisible();
+  await page.getByRole('button',{name:'Resolve applicable scanners'}).click();
+  await expect(page.getByText('1 selected · 2 applicable · 3 in catalog')).toBeVisible();
+  await expect(page.getByText('All 3 catalog channels')).toBeVisible();
   await expect(page.getByText('No Go module is present.')).toBeVisible();
   const scannerRows=page.locator('.scanner-option');
   await expect(scannerRows).toHaveCount(3);
@@ -572,7 +572,7 @@ test('authorized user follows one repository project from selection through publ
   const scannerGeometry=await page.locator('.analysis-configurator .ant-modal').evaluate(element=>({clientWidth:element.clientWidth,scrollWidth:element.scrollWidth}));
   expect(scannerGeometry.scrollWidth).toBeLessThanOrEqual(scannerGeometry.clientWidth);
   await page.setViewportSize({width:1536,height:720});
-  await page.getByRole('button',{name:'Select all available scanners'}).click();
+  await page.getByRole('button',{name:'Select all applicable scanners'}).click();
   await expect(page.getByText('External scanners included')).toBeVisible();
   await expect(page.getByRole('button',{name:'Review exact revision'})).toBeDisabled();
   await page.getByText(/Include snyk/).click();
