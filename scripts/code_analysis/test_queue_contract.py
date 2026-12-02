@@ -1,17 +1,28 @@
+import subprocess
 import unittest
 from pathlib import Path
 
-from scripts.code_analysis.executable_surface import WORKFLOW_PATHS, identity
-from scripts.code_analysis.queue_contract import scanner_target, workflow_definition_status
+from scripts.code_analysis.executable_surface import identity
+from scripts.code_analysis.queue_contract import (
+    scanner_target,
+    workflow_definition_status,
+)
 
 
 class QueueContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        cls.definition = identity(Path('.'), cls.head, ref=cls.head)
+
     def intent(self):
         request_id = "11111111-1111-4111-8111-111111111111"
         # Fixed sentinel verifies lease propagation; it is not accepted outside this in-memory test.
         lease_token = "lease-token"
-        definition = identity(Path('.'), 'd' * 40)
-        provenance = {"status": "pending_validation", "coordinator_head_sha": "d" * 40,
+        head = self.head
+        definition = self.definition.copy()
+        definition["workflows"] = self.definition["workflows"].copy()
+        provenance = {"status": "pending_validation", "coordinator_head_sha": head,
                       "workflow_path": ".github/workflows/code-analysis-coordinator.yml",
                       "workflow_run_id": 123, "workflow_run_attempt": 2,
                       "approved_tooling_sha": "b" * 40,
@@ -48,13 +59,23 @@ class QueueContractTests(unittest.TestCase):
         claim = self.intent()
         claim["intent"]["workflow_definition"]["digest"] = "e" * 64
         claim["workflow_provenance"]["workflow_definition_digest"] = "e" * 64
-        result = workflow_definition_status(claim, Path('.'), "d" * 40)
+        result = workflow_definition_status(
+            claim, Path('.'), claim["workflow_provenance"]["coordinator_head_sha"])
         self.assertEqual(result["status"], "invalid")
+
+    def test_runtime_definition_uses_immutable_commit_bytes(self):
+        claim = self.intent()
+        result = workflow_definition_status(
+            claim, Path('.'), claim["workflow_provenance"]["coordinator_head_sha"])
+        self.assertEqual(result["status"], "valid")
+        self.assertEqual(result["observed_workflow_definition_digest"],
+                         claim["intent"]["workflow_definition"]["digest"])
 
     def test_missing_definition_provenance_is_explicitly_unavailable(self):
         claim = self.intent()
         claim.pop("workflow_provenance")
-        result = workflow_definition_status(claim, Path('.'), "d" * 40)
+        result = workflow_definition_status(
+            claim, Path('.'), claim["intent"]["workflow_definition"]["sha"])
         self.assertEqual(result["status"], "unavailable")
 
     def test_each_project_has_a_trusted_sonar_identity(self):

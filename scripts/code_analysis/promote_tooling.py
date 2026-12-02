@@ -38,7 +38,7 @@ def main():
     if current!=candidate:
         print('Default branch advanced; next reconciliation will validate the new revision.');return
     files=contents(repo,current);configured=json.loads(files[FILES[0]]);old=configured['tooling_sha']
-    workflow_definition=identity(Path.cwd(),current)
+    workflow_definition=identity(Path.cwd(), current, ref=current)
     git = required_executable('git')
     changed=subprocess.check_output([git,'diff','--name-only',old,current],text=True).splitlines()
     configured_definition=configured.get('workflow_definition') or {}
