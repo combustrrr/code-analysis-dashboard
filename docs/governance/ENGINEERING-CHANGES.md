@@ -1,0 +1,227 @@
+# Engineering change governance
+
+Status: **Authoritative**
+
+Last reviewed: 2026-12-02
+
+Owner: repository maintainers
+
+This is the required protocol for changing the Code Analysis Dashboard. It is
+deliberately proportional: the service has limited users and maintainers, but it is
+publicly deployed and must remain safe to operate and possible to hand over. The policy
+uses existing GitHub, CI, release, dependency, and documentation controls before adding
+project-specific process.
+
+Following this document does not by itself establish regulatory compliance,
+certification, or independent enterprise assurance. It creates a reviewable engineering
+record and names the controls that must actually pass.
+
+## Non-negotiable rules
+
+1. Change protected `main` through a focused pull request. Do not bypass required checks
+   for ordinary work.
+2. Link material work to an issue or incident. The pull request is the change record and
+   must explain outcome, risk, alternatives, verification, documentation, rollout,
+   rollback, and limitations.
+3. Prefer a supported existing capability over custom code when it meets the need and
+   passes the adoption review below.
+4. Change code, tests, generated artifacts, and affected documentation together. A green
+   test run does not excuse stale documentation.
+5. Preserve repository, target SHA, workflow run and attempt, tooling/profile identity,
+   and incomplete evidence. Never expose credentials or detected secret values.
+6. Keep source execution credentialless. Vendor and publication credentials remain in
+   isolated jobs, and upstream/source repository changes require separate authorization.
+7. Deploy in dependency order, retain a rollback, and verify the live frontend and
+   backend separately when either changed. A merge or successful build is not live proof.
+8. Record findings that affect another open issue on that issue, with a link to the
+   implementation or evidence. Do not silently leave important context in chat or local
+   notes.
+
+## Change lifecycle
+
+### 1. Frame the change
+
+- State the observed problem, affected users/operators, current evidence, and measurable
+  outcome before choosing an implementation.
+- Search issues, pull requests, ADRs, current documentation, and dependencies for an
+  existing solution or conflicting decision.
+- Use a private vulnerability report for exploitable security information. Never put
+  embargoed details, credentials, private report data, or detected secrets in an issue.
+- Separate unrelated outcomes. A convenient nearby refactor is not automatically in
+  scope.
+
+Trivial spelling, link, or comment corrections may use the pull request as the complete
+record. Behavior, security, data, workflow, dependency, deployment, and operational
+changes require a linked issue unless they are an emergency correction.
+
+### 2. Classify risk
+
+| Class | Typical change | Required treatment |
+|---|---|---|
+| Low | Editorial correction, non-behavioral test cleanup | Focused PR, relevant checks, documentation index consistency |
+| Normal | Bounded UI behavior, internal service logic, compatible scanner or report change | Linked issue, tests, documentation impact, rollback note, all required CI |
+| High | Authentication/authorization, secrets, trust boundaries, data retention, schemas, workflow permissions, deployment, destructive actions, major dependencies, provenance, release controls | Explicit threat/failure review, owner approval, ADR when the decision is consequential, full baseline, staged rollout and live verification |
+| Emergency | Active security incident or production outage requiring break-glass action | Smallest safe mitigation, preserved evidence, rollback first, retrospective issue/PR and documentation within 24 hours |
+
+When uncertain, use the higher class. A low-risk implementation can still have a
+high-risk rollout.
+
+### 3. Reuse before build
+
+Evaluate candidates in this order:
+
+1. a native GitHub, Cloudflare, browser, language, or platform capability already in use;
+2. an existing governed component or dependency already present in this repository;
+3. a maintained third-party product, action, library, or standard format; then
+4. new custom code.
+
+The issue or pull request records the candidates considered and the decision. For a new
+third-party solution, review:
+
+- functional fit and interoperability with current contracts;
+- maintenance activity, support horizon, release history, and project ownership;
+- license compatibility and dependency-review result;
+- known vulnerabilities, update path, provenance, and whether immutable pinning is
+  possible;
+- permissions, data handling, credential exposure, network access, and failure behavior;
+- cost, quota, vendor lock-in, portability, rollback, and replacement path; and
+- testability, observability, operational burden, and handover documentation.
+
+Custom implementation is justified only when existing options fail a documented
+requirement, create greater risk/cost, or would weaken a required boundary. Consequential
+build-versus-adopt or platform decisions require an ADR. Small utility code needs the
+decision in the pull request, not a ceremonial ADR.
+
+Do not add a dependency merely to avoid a few clear, tested lines, and do not write a
+security, authentication, cryptography, parser, queue, or update mechanism from scratch
+when a suitable maintained solution exists.
+
+### 4. Design for failure and handover
+
+Before implementation, identify:
+
+- inputs, outputs, trust boundaries, permissions, and authoritative system of record;
+- partial, unavailable, retry, timeout, concurrency, and stale-data behavior;
+- migration and backward-reading requirements;
+- monitoring, bounded retention, operator action, and recovery path; and
+- the previous known-good version and exact rollback trigger.
+
+A handover-ready change does not depend on personal memory, chat history, or an
+unversioned local command. A new maintainer must be able to locate the owner, prerequisite,
+safe procedure, expected result, failure behavior, rollback, and verification in the
+repository. Secret *names and stores* may be documented; secret values may not.
+
+### 5. Implement on a branch
+
+- Start from current `main` and use a descriptive branch such as `fix/...`, `feature/...`,
+  `docs/...`, or `security/...`.
+- Keep commits reviewable and cohesive. Use an imperative subject that describes the
+  outcome; avoid unexplained `WIP`, generated-only, formatting-only, or mixed-purpose
+  commits in the final history.
+- Preserve unrelated worktree changes. Never rewrite another contributor's work to make
+  a change easier to merge.
+- Pin workflow actions and governed tools according to the existing supply-chain policy.
+- Generate workflows 11 and 12 only through
+  `python -m scripts.code_analysis.generate_source_workflow`, and commit their source and
+  generated output together.
+
+### 6. Update the authoritative documentation
+
+Use this map; link to one source of truth instead of copying the same contract into
+several pages.
+
+| Changed surface | Required documentation review |
+|---|---|
+| User route, workflow, status, or visible behavior | Matching `docs/current/` guide and component README; update its directory index |
+| Architecture, component ownership, trust boundary, or consequential choice | `docs/architecture/SYSTEM_OVERVIEW.md` or the focused architecture page; add/supersede an ADR when needed |
+| Authentication, authorization, sessions, or repository admission | `docs/current/AUTHENTICATED_LAUNCHING.md`, `docs/operations/DASHBOARD-ACCESS.md`, `docs/operations/REPOSITORY_APPLICATION.md`, and `SECURITY.md` when the reporting or security boundary changes |
+| Scanner, workflow, profile, tooling pin, or evidence state | `.github/README.md`, `docs/architecture/WORKFLOWS.md`, `docs/current/SCANNER_COVERAGE.md`, `docs/operations/SCANNER-MAINTENANCE.md`, and the relevant `config/` or `scripts/` README |
+| Report schema, finding semantics, download, or publication | `docs/current/REPORTS_AND_COVERAGE.md`, `docs/current/THREAT_REPORTS.md`, schema/config reference, and compatibility notes |
+| Worker, Pages, deployment order, environment, or cutover | `docs/operations/CI-CD.md`, component deployment guide, `docs/MIGRATION.md`, and `docs/operations/PRODUCTION_READINESS.md` |
+| Storage, retention, deletion, residency, or migration | `docs/architecture/DATA_HANDLING_INVENTORY.md`, applicable storage RFC/ADR, `docs/MIGRATION.md`, and recovery/operations guide |
+| Secret name, owner, store, permission, or rotation | Value-free `config/secret-manifest-v1.json` and `docs/operations/SECRET-MANAGEMENT.md` |
+| Dependency, license, SBOM, release, support, deprecation, or revocation | `docs/governance/SUPPLY_CHAIN_BASELINE.md`, `docs/operations/RELEASES.md`, `SUPPORT.md`, and `CHANGELOG.md` as applicable |
+| Operational prerequisite, command, alert, recovery, or rollback | The matching `docs/operations/` runbook, including expected result and failure handling |
+| Deferred or proposed work | `docs/roadmap/` only; do not describe it as deployed behavior |
+| Deprecated documentation | Follow `docs/governance/DOCUMENTATION.md`: mark it, link its replacement, and remove unsafe present-tense instructions |
+
+No documentation update is acceptable only when the pull request states why no contract,
+operator procedure, decision, support promise, or user behavior changed.
+
+### 7. Verify in proportion to risk
+
+Run the focused tests while developing, then the repository baseline for shared scanner,
+workflow, deployment, security, or cross-component behavior:
+
+```shell
+python -m pip install -r .ci/requirements.txt
+python -m unittest discover -s scripts/code_analysis -p "test_*.py"
+python -m pytest scripts/deployment -v
+python -m scripts.code_analysis.audit_workflows
+node --test analysis-launcher/worker.test.mjs
+cd analysis-ui
+npm ci --ignore-scripts
+npm run test:unit
+npm run build
+```
+
+Add the relevant browser, accessibility, performance, compatibility, dependency, canary,
+or release checks for the changed surface. Record exact commands and results in the pull
+request. Do not weaken assertions, convert failures to warnings, or skip a gate merely to
+merge.
+
+### 8. Review, merge, deploy, and verify
+
+- Complete the pull-request template. Required checkboxes are assertions backed by the
+  linked diff or evidence, not a substitute for review.
+- Resolve review findings or record why they do not apply. Put cross-issue findings on
+  the affected issue so later work has the context.
+- Merge only the reviewed head after required checks pass. Never merge a stale or
+  differently tested revision.
+- Follow scoped CD and protected promotion. For coordinated changes, deploy backward-
+  compatible backend/reader behavior before the UI that depends on it.
+- Verify the deployed frontend, backend/readiness, workflow/tooling pin, and operational
+  alert as applicable. Retain URLs, exact SHA, run ID/attempt, and observed result in the
+  pull request, release, or issue.
+- If verification fails, stop rollout or revert to the previous known-good revision.
+  Preserve failed evidence; do not relabel it as success.
+
+### 9. Close and hand over
+
+A change is complete only when:
+
+- the issue and acceptance criteria reflect the actual outcome;
+- code, tests, generated output, docs, and changelog/support metadata agree;
+- CI and applicable protected checks passed for the merged SHA;
+- deployment and live verification evidence exists when production changed;
+- known limitations, deferred work, and operator actions are explicit;
+- related issues contain material findings or dependency status; and
+- a new maintainer can operate and roll back the change from checked-in documentation.
+
+## Solo-maintainer and limited-user boundary
+
+The repository may have one active maintainer and only limited application users. That
+reduces coordination overhead, not engineering risk. Required checks, immutable evidence,
+least privilege, rollback, and documentation still apply. When an independent reviewer is
+unavailable, the owner records a deliberate self-review after CI, separates high-risk
+changes from unrelated work, and obtains independent review before claims that require it.
+Repository settings currently allowing administrator bypass or lacking required approval
+remain explicit limitations; checked-in policy must not be described as enforced external
+state.
+
+## Standards used as guidance
+
+This protocol is informed by the
+[NIST Secure Software Development Framework](https://csrc.nist.gov/pubs/sp/800/218/final)
+and [OWASP SAMM](https://owaspsamm.org/model/), while remaining scoped to this repository.
+The project does not claim conformance or certification from those references.
+
+## Related controls
+
+- [Documentation governance](DOCUMENTATION.md)
+- [Supply-chain baseline](SUPPLY_CHAIN_BASELINE.md)
+- [Continuous integration and delivery](../operations/CI-CD.md)
+- [Versioned releases](../operations/RELEASES.md)
+- [Production readiness](../operations/PRODUCTION_READINESS.md)
+- [Security policy](../../SECURITY.md)
+- [Version support](../../SUPPORT.md)

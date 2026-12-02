@@ -2,6 +2,12 @@
 
 Thank you for helping improve the Code Analysis Dashboard.
 
+All changes follow the authoritative
+[engineering change governance](docs/governance/ENGINEERING-CHANGES.md). It defines the
+risk classes, reuse-before-build assessment, documentation map, verification, rollout,
+rollback, cross-issue findings, and handover requirements. This file is the concise entry
+point; the governance guide controls when the two differ.
+
 ## Before opening a change
 
 1. Search existing issues and pull requests.
@@ -10,6 +16,11 @@ Thank you for helping improve the Code Analysis Dashboard.
    public issue.
 4. Keep changes within this service repository. Changes to an analyzed source
    repository require separate authorization.
+5. Search for a native platform capability, existing governed component, or maintained
+   third-party solution before proposing custom code. Record the decision and its
+   security, license, cost, support, and exit implications in the issue or pull request.
+6. Classify the change as low, normal, high, or emergency and use the corresponding
+   evidence and approval requirements.
 
 ## Development setup
 
@@ -45,11 +56,17 @@ templates or generation logic changes. Commit generated output with its source.
 ## Pull requests
 
 - Keep the scope focused and explain the user-visible outcome.
+- Link material changes to an issue and identify their risk class.
+- Record alternatives considered and why an existing solution was adopted or rejected.
 - Include tests and documentation for changed behavior.
+- Use the documentation-impact map in the engineering governance guide; name each
+  affected authoritative page or explain why no documentation changes are required.
 - Preserve exact source, target, run, attempt, and tooling provenance.
 - Keep incomplete scanner evidence explicit and retain healthy sibling reports.
 - Never give source-executing jobs vendor or publication credentials.
 - Complete the pull-request template and disclose known limitations.
+- Describe rollout, rollback, live verification, remaining operator work, and material
+  findings added to related issues.
 
 By contributing, you confirm that you have the right to submit the contribution
 under the repository's applicable terms. The project is proprietary and is not

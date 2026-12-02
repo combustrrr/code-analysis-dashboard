@@ -12,6 +12,7 @@ reasoning, operator procedures, and future plans do not get mixed together.
 | Use the deployed product | [Product reference](current/README.md) |
 | Operate or recover the service | [Operations](operations/README.md) |
 | Understand repository and security policy | [Governance](governance/README.md) |
+| Plan, implement, review, deploy, or hand over a change | [Engineering change governance](governance/ENGINEERING-CHANGES.md) |
 | Change deployment or storage wiring | [Migration boundaries](MIGRATION.md) |
 | Review proposed future work | [Roadmap](roadmap/README.md) |
 | Check whether a document is current, proposed, or deprecated | Directory indexes and [documentation governance](governance/DOCUMENTATION.md) |

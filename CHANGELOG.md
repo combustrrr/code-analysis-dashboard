@@ -6,6 +6,12 @@ uses Semantic Versioning.
 
 ## [Unreleased]
 
+### Changed
+
+- Added an authoritative, risk-based engineering change protocol covering
+  reuse-before-build decisions, documentation ownership, verification, rollout,
+  rollback, cross-issue findings, and handover-ready change records.
+
 ## [1.0.1] - 2026-12-02
 
 ### Added

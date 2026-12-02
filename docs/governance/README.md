@@ -4,6 +4,7 @@ Policies that define how the service and its documentation are changed safely.
 
 | Topic | Document |
 |---|---|
+| Required lifecycle for planning, implementing, documenting, reviewing, deploying, and handing over changes | [Engineering change governance](ENGINEERING-CHANGES.md) |
 | Documentation ownership, lifecycle, and ADR process | [Documentation governance](DOCUMENTATION.md) |
 | Architecture decisions | [ADR catalog](../decisions/README.md) |
 | Repository onboarding boundaries | [Repository application](../operations/REPOSITORY_APPLICATION.md) |
