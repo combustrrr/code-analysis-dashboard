@@ -118,7 +118,7 @@ exists.
 |---|---|---|
 | `analysis-ui/**` | `pages.yml` | GitHub Pages production environment |
 | `analysis-launcher/**` or queue contract | `worker-deploy.yml` | Cloudflare Worker production environment |
-| Scanner workflows, profiles, adapters, or pins | `15-tooling-rollout.yml` | Protected immutable tooling promotion PR |
+| Scanner workflows, coordinator/reusable definitions, launcher control plane, profiles, adapters, or pins | `15-tooling-rollout.yml` | Protected immutable tooling and workflow-definition promotion PR |
 
 Pages builds the application without report assets and retains the current asset list
 from up to twenty preceding successful deployments. This bounded compatibility window
@@ -129,6 +129,9 @@ of the newly validated application. Worker deployment runs tests, deployment val
 and a Wrangler dry run before the production job. Tooling changes pass compatibility
 tests and are adopted through an exact-head promotion instead of being executed directly
 from an unvalidated commit.
+The protected PR advances `tooling_sha` and the independently recorded
+`workflow_definition` revision/digest as one compatible pair. Runtime compares the local
+coordinator and reusable definitions with that approved identity before scanner jobs run.
 
 Documentation-only changes run CI but do not trigger a production deployment.
 
@@ -159,7 +162,8 @@ monitoring never merges a pull request or weakens branch protection.
 
 - A failed CI lane blocks the aggregate `CI` status; do not bypass it for an ordinary PR.
 - A failed Pages or Worker validation job prevents its deployment job from starting.
-- A failed tooling validation retains the previously adopted tooling revision.
+- A failed tooling or workflow-definition validation retains the previously adopted
+  compatible pair. New admissions never substitute the unapproved main definition.
 - Roll back application or Worker changes by reverting the responsible commit and
   allowing the corresponding scoped CD workflow to validate and redeploy it.
 - Roll back scanner tooling through the documented procedure in

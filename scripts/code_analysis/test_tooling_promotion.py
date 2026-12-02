@@ -1,21 +1,45 @@
 import json
 import unittest
 
-from scripts.code_analysis.promote_tooling import FILES, relevant, replacement
+from scripts.code_analysis.executable_surface import GOVERNED_WORKFLOW_PATHS, TRIGGER_PATTERNS, WORKFLOW_PATHS, relevant
+from scripts.code_analysis.promote_tooling import FILES, replacement
 
 
 class PromotionTests(unittest.TestCase):
     def test_changes_only_exact_immutable_pins(self):
         files={FILES[0]:json.dumps({'tooling_sha':'a'*40,'projects':[{'id':'1'}]})}
-        result=replacement(files,'b'*40)
+        definition={'schema_version':'workflow-definition-v1','sha':'b'*40,'digest':'c'*64,
+                    'workflows':{path:'d'*64 for path in WORKFLOW_PATHS}}
+        result=replacement(files,'b'*40,definition)
         self.assertEqual(json.loads(result[FILES[0]])['projects'],[{'id':'1'}])
         self.assertTrue(all('a'*40 not in x for x in result.values()))
-        with self.assertRaises(ValueError):replacement(files,'main')
+        with self.assertRaises(ValueError):replacement(files,'main',definition)
     def test_docs_and_pin_only_commits_do_not_loop(self):
         for path in ['Journal.md','.github/code-analysis/projects.json']:
             self.assertFalse(relevant(path))
         for path in ['.ci/requirements.txt','scripts/code_analysis/portable_runner.py','.github/workflows/reusable-source.yml']:
             self.assertTrue(relevant(path))
+
+    def test_every_executable_surface_is_governed(self):
+        for path in [
+            *GOVERNED_WORKFLOW_PATHS,
+            '.github/workflows/06-canary-validation.yml',
+            '.github/workflows/09-coderabbit-advisory-refresh.yml',
+            'analysis-launcher/auth-exchange.mjs',
+            'scripts/code_analysis/portable_runner.py',
+            'config/code-analysis/service.json',
+            '.ci/requirements.txt',
+            'sonar-project.properties',
+        ]:
+            self.assertTrue(relevant(path), path)
+
+    def test_rollout_filter_has_exact_canonical_parity(self):
+        from pathlib import Path
+        import yaml
+
+        workflow=yaml.safe_load(Path('.github/workflows/15-tooling-rollout.yml').read_text())
+        events=workflow.get(True,workflow.get('on'))
+        self.assertEqual(tuple(events['push']['paths']),TRIGGER_PATTERNS)
 
     def test_sonar_profile_retains_vendor_identity(self):
         from pathlib import Path
@@ -36,3 +60,16 @@ class PromotionTests(unittest.TestCase):
         self.assertIn('seq 1 36',reconcile)
         self.assertIn('startswith(\\"tooling-rollout/\\")',reconcile)
         self.assertNotIn('workflow_run',json.dumps(workflow.get(True,workflow.get('on'))))
+
+    def test_unapproved_definition_cannot_start_scanners_or_publication(self):
+        from pathlib import Path
+        import yaml
+
+        workflow=yaml.safe_load(Path('.github/workflows/code-analysis-coordinator.yml').read_text())
+        jobs=workflow['jobs']
+        for name in ('heartbeat','vendor','dashboard_profile','agentic_profile','publish'):
+            self.assertIn("provenance_valid == 'true'",jobs[name]['if'],name)
+        self.assertIn('workflow_provenance_status',json.dumps(jobs['complete']))
+        claim=json.dumps(jobs['claim'])
+        for field in ('coordinator_head_sha','workflow_path','workflow_run_id','workflow_run_attempt'):
+            self.assertIn(field,claim)

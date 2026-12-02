@@ -4,23 +4,25 @@ import json
 import os
 import re
 import subprocess
+from pathlib import Path
 
 from scripts.code_analysis import github_service as github
+from scripts.code_analysis.executable_surface import identity, relevant
 from scripts.code_analysis.process_access import required_executable
 
 FILES=('.github/code-analysis/projects.json',)
 PREFIX='tooling-rollout/'
 
-def replacement(files,candidate):
+def replacement(files,candidate,workflow_definition):
     if not re.fullmatch('[a-f0-9]{40}',candidate):raise ValueError('Immutable tooling required')
     old=json.loads(files[FILES[0]])['tooling_sha']
     if not re.fullmatch('[a-f0-9]{40}',old):raise ValueError('Invalid previous tooling')
-    result={name:content.replace(old,candidate) for name,content in files.items()}
+    document=json.loads(files[FILES[0]])
+    document['tooling_sha']=candidate
+    document['workflow_definition']=workflow_definition
+    result={FILES[0]:json.dumps(document,indent=2)+"\n"}
     if any(old not in files[name] for name in FILES):raise ValueError('Managed wrappers disagree with approved tooling')
     return result
-
-def relevant(path):
-    return path.startswith(('.ci/','scripts/code_analysis/','config/code-analysis/')) or path in ('sonar-project.properties','.github/workflows/reusable-source.yml','.github/workflows/reusable-source-full.yml') or bool(re.fullmatch(r'\.github/workflows/0[1-9]-.*\.yml',path))
 
 def contents(repo,ref):
     return {p:base64.b64decode(github.api_object(f'repos/{repo}/contents/{p}?ref={ref}')['content']).decode('utf-8') for p in FILES}
@@ -35,10 +37,14 @@ def main():
     current=api('git/ref/heads/'+branch)['object']['sha']
     if current!=candidate:
         print('Default branch advanced; next reconciliation will validate the new revision.');return
-    files=contents(repo,current);old=json.loads(files[FILES[0]])['tooling_sha']
+    files=contents(repo,current);configured=json.loads(files[FILES[0]]);old=configured['tooling_sha']
+    workflow_definition=identity(Path.cwd(),current)
     git = required_executable('git')
     changed=subprocess.check_output([git,'diff','--name-only',old,current],text=True).splitlines()
-    if not any(relevant(p) for p in changed):
+    configured_definition=configured.get('workflow_definition') or {}
+    definition_current=(configured_definition.get('digest')==workflow_definition['digest']
+                        and configured_definition.get('workflows')==workflow_definition['workflows'])
+    if not any(relevant(p) for p in changed) and definition_current:
         print('Active tooling already contains the current scanner implementation.');return
     pulls=github.pages(f'repos/{repo}/pulls?state=open')
     pending=[p for p in pulls if p['head']['ref'].startswith(PREFIX) and p['head']['repo'] and p['head']['repo']['full_name']==repo]
@@ -47,7 +53,7 @@ def main():
         if not re.fullmatch('[a-f0-9]{40}',pin):raise ValueError('Unrecognized rollout branch')
         # The candidate must remain an ancestor of the trusted default branch.
         subprocess.run([git,'merge-base','--is-ancestor',pin,current],check=True)
-        actual=contents(repo,head);expected=replacement(files,pin)
+        actual=contents(repo,head);expected=replacement(files,pin,workflow_definition)
         changed_files=github.pages(f'repos/{repo}/pulls/{pr["number"]}/files')
         if {p['filename'] for p in changed_files}!=set(FILES) or actual!=expected:
             raise ValueError('Rollout no longer matches exact managed files; review required')
@@ -66,7 +72,7 @@ def main():
         if not result.get('merged'):raise ValueError('Protected rollout merge was not accepted')
         print('Promoted validated tooling:',pin)
         return
-    changed=replacement(files,current)
+    changed=replacement(files,current,workflow_definition)
     tree=api('git/commits/'+current)['tree']['sha']
     newtree=api('git/trees',{'base_tree':tree,'tree':[{'path':p,'mode':'100644','type':'blob','content':v} for p,v in changed.items()]})
     commit=api('git/commits',{'message':'Promote validated scanner tooling '+current[:12],'tree':newtree['sha'],'parents':[current]})

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['sonar-project.properties', '.ci/**', 'scripts/code_analysis/**', 'config/code-analysis/**', '.github/workflows/reusable-source*.yml', '.github/workflows/0*.yml']
+    paths: ['sonar-project.properties', '.ci/**', 'analysis-launcher/**', 'scripts/code_analysis/**', 'config/code-analysis/**', '.github/workflows/0*.yml', '.github/workflows/11-source-analysis.yml', '.github/workflows/12-scanner-diagnostics.yml', '.github/workflows/13-scanner-updates.yml', '.github/workflows/14-scanner-compatibility.yml', '.github/workflows/15-tooling-rollout.yml', '.github/workflows/ci.yml', '.github/workflows/code-analysis-coordinator.yml', '.github/workflows/execution-cutover.yml', '.github/workflows/maintenance-health.yml', '.github/workflows/preferred-branch-analysis.yml', '.github/workflows/reusable-source.yml', '.github/workflows/reusable-source-full.yml', '.github/workflows/reusable-vendor.yml', '.github/workflows/sonar-governance.yml', '.github/workflows/worker-deploy.yml']
   schedule:
     - cron: '53 4 * * *'
 permissions:
@@ -20,6 +20,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:

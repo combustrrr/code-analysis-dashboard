@@ -4,6 +4,8 @@ from __future__ import annotations
 import copy
 import re
 
+from scripts.code_analysis.executable_surface import validate as validate_workflow_definition
+
 SCHEMA = 'analysis-projects-v1'
 PROTECTED_SOURCE = 'arydestroyer/kavach-agenticsoc'
 READ_ONLY_IDS = {1267340546, 1278177697}
@@ -28,6 +30,7 @@ def validate(document: dict) -> dict:
         raise ValueError('Protected upstream cannot be an execution or publication repository')
     if not SHA.fullmatch(result.get('tooling_sha', '')):
         raise ValueError('Shared tooling must use an immutable revision')
+    result['workflow_definition'] = validate_workflow_definition(result.get('workflow_definition'))
     projects = result.get('projects')
     if not isinstance(projects, list) or not projects:
         raise ValueError('At least one project is required')

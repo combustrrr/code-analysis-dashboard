@@ -121,11 +121,19 @@ is operator-triggered; unattended rotation is future work tracked in issue #202.
 - Admission is durable before the coordinator is woken.
 - Different projects and revisions may analyze concurrently.
 - Scanner lanes for one request run concurrently after identity validation.
+- Every admission pins both the scanner implementation (`tooling_sha`) and a separate
+  workflow-definition identity. The latter contains an approved revision, an aggregate
+  digest of every governed executable surface, and exact hashes for the coordinator and
+  each reusable source/vendor workflow.
 - Matching active requests merge missing channels rather than duplicate work.
 - Channel claims use generation and opaque lease-token fencing.
 - Publication alone is serialized per project.
 - A superseded or mixed-revision result cannot replace newer current evidence.
 - A partial but valid report may publish; incomplete evidence remains explicit.
+- The coordinator records its head SHA, workflow path, run ID, attempt, called-workflow
+  identities, and tooling pin in the durable claim. Scanner jobs do not start unless the
+  checked-out definitions match the approved aggregate identity. Missing, stale, or
+  mismatched definition evidence terminates the request as unavailable or invalid.
 
 ## Maintenance control plane
 
@@ -140,6 +148,9 @@ Maintenance health can open or update one marker-owned alert issue, but it canno
 an update, publish scanner evidence, or bypass branch protection. Source-executing jobs
 still receive neither maintenance nor publication credentials. Exact update and tooling
 pins remain governed by generated workflows and the protected promotion path.
+Maintenance may report tooling as adopted only when the canonical executable-surface
+inventory has no change after both approved pins and the checked-out aggregate identity
+matches the recorded workflow-definition digest.
 
 ## Data ownership and retention
 
@@ -174,6 +185,7 @@ pins remain governed by generated workflows and the protected promotion path.
 | Report reading and validation | `analysis-launcher/reports.mjs` |
 | Trusted project registry | `.github/code-analysis/projects.json` and `analysis-launcher/target-registry.mjs` |
 | Coordinator | `.github/workflows/code-analysis-coordinator.yml` |
+| Governed executable-surface inventory | `scripts/code_analysis/executable_surface.py` |
 | Scanner workflow generators | `scripts/code_analysis/generate_source_workflow.py` and `generate_reusable_workflows.py` |
 | Evidence assembly and publication | `scripts/code_analysis/` |
 | Exact-run workflow annotations | `scripts/code_analysis/workflow_annotations.py` |

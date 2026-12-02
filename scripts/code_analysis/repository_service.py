@@ -321,9 +321,9 @@ def merge_channel_documents(previous, incoming, selected_channels):
     return merged_documents,report
 
 
-def pr_overlay_key(project_id, context, target_sha, tooling_sha, profile_digest):
+def pr_overlay_key(project_id, context, target_sha, tooling_sha, workflow_definition_digest, profile_digest):
     identity=[str(project_id),context['number'],context.get('head_repository_id'),context['head_repository'],target_sha,
-              context['base_sha'],tooling_sha,profile_digest]
+              context['base_sha'],tooling_sha,workflow_definition_digest,profile_digest]
     return hashlib.sha256(json.dumps(identity,separators=(',',':')).encode()).hexdigest()
 
 
@@ -335,6 +335,8 @@ def matching_pr_overlay(overlay, intent):
                 and overlay.get('project_id')==str(intent.get('project_id'))
                 and overlay.get('head_sha')==intent.get('target_sha')
                 and overlay.get('tooling_sha')==intent.get('tooling_sha')
+                and (overlay.get('workflow_provenance') or {}).get('workflow_definition_digest')
+                    ==(intent.get('workflow_provenance') or {}).get('workflow_definition_digest')
                 and overlay.get('profile_digest')==intent.get('profile_digest')
                 and saved_context.get('number')==context.get('number')
                 and saved_context.get('head_repository')==context.get('head_repository')
@@ -359,9 +361,10 @@ def build_pr_overlay(documents, report, row):
     findings=[value for value in documents.get('findings.json',[]) if value.get('id') in advisory_ids]
     detail_ids={value.get('id') for value in findings}
     details=[value for path,values in documents.items() if path.startswith('details/') and isinstance(values,list) for value in values if value.get('id') in detail_ids]
-    return {'schema_version':'analysis-pr-overlay-v1','overlay_key':pr_overlay_key(row['project_id'],context,row['head_sha'],report['tooling_sha'],report['profile_digest']),
+    workflow_provenance=report.get('workflow_provenance') or {}
+    return {'schema_version':'analysis-pr-overlay-v1','overlay_key':pr_overlay_key(row['project_id'],context,row['head_sha'],report['tooling_sha'],workflow_provenance.get('workflow_definition_digest'),report['profile_digest']),
             'project_id':str(row['project_id']),'repository':row['repository'],'pr_context':context,
-            'head_sha':row['head_sha'],'tooling_sha':report['tooling_sha'],'profile_digest':report['profile_digest'],
+             'head_sha':row['head_sha'],'tooling_sha':report['tooling_sha'],'workflow_provenance':workflow_provenance,'profile_digest':report['profile_digest'],
             'checked_at':report.get('generated_at') or now(),'channel':channel,'observations':overlay_observations,
             'advisories':advisories,'findings':findings,'details':details,
             'status':'complete'}
@@ -415,7 +418,7 @@ def report_publication(config, state, report_release, document=None):
             old = prior.get(row['id'], {})
             if not old and prior_current and prior_current.get('original_target_id') == row.get('id'):
                 old = prior_current
-            for key in ('documents', 'assets', 'audit_bundle', 'analyzed_sha', 'collected_run', 'report_status', 'tooling_sha', 'profile_digest', 'requested_channels', 'execution_channels', 'reused_channels', 'channel_statuses'):
+            for key in ('documents', 'assets', 'audit_bundle', 'analyzed_sha', 'collected_run', 'report_status', 'tooling_sha', 'workflow_provenance', 'profile_digest', 'requested_channels', 'execution_channels', 'reused_channels', 'channel_statuses'):
                 if key in old:
                     entry[key] = old[key]
             if row.get('status') == 'collected' and old.get('collected_run') == f"{row.get('scan_run_id')}-{row.get('run_attempt')}":
@@ -440,7 +443,7 @@ def report_publication(config, state, report_release, document=None):
                             documents[p.relative_to(destination).as_posix()] = json.loads(p.read_text(encoding='utf-8'))
                         elif p.suffix == '.md':
                             documents[p.relative_to(destination).as_posix()] = p.read_text(encoding='utf-8')
-                    report.update(profile_digest=row.get('profile_digest'),requested_channels=row.get('requested_channels'),
+                    report.update(profile_digest=row.get('profile_digest'),workflow_provenance=row.get('workflow_provenance'),requested_channels=row.get('requested_channels'),
                                   execution_channels=row.get('execution_channels',row.get('requested_channels')),
                                    reused_channels=row.get('reused_channels',[]),
                                    request_id=row.get('client_request_id'),requested_selection=row.get('requested_selection'),
@@ -455,7 +458,7 @@ def report_publication(config, state, report_release, document=None):
                         pending.update(overlay_blobs)
                         result['current_overlay']={key:overlay[key] for key in (
                             'schema_version','overlay_key','project_id','repository','pr_context','head_sha',
-                            'tooling_sha','profile_digest','checked_at','channel','status')}
+                            'tooling_sha','workflow_provenance','profile_digest','checked_at','channel','status')}
                         result['current_overlay'].update(documents=overlay_manifest['documents'],assets=overlay_manifest['assets'],
                                                         client_request_id=row.get('client_request_id'),request_id=row.get('client_request_id'),
                                                         scan_run_id=row.get('scan_run_id'),run_attempt=row.get('run_attempt'))
@@ -466,6 +469,7 @@ def report_publication(config, state, report_release, document=None):
                         continue
                     same_revision=(old.get('analyzed_sha')==report.get('analyzed_sha')
                                    and old.get('tooling_sha')==report.get('tooling_sha')
+                                   and (old.get('workflow_provenance') or {}).get('workflow_definition_digest')==(report.get('workflow_provenance') or {}).get('workflow_definition_digest')
                                    and old.get('profile_digest')==report.get('profile_digest'))
                     if same_revision:
                         documents,report=merge_channel_documents(load_report_documents(config,old),documents,selected_channels)
@@ -487,7 +491,7 @@ def report_publication(config, state, report_release, document=None):
                     entry['lifecycle_status'] = 'publishing'
                     entry.update(documents=manifest['documents'], assets=manifest['assets'],
                                  analyzed_sha=report['analyzed_sha'], collected_run=run_key,
-                                 tooling_sha=report.get('tooling_sha'),profile_digest=report.get('profile_digest'),
+                                 tooling_sha=report.get('tooling_sha'),workflow_provenance=report.get('workflow_provenance'),profile_digest=report.get('profile_digest'),
                                  requested_channels=report.get('requested_channels'),execution_channels=report.get('execution_channels'),
                                  reused_channels=report.get('reused_channels'),
                                   attempt_channel_statuses=attempt_channel_statuses,
@@ -697,7 +701,7 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
             accepted['requested_selection'] = intent.get('selection', selected) if queued_asset is not None else selected
             if queued_asset is not None and intent.get('schema_version') == 'analysis-request-v4':
                 accepted.update(requested_channels=intent['requested_channels'],pr_context=intent.get('pr_context'),
-                                tooling_sha=intent['tooling_sha'],profile_digest=intent['profile_digest'],
+                                tooling_sha=intent['tooling_sha'],workflow_provenance=intent.get('workflow_provenance'),profile_digest=intent['profile_digest'],
                                 analysis_key_components=intent['analysis_key'],run_again=intent.get('run_again',False))
                 accepted['analysis_key'] = analysis_key(accepted, intent['tooling_sha'], config)
                 requested=accepted['requested_channels']
@@ -705,6 +709,7 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
                                     if target.get('original_target_id')==selected['id']
                                     and target.get('analyzed_sha')==selected['head_sha']
                                     and target.get('tooling_sha')==intent['tooling_sha']
+                                    and (target.get('workflow_provenance') or {}).get('workflow_definition_digest')==(intent.get('workflow_provenance') or {}).get('workflow_definition_digest')
                                     and target.get('profile_digest')==intent['profile_digest']),None)
                 cached_status=list((cached_target or {}).get('channel_statuses',[]))
                 overlay=current_manifest.get('current_overlay',{})

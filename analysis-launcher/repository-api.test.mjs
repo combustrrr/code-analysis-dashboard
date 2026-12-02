@@ -7,7 +7,8 @@ import {CHANNEL_STATUS_CONTRACT,isCompleteChannelStatus,isNotRunChannelStatus,is
 class Failure extends Error { constructor(status,message,code){super(message);this.status=status;this.code=code;} }
 const json=(value,status=200,headers={})=>new Response(JSON.stringify(value),{status,headers});
 const env={APPLICATION_MODE:'repositories',ANALYSIS_REPOSITORY:EXECUTION_REPOSITORY,ANALYSIS_REPOSITORY_ID:String(EXECUTION_REPOSITORY_ID),MAX_LAUNCH_BYTES:2048};
-const config={schema_version:'analysis-projects-v1',execution_repository:{id:EXECUTION_REPOSITORY_ID,full_name:EXECUTION_REPOSITORY},tooling_sha:'a'.repeat(40),projects:CONFIGURED_TARGETS.map(target=>({id:target.id,source_repository:{id:target.repository_id,full_name:target.repository,private:false},relationship:target.relationship,preferred_branch:target.branch,native_feedback_enabled:target.native_feedback,profile:{mode:'portable'},enabled_scanners:['semgrep','snyk'],deferred_channels:{},report_budget_bytes:900000000}))};
+const workflowDefinition={schema_version:'workflow-definition-v1',sha:'d'.repeat(40),digest:'e'.repeat(64),workflows:{'.github/workflows/code-analysis-coordinator.yml':'f'.repeat(64),'.github/workflows/reusable-source.yml':'1'.repeat(64),'.github/workflows/reusable-source-full.yml':'2'.repeat(64),'.github/workflows/reusable-vendor.yml':'3'.repeat(64)}};
+const config={schema_version:'analysis-projects-v1',execution_repository:{id:EXECUTION_REPOSITORY_ID,full_name:EXECUTION_REPOSITORY},tooling_sha:'a'.repeat(40),workflow_definition:workflowDefinition,projects:CONFIGURED_TARGETS.map(target=>({id:target.id,source_repository:{id:target.repository_id,full_name:target.repository,private:false},relationship:target.relationship,preferred_branch:target.branch,native_feedback_enabled:target.native_feedback,profile:{mode:'portable'},enabled_scanners:['semgrep','snyk'],deferred_channels:{},report_budget_bytes:900000000}))};
 const configBlob={content:Buffer.from(JSON.stringify(config)).toString('base64')};
 const host=(permissions={pull:true,push:true,admin:false})=>({id:EXECUTION_REPOSITORY_ID,full_name:EXECUTION_REPOSITORY,private:false,default_branch:'main',permissions});
 
@@ -261,11 +262,11 @@ test('CodeRabbit selection is unavailable outside an open PR and launch validati
 });
 
 test('matching preview cache includes CodeRabbit only for the same PR head and base context',()=>{
-  const snapshot={target_sha:'b'.repeat(40),tooling_sha:'a'.repeat(40),profile_digest:'c'.repeat(64),
+  const snapshot={target_sha:'b'.repeat(40),tooling_sha:'a'.repeat(40),workflow_definition:workflowDefinition,profile_digest:'c'.repeat(64),
     pr_context:{number:7,head_repository:'fork/repo',head_repository_id:999,base_sha:'d'.repeat(40)}};
-  const manifest={current_target_id:'current:1',targets:[{id:'current:1',analyzed_sha:snapshot.target_sha,tooling_sha:snapshot.tooling_sha,
+  const manifest={current_target_id:'current:1',targets:[{id:'current:1',analyzed_sha:snapshot.target_sha,tooling_sha:snapshot.tooling_sha,workflow_provenance:{workflow_definition_digest:workflowDefinition.digest},
       profile_digest:snapshot.profile_digest,channel_statuses:[{channel:'semgrep',status:'COMPLETED'}]}],
-    current_overlay:{status:'complete',project_id:'1',head_sha:snapshot.target_sha,tooling_sha:snapshot.tooling_sha,
+    current_overlay:{status:'complete',project_id:'1',head_sha:snapshot.target_sha,tooling_sha:snapshot.tooling_sha,workflow_provenance:{workflow_definition_digest:workflowDefinition.digest},
       profile_digest:snapshot.profile_digest,pr_context:{...snapshot.pr_context}}};
   assert.deepEqual(cachedChannelsForSnapshot(snapshot,manifest),['semgrep','coderabbit-ai-advisory']);
   assert.deepEqual(cachedChannelsForSnapshot(snapshot,{...manifest,current_overlay:{...manifest.current_overlay,
@@ -275,8 +276,8 @@ test('matching preview cache includes CodeRabbit only for the same PR head and b
 });
 
 test('matching preview cache never reuses not-applicable or incomplete evidence',()=>{
-  const snapshot={target_sha:'b'.repeat(40),tooling_sha:'a'.repeat(40),profile_digest:'c'.repeat(64),pr_context:null};
-  const manifest={current_target_id:'current:1',targets:[{id:'current:1',analyzed_sha:snapshot.target_sha,tooling_sha:snapshot.tooling_sha,
+  const snapshot={target_sha:'b'.repeat(40),tooling_sha:'a'.repeat(40),workflow_definition:workflowDefinition,profile_digest:'c'.repeat(64),pr_context:null};
+  const manifest={current_target_id:'current:1',targets:[{id:'current:1',analyzed_sha:snapshot.target_sha,tooling_sha:snapshot.tooling_sha,workflow_provenance:{workflow_definition_digest:workflowDefinition.digest},
     profile_digest:snapshot.profile_digest,channel_statuses:[
       {channel:'semgrep',status:'COMPLETED'},
       {channel:'codeql',status:'NOT_APPLICABLE'},

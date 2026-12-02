@@ -29,6 +29,8 @@ jobs:
       target: ${{ steps.contract.outputs.target }}
       generation: ${{ steps.contract.outputs.generation }}
       lease_token: ${{ steps.contract.outputs.lease_token }}
+      provenance_valid: ${{ steps.contract.outputs.provenance_valid }}
+      provenance_status: ${{ steps.contract.outputs.provenance_status }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -45,7 +47,7 @@ jobs:
           status=$(curl --silent --show-error --output claim.json --write-out '%{http_code}' \
             --request POST --header "Authorization: Bearer ${WORKER_API_TOKEN}" \
             --header 'Content-Type: application/json' \
-            --data "{\"request_id\":\"${WAKE_REQUEST_ID}\",\"source_sha\":\"${WAKE_SOURCE_SHA}\"}" \
+            --data "{\"request_id\":\"${WAKE_REQUEST_ID}\",\"source_sha\":\"${WAKE_SOURCE_SHA}\",\"coordinator_head_sha\":\"${GITHUB_SHA}\",\"workflow_path\":\".github/workflows/code-analysis-coordinator.yml\",\"workflow_run_id\":${GITHUB_RUN_ID},\"workflow_run_attempt\":${GITHUB_RUN_ATTEMPT}}" \
             "${WORKER_URL}/api/internal/queue/claim")
           if [[ "$status" == 204 || "$status" == 409 ]]; then
             echo 'claimed=false' >> "$GITHUB_OUTPUT"
@@ -65,13 +67,14 @@ jobs:
           REQUEST_ID: ${{ steps.contract.outputs.request_id }}
           GENERATION: ${{ steps.contract.outputs.generation }}
           LEASE_TOKEN: ${{ steps.contract.outputs.lease_token }}
+          PROVENANCE_STATUS: ${{ steps.contract.outputs.provenance_status }}
         run: |
           curl --fail --silent --show-error --request POST \
             --header "Authorization: Bearer ${WORKER_API_TOKEN}" --header 'Content-Type: application/json' \
-            --data "{\"request_id\":\"${REQUEST_ID}\",\"generation\":${GENERATION},\"lease_token\":\"${LEASE_TOKEN}\",\"workflow_run_id\":${GITHUB_RUN_ID},\"workflow_run_attempt\":${GITHUB_RUN_ATTEMPT}}" \
+            --data "{\"request_id\":\"${REQUEST_ID}\",\"generation\":${GENERATION},\"lease_token\":\"${LEASE_TOKEN}\",\"workflow_run_id\":${GITHUB_RUN_ID},\"workflow_run_attempt\":${GITHUB_RUN_ATTEMPT},\"workflow_provenance_status\":\"${PROVENANCE_STATUS}\"}" \
             "${WORKER_URL}/api/internal/queue/heartbeat"
   heartbeat:
-    if: needs.claim.outputs.claimed == 'true'
+    if: needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true'
     needs: claim
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -85,6 +88,7 @@ jobs:
           REQUEST_ID: ${{ needs.claim.outputs.request_id }}
           GENERATION: ${{ needs.claim.outputs.generation }}
           LEASE_TOKEN: ${{ needs.claim.outputs.lease_token }}
+          PROVENANCE_STATUS: ${{ needs.claim.outputs.provenance_status }}
         run: |
           # The terminal completion call invalidates this lease. Check once per minute so
           # the heartbeat job stops promptly instead of leaving a published run looking
@@ -92,11 +96,11 @@ jobs:
           while sleep 60; do
             curl --fail --silent --show-error --request POST \
               --header "Authorization: Bearer ${WORKER_API_TOKEN}" --header 'Content-Type: application/json' \
-              --data "{\"request_id\":\"${REQUEST_ID}\",\"generation\":${GENERATION},\"lease_token\":\"${LEASE_TOKEN}\",\"workflow_run_id\":${GITHUB_RUN_ID},\"workflow_run_attempt\":${GITHUB_RUN_ATTEMPT}}" \
+              --data "{\"request_id\":\"${REQUEST_ID}\",\"generation\":${GENERATION},\"lease_token\":\"${LEASE_TOKEN}\",\"workflow_run_id\":${GITHUB_RUN_ID},\"workflow_run_attempt\":${GITHUB_RUN_ATTEMPT},\"workflow_provenance_status\":\"${PROVENANCE_STATUS}\"}" \
               "${WORKER_URL}/api/internal/queue/heartbeat" || exit 0
           done
   vendor:
-    if: needs.claim.outputs.claimed == 'true'
+    if: needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true'
     needs: claim
     permissions:
       contents: read
@@ -116,7 +120,7 @@ jobs:
       SECURITY_POSTURE_TOKEN: ${{ secrets.SECURITY_POSTURE_TOKEN }}
   dashboard_profile:
     name: Source scanners · Code Analysis Dashboard profile
-    if: always() && needs.claim.outputs.claimed == 'true' && needs.claim.outputs.profile_mode == 'code-analysis-dashboard'
+    if: always() && needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true' && needs.claim.outputs.profile_mode == 'code-analysis-dashboard'
     needs: claim
     permissions:
       contents: read
@@ -129,7 +133,7 @@ jobs:
       request_id: ${{ needs.claim.outputs.request_id }}
   agentic_profile:
     name: Source scanners · Agentic-Kibana profile
-    if: always() && needs.claim.outputs.claimed == 'true' && needs.claim.outputs.profile_mode == 'agentic-soc'
+    if: always() && needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true' && needs.claim.outputs.profile_mode == 'agentic-soc'
     needs: claim
     permissions:
       contents: read
@@ -141,7 +145,7 @@ jobs:
       target: ${{ needs.claim.outputs.target }}
       request_id: ${{ needs.claim.outputs.request_id }}
   publish:
-    if: always() && needs.claim.outputs.claimed == 'true'
+    if: always() && needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true'
     needs: [claim, vendor, dashboard_profile, agentic_profile]
     runs-on: ubuntu-24.04
     concurrency:
@@ -198,14 +202,15 @@ jobs:
           CONFIGURED_RESULT: ${{ needs.agentic_profile.result }}
           VENDOR_RESULT: ${{ needs.vendor.result }}
           PUBLISH_RESULT: ${{ needs.publish.result }}
+          PROVENANCE_STATUS: ${{ needs.claim.outputs.provenance_status }}
         run: |
           set -euo pipefail
           status=published
           # Individual scanner lanes may fail while the evidence collector still
           # validates and publishes an explicit partial report. Publication is
           # the request-level outcome; lane results remain report limitations.
-          if [[ "$PUBLISH_RESULT" != success ]]; then status=failed; fi
+          if [[ "$PROVENANCE_STATUS" != valid || "$PUBLISH_RESULT" != success ]]; then status=failed; fi
           curl --fail --silent --show-error --request POST \
             --header "Authorization: Bearer ${WORKER_API_TOKEN}" --header 'Content-Type: application/json' \
-            --data "{\"request_id\":\"${REQUEST_ID}\",\"generation\":${GENERATION},\"lease_token\":\"${LEASE_TOKEN}\",\"status\":\"${status}\",\"result\":{\"run_id\":${GITHUB_RUN_ID},\"run_attempt\":${GITHUB_RUN_ATTEMPT},\"publication_status\":\"${PUBLISH_RESULT}\",\"scanner_lanes\":{\"vendor\":\"${VENDOR_RESULT}\",\"code_analysis_dashboard\":\"${DASHBOARD_RESULT}\",\"agentic_kibana\":\"${CONFIGURED_RESULT}\"}}}" \
+            --data "{\"request_id\":\"${REQUEST_ID}\",\"generation\":${GENERATION},\"lease_token\":\"${LEASE_TOKEN}\",\"status\":\"${status}\",\"result\":{\"run_id\":${GITHUB_RUN_ID},\"run_attempt\":${GITHUB_RUN_ATTEMPT},\"workflow_provenance_status\":\"${PROVENANCE_STATUS}\",\"publication_status\":\"${PUBLISH_RESULT}\",\"scanner_lanes\":{\"vendor\":\"${VENDOR_RESULT}\",\"code_analysis_dashboard\":\"${DASHBOARD_RESULT}\",\"agentic_kibana\":\"${CONFIGURED_RESULT}\"}}}" \
             "${WORKER_URL}/api/internal/queue/complete"

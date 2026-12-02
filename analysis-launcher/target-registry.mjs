@@ -8,10 +8,20 @@ export const SUPPORTED_SCANNERS = ['atheris','bandit','checkov','codeql','codera
 export const VENDOR_SCANNERS = new Set(['coderabbit-ai-advisory','github-secret-protection-posture','snyk','sonarqube-cloud']);
 export const UNAVAILABLE_SCANNERS = new Set();
 export const SCANNER_GROUPS = [['eslint','typescript'],['radon','xenon'],['shipping-image-cves','sbom-license-provenance']];
+const SHA=/^[a-f0-9]{40}$/i,DIGEST=/^[a-f0-9]{64}$/i;
+const WORKFLOW_PATHS=['.github/workflows/code-analysis-coordinator.yml','.github/workflows/reusable-source.yml','.github/workflows/reusable-source-full.yml','.github/workflows/reusable-vendor.yml'];
+
+function validWorkflowDefinition(value){
+  return value?.schema_version==='workflow-definition-v1'&&SHA.test(value.sha||'')&&DIGEST.test(value.digest||'')&&
+    value.workflows&&typeof value.workflows==='object'&&!Array.isArray(value.workflows)&&
+    Object.keys(value.workflows).length===WORKFLOW_PATHS.length&&
+    WORKFLOW_PATHS.every(path=>DIGEST.test(value.workflows[path]||''));
+}
 
 export function validateTargetRegistry(configuration, repository) {
   if (repository.id !== EXECUTION_REPOSITORY_ID || repository.full_name?.toLowerCase() !== EXECUTION_REPOSITORY.toLowerCase() ||
       configuration.execution_repository?.id !== EXECUTION_REPOSITORY_ID || configuration.execution_repository?.full_name?.toLowerCase() !== EXECUTION_REPOSITORY.toLowerCase() ||
+      !SHA.test(configuration.tooling_sha||'') || !validWorkflowDefinition(configuration.workflow_definition) ||
       !Array.isArray(configuration.projects) || configuration.projects.length !== CONFIGURED_TARGETS.length) return false;
   const sharedCatalog=[...(configuration.projects[0]?.enabled_scanners||[])].sort((left,right)=>left.localeCompare(right)).join(',');
 

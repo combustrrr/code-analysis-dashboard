@@ -134,6 +134,33 @@ Add a scanner's real compatibility test before registering its pin for automatic
 Passing tests reduces upgrade risk; it cannot guarantee that arbitrary future
 scanner versions or source projects will never break.
 
+### Immutable executable identity
+
+`.github/code-analysis/projects.json` carries two explicit pins. `tooling_sha` selects
+the checked-out scanner and publisher implementation. `workflow_definition` separately
+records the approved definition revision, one aggregate digest for the governed
+executable-surface inventory, and exact hashes for the coordinator plus every reusable
+source/vendor workflow. The canonical inventory is
+`scripts/code_analysis/executable_surface.py`; the tooling-rollout path filter,
+promotion relevance check, runtime gate, and maintenance classifier are regression-tested
+against it.
+
+The governed boundary includes `.ci`, `analysis-launcher`, scanner scripts and policy,
+generated compatibility/diagnostic workflows 11 and 12, the 0x producer workflows, the
+coordinator, and all reusable source/vendor workflows. A queue claim records the actual
+coordinator head SHA, workflow path, run ID and attempt alongside the approved tooling and
+called-workflow identities. The retained report and audit export preserve that same
+record. A missing or mismatched identity is `unavailable` or `invalid`; no source or
+vendor lane runs and the request cannot publish clean evidence.
+
+Rollout remains two-phase. Main-branch compatibility validates the candidate aggregate,
+then `15-tooling-rollout.yml` opens a protected, pin-only PR that advances both identities.
+Between an executable merge and that pin adoption, new work fails closed rather than
+silently running the new definition under an old tooling label. Already admitted work
+retains its pinned pair. To roll back, revert the executable change and promote the last
+complete compatible tooling/definition pair; never rewrite a retained report or advance
+only one identity.
+
 The service CI also runs the pinned Pyright version against `scripts/code_analysis`.
 Dynamic JSON, YAML, and provider responses must be narrowed at their consumption
 boundary or represented as explicitly dynamic JSON; do not restore a green check
