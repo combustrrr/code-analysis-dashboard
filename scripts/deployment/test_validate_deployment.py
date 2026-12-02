@@ -4,10 +4,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "deployment"))
 from validate_deployment import (
+    _push_covers_main,
     deployment_workflow_errors,
     missing_worker_configuration,
     required_worker_secrets,
 )
+
+
+def test_main_push_coverage_rejects_exclusion_and_tag_only_filters():
+    assert _push_covers_main(None)
+    assert _push_covers_main({"branches": ["main"]})
+    assert not _push_covers_main({"branches-ignore": ["main"]})
+    assert not _push_covers_main({"tags": ["v*"]})
 
 
 def test_repository_mode_requires_canonical_app_configuration():

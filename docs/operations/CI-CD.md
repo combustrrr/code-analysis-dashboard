@@ -90,9 +90,11 @@ clean-as-you-code gating only. It does not delete, accept, resolve, or hide over
 findings, whose reconciliation remains tracked in issue #205. A maintainer may reconcile
 the setting with `sonar-governance.yml`. That workflow is manual, runs behind the
 protected `production` environment, checks out only the default-branch helper, reads the
-existing `SONAR_API_TOKEN`, retains secret-free verification evidence, and restores the
-previous settings if the provider's required two-step update fails partway. Values must
-remain between 1 and 90 days.
+existing `SONAR_API_TOKEN`, retains secret-free success or failure evidence, and attempts
+best-effort restoration of both previous settings if the provider's required two-step
+update fails partway. If evidence reports incomplete restoration, inspect and reconcile
+both settings before relying on the new-code policy. Values must remain between 1 and 90
+days.
 
 CodeRabbit is an open-pull-request reviewer rather than a branch-commit scanner. Every
 material commit receives CI feedback when pushed; once those commits are proposed to

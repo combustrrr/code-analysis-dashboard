@@ -1,5 +1,7 @@
+import http.client
 import json
 import os
+import tempfile
 import unittest
 import urllib.error
 from email.message import Message
@@ -13,6 +15,14 @@ from scripts.code_analysis import configure_sonar_new_code as governance
 
 
 class SonarGovernanceTests(unittest.TestCase):
+    def test_transport_disconnect_is_classified_without_provider_content(self):
+        with patch.object(
+            governance, "open_url", side_effect=http.client.RemoteDisconnected("closed")
+        ):
+            status, payload = governance._request("/api/settings/values", "secret")
+        self.assertEqual(status, 0)
+        self.assertIsNone(payload)
+
     def test_provider_error_is_classified_without_retaining_response(self):
         error = urllib.error.HTTPError(
             "https://sonarcloud.io/api/settings/values",
@@ -84,6 +94,52 @@ class SonarGovernanceTests(unittest.TestCase):
             "sonar.leak.period.type": "previous_version",
         })
 
+    def test_incomplete_restoration_retains_sanitized_evidence(self):
+        values = {
+            "sonar.leak.period": "previous_version",
+            "sonar.leak.period.type": "previous_version",
+        }
+        calls: list[tuple[str, str]] = []
+
+        def request(path, _token, data=None):
+            if path.startswith("/api/settings/values"):
+                return 200, {"settings": [{"key": key, "value": value} for key, value in values.items()]}
+            assert data is not None
+            form = governance.urllib.parse.parse_qs(data.decode("ascii"))
+            key, value = form["key"][0], form["value"][0]
+            calls.append((key, value))
+            if value == "days":
+                return 403, None
+            if key == "sonar.leak.period":
+                return 0, None
+            values[key] = value
+            return 204, None
+
+        with patch.dict(
+            os.environ, {"SONAR_API_TOKEN": "must-not-be-retained"}, clear=True
+        ), patch.object(governance, "_request", side_effect=request), self.assertRaises(
+            governance.GovernanceFailure
+        ) as raised:
+            governance.configure("combustrrr_code-analysis-dashboard", 30)
+
+        self.assertEqual(len(calls), 3)
+        self.assertFalse(raised.exception.evidence["restored"])
+        self.assertEqual(
+            raised.exception.evidence["restoration_statuses"],
+            {"sonar.leak.period": 0, "sonar.leak.period.type": 204},
+        )
+        self.assertNotIn("must-not-be-retained", json.dumps(raised.exception.evidence))
+
+    def test_failure_evidence_is_written_to_the_trusted_path(self):
+        evidence = {"verified": False, "failure_stage": "configure_or_verify"}
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+            governance.Path, "cwd", return_value=Path(directory)
+        ):
+            output = Path(directory) / "sonar-new-code-governance.json"
+            with patch.object(governance, "Path", return_value=output):
+                governance._write_evidence(evidence)
+            self.assertEqual(json.loads(output.read_text(encoding="utf-8")), evidence)
+
     def test_rejects_unbounded_days_and_invalid_project(self):
         with self.assertRaises(ValueError):
             governance.configure("bad/project", 30)
@@ -101,6 +157,7 @@ class SonarGovernanceTests(unittest.TestCase):
         self.assertEqual(checkout["with"]["ref"], "${{ github.event.repository.default_branch }}")
         self.assertFalse(checkout["with"]["persist-credentials"])
         self.assertIn("SONAR_API_TOKEN", job["steps"][2]["env"])
+        self.assertEqual(job["steps"][3]["if"], "${{ always() }}")
 
     def test_branch_push_feedback_is_credentialless_and_pr_complete(self):
         ci = yaml.safe_load(Path(".github/workflows/ci.yml").read_text(encoding="utf-8"))

@@ -215,12 +215,7 @@ def deployment_workflow_errors(root: Path) -> list[str]:
     ci_document = yaml.safe_load(ci)
     ci_triggers = ci_document.get("on", ci_document.get(True, {}))
     push_trigger = ci_triggers.get("push") if isinstance(ci_triggers, dict) else None
-    push_branches = push_trigger.get("branches") if isinstance(push_trigger, dict) else None
-    covers_main_push = (
-        isinstance(ci_triggers, dict)
-        and "push" in ci_triggers
-        and (push_branches is None or "main" in push_branches)
-    )
+    covers_main_push = isinstance(ci_triggers, dict) and "push" in ci_triggers and _push_covers_main(push_trigger)
     errors = []
     required_ci_commands = (
         "python -m unittest discover",
@@ -266,6 +261,22 @@ def deployment_workflow_errors(root: Path) -> list[str]:
             or "cp -n" not in pages):
         errors.append("Pages deployment does not retain preceding hashed assets for cached clients")
     return errors
+
+
+def _push_covers_main(push_trigger: object) -> bool:
+    """Return whether a GitHub push trigger includes branch main."""
+    if push_trigger is None:
+        return True
+    if not isinstance(push_trigger, dict):
+        return False
+    branches = push_trigger.get("branches")
+    ignored = push_trigger.get("branches-ignore")
+    if branches is not None:
+        return isinstance(branches, list) and "main" in branches
+    if isinstance(ignored, list) and "main" in ignored:
+        return False
+    # A tags-only filter disables branch push events.
+    return not ("tags" in push_trigger and "branches-ignore" not in push_trigger)
 
 
 def check_deployment_workflows() -> bool:
