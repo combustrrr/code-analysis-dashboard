@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import unittest
 from argparse import Namespace
@@ -846,7 +847,8 @@ class MonitoringTests(unittest.TestCase):
         self.assertIn("security-events: write", posture)
         dynamic=Path("config/code-analysis/workflow-templates/07-api-fuzzing.yml").read_text(encoding="utf-8")
         self.assertNotIn('\n  schedule:\n',dynamic)
-        self.assertIn("atheris==3.0.0",dynamic)
+        pins=re.findall(r'atheris==([0-9]+\.[0-9]+\.[0-9]+)',dynamic)
+        self.assertEqual(len(set(pins)),1,"Atheris must retain one stable exact pin")
         self.assertIn("-runs=25000",dynamic)
         self.assertNotIn("\n  pull_request:\n",dynamic)
         model=Path(".github/codeql/extensions/agentic-soc-python/models/security.model.yml")

@@ -2,23 +2,35 @@
 
 Authoritative current-state material for the deployed service.
 
-| Topic | Document |
-|---|---|
-| Stable system architecture | [System overview](../architecture/SYSTEM_OVERVIEW.md) |
-| Architecture decisions | [ADR catalog](../decisions/README.md) |
-| Acceptance limitations | [Production readiness](../operations/PRODUCTION_READINESS.md) |
-| Application usage | [Monitoring UI](MONITORING_UI.md) |
-| Launch flow | [Authenticated launching](AUTHENTICATED_LAUNCHING.md) |
-| Workflow annotation evidence | [Workflow annotations](WORKFLOW_ANNOTATIONS.md) |
-| Channel completion semantics | [Channel status contract](CHANNEL_STATUS_CONTRACT.md) |
-| Threat reports | [Threat reports](THREAT_REPORTS.md) |
-| Community health | [Community health configuration](COMMUNITY_HEALTH.md) |
+| Topic | Document | Lifecycle |
+|---|---|---|
+| Stable system architecture | [System overview](../architecture/SYSTEM_OVERVIEW.md) | Authoritative |
+| Architecture decisions | [ADR catalog](../decisions/README.md) | Accepted records |
+| Acceptance limitations | [Production readiness](../operations/PRODUCTION_READINESS.md) | Authoritative |
+| Application usage | [Monitoring UI](MONITORING_UI.md) | Current |
+| Launch and authentication | [Authenticated launching](AUTHENTICATED_LAUNCHING.md) | Current |
+| Project overview | [Project overview](PROJECT_OVERVIEW.md) | Current UI contract |
+| Analyst workspace, routes, and evidence loading | [Project analyst workspace](PROJECT_ANALYST_WORKSPACE.md) | Current |
+| Settings and compatibility routes | [Project settings](PROJECT_SETTINGS.md) | Current |
+| Reports and coverage surfaces | [Reports and coverage](REPORTS_AND_COVERAGE.md) | Current UI contract |
+| Scanner selection and coverage | [Scanner coverage](SCANNER_COVERAGE.md) | Current |
+| Workflow annotation evidence | [Workflow annotations](WORKFLOW_ANNOTATIONS.md) | Current contract |
+| Channel completion semantics | [Channel status contract](CHANNEL_STATUS_CONTRACT.md) | Authoritative |
+| Threat reports | [Threat reports](THREAT_REPORTS.md) | Current |
+| Community health | [Community health configuration](COMMUNITY_HEALTH.md) | Current |
+| Scheduled scanner and dependency outcomes | [Scanner maintenance](../operations/SCANNER-MAINTENANCE.md) | Current operations contract |
+| Route performance audit from 2026-10-30 | [Lighthouse route audit](LIGHTHOUSE_ROUTE_AUDIT.md) | Historical evidence; rerun before use |
 
 The checked-in project registry targets `combustrrr/Agentic-Kibana` and
 `combustrrr/code-analysis-dashboard`. Upstream Kavach-AgenticSOC is deferred under issue
 #194. Read-only launch and storage boundaries are
 documented in [the operations runbook](../operations/READ_ONLY_ANALYSIS.md). Do not
 infer support for future roadmap items from implementation documents.
+
+The visual renovation proposal is explicitly deferred in the
+[roadmap](../roadmap/DEFERRED_UI_RENOVATION.md). Until it passes review, accessibility,
+performance, browser, and live-deployment acceptance, the current UI contracts above
+remain authoritative.
 
 Stable design rules belong in architecture documents or ADRs. Deployment acceptance
 and known limitations belong in production readiness; operator procedures belong in runbooks.

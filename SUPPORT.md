@@ -25,7 +25,8 @@ The current release status is:
 
 | Version | Status | Functional fixes | Security fixes | End of support |
 |---|---|---|---|---|
-| `v1.0.0` | Current | Yes | Yes | Not scheduled |
+| `v1.0.1` | Current | Yes | Yes | Not scheduled |
+| `v1.0.0` | Failed candidate; never published | No | No | Not applicable |
 
 The standing support policy is:
 

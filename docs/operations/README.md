@@ -8,8 +8,9 @@ Runbooks and maintenance procedures for the deployed service.
 | Dashboard access | [Dashboard access](DASHBOARD-ACCESS.md) |
 | Repository setup and launch | [Repository application](REPOSITORY_APPLICATION.md) |
 | Continuous integration and delivery | [CI and CD](CI-CD.md) |
+| Acceptance state and remaining limitations | [Production readiness](PRODUCTION_READINESS.md) |
 | Versioned releases, attestations, and rollback | [Releases](RELEASES.md) |
-| Scanner maintenance | [Scanner maintenance](SCANNER-MAINTENANCE.md) |
+| Scanner updates, maintenance outcomes, SLOs, and triage | [Scanner maintenance](SCANNER-MAINTENANCE.md) |
 | Secret management and rotation | [Secret management](SECRET-MANAGEMENT.md) |
 | Portable profiles | [Portable profiles](PORTABLE_PROFILES.md) |
 | Read-only analysis workflow | [Read-only analysis](READ_ONLY_ANALYSIS.md) |

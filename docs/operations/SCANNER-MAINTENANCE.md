@@ -60,6 +60,54 @@ SaaS-owned engines update at the provider. Source-owned ESLint/TypeScript
 versions follow the selected repository'"'"'s lockfile; the service does not rewrite
 upstream dependencies to force a newer compiler.
 
+### Maintenance outcomes and freshness SLOs
+
+Launcher completion is not maintenance completion. The governed policy in
+`config/code-analysis/maintenance-policy.json` records the expected UTC cadence,
+maximum start delay, retained-run gap, time-to-triage, candidate age, branch prefix,
+and required checks for each lane. The current operational targets are:
+
+| Lane | Expected cadence | Freshness | Maximum start delay | Failed-check triage |
+| --- | --- | --- | --- | --- |
+| Scanner dependency updates | Daily at 04:23 UTC | 36 hours | 12 hours | 24 hours |
+| Validated tooling adoption | Daily at 04:53 UTC | 36 hours | 12 hours | 24 hours |
+| UI Dependabot updates | Monday 04:47 Asia/Kolkata (Sunday 23:17 UTC) | 192 hours | 12 hours | 48 hours |
+
+`maintenance-health.yml` runs after the scanner-update and tooling-rollout workflows
+and once daily after the allowed start-delay window. It retains a 30-day
+`maintenance-health-v1` JSON artifact and reports these states separately:
+
+- launcher cadence: healthy, delayed, missing, running, or failed;
+- update outcome: no-op, candidate opened, validation failed, blocked, superseded,
+  or merged; and
+- tooling outcome: pending candidate or adopted immutable tooling.
+
+Scanner updates and tooling adoption use Actions workflow runs as cadence evidence.
+Native Dependabot version-update jobs are not Actions runs, so the monitor uses creation
+of a `dependabot/` candidate on the configured weekly cycle as positive cadence evidence.
+If no candidate is observable, cadence stays explicitly missing rather than inventing a
+successful launcher or no-op. Historical closed candidates count as the current outcome
+only when they were updated during the latest cycle; an open candidate remains visible
+until it is resolved. Candidate-to-candidate gaps are not treated as missed native runs,
+because an up-to-date week legitimately produces no PR.
+
+A newly opened candidate may wait for required checks or Renovate's stability period
+without making launcher execution false. A failed required check is immediately
+actionable. Missing or pending checks are `in_progress` until their triage SLO expires;
+the lane is not fully healthy during that window. An open candidate that exceeds its
+maximum age, a missing scheduled invocation, an unhealthy launcher, or validated
+tooling with no rollout candidate makes the maintenance snapshot need attention. The
+workflow then creates or updates one marker-owned `[maintenance-health]` issue and fails
+its own run. It closes that issue once no actionable breach remains, while any young
+blocked candidate stays explicitly `in_progress`. It never bypasses branch protection
+or creates duplicate update pull requests.
+
+GitHub schedules are best effort. The workflow-run trigger gives each completed
+launcher a second evaluation path, while the independent daily health schedule detects
+a missing launcher. If GitHub suppresses every repository schedule and workflow-run
+event simultaneously, the alert issue's last update also becomes stale; an external
+availability monitor remains a separate platform-reliability concern.
+
 Dependabot separately owns version updates for the dashboard application's npm
 manifest and lockfile under `analysis-ui/`. It checks weekly, groups compatible
 minor and patch updates into production and development PRs, and leaves major
@@ -94,9 +142,11 @@ must fail explicitly while valid incomplete scanner evidence remains publishable
 
 Set `SCANNER_UPDATE_TOKEN` in the analysis host, scoped to that repository only.
 Use a fine-grained token with Contents, Pull requests, Workflows, Issues, and Commit
-statuses read/write; metadata, checks, and Administration read access. The default
-branch must require the `Scanner compatibility` check. The updater verifies this
-protection before doing any work, and Renovate waits for all checks to pass.
+statuses read/write; metadata, checks, Administration, and **Dependabot alerts read**
+access. The default branch must require the `Scanner compatibility` check. The updater
+verifies branch protection and Dependabot-alert access before doing any work, and
+Renovate waits for all checks to pass. Missing vulnerability-alert access is a failed,
+incomplete maintenance run rather than a warning hidden inside an otherwise green job.
 The token belongs only to the trusted updater job, never scanner execution or the
 browser. The workflow explicitly fails with setup guidance while this is absent.
 The default `GITHUB_TOKEN` cannot provide the required workflow-editing access.
