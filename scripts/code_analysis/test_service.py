@@ -699,6 +699,8 @@ class MonitoringTests(unittest.TestCase):
         full_profile=Path(".github/workflows/reusable-source-full.yml").read_text(encoding="utf-8")
         self.assertIn("(cd $RUNNER_TEMP/analysis-tooling && python -m scripts.code_analysis.audit_workflows)",
                       full_profile)
+        self.assertNotIn("python $RUNNER_TEMP/analysis-tooling/scripts/code_analysis/audit_workflows.py",
+                         full_profile)
         self.assertGreaterEqual(quality.count("scripts/code_analysis"), 2)
         for trusted_policy_input in (".coderabbit.yaml", ".github/workflows",
                                      "config/code-analysis", "deploy"):
