@@ -16,6 +16,25 @@ Following this document does not by itself establish regulatory compliance,
 certification, or independent enterprise assurance. It creates a reviewable engineering
 record and names the controls that must actually pass.
 
+## Single-source rule
+
+This document is the sole normative procedure for repository changes. Human and automated
+contributors follow the same policy.
+
+- Indexes and landing pages may link here but must not restate the procedure.
+- Issue and pull-request templates may collect change-specific decisions and evidence;
+  they must link here instead of defining a second policy.
+- Component and operations guides retain subject-specific contracts and runbooks. They
+  must link to the authoritative owner when a shared rule applies rather than copying it.
+- Security reporting, license/contribution terms, support promises, and immutable ADR
+  history remain in their legally or historically appropriate documents. Those are
+  intentional exceptions, not alternate change procedures.
+- Agent-specific instruction files are not maintained. Automated contributors discover
+  this policy through the repository and documentation indexes used by humans.
+
+When two documents appear to prescribe the same repository-change procedure, consolidate
+the rule here and replace the duplicate with a link.
+
 ## Non-negotiable rules
 
 1. Change protected `main` through a focused pull request. Do not bypass required checks

@@ -1,3 +1,7 @@
+Follow the authoritative
+[`docs/governance/ENGINEERING-CHANGES.md`](https://github.com/combustrrr/code-analysis-dashboard/blob/main/docs/governance/ENGINEERING-CHANGES.md).
+This template captures evidence for this change; it does not redefine the policy.
+
 ## Outcome
 
 Describe the user-visible or operational outcome.
@@ -8,47 +12,38 @@ Risk class: <!-- Low / Normal / High / Emergency -->
 
 ## Solution decision
 
-Describe the native platform capability, existing repository component, maintained
-third-party solution, and/or custom implementation considered. Explain the choice,
-including security, permissions/data, maintenance, license, cost/quota, portability, and
-replacement implications that apply.
+Record the existing/native and custom options considered and why this choice was made.
+Include applicable security, data, permission, maintenance, license, cost/quota,
+portability, and replacement implications.
 
 ## Changes
 
 -
 
-## Verification
+## Verification evidence
 
-- [ ] Relevant service tests pass.
-- [ ] Workflow audit and launcher tests pass when applicable.
-- [ ] Relevant UI tests and production build pass when applicable.
-- [ ] Workflows 11 and 12 were regenerated when their source changed.
-
-List exact commands and results:
+List exact commands, results, required checks, and any intentionally inapplicable test.
+For deployment-affecting work, add merged-SHA live frontend, backend, and/or tooling
+evidence; a build or merge alone is not live verification.
 
 ```text
 
 ```
 
-For deployment-affecting work, link the merged-SHA and live frontend/backend/tooling
-verification. A build or merge alone is not live evidence.
+## Security and provenance impact
 
-## Security and provenance
+Describe changed boundaries and the evidence that the repository's security,
+credential-isolation, source-authorization, provenance, and incomplete-evidence contracts
+remain satisfied. State `No impact` only when none of those contracts changed.
 
-- [ ] Exact source, target, workflow run, attempt, and tooling provenance remain intact.
-- [ ] No credential or detected secret value is exposed.
-- [ ] Source-executing jobs have no vendor or publication credentials.
-- [ ] Incomplete scanner evidence remains explicit and healthy sibling reports are preserved.
-- [ ] Changes to analyzed source repositories have separate authorization or are not included.
+## Documentation, rollout, and handover
 
-## Documentation and rollout
+Affected authoritative documents (or reason none changed):
 
-- [ ] I used the documentation-impact map in `docs/governance/ENGINEERING-CHANGES.md`.
-- [ ] Every affected authoritative document and index is updated, or the explanation below establishes why none changed.
-- [ ] Deployment/cutover order, rollback trigger, and previous known-good state are described when applicable.
-- [ ] Material findings or dependencies were added to related issues, or there were none.
-- [ ] Remaining operator actions, limitations, owners, and handover steps are explicit.
+Rollout order, rollback trigger, and previous known-good state:
 
-Changed documentation (or reason none is required):
+Live verification or reason it is not applicable:
 
-Rollout, rollback, live verification, known limitations, and handover notes:
+Known limitations, remaining operator actions, and owner:
+
+Related issues updated with material findings (or none):

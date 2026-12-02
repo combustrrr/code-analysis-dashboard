@@ -3,6 +3,9 @@ description: Propose an improvement to the dashboard or analysis workflow
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
+  - type: markdown
+    attributes:
+      value: Follow the [authoritative engineering change governance](https://github.com/combustrrr/code-analysis-dashboard/blob/main/docs/governance/ENGINEERING-CHANGES.md). This form records proposal-specific evidence and does not define a separate policy.
   - type: textarea
     id: problem
     attributes:

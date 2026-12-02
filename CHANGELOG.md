@@ -10,7 +10,8 @@ uses Semantic Versioning.
 
 - Added an authoritative, risk-based engineering change protocol covering
   reuse-before-build decisions, documentation ownership, verification, rollout,
-  rollback, cross-issue findings, and handover-ready change records.
+  rollback, cross-issue findings, and handover-ready change records, with one normative
+  source shared by human and automated contributors.
 
 ## [1.0.1] - 2026-12-02
 
