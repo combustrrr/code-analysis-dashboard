@@ -88,10 +88,30 @@ def _tracked(root: Path, ref: str | None = None) -> list[str]:
     return sorted(path.decode("utf-8") for path in output.split(b"\0") if path)
 
 
-def _content(root: Path, path: str, ref: str | None) -> bytes:
+def _contents(root: Path, paths: list[str], ref: str | None) -> dict[str, bytes]:
     if ref is None:
-        return (root / path).read_bytes()
-    return subprocess.check_output(["git", "show", f"{ref}:{path}"], cwd=root)
+        return {path: (root / path).read_bytes() for path in paths}
+    if any("\n" in path or "\r" in path for path in paths):
+        raise ValueError("executable analysis path contains an unsupported newline")
+    requests = "".join(f"{ref}:{path}\n" for path in paths).encode("utf-8")
+    output = subprocess.run(
+        ["git", "cat-file", "--batch"], cwd=root, input=requests,
+        stdout=subprocess.PIPE, check=True,
+    ).stdout
+    cursor = 0
+    contents: dict[str, bytes] = {}
+    for path in paths:
+        header_end = output.index(b"\n", cursor)
+        fields = output[cursor:header_end].rsplit(b" ", 2)
+        if len(fields) != 3 or fields[1] != b"blob":
+            raise ValueError(f"workflow definition object is unavailable: {path}")
+        size = int(fields[2])
+        start, end = header_end + 1, header_end + 1 + size
+        if output[end:end + 1] != b"\n":
+            raise ValueError(f"workflow definition object is malformed: {path}")
+        contents[path] = output[start:end]
+        cursor = end + 1
+    return contents
 
 
 def identity(root: Path, revision: str, *, ref: str | None = None) -> dict:
@@ -101,7 +121,8 @@ def identity(root: Path, revision: str, *, ref: str | None = None) -> dict:
     paths = [path for path in _tracked(root, ref) if relevant(path)]
     if not paths:
         raise ValueError("executable analysis inventory is empty")
-    hashes = {path: hashlib.sha256(_content(root, path, ref)).hexdigest() for path in paths}
+    contents = _contents(root, paths, ref)
+    hashes = {path: hashlib.sha256(contents[path]).hexdigest() for path in paths}
     missing = sorted(set(WORKFLOW_PATHS) - hashes.keys())
     if missing:
         raise ValueError("called workflow identity is unavailable: " + ", ".join(missing))
@@ -143,7 +164,10 @@ def runtime_status(root: Path, expected: object, coordinator_sha: str) -> tuple[
     if not SHA.fullmatch(coordinator_sha):
         return "unavailable", "coordinator head revision is unavailable", None
     try:
-        observed = identity(root, coordinator_sha)
+        # Hash the immutable commit objects rather than checkout bytes.  The
+        # latter can be rewritten by core.autocrlf and would make an approved
+        # definition appear different across runner operating systems.
+        observed = identity(root, coordinator_sha, ref=coordinator_sha)
     except (OSError, subprocess.CalledProcessError, ValueError) as error:
         return "unavailable", f"workflow definition inventory is unavailable: {error}", None
     if observed["digest"] != approved["digest"] or observed["workflows"] != approved["workflows"]:
