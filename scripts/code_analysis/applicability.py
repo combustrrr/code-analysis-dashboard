@@ -145,8 +145,6 @@ def selection(config: dict, source: Path, requested_channels: list[str] | None =
         if extension['channel'] not in enabled:
             excluded[extension['channel']] = {
                 'status': 'DEFERRED', 'reason': 'Not enabled by the trusted project profile'}
-        elif extension['channel'] not in requested:
-            excluded[extension['channel']] = {'status':'NOT_SELECTED','reason':'Not selected for this request'}
         elif extension.get('deferred_reason'):
             excluded[extension['channel']] = {'status': 'DEFERRED', 'reason': extension['deferred_reason']}
         elif not is_applicable:
@@ -155,6 +153,8 @@ def selection(config: dict, source: Path, requested_channels: list[str] | None =
                 'status': 'NOT_APPLICABLE',
                 'reason': 'Immutable source does not provide required capabilities: ' + required,
             }
+        elif extension['channel'] not in requested:
+            excluded[extension['channel']] = {'status':'NOT_SELECTED','reason':'Not selected for this request'}
         else:
             jobs.append(extension['channel'])
     return jobs, excluded, languages

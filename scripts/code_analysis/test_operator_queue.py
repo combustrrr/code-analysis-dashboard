@@ -12,6 +12,31 @@ from scripts.code_analysis.executable_surface import WORKFLOW_PATHS
 
 
 class OperatorQueueTests(unittest.TestCase):
+    def test_extension_selection_has_literal_absent_and_present_expectations(self):
+        document = {
+            'tooling_sha': 'a' * 40,
+            'workflow_definition': {'schema_version': 'workflow-definition-v1', 'sha': 'a' * 40,
+                                    'digest': 'b' * 64, 'workflows': {path: 'c' * 64 for path in WORKFLOW_PATHS}},
+            'execution_repository': {'id': 1},
+            'projects': [{'id': '7', 'source_repository': {'id': 9, 'full_name': 'owner/source'},
+                          'preferred_branch': 'main', 'profile': {'mode': 'portable'},
+                          'enabled_scanners': ['semgrep', 'ext-shellcheck'], 'deferred_channels': {}}],
+        }
+
+        def selected(tree_path):
+            def github(path):
+                if path == 'repos/owner/source':
+                    return {'id': 9, 'private': False}
+                if path == 'repos/owner/source/branches/main':
+                    return {'commit': {'sha': 'b' * 40}}
+                return {'truncated': False, 'tree': [{'type': 'blob', 'path': tree_path}]}
+            with patch.dict(os.environ, {'PROJECT_ID': ''}), patch(
+                    'scripts.code_analysis.operator_queue.github', side_effect=github):
+                return preferred_intents(document, 'c' * 40)[0]['requested_channels']
+
+        self.assertEqual(selected('src/app.py'), ['semgrep'])
+        self.assertEqual(selected('scripts/check.sh'), ['ext-shellcheck', 'semgrep'])
+
     def test_operator_and_launcher_share_capability_inventory_semantics(self):
         paths = ['.github/workflows/ci.yml', 'backend/app.py', 'frontend/package.json',
                  'scripts/check.sh', 'deploy/main.tf', 'Dockerfile', '.mcp/config.json']

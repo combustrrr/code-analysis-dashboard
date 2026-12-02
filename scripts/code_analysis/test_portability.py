@@ -66,6 +66,13 @@ class PortabilityTests(unittest.TestCase):
             self.assertEqual(excluded['shipping-image-cves']['status'], 'NOT_APPLICABLE')
             self.assertEqual(excluded['sbom-license-provenance']['status'], 'NOT_APPLICABLE')
 
+    def test_unrequested_inapplicable_extension_keeps_applicability_reason(self):
+        with tempfile.TemporaryDirectory() as directory:
+            jobs, excluded, _ = selection(self.config(), Path(directory), ['semgrep'])
+            self.assertIn('semgrep', jobs)
+            self.assertEqual(excluded['ext-shellcheck']['status'], 'NOT_APPLICABLE')
+            self.assertIn('language:shell', excluded['ext-shellcheck']['reason'])
+
     def test_portable_selection_keeps_vendor_scanners_in_the_exact_report(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
