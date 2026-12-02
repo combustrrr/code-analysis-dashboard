@@ -45,8 +45,7 @@ jobs:
           set -euo pipefail
           python scripts/code_analysis/configure_sonar_new_code.py \
             --project "$SONAR_PROJECT_KEY" \
-            --days "$NEW_CODE_DAYS" \
-            --output sonar-new-code-governance.json
+            --days "$NEW_CODE_DAYS"
       - name: Retain secret-free governance evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

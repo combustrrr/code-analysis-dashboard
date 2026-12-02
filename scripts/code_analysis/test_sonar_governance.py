@@ -1,6 +1,5 @@
 import json
 import os
-import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -29,15 +28,14 @@ class SonarGovernanceTests(unittest.TestCase):
             values[form["key"][0]] = form["value"][0]
             return 204, None
 
-        with tempfile.TemporaryDirectory() as directory, patch.dict(
+        with patch.dict(
             os.environ, {"SONAR_API_TOKEN": "must-not-be-retained"}, clear=True
         ), patch.object(governance, "_request", side_effect=request):
-            output = Path(directory) / "evidence.json"
-            result = governance.configure("combustrrr_code-analysis-dashboard", 30, output)
+            result = governance.configure("combustrrr_code-analysis-dashboard", 30)
             self.assertTrue(result["verified"])
-            evidence = output.read_text(encoding="utf-8")
+            evidence = json.dumps(result)
             self.assertNotIn("must-not-be-retained", evidence)
-            self.assertEqual(json.loads(evidence)["new_code_definition"], {"type": "days", "value": "30"})
+            self.assertEqual(result["new_code_definition"], {"type": "days", "value": "30"})
 
     def test_configure_restores_previous_values_after_partial_failure(self):
         values = {
@@ -59,23 +57,21 @@ class SonarGovernanceTests(unittest.TestCase):
             values[key] = value
             return 204, None
 
-        with tempfile.TemporaryDirectory() as directory, patch.dict(
+        with patch.dict(
             os.environ, {"SONAR_API_TOKEN": "secret"}, clear=True
         ), patch.object(governance, "_request", side_effect=request):
             with self.assertRaisesRegex(SystemExit, "previous settings restored"):
-                governance.configure("combustrrr_code-analysis-dashboard", 30, Path(directory) / "evidence.json")
+                governance.configure("combustrrr_code-analysis-dashboard", 30)
         self.assertEqual(values, {
             "sonar.leak.period": "previous_version",
             "sonar.leak.period.type": "previous_version",
         })
 
     def test_rejects_unbounded_days_and_invalid_project(self):
-        with tempfile.TemporaryDirectory() as directory:
-            output = Path(directory) / "evidence.json"
-            with self.assertRaises(ValueError):
-                governance.configure("bad/project", 30, output)
-            with self.assertRaises(ValueError):
-                governance.configure("valid_project", 91, output)
+        with self.assertRaises(ValueError):
+            governance.configure("bad/project", 30)
+        with self.assertRaises(ValueError):
+            governance.configure("valid_project", 91)
 
     def test_workflow_is_manual_protected_and_checks_out_default_branch(self):
         workflow = yaml.safe_load(Path(".github/workflows/sonar-governance.yml").read_text(encoding="utf-8"))

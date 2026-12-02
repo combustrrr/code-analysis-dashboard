@@ -65,7 +65,7 @@ def _set_value(project: str, token: str, key: str, value: str) -> int:
     return status
 
 
-def configure(project: str, days: int, output: Path) -> dict[str, object]:
+def configure(project: str, days: int) -> dict[str, object]:
     if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,200}", project):
         raise ValueError("invalid Sonar project key")
     if not 1 <= days <= 90:
@@ -108,7 +108,6 @@ def configure(project: str, days: int, output: Path) -> dict[str, object]:
         "new_code_definition": {"type": "days", "value": str(days)},
         "verified": True,
     }
-    output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return result
 
 
@@ -116,9 +115,13 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--project", required=True)
     parser.add_argument("--days", required=True, type=int)
-    parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    configure(args.project, args.days, args.output)
+    result = configure(args.project, args.days)
+    # The evidence destination is a trusted constant, not a workflow-dispatch or CLI
+    # path. This prevents provider-controlled or operator-supplied path traversal.
+    Path("sonar-new-code-governance.json").write_text(
+        json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
 
 
 if __name__ == "__main__":
