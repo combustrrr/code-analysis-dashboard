@@ -36,8 +36,9 @@ reviews:
     - path: "scripts/code_analysis/**"
       instructions: |
         Review scanner trust boundaries, immutable source selection, shell safety,
-        provenance, incomplete evidence, and credential separation. Treat repository
-        AGENTS.md contracts as authoritative.
+        provenance, incomplete evidence, and credential separation. Treat
+        docs/governance/ENGINEERING-CHANGES.md and its linked subject-specific contracts
+        as authoritative.
     - path: ".github/workflows/**"
       instructions: |
         Review read-only source execution, exact SHA/workflow provenance, secret scope,

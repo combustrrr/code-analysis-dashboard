@@ -193,6 +193,20 @@ merge.
 
 - Complete the pull-request template. Required checkboxes are assertions backed by the
   linked diff or evidence, not a substitute for review.
+- Inspect the SonarQube Cloud quality-gate result and linked new issues/security hotspots
+  for the exact pull-request head. Resolve findings or record a technically supported
+  disposition. SonarQube Cloud is static analysis, not reviewer approval; an informational
+  zero-coverage measure on a documentation-only diff is not a failed quality gate.
+- Obtain the configured CodeRabbit review for maintainer-authored, non-draft pull requests
+  targeting `main`. If automatic review is skipped and the bot offers **Trigger review**,
+  request it manually and wait for the exact-head result. After a material head change,
+  request incremental or full review again.
+- Treat `passed`, `failed`, `completed with findings`, `skipped`, `unavailable`, and
+  `quota/subscription blocked` as different states. A skipped or unavailable reviewer is
+  not approval. If an optional service remains unavailable after an explicit attempt,
+  record the limitation and perform the risk-appropriate independent or deliberate
+  self-review; do not add credentials, weaken isolation, or bypass required checks merely
+  to make a reviewer run.
 - Resolve review findings or record why they do not apply. Put cross-issue findings on
   the affected issue so later work has the context.
 - Merge only the reviewed head after required checks pass. Never merge a stale or

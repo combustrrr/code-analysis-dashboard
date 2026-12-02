@@ -12,6 +12,9 @@ uses Semantic Versioning.
   reuse-before-build decisions, documentation ownership, verification, rollout,
   rollback, cross-issue findings, and handover-ready change records, with one normative
   source shared by human and automated contributors.
+- Required exact-head SonarQube Cloud result inspection and CodeRabbit consultation on
+  maintainer-authored pull requests, with skipped, unavailable, and quota-blocked states
+  kept distinct from completed review.
 
 ## [1.0.1] - 2026-12-02
 
