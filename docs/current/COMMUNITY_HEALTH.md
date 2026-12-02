@@ -4,12 +4,13 @@ The repository keeps its GitHub community-health files in the root and
 `.github/` so GitHub can discover them on the default branch.
 
 - `CODE_OF_CONDUCT.md` defines participation expectations and enforcement.
-- `CONTRIBUTING.md` describes repository boundaries and required verification.
+- `docs/governance/ENGINEERING-CHANGES.md` is the single source for repository-change
+  procedure; `CONTRIBUTING.md` routes contributors there and retains contribution terms.
 - `SECURITY.md` routes vulnerability reports to GitHub private reporting.
 - `ACCESSIBILITY.md` records supported environments and known limitations.
 - `.github/ISSUE_TEMPLATE/` provides bug, feature, and accessibility forms.
-- `.github/pull_request_template.md` requires verification, provenance, and
-  credential-boundary checks.
+- `.github/pull_request_template.md` collects change-specific decisions and evidence and
+  links to the authoritative procedure.
 
 Blank issues are disabled. Vulnerabilities must use private reporting, and
 public forms remind reporters not to include credentials, detected secret

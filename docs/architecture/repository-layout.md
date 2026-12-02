@@ -9,8 +9,7 @@
 ├── scripts/code_analysis/   Python analysis service and compatibility entrypoints
 ├── tests/security_canary/   Isolated scanner fixtures and fuzzers
 ├── .github/workflows/       Scanner, orchestration, compatibility, and Pages workflows
-├── .ci/                     Shared CI requirements and security configuration
-└── AGENTS.md                Repository safety and deployment instructions
+└── .ci/                     Shared CI requirements and security configuration
 ```
 
 ## Dependency Direction
