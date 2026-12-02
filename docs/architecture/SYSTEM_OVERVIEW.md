@@ -2,7 +2,7 @@
 
 Status: **Authoritative for the deployed architecture**
 
-Last reviewed: 2026-10-24
+Last reviewed: 2026-12-02
 
 This document explains the stable structure of the Code Analysis Dashboard. It
 describes responsibilities and trust boundaries, not individual deployment events.
@@ -127,6 +127,20 @@ is operator-triggered; unattended rotation is future work tracked in issue #202.
 - A superseded or mixed-revision result cannot replace newer current evidence.
 - A partial but valid report may publish; incomplete evidence remains explicit.
 
+## Maintenance control plane
+
+Scheduled scanner and dependency launchers propose changes; they do not establish that
+maintenance completed successfully. The independent maintenance-health workflow reads
+only GitHub workflow, check, and pull-request metadata and evaluates a versioned policy.
+It records launcher cadence separately from candidate creation, validation, merge, and
+immutable tooling adoption. Missing schedules, stale candidates, validation failures,
+and unavailable vulnerability-alert access remain explicit operational failures.
+
+Maintenance health can open or update one marker-owned alert issue, but it cannot merge
+an update, publish scanner evidence, or bypass branch protection. Source-executing jobs
+still receive neither maintenance nor publication credentials. Exact update and tooling
+pins remain governed by generated workflows and the protected promotion path.
+
 ## Data ownership and retention
 
 | Data | System of record | Retention behavior |
@@ -164,6 +178,7 @@ is operator-triggered; unattended rotation is future work tracked in issue #202.
 | Evidence assembly and publication | `scripts/code_analysis/` |
 | Exact-run workflow annotations | `scripts/code_analysis/workflow_annotations.py` |
 | Scanner contracts and templates | `config/code-analysis/` |
+| Maintenance outcome policy and evaluator | `config/code-analysis/maintenance-policy.json` and `scripts/code_analysis/maintenance_health.py` |
 | Security fixtures | `tests/security_canary/` |
 
 ## Related documents
