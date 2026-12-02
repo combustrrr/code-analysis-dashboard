@@ -17,6 +17,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+PRODUCTION_WORKER_ORIGIN = "https://code-analysis-launcher.icsarthak9.workers.dev"
 
 
 def _command(name: str) -> str:
@@ -30,8 +31,8 @@ def _stdin_secret(command: list[str], value: str, cwd: Path, run=subprocess.run)
     run(command, cwd=cwd, input=value + "\n", text=True, check=True)
 
 
-def _probe(worker_origin: str, value: str, opener=urllib.request.urlopen) -> None:
-    request = urllib.request.Request(worker_origin.rstrip("/") + "/api/internal/rotation-probe", headers={"Authorization": "Bearer " + value})
+def _probe(value: str, opener=urllib.request.urlopen) -> None:
+    request = urllib.request.Request(PRODUCTION_WORKER_ORIGIN + "/api/internal/rotation-probe", headers={"Authorization": "Bearer " + value})
     try:
         response = opener(request, timeout=20)
         status = getattr(response, "status", response.getcode())
@@ -41,7 +42,7 @@ def _probe(worker_origin: str, value: str, opener=urllib.request.urlopen) -> Non
         raise RuntimeError(f"Worker rotation probe failed with HTTP {status}")
 
 
-def rotate(worker_origin: str, repository: str, *, run=subprocess.run, opener=urllib.request.urlopen, token: str | None = None) -> None:
+def rotate(repository: str, *, run=subprocess.run, opener=urllib.request.urlopen, token: str | None = None) -> None:
     value = token or secrets.token_urlsafe(48)
     if len(value) < 43:
         raise ValueError("generated Worker API token lacks required entropy")
@@ -49,24 +50,21 @@ def rotate(worker_origin: str, repository: str, *, run=subprocess.run, opener=ur
     launcher = ROOT / "analysis-launcher"
     wrangler = [npx, "--yes", "wrangler@4.129.1", "secret"]
     _stdin_secret([*wrangler, "put", "WORKER_API_TOKEN_NEXT"], value, launcher, run)
-    _probe(worker_origin, value, opener)
+    _probe(value, opener)
     _stdin_secret([gh, "secret", "set", "WORKER_API_TOKEN", "--repo", repository], value, ROOT, run)
     _stdin_secret([*wrangler, "put", "WORKER_API_TOKEN"], value, launcher, run)
-    _probe(worker_origin, value, opener)
+    _probe(value, opener)
     run([*wrangler, "delete", "WORKER_API_TOKEN_NEXT"], cwd=launcher, input="y\n", text=True, check=True)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--worker-origin", required=True)
     parser.add_argument("--repository", default="combustrrr/code-analysis-dashboard")
     parser.add_argument("--confirm-production-rotation", action="store_true")
     args = parser.parse_args()
     if not args.confirm_production_rotation:
         parser.error("refusing to rotate without --confirm-production-rotation")
-    if not args.worker_origin.startswith("https://"):
-        parser.error("worker origin must use HTTPS")
-    rotate(args.worker_origin, args.repository)
+    rotate(args.repository)
     print("Worker API token rotation completed; no secret value was logged")
     return 0
 

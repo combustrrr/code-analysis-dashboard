@@ -13,7 +13,8 @@ are not Worker runtime code and must never receive scanner or publication creden
   Worker bindings, source-job isolation, repository token/private-key patterns, and
   optional provider names without reading values.
 - `rotate_worker_api_token.py`: performs a nonlogging, transition-probed rotation of
-  the dual-store Worker API token.
+  the dual-store Worker API token against the checked-in canonical production Worker
+  origin.
 - `test_register_github_app.py`: unit tests for cross-platform command selection
   (`_find_npx`, `_find_openssl`).
 
