@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import re
 from pathlib import Path
 
@@ -25,6 +26,84 @@ DEPENDENCY_NAMES = {
     'pyproject.toml', 'requirements.txt', 'requirements-dev.txt',
     'requirements-test.txt', 'setup.cfg', 'setup.py', 'uv.lock', 'yarn.lock',
 }
+
+
+def detect_paths(paths: list[str], profile: dict | None = None) -> dict:
+    """Detect capabilities from a bounded immutable Git tree without source execution."""
+    if (len(paths) > MAX_FILES or any(not isinstance(path, str) or not path
+                                      or len(path) > 4096 or '\x00' in path for path in paths)):
+        raise ValueError('immutable source capability inventory is invalid')
+    evidence: dict[str, set[str]] = {'repository': {'.'}}
+
+    def add(name: str, path: str) -> None:
+        evidence.setdefault(name, set()).add(path)
+
+    for path in paths:
+        name = path.rsplit('/', 1)[-1]
+        suffix = Path(name).suffix.lower()
+        for language, suffixes in LANGUAGES.items():
+            if suffix in suffixes:
+                add(f'language:{language}', path)
+                if language != 'shell':
+                    add('language:any-codeql', path)
+        if name in DEPENDENCY_NAMES or re.fullmatch(r'requirements[^/]*\.txt', name):
+            add('artifact:dependency-manifest', path)
+        if re.fullmatch(r'(requirements[^/]*\.txt|pyproject\.toml|setup\.py|Pipfile|poetry\.lock|uv\.lock)', name):
+            add('build:pip', path)
+        if name in {'package.json', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock'}:
+            add('build:npm', path)
+        if name in {'Cargo.toml', 'Cargo.lock'}:
+            add('build:cargo', path)
+        if name in {'go.mod', 'go.sum'}:
+            add('build:go', path)
+        if name in {'pom.xml', 'build.gradle', 'build.gradle.kts', 'gradle.lockfile'}:
+            add('build:jvm', path)
+        if name == 'Dockerfile' or name.startswith('Dockerfile.'):
+            add('artifact:dockerfile', path)
+            add('surface:container', path)
+        if name in {'docker-compose.yml', 'docker-compose.yaml', 'compose.yml', 'compose.yaml'}:
+            add('surface:container', path)
+        if path.startswith('.github/workflows/') and suffix in {'.yml', '.yaml'}:
+            add('surface:github-actions', path)
+        if suffix == '.tf' or name in {'serverless.yml', 'serverless.yaml'}:
+            add('surface:iac', path)
+        if suffix in {'.yml', '.yaml'}:
+            add('surface:yaml', path)
+        if re.fullmatch(r'(openapi|swagger)\.(json|ya?ml)', name, re.IGNORECASE):
+            add('api:openapi', path)
+        if suffix in {'.graphql', '.gql'}:
+            add('api:graphql', path)
+        if name in {'mcp.json', 'mcp.yaml', 'mcp.yml'} or '.mcp' in path.split('/'):
+            add('surface:mcp', path)
+
+    profile = profile or {}
+    if all(key in profile for key in ('frontend_build_command', 'frontend_preview_command',
+                                       'frontend_preview_url', 'frontend_lighthouse_budgets')):
+        add('configured:frontend-profile', 'trusted-project-profile')
+        if 'language:javascript-typescript' in evidence:
+            add('surface:ui', 'trusted-project-profile')
+    commands = profile.get('commands', {}) if isinstance(profile.get('commands', {}), dict) else {}
+    if 'coverage' in commands or profile.get('python_test_command'):
+        add('runtime:python-tests', 'trusted-project-profile')
+    if 'atheris' in commands:
+        add('runtime:python-fuzz-target', 'trusted-project-profile')
+    if 'schemathesis' in commands or profile.get('openapi_url'):
+        add('api:openapi', 'trusted-project-profile')
+    if profile.get('mode') == 'agentic-soc' and len(evidence.get('artifact:dockerfile', set())) >= 2:
+        add('artifact:shipping-image', 'trusted-project-profile')
+    return {'schema_version': 'source-capabilities-v1',
+            'capabilities': sorted(evidence),
+            'evidence': {name: sorted(values)[:100] for name, values in sorted(evidence.items())},
+            'file_count': len(paths)}
+
+
+def identity(inventory: dict) -> dict:
+    encoded = json.dumps(inventory, sort_keys=True, separators=(',', ':')).encode()
+    return {'schema_version': 'source-capability-identity-v1',
+            'inventory_schema_version': inventory['schema_version'],
+            'digest': hashlib.sha256(encoded).hexdigest(),
+            'capabilities': inventory['capabilities'], 'evidence': inventory['evidence'],
+            'file_count': inventory['file_count']}
 
 
 def _bounded_text(path: Path) -> str:
@@ -56,14 +135,10 @@ def _dependencies(path: Path) -> set[str]:
 def detect(source: Path, profile: dict | None = None) -> dict:
     """Return auditable capability names and the source paths that proved them."""
     root = source.resolve()
-    evidence: dict[str, set[str]] = {'repository': {'.'}}
+    paths: list[str] = []
     manifests: list[str] = []
     dockerfiles: list[str] = []
     dependencies: set[str] = set()
-    count = 0
-
-    def add(name: str, relative: str) -> None:
-        evidence.setdefault(name, set()).add(relative)
 
     for path in root.rglob('*'):
         relative_path = path.relative_to(root)
@@ -71,53 +146,30 @@ def detect(source: Path, profile: dict | None = None) -> dict:
             continue
         if not path.is_file():
             continue
-        count += 1
-        if count > MAX_FILES:
+        if len(paths) >= MAX_FILES:
             raise ValueError('immutable source capability inventory exceeds the bounded file limit')
         relative = relative_path.as_posix()
-        suffix = path.suffix.lower()
-        for language, suffixes in LANGUAGES.items():
-            if suffix in suffixes:
-                add(f'language:{language}', relative)
-                add('language:any-codeql', relative)
+        paths.append(relative)
         if path.name in DEPENDENCY_NAMES or re.fullmatch(r'requirements[^/]*\.txt', path.name):
             manifests.append(relative)
-            add('artifact:dependency-manifest', relative)
             dependencies.update(_dependencies(path))
-        if path.name in {'requirements.txt', 'pyproject.toml', 'setup.py', 'Pipfile',
-                         'poetry.lock', 'uv.lock'} or path.name.startswith('requirements'):
-            add('build:pip', relative)
-        if path.name in {'package.json', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock'}:
-            add('build:npm', relative)
-        if path.name in {'Cargo.toml', 'Cargo.lock'}:
-            add('build:cargo', relative)
-        if path.name in {'go.mod', 'go.sum'}:
-            add('build:go', relative)
-        if path.name in {'pom.xml', 'build.gradle', 'build.gradle.kts', 'gradle.lockfile'}:
-            add('build:jvm', relative)
         if path.name == 'Dockerfile' or path.name.startswith('Dockerfile.'):
             dockerfiles.append(relative)
-            add('artifact:dockerfile', relative)
-            add('surface:container', relative)
-        if path.name in {'docker-compose.yml', 'docker-compose.yaml', 'compose.yml', 'compose.yaml'}:
-            add('surface:container', relative)
-        if relative.startswith('.github/workflows/') and suffix in {'.yml', '.yaml'}:
-            add('surface:github-actions', relative)
-        if suffix == '.tf' or path.name in {'serverless.yml', 'serverless.yaml'}:
-            add('surface:iac', relative)
-        if suffix in {'.yml', '.yaml'}:
-            add('surface:yaml', relative)
-            text = _bounded_text(path)
-            if re.search(r'(?m)^\s*(apiVersion|kind):\s*', text):
-                add('surface:kubernetes', relative)
-            if re.search(r'(?im)^\s*(openapi|swagger):\s*', text):
-                add('api:openapi', relative)
-        if path.name.lower() in {'openapi.json', 'swagger.json'}:
+    inventory = detect_paths(paths, profile)
+    evidence = {name: set(values) for name, values in inventory['evidence'].items()}
+
+    def add(name: str, relative: str) -> None:
+        evidence.setdefault(name, set()).add(relative)
+
+    for relative in paths:
+        path = root / relative
+        if path.suffix.lower() not in {'.yml', '.yaml'}:
+            continue
+        text = _bounded_text(path)
+        if re.search(r'(?m)^\s*(apiVersion|kind):\s*', text):
+            add('surface:kubernetes', relative)
+        if re.search(r'(?im)^\s*(openapi|swagger):\s*', text):
             add('api:openapi', relative)
-        if suffix in {'.graphql', '.gql'}:
-            add('api:graphql', relative)
-        if path.name in {'mcp.json', 'mcp.yaml', 'mcp.yml'} or '.mcp' in relative_path.parts:
-            add('surface:mcp', relative)
 
     ui_dependencies = {'react', 'react-dom', 'vue', '@angular/core', 'svelte', 'next', 'vite'}
     if dependencies & ui_dependencies:
@@ -125,26 +177,11 @@ def detect(source: Path, profile: dict | None = None) -> dict:
     agent_dependencies = {'mcp', '@modelcontextprotocol/sdk', 'langchain', 'langgraph', 'crewai'}
     if dependencies & agent_dependencies:
         add('surface:mcp', 'dependency-manifest')
-    profile = profile or {}
-    if all(key in profile for key in ('frontend_build_command', 'frontend_preview_command',
-                                       'frontend_preview_url', 'frontend_lighthouse_budgets')):
-        add('configured:frontend-profile', 'trusted-project-profile')
-        if 'language:javascript-typescript' in evidence:
-            add('surface:ui', 'trusted-project-profile')
-    commands = profile.get('commands', {}) if isinstance(profile.get('commands', {}), dict) else {}
-    if 'coverage' in commands or profile.get('python_test_command'):
-        add('runtime:python-tests', 'trusted-project-profile')
-    if 'atheris' in commands:
-        add('runtime:python-fuzz-target', 'trusted-project-profile')
-    if 'schemathesis' in commands or profile.get('openapi_url'):
-        add('api:openapi', 'trusted-project-profile')
-    if profile.get('mode') == 'agentic-soc' and len(dockerfiles) >= 2:
-        add('artifact:shipping-image', 'trusted-project-profile')
     return {
         'schema_version': 'source-capabilities-v1',
         'capabilities': sorted(evidence),
         'evidence': {name: sorted(paths)[:100] for name, paths in sorted(evidence.items())},
         'dependency_manifests': sorted(manifests),
         'dockerfiles': sorted(dockerfiles),
-        'file_count': count,
+        'file_count': len(paths),
     }
