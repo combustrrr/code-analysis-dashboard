@@ -8,6 +8,7 @@ publication, and generated workflow inputs.
 | Service profile | `service.json` |
 | Current required channels | `required-channels.json` |
 | Scanner catalog | `proposal-tool-catalog.json` |
+| Scheduled maintenance SLO and outcome policy | `maintenance-policy.json` |
 | Extension contract | `scanner-extension.example.json` |
 | Repository profile example | `repository-profile.example.json` |
 | Portable profile example | `portable-profile.example.json` |

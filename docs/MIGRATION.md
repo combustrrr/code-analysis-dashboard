@@ -15,6 +15,9 @@ the [system overview](architecture/SYSTEM_OVERVIEW.md), with acceptance evidence
   into an upstream/product repository.
 - Source-executing jobs use the configured immutable tooling revision and do not receive
   vendor or publication credentials.
+- Scheduled update launchers and maintenance outcomes are separate. The versioned
+  maintenance policy monitors launcher freshness, candidate validation, and immutable
+  tooling adoption; it does not replace required checks or authorize a source write.
 - Preferred-branch analysis launches require one explicit Fast Path action. The Worker
   applies the operator-configured default scanner policy and resolves the immutable
   revision before admission. Non-default revisions or channels use the separate
@@ -57,11 +60,14 @@ the [system overview](architecture/SYSTEM_OVERVIEW.md), with acceptance evidence
 3. Generate workflows 11 and 12 with `generate_source_workflow.py`.
 4. Run service tests, workflow audit, launcher tests, and relevant UI checks before
    deployment.
-5. Deploy the Worker/report reader and trusted workflows before exposing the matching
+5. Treat a green maintenance launcher as orchestration evidence only. Verify the
+   maintenance-health snapshot and resolve blocked, stale, or incomplete candidates
+   before declaring the update lane healthy.
+6. Deploy the Worker/report reader and trusted workflows before exposing the matching
    UI. Retain backward reading of `analysis-current-v1` manifests through the first
    valid new publication. Preserve the exact Worker version and Pages run in the change
    or release record for each cutover.
-6. Do not retire an active host or alter an upstream repository without separate,
+7. Do not retire an active host or alter an upstream repository without separate,
    explicit authorization.
 
 ## Frontend route cutover
