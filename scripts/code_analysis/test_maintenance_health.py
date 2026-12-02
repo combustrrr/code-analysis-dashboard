@@ -261,6 +261,7 @@ class MaintenanceHealthTests(unittest.TestCase):
             workflow["jobs"]["evaluate"]["steps"][0]["with"]["ref"],
             "refs/heads/main",
         )
+        self.assertIn("head_repository.full_name", workflow["jobs"]["evaluate"]["if"])
         self.assertIn("maintenance_health evaluate", serialized)
         self.assertIn("maintenance_health publish", serialized)
         self.assertIn("maintenance_health assert", serialized)
