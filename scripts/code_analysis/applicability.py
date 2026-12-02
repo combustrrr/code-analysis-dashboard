@@ -1,29 +1,11 @@
 """Trusted scanner selection from explicit configuration and the checked-out tree."""
 from pathlib import Path
 
-IGNORED_DISCOVERY_DIRS = {'.git', '.venv', 'venv', 'node_modules', 'vendor',
-                          'dist', 'build', '.tox', '.mypy_cache', '.pytest_cache'}
-DEPENDENCY_MANIFEST_NAMES = {
-    'Cargo.lock', 'Gemfile.lock', 'composer.lock', 'go.mod', 'go.sum',
-    'gradle.lockfile', 'package-lock.json', 'pnpm-lock.yaml', 'poetry.lock',
-    'requirements.txt', 'requirements-dev.txt', 'requirements-test.txt',
-    'uv.lock', 'yarn.lock',
-}
 
-
-def discover_capabilities(source: Path) -> dict[str, list[str]]:
+def discover_capabilities(source: Path, profile: dict | None = None) -> dict:
     """Discover safe, repository-relative inputs for generic portable scanners."""
-    manifests, dockerfiles = [], []
-    for path in source.rglob('*'):
-        if any(part in IGNORED_DISCOVERY_DIRS for part in path.relative_to(source).parts):
-            continue
-        if path.is_file():
-            relative = path.relative_to(source).as_posix()
-            if path.name in DEPENDENCY_MANIFEST_NAMES:
-                manifests.append(relative)
-            if path.name == 'Dockerfile' or path.name.startswith('Dockerfile.'):
-                dockerfiles.append(relative)
-    return {'dependency_manifests': sorted(manifests), 'dockerfiles': sorted(dockerfiles)}
+    from scripts.code_analysis.capabilities import detect
+    return detect(source, profile)
 
 # A shared producer must be enabled or deferred as a unit: partial disabling must
 # never silently discard observations produced by another channel in that job.
@@ -73,6 +55,10 @@ def selection(config: dict, source: Path, requested_channels: list[str] | None =
         if requested.intersection(channels) and not set(channels).issubset(requested):
             raise ValueError('Channels sharing a producer must be selected together')
     profile = config['profile']
+    capabilities = discover_capabilities(source, profile)
+    capability_names = set(capabilities['capabilities'])
+    from scripts.code_analysis.scanner_catalog import applicable, contract_by_channel
+    contracts = contract_by_channel()
     def present(relative: str) -> bool:
         path = (source / relative).resolve()
         if not path.is_relative_to(source.resolve()):
@@ -81,7 +67,6 @@ def selection(config: dict, source: Path, requested_channels: list[str] | None =
     portable = profile.get('mode') in {'portable', 'code-analysis-dashboard'}
     if portable:
         from scripts.code_analysis.portable_profile import readiness
-        capabilities = discover_capabilities(source)
         supported = readiness(profile)
         supported -= {'github-actions-security', 'owasp-js', 'owasp-iac-secrets'}
         supported.add('owasp-iac-secrets')
@@ -123,6 +108,14 @@ def selection(config: dict, source: Path, requested_channels: list[str] | None =
                      profile['javascript_root'] + '/package-lock.json']
         if not any(present(path) for path in manifests if path):
             absent['osv-scanner'] = 'Selected source has none of the configured dependency manifests'
+    for job, channels in GROUPS.items():
+        governed = [contracts.get(channel) for channel in channels]
+        if governed and all(contract is not None for contract in governed):
+            missing = sorted({capability for contract in governed if contract is not None
+                              and contract['layer'] == 'extension'
+                              for capability in contract['capabilities'] if capability not in capability_names})
+            if missing:
+                absent[job] = 'Requires immutable source capabilities: ' + ', '.join(missing)
     jobs, excluded = [], {}
     for job, channels in GROUPS.items():
         active = enabled.intersection(channels)
@@ -147,6 +140,8 @@ def selection(config: dict, source: Path, requested_channels: list[str] | None =
         excluded['github-actions-security'] = {
             'status': 'NOT_APPLICABLE', 'reason': 'Selected source contains no GitHub Actions workflow definitions'}
     for extension in extensions:
+        contract = contracts.get(extension['channel'])
+        is_applicable = contract is not None and applicable(contract, capability_names)
         if extension['channel'] not in enabled:
             excluded[extension['channel']] = {
                 'status': 'DEFERRED', 'reason': 'Not enabled by the trusted project profile'}
@@ -154,6 +149,12 @@ def selection(config: dict, source: Path, requested_channels: list[str] | None =
             excluded[extension['channel']] = {'status':'NOT_SELECTED','reason':'Not selected for this request'}
         elif extension.get('deferred_reason'):
             excluded[extension['channel']] = {'status': 'DEFERRED', 'reason': extension['deferred_reason']}
+        elif not is_applicable:
+            required = ', '.join(contract['capabilities']) if contract else 'registered catalog contract'
+            excluded[extension['channel']] = {
+                'status': 'NOT_APPLICABLE',
+                'reason': 'Immutable source does not provide required capabilities: ' + required,
+            }
         else:
             jobs.append(extension['channel'])
     return jobs, excluded, languages

@@ -24,6 +24,34 @@ remain visible with their reason but cannot be selected. The four browser/fronte
 (`ext-axe-accessibility`, `ext-frontend-build`, `ext-frontend-tests`, and
 `ext-lighthouse-ui`) are registered launch channels, not hidden implementation details.
 
+Catalog version `2026.12.0` formalizes two layers. The common baseline runs for every
+immutable revision. Every extension whose required capabilities are proved by the
+immutable source tree is also selected; capability detection covers language, package
+manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surfaces.
+Repository names never affect selection. A user may narrow one configured run, but a
+previously narrowed run never changes the defaults of a later run.
+
+The catalog contains 39 accepted channels: all 33 previously accepted channels plus
+six credentialless adapters (`ext-pip-audit`, `ext-detect-secrets`, `ext-yamllint`,
+`ext-actionlint`, `ext-shellcheck`, and `ext-retirejs`). Promotion updates the catalog
+digest and project membership atomically through the protected tooling-rollout PR.
+The discovery backlog remains visible in `proposal-tool-catalog.json`; discovery is
+not presented as an active adapter until license, pin, sandbox, evidence, and measured
+evaluation gates pass.
+
+Every request and report retains the catalog version/digest, admitted source-capability
+identity, execution-time capability evidence, requested channels, native sanitized
+artifacts, and explicit not-applicable reasons. Cached evidence is reusable only when
+source, tooling, workflow, profile, catalog, and capability identities all match.
+
+The additive adapters are evaluated by
+`python -m scripts.code_analysis.scanner_benchmark --install --output <path>` against
+versioned seeded and held-out corpora under `tests/scanner_benchmark/`. Promotion
+requires complete seeded recall, zero held-out findings, identical repeat findings,
+and no credentials. The harness also records duration, child CPU, peak RSS, native and
+normalized artifact sizes, license, network policy, and cost. See
+[the measured evaluation](SCANNER_EVALUATION.md).
+
 The `ext-github-security-advisories` lane inventories published repository
 security advisories through GitHub's public, read-only REST endpoint. It uses no
 credential, checks out only trusted dashboard tooling, and is enabled for all

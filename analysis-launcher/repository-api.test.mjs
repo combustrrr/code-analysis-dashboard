@@ -8,7 +8,8 @@ class Failure extends Error { constructor(status,message,code){super(message);th
 const json=(value,status=200,headers={})=>new Response(JSON.stringify(value),{status,headers});
 const env={APPLICATION_MODE:'repositories',ANALYSIS_REPOSITORY:EXECUTION_REPOSITORY,ANALYSIS_REPOSITORY_ID:String(EXECUTION_REPOSITORY_ID),MAX_LAUNCH_BYTES:2048};
 const workflowDefinition={schema_version:'workflow-definition-v1',sha:'d'.repeat(40),digest:'e'.repeat(64),workflows:{'.github/workflows/code-analysis-coordinator.yml':'f'.repeat(64),'.github/workflows/reusable-source.yml':'1'.repeat(64),'.github/workflows/reusable-source-full.yml':'2'.repeat(64),'.github/workflows/reusable-vendor.yml':'3'.repeat(64)}};
-const config={schema_version:'analysis-projects-v1',execution_repository:{id:EXECUTION_REPOSITORY_ID,full_name:EXECUTION_REPOSITORY},tooling_sha:'a'.repeat(40),workflow_definition:workflowDefinition,projects:CONFIGURED_TARGETS.map(target=>({id:target.id,source_repository:{id:target.repository_id,full_name:target.repository,private:false},relationship:target.relationship,preferred_branch:target.branch,native_feedback_enabled:target.native_feedback,profile:{mode:'portable'},enabled_scanners:['semgrep','snyk'],deferred_channels:{},report_budget_bytes:900000000}))};
+const testCatalog={schema_version:'scanner-catalog-identity-v1',version:'2026.12.0',digest:'9'.repeat(64),channel_count:2,baseline_channels:['semgrep','snyk'],extension_channels:[]};
+const config={schema_version:'analysis-projects-v1',execution_repository:{id:EXECUTION_REPOSITORY_ID,full_name:EXECUTION_REPOSITORY},tooling_sha:'a'.repeat(40),workflow_definition:workflowDefinition,scanner_catalog:testCatalog,projects:CONFIGURED_TARGETS.map(target=>({id:target.id,source_repository:{id:target.repository_id,full_name:target.repository,private:false},relationship:target.relationship,preferred_branch:target.branch,native_feedback_enabled:target.native_feedback,profile:{mode:'portable'},enabled_scanners:['semgrep','snyk'],deferred_channels:{},report_budget_bytes:900000000}))};
 const configBlob={content:Buffer.from(JSON.stringify(config)).toString('base64')};
 const host=(permissions={pull:true,push:true,admin:false})=>({id:EXECUTION_REPOSITORY_ID,full_name:EXECUTION_REPOSITORY,private:false,default_branch:'main',permissions});
 
@@ -27,6 +28,7 @@ function helpers({permissions,overrides={},wakeCoordinator,queueRecent=[]}={}) {
     if(path===`repos/${EXECUTION_REPOSITORY}`)return host(permissions);
     if(path===`repos/${EXECUTION_REPOSITORY}/contents/.github/code-analysis/projects.json?ref=main`)return configBlob;
     if(path==='user')return {id:73,login:'scanner-writer'};
+    if(/\/git\/trees\/[a-f0-9]{40}\?recursive=1$/i.test(path))return {truncated:false,tree:[]};
     const source=CONFIGURED_TARGETS.find(target=>path===`repos/${target.repository}`);
     if(source)return {id:source.repository_id,full_name:source.repository,private:false,default_branch:source.branch,permissions:{pull:true}};
     throw new Error(`Unexpected GitHub request: ${path}`);
@@ -193,7 +195,7 @@ test('read-only collaborators can preview an exact branch revision and trusted c
 
 test('repository secret-protection posture is a selectable isolated vendor lane',async()=>{
   const source=CONFIGURED_TARGETS[0];
-  const configured={...config,projects:config.projects.map(project=>({
+  const configured={...config,scanner_catalog:undefined,projects:config.projects.map(project=>({
     ...project,enabled_scanners:[...project.enabled_scanners,'github-secret-protection-posture'],
   }))};
   const registryPath=`repos/${EXECUTION_REPOSITORY}/contents/.github/code-analysis/projects.json?ref=main`;
@@ -228,23 +230,28 @@ test('Configure analysis resolves branch pull request and commit selections for 
 test('analysis choices expose the same selectable scanner catalog across profiles',async()=>{
   const source=CONFIGURED_TARGETS[0];
   const uniform=['semgrep','snyk','hadolint','shipping-image-cves','sbom-license-provenance'];
-  const configured={...config,projects:config.projects.map(project=>({...project,
+  const configured={...config,scanner_catalog:undefined,projects:config.projects.map(project=>({...project,
     enabled_scanners:uniform,deferred_channels:{}}))};
   const registryPath=`repos/${EXECUTION_REPOSITORY}/contents/.github/code-analysis/projects.json?ref=main`;
   const h=helpers({overrides:{[registryPath]:{content:Buffer.from(JSON.stringify(configured)).toString('base64')},
     [`repos/${source.repository}/branches/Testing`]:{commit:{sha:'b'.repeat(40)}}}});
   const result=await (await repositoryApi(post('/api/project-preview',{project_id:source.id,selection:{kind:'branch',ref:'Testing'}}),env,session,h)).json();
   assert.deepEqual(result.channels.map(channel=>channel.id).sort(),[...uniform].sort());
-  for(const id of uniform){
+  for(const id of ['semgrep','snyk']){
     const choice=result.channels.find(channel=>channel.id===id);
     assert.equal(choice.selectable,true);
     assert.equal(choice.status,'READY');
+  }
+  for(const id of ['hadolint','shipping-image-cves','sbom-license-provenance']){
+    const choice=result.channels.find(channel=>channel.id===id);
+    assert.equal(choice.selectable,false);
+    assert.equal(choice.status,'NOT_APPLICABLE');
   }
 });
 
 test('CodeRabbit selection is unavailable outside an open PR and launch validation enforces the restriction',async()=>{
   const source=CONFIGURED_TARGETS[0];
-  const configured={...config,projects:config.projects.map(project=>({...project,enabled_scanners:[...project.enabled_scanners,'coderabbit-ai-advisory']}))};
+  const configured={...config,scanner_catalog:undefined,projects:config.projects.map(project=>({...project,enabled_scanners:[...project.enabled_scanners,'coderabbit-ai-advisory']}))};
   const registryPath=`repos/${EXECUTION_REPOSITORY}/contents/.github/code-analysis/projects.json?ref=main`;
   const h=helpers({overrides:{[registryPath]:{content:Buffer.from(JSON.stringify(configured)).toString('base64')},
     [`repos/${source.repository}/branches/Testing`]:{commit:{sha:'a'.repeat(40)}},
@@ -354,7 +361,7 @@ test('Fast Path allows a pull-only collaborator and admits every available chann
 test('Fast Path repeats the current users last revision and restores every available scanner',async()=>{
   const source=CONFIGURED_TARGETS[1],key='44444444-4444-4444-8444-444444444445',sha='c'.repeat(40),base='d'.repeat(40);
   const remembered={request_id:'33333333-3333-4333-8333-333333333333',status:'published',intent:{project_id:source.id,actor_id:73,selection:{kind:'pr',ref:'12'},requested_channels:['semgrep']}};
-  const allScannerConfig={...config,projects:config.projects.map(project=>({...project,enabled_scanners:['semgrep','snyk','coderabbit-ai-advisory']}))};
+  const allScannerConfig={...config,scanner_catalog:undefined,projects:config.projects.map(project=>({...project,enabled_scanners:['semgrep','snyk','coderabbit-ai-advisory']}))};
   const h=helpers({queueRecent:[remembered],overrides:{
     [`repos/${EXECUTION_REPOSITORY}/contents/.github/code-analysis/projects.json?ref=main`]:{content:Buffer.from(JSON.stringify(allScannerConfig)).toString('base64')},
     [`repos/${source.repository}/pulls/12`]:{number:12,title:'Remembered PR',draft:false,head:{sha,ref:'feature',repo:{id:source.repository_id,full_name:source.repository}},base:{sha:base,ref:source.branch,repo:{full_name:source.repository}}}

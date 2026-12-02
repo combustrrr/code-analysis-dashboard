@@ -127,7 +127,12 @@ def ingest(config: dict, artifacts: Path, identity: dict, run_id: str) -> tuple[
                     clean.pop('native_result_id', None)
                 pending.append(clean)
             findings.extend(pending)
-            status = {'status': envelope['status'], 'reason': str(envelope.get('reason', ''))}
+            native = envelope.get('native_artifacts', [])
+            if (not isinstance(native, list) or len(native) > 20
+                    or any(not isinstance(path, str) or not safe_file(path) for path in native)):
+                raise ValueError('Invalid native artifact inventory')
+            status = {'status': envelope['status'], 'reason': str(envelope.get('reason', '')),
+                      'artifact_files': native}
         except (ValueError, KeyError, TypeError, OSError, RecursionError):
             status = {'status': 'INVALID_EVIDENCE', 'reason': 'Missing, malformed or mixed-revision adapter evidence'}
         statuses[channel] = status

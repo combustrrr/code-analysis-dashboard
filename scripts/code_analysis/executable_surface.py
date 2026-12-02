@@ -35,6 +35,7 @@ TRIGGER_PATTERNS = (
     ".ci/**",
     "analysis-launcher/**",
     "scripts/code_analysis/**",
+    "tests/scanner_benchmark/**",
     "config/code-analysis/**",
     ".github/workflows/0*.yml",
     ".github/workflows/11-source-analysis.yml",
@@ -68,7 +69,8 @@ def relevant(path: str) -> bool:
     normalized = PurePosixPath(path.replace("\\", "/")).as_posix()
     return (
         normalized == "sonar-project.properties"
-        or normalized.startswith((".ci/", "analysis-launcher/", "scripts/code_analysis/", "config/code-analysis/"))
+        or normalized.startswith((".ci/", "analysis-launcher/", "scripts/code_analysis/",
+                                  "tests/scanner_benchmark/", "config/code-analysis/"))
         or bool(re.fullmatch(r"\.github/workflows/0[^/]*\.yml", normalized))
         or normalized in set(GOVERNED_WORKFLOW_PATHS)
     )

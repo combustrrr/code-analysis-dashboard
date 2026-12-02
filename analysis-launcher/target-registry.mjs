@@ -4,10 +4,23 @@ export const CONFIGURED_TARGETS = [
   { id: '1278177697', repository_id: 1278177697, repository: 'combustrrr/Agentic-Kibana', relationship: 'observer', branch: 'Testing', native_feedback: false },
   { id: '1360051890', repository_id: 1360051890, repository: EXECUTION_REPOSITORY, relationship: 'connected', branch: 'main', native_feedback: false },
 ];
-export const SUPPORTED_SCANNERS = ['atheris','bandit','checkov','codeql','coderabbit-ai-advisory','coverage','eslint','ext-axe-accessibility','ext-frontend-build','ext-frontend-tests','ext-github-security-advisories','ext-lighthouse-ui','github-actions-security','github-secret-protection-posture','gitleaks','hadolint','openssf-scorecard','osv','owasp-iac-secrets','owasp-js','pyright','radon','ruff','sbom-license-provenance','schemathesis','semgrep','shipping-image-cves','snyk','sonarqube-cloud','trivy','typescript','vulture','xenon'];
+export const SUPPORTED_SCANNERS = ['atheris','bandit','checkov','codeql','coderabbit-ai-advisory','coverage','eslint','ext-actionlint','ext-axe-accessibility','ext-detect-secrets','ext-frontend-build','ext-frontend-tests','ext-github-security-advisories','ext-lighthouse-ui','ext-pip-audit','ext-retirejs','ext-shellcheck','ext-yamllint','github-actions-security','github-secret-protection-posture','gitleaks','hadolint','openssf-scorecard','osv','owasp-iac-secrets','owasp-js','pyright','radon','ruff','sbom-license-provenance','schemathesis','semgrep','shipping-image-cves','snyk','sonarqube-cloud','trivy','typescript','vulture','xenon'];
 export const VENDOR_SCANNERS = new Set(['coderabbit-ai-advisory','github-secret-protection-posture','snyk','sonarqube-cloud']);
 export const UNAVAILABLE_SCANNERS = new Set();
 export const SCANNER_GROUPS = [['eslint','typescript'],['radon','xenon'],['shipping-image-cves','sbom-license-provenance']];
+export const BASELINE_SCANNERS = new Set(['checkov','ext-detect-secrets','ext-github-security-advisories','ext-yamllint','github-secret-protection-posture','gitleaks','openssf-scorecard','owasp-iac-secrets','semgrep','snyk','sonarqube-cloud','trivy']);
+export const SCANNER_CAPABILITIES = {
+  atheris:['runtime:python-fuzz-target'],bandit:['language:python'],codeql:['language:any-codeql'],
+  'coderabbit-ai-advisory':['target:pull-request'],coverage:['runtime:python-tests'],eslint:['language:javascript-typescript'],
+  'ext-actionlint':['surface:github-actions'],'ext-axe-accessibility':['surface:ui','configured:frontend-profile'],
+  'ext-frontend-build':['surface:ui','configured:frontend-profile'],'ext-frontend-tests':['surface:ui','configured:frontend-profile'],
+  'ext-lighthouse-ui':['surface:ui','configured:frontend-profile'],'ext-pip-audit':['build:pip'],
+  'ext-retirejs':['language:javascript-typescript'],'ext-shellcheck':['language:shell'],
+  'github-actions-security':['surface:github-actions'],hadolint:['artifact:dockerfile'],osv:['artifact:dependency-manifest'],
+  'owasp-js':['language:javascript-typescript'],pyright:['language:python'],radon:['language:python'],ruff:['language:python'],
+  'sbom-license-provenance':['artifact:shipping-image'],schemathesis:['api:openapi'],
+  'shipping-image-cves':['artifact:shipping-image'],typescript:['language:javascript-typescript'],vulture:['language:python'],xenon:['language:python'],
+};
 const SHA=/^[a-f0-9]{40}$/i,DIGEST=/^[a-f0-9]{64}$/i;
 const WORKFLOW_PATHS=['.github/workflows/code-analysis-coordinator.yml','.github/workflows/reusable-source.yml','.github/workflows/reusable-source-full.yml','.github/workflows/reusable-vendor.yml'];
 
@@ -24,6 +37,13 @@ export function validateTargetRegistry(configuration, repository) {
       !SHA.test(configuration.tooling_sha||'') || !validWorkflowDefinition(configuration.workflow_definition) ||
       !Array.isArray(configuration.projects) || configuration.projects.length !== CONFIGURED_TARGETS.length) return false;
   const sharedCatalog=[...(configuration.projects[0]?.enabled_scanners||[])].sort((left,right)=>left.localeCompare(right)).join(',');
+  const catalogIdentity=configuration.scanner_catalog;
+  if(catalogIdentity!==undefined){
+    const membership=[...(catalogIdentity?.baseline_channels||[]),...(catalogIdentity?.extension_channels||[])];
+    if(catalogIdentity?.schema_version!=='scanner-catalog-identity-v1'||!/^\d{4}\.\d{1,2}\.\d+$/.test(catalogIdentity.version||'')||
+      !DIGEST.test(catalogIdentity.digest||'')||catalogIdentity.channel_count!==membership.length||new Set(membership).size!==membership.length||
+      [...membership].sort((left,right)=>left.localeCompare(right)).join(',')!==sharedCatalog)return false;
+  }
 
   return CONFIGURED_TARGETS.every(expected => {
     const project = configuration.projects.find(value => String(value.id) === expected.id);

@@ -11,6 +11,7 @@
     "scripts/code_analysis/generate_source_workflow.py",
     "scripts/code_analysis/community_workflow.py",
     "scripts/code_analysis/portable_workflow.py",
+    "scripts/code_analysis/adapters/additive_scanners.py",
     ".github/code-analysis/projects.json"
   ],
   "ignorePaths": [
@@ -43,10 +44,18 @@
         "/^config/code-analysis/workflow-templates/.*\\.yml$/",
         "/^\\.github/workflows/(06-canary-validation|13-scanner-updates|reusable-vendor)\\.yml$/",
         "/^scripts/code_analysis/(generate_source_workflow|community_workflow|portable_workflow)\\.py$/",
+        "/^scripts/code_analysis/adapters/additive_scanners\\.py$/",
         "/^\\.github/code-analysis/projects\\.json$/"
       ],
       "matchStrings": ["(?<depName>[A-Za-z][A-Za-z0-9_.-]+)==(?<currentValue>[0-9]+(?:\\.[0-9A-Za-z]+)+)"],
       "datasourceTemplate": "pypi"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^scripts/code_analysis/adapters/additive_scanners\\.py$/"],
+      "matchStrings": ["RETIRE_VERSION = '(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)'"],
+      "depNameTemplate": "retire",
+      "datasourceTemplate": "npm"
     },
     {
       "customType": "regex",
@@ -99,6 +108,7 @@
         "scripts/code_analysis/generate_source_workflow.py",
         "scripts/code_analysis/community_workflow.py",
         "scripts/code_analysis/portable_workflow.py",
+        "scripts/code_analysis/adapters/additive_scanners.py",
         ".github/code-analysis/projects.json"
       ],
       "matchUpdateTypes": ["major", "minor", "patch", "digest", "pin"],
@@ -115,6 +125,7 @@
       "scripts/code_analysis/generate_source_workflow.py",
       "scripts/code_analysis/community_workflow.py",
       "scripts/code_analysis/portable_workflow.py",
+      "scripts/code_analysis/adapters/additive_scanners.py",
       ".github/workflows/11-source-analysis.yml",
       ".github/workflows/12-scanner-diagnostics.yml",
       ".github/workflows/reusable-source.yml",

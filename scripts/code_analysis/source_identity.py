@@ -11,6 +11,16 @@ from scripts.code_analysis.github_service import api_object, extract_zip, gh, pa
 from scripts.code_analysis.hosted import load, target, write
 from scripts.code_analysis.hosted_pipeline import assemble
 from scripts.code_analysis.process_access import required_executable
+from scripts.code_analysis.scanner_catalog import (
+    applicable,
+    contract_by_channel,
+)
+from scripts.code_analysis.scanner_catalog import (
+    identity as scanner_catalog_identity,
+)
+from scripts.code_analysis.scanner_catalog import (
+    validate_identity as validate_scanner_catalog,
+)
 
 
 def coderabbit_branch_status() -> dict:
@@ -91,6 +101,8 @@ def validate_durable_request(row: dict) -> dict:
             or intent.get('project_id') != row.get('project_id')
             or intent.get('requested_channels') != row.get('requested_channels')
             or intent.get('profile_digest') != row.get('profile_digest')
+            or intent.get('scanner_catalog') != row.get('scanner_catalog')
+            or intent.get('source_capabilities') != row.get('source_capabilities')
             or row.get('dispatch_id') != expected_dispatch_id(request_id,row.get('execution_channels') or intent.get('requested_channels',[]))):
         raise ValueError('Producer dispatch does not match the accepted request envelope')
     selection = intent.get('resolved_selection', {})
@@ -117,15 +129,41 @@ def main():
         checkout_sha=subprocess.check_output([git,'-C','.source','rev-parse','HEAD'],text=True).strip()
         if checkout_sha!=row['head_sha']:
             raise ValueError('Source checkout differs from the immutable accepted target SHA')
+    approved_catalog = validate_scanner_catalog(intent.get('scanner_catalog'))
+    observed_catalog = scanner_catalog_identity(Path.cwd())
+    if observed_catalog != approved_catalog:
+        raise ValueError('Scanner catalog differs from the immutable accepted identity')
+    from scripts.code_analysis.capabilities import detect
+    from scripts.code_analysis.projects import service_config
+    template = json.loads(Path('config/code-analysis/service.json').read_text(encoding='utf-8-sig'))
+    projects = json.loads(Path('.github/code-analysis/projects.json').read_text(encoding='utf-8-sig'))
+    runtime_config = service_config(projects, str(intent['project_id']), template)
+    runtime_capabilities = detect(Path('.source'), runtime_config['profile']) if Path('.source').exists() else None
+    if runtime_capabilities is not None:
+        capability_names = set(runtime_capabilities['capabilities'])
+        if row.get('pr_context'):
+            capability_names.add('target:pull-request')
+            runtime_capabilities['capabilities'] = sorted(capability_names)
+            runtime_capabilities['evidence']['target:pull-request'] = [f"pull-request:{row['pr_context']['number']}"]
+        admitted_capabilities = intent.get('source_capabilities', {}).get('capabilities', [])
+        if not set(admitted_capabilities) <= capability_names:
+            raise ValueError('Immutable source no longer proves the admitted capabilities')
+        contracts = contract_by_channel()
+        invalid = [channel for channel in intent.get('requested_channels', [])
+                   if channel not in contracts or not applicable(contracts[channel], capability_names)]
+        if invalid:
+            raise ValueError('Requested scanner is not applicable to immutable source: ' + ', '.join(invalid))
     if a.validate_only:
         return
     validated.update(request_id=intent['request_id'],requested_selection=intent.get('selection'),
                      pr_context=intent.get('pr_context'),requested_channels=intent.get('requested_channels'),
                      profile_digest=intent.get('profile_digest'),project_id=intent.get('project_id'),
+                     scanner_catalog=approved_catalog,source_capabilities=intent.get('source_capabilities'),
+                     execution_capabilities=runtime_capabilities,
                      source_repository_id=intent.get('source_repository_id'))
     if not a.assemble:
         from scripts.code_analysis.applicability import selection
-        jobs, _, languages = selection(json.loads(Path('config/code-analysis/service.json').read_text()), Path('.source'), row.get('execution_channels') or row.get('requested_channels'))
+        jobs, _, languages = selection(runtime_config, Path('.source'), row.get('execution_channels') or row.get('requested_channels'))
         with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
             output.write('jobs=' + json.dumps(jobs) + '\n')
             # An empty language result is meaningful: applicability excludes
@@ -160,7 +198,7 @@ def main():
     write(root / 'producer-status.json', {'scanner_family': 'Producer', 'run_id': run, 'run_attempt': attempt,
                                         'source_repository': row['source_repository'], 'source_sha': row['head_sha']})
     from scripts.code_analysis.applicability import selection
-    selected_jobs, excluded, _ = selection(json.loads(Path('config/code-analysis/service.json').read_text()), Path('.source'), row.get('execution_channels') or row.get('requested_channels'))
+    selected_jobs, excluded, _ = selection(runtime_config, Path('.source'), row.get('execution_channels') or row.get('requested_channels'))
     from scripts.code_analysis.applicability import GROUPS
     from scripts.code_analysis.portable_profile import ADAPTER_JOBS
     JOBS = {key:value for key,value in GROUPS.items() if key in ADAPTER_JOBS}
@@ -186,6 +224,8 @@ def main():
                   pr_context=intent.get('pr_context'),requested_channels=intent.get('requested_channels'),
                   execution_channels=row.get('execution_channels') or intent.get('requested_channels'),
                   reused_channels=row.get('reused_channels',[]),profile_digest=intent.get('profile_digest'))
+    report.update(scanner_catalog=approved_catalog, source_capabilities=intent.get('source_capabilities'),
+                  execution_capabilities=runtime_capabilities)
     write(Path('.hosted/output/report/report.json'), report)
     from scripts.code_analysis.threat_report import enrich, markdown
     snapshot = load(Path('.hosted/output/snapshot.json'))

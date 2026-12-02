@@ -30,7 +30,10 @@ class PortabilityTests(unittest.TestCase):
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.touch()
                 jobs, excluded, _ = selection(self.config(), root)
-                self.assertEqual(set(jobs), PORTABLE_JOBS | VENDOR_JOBS | {'owasp-iac-secrets'})
+                self.assertTrue((PORTABLE_JOBS | VENDOR_JOBS | {'owasp-iac-secrets'}) - {'coderabbit'} <= set(jobs))
+                if any(name in files for name in ('Cargo.toml', 'package.json')):
+                    self.assertIn('osv-scanner', jobs)
+                self.assertEqual(excluded['coderabbit-ai-advisory']['status'], 'NOT_APPLICABLE')
                 self.assertEqual(excluded['atheris']['status'], 'NOT_APPLICABLE')
                 self.assertNotIn('DEFERRED', {v['status'] for v in excluded.values()})
 
@@ -42,10 +45,12 @@ class PortabilityTests(unittest.TestCase):
             (root / 'Dockerfile.release').touch()
             (root / 'node_modules/ignored/package-lock.json').parent.mkdir(parents=True)
             (root / 'node_modules/ignored/package-lock.json').touch()
-            self.assertEqual(discover_capabilities(root), {
-                'dependency_manifests': ['services/api/requirements.txt'],
-                'dockerfiles': ['Dockerfile.release'],
-            })
+            capabilities = discover_capabilities(root)
+            self.assertEqual(capabilities['dependency_manifests'], ['services/api/requirements.txt'])
+            self.assertEqual(capabilities['dockerfiles'], ['Dockerfile.release'])
+            self.assertIn('artifact:dependency-manifest', capabilities['capabilities'])
+            self.assertIn('artifact:dockerfile', capabilities['capabilities'])
+            self.assertNotIn('node_modules/ignored/package-lock.json', capabilities['dependency_manifests'])
 
     def test_portable_selection_enables_generic_scanners_from_capabilities(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -83,6 +88,7 @@ class PortabilityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / 'analysis-ui').mkdir()
+            (root / 'analysis-ui/index.ts').touch()
             config = self.config()
             config['profile'].update(javascript_root='analysis-ui', commands={
                 'eslint': {'cwd': 'analysis-ui', 'argv': ['eslint', '.']},

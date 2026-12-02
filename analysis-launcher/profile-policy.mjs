@@ -36,8 +36,10 @@ export function detectedProfile(paths) {
   const profile = {mode: 'portable'};
   if (paths.some(p => p.endsWith('.py'))) profile.python_root = '.';
   if (paths.some(p => /\.[cm]?[jt]sx?$/.test(p))) profile.javascript_root = '.';
+  const capabilities=detectedCapabilities(paths,profile);
   return {
     profile,
+    capabilities,
     detected_manifests: manifests,
     dockerfiles: paths.filter(p => /(^|\/)Dockerfile(?:\.[^/]*)?$/.test(p)),
     language_roots: {
@@ -46,4 +48,44 @@ export function detectedProfile(paths) {
     },
     notice: 'Portable scanners can run immediately. Language build, test, fuzzing and vendor adapters require reviewed repository configuration.',
   };
+}
+
+export function detectedCapabilities(paths,profile={}){
+  if(!Array.isArray(paths)||paths.length>200000||paths.some(path=>typeof path!=='string'||path.length>4096||path.includes('\0')))throw new Error('Immutable source capability inventory is invalid.');
+  const evidence=new Map([['repository',new Set(['.'])]]),add=(name,path)=>{if(!evidence.has(name))evidence.set(name,new Set());if(evidence.get(name).size<100)evidence.get(name).add(path);};
+  for(const path of paths){
+    const name=path.split('/').at(-1)||path;
+    if(/\.py$/i.test(path)){add('language:python',path);add('language:any-codeql',path);}
+    if(/\.(?:[cm]?[jt]sx?)$/i.test(path)){add('language:javascript-typescript',path);add('language:any-codeql',path);}
+    if(/\.go$/i.test(path)){add('language:go',path);add('language:any-codeql',path);}
+    if(/\.rs$/i.test(path)){add('language:rust',path);add('language:any-codeql',path);}
+    if(/\.(?:java|kt|kts)$/i.test(path)){add('language:jvm',path);add('language:any-codeql',path);}
+    if(/\.rb$/i.test(path)){add('language:ruby',path);add('language:any-codeql',path);}
+    if(/\.php$/i.test(path)){add('language:php',path);add('language:any-codeql',path);}
+    if(/\.(?:cs|fs)$/i.test(path)){add('language:dotnet',path);add('language:any-codeql',path);}
+    if(/\.(?:sh|bash|zsh|ksh)$/i.test(path))add('language:shell',path);
+    if(/(^|\/)(?:Cargo\.(?:toml|lock)|Gemfile(?:\.lock)?|Pipfile(?:\.lock)?|composer\.(?:json|lock)|go\.(?:mod|sum)|gradle\.lockfile|package(?:-lock)?\.json|pnpm-lock\.yaml|poetry\.lock|pyproject\.toml|requirements[^/]*\.txt|setup\.(?:cfg|py)|uv\.lock|yarn\.lock)$/.test(path))add('artifact:dependency-manifest',path);
+    if(/(^|\/)(?:requirements[^/]*\.txt|pyproject\.toml|setup\.py|Pipfile|poetry\.lock|uv\.lock)$/.test(path))add('build:pip',path);
+    if(/(^|\/)(?:package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/.test(path))add('build:npm',path);
+    if(/(^|\/)Cargo\.(?:toml|lock)$/.test(path))add('build:cargo',path);
+    if(/(^|\/)go\.(?:mod|sum)$/.test(path))add('build:go',path);
+    if(/(^|\/)(?:pom\.xml|build\.gradle(?:\.kts)?|gradle\.lockfile)$/.test(path))add('build:jvm',path);
+    if(/(^|\/)Dockerfile(?:\.[^/]*)?$/.test(path)){add('artifact:dockerfile',path);add('surface:container',path);}
+    if(/(^|\/)(?:docker-compose|compose)\.ya?ml$/.test(path))add('surface:container',path);
+    if(/^\.github\/workflows\/.*\.ya?ml$/.test(path))add('surface:github-actions',path);
+    if(/\.tf$/.test(path)||/(^|\/)serverless\.ya?ml$/.test(path))add('surface:iac',path);
+    if(/\.ya?ml$/.test(path))add('surface:yaml',path);
+    if(/(^|\/)(?:openapi|swagger)\.(?:json|ya?ml)$/i.test(path))add('api:openapi',path);
+    if(/\.(?:graphql|gql)$/.test(path))add('api:graphql',path);
+    if(/(^|\/)(?:mcp\.json|mcp\.ya?ml)$/.test(path)||path.split('/').includes('.mcp'))add('surface:mcp',path);
+  }
+  const commands=profile?.commands&&typeof profile.commands==='object'?profile.commands:{};
+  const frontend=['frontend_build_command','frontend_preview_command','frontend_preview_url','frontend_lighthouse_budgets'].every(key=>key in profile);
+  if(frontend){add('configured:frontend-profile','trusted-project-profile');if(evidence.has('language:javascript-typescript'))add('surface:ui','trusted-project-profile');}
+  if('coverage' in commands||profile.python_test_command)add('runtime:python-tests','trusted-project-profile');
+  if('atheris' in commands)add('runtime:python-fuzz-target','trusted-project-profile');
+  if('schemathesis' in commands||profile.openapi_url)add('api:openapi','trusted-project-profile');
+  const dockerCount=[...(evidence.get('artifact:dockerfile')||[])].length;if(profile.mode==='agentic-soc'&&dockerCount>=2)add('artifact:shipping-image','trusted-project-profile');
+  const names=[...evidence.keys()].sort((a,b)=>a.localeCompare(b));
+  return{schema_version:'source-capabilities-v1',capabilities:names,evidence:Object.fromEntries(names.map(name=>[name,[...evidence.get(name)].sort((a,b)=>a.localeCompare(b))])),file_count:paths.length};
 }

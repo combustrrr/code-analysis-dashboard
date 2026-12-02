@@ -1,6 +1,13 @@
 {
-  "schema_version": "2",
-  "authority": "One first-class inventory of all analysis channels. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
+  "schema_version": "3",
+  "catalog_version": "2026.12.0",
+  "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
+  "selection_policy": {
+    "strategy": "coverage-maximizing",
+    "default": "baseline-plus-all-applicable-extensions",
+    "user_narrowing": "explicit-per-request-only",
+    "repository_name_rules": false
+  },
   "tools": [
     {
       "tool": "CodeQL",
@@ -250,5 +257,76 @@
     "dependencies",
     "infrastructure",
     "reliability"
+  ],
+  "contract_profiles": {
+    "credentialless-source": {
+      "execution": "bounded-isolated-source-job",
+      "network": "package-install-and-advisory-database-only",
+      "credentials": "none",
+      "cost": "zero-license-cost",
+      "reproducibility": "immutable-source-and-exact-repository-pin"
+    },
+    "credentialless-dynamic": {
+      "execution": "bounded-loopback-only-source-job",
+      "network": "package-install-only-after-source-checkout",
+      "credentials": "none",
+      "cost": "zero-license-cost",
+      "reproducibility": "immutable-source-exact-pin-and-bounded-campaign"
+    },
+    "isolated-vendor": {
+      "execution": "separate-vendor-job",
+      "network": "named-provider-api-only",
+      "credentials": "isolated-read-only-provider-credential",
+      "cost": "provider-plan-dependent",
+      "reproducibility": "immutable-source-provider-export-and-exact-adapter-pin"
+    },
+    "readonly-platform": {
+      "execution": "separate-read-only-platform-observation",
+      "network": "github-api-only",
+      "credentials": "scoped-read-only-platform-token",
+      "cost": "zero-license-cost",
+      "reproducibility": "immutable-source-and-exact-api-observation"
+    }
+  },
+  "channel_contracts": {
+    "codeql": {"profile":"credentialless-source","layer":"extension","capabilities":["language:any-codeql"],"license":"GitHub CodeQL terms","source":"https://github.com/github/codeql-action","pin_source":"config/code-analysis/workflow-templates/02-security-sast.yml","native_format":"sarif","sarif":true,"overlap":["semgrep","sonarqube-cloud"],"expected_value":"Cross-file semantic and data-flow findings."},
+    "semgrep": {"profile":"credentialless-source","layer":"baseline","capabilities":["repository"],"license":"LGPL-2.1-or-later","source":"https://github.com/semgrep/semgrep","pin_source":"config/code-analysis/workflow-templates/02-security-sast.yml","native_format":"json","sarif":true,"overlap":["codeql","bandit","owasp-js"],"expected_value":"Broad multi-language pattern coverage with reviewed rulesets."},
+    "bandit": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"Apache-2.0","source":"https://github.com/PyCQA/bandit","pin_source":".ci/requirements.txt","native_format":"json","sarif":false,"overlap":["semgrep","ruff"],"expected_value":"Python AST security checks."},
+    "ruff": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"MIT","source":"https://github.com/astral-sh/ruff","pin_source":".ci/requirements.txt","native_format":"json","sarif":false,"overlap":["bandit","vulture"],"expected_value":"Fast Python correctness, security, and style diagnostics."},
+    "pyright": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"MIT","source":"https://github.com/microsoft/pyright","pin_source":".ci/requirements.txt","native_format":"json","sarif":false,"overlap":["ruff"],"expected_value":"Python type and flow diagnostics."},
+    "eslint": {"profile":"credentialless-source","layer":"extension","capabilities":["language:javascript-typescript"],"license":"MIT","source":"https://github.com/eslint/eslint","pin_source":".github/code-analysis/projects.json","native_format":"json","sarif":false,"overlap":["typescript","owasp-js"],"expected_value":"JavaScript and TypeScript correctness and policy findings."},
+    "typescript": {"profile":"credentialless-source","layer":"extension","capabilities":["language:javascript-typescript"],"license":"Apache-2.0","source":"https://github.com/microsoft/TypeScript","pin_source":"analysis-ui/package-lock.json","native_format":"text","sarif":false,"overlap":["eslint"],"expected_value":"Compiler-level TypeScript diagnostics."},
+    "osv": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:dependency-manifest"],"license":"Apache-2.0","source":"https://github.com/google/osv-scanner","pin_source":"config/code-analysis/workflow-templates/03-dependency-security.yml","native_format":"sarif","sarif":true,"overlap":["trivy","snyk","ext-pip-audit"],"expected_value":"Open vulnerability database coverage across package ecosystems."},
+    "gitleaks": {"profile":"credentialless-source","layer":"baseline","capabilities":["repository"],"license":"MIT","source":"https://github.com/gitleaks/gitleaks","pin_source":"scripts/code_analysis/generate_source_workflow.py","native_format":"sarif-redacted","sarif":true,"overlap":["owasp-iac-secrets","ext-detect-secrets"],"expected_value":"High-throughput secret pattern detection with redaction."},
+    "trivy": {"profile":"credentialless-source","layer":"baseline","capabilities":["repository"],"license":"Apache-2.0","source":"https://github.com/aquasecurity/trivy","pin_source":"config/code-analysis/workflow-templates/03-dependency-security.yml","native_format":"sarif","sarif":true,"overlap":["osv","snyk","shipping-image-cves"],"expected_value":"Filesystem dependency, configuration, and container coverage."},
+    "checkov": {"profile":"credentialless-source","layer":"baseline","capabilities":["repository"],"license":"Apache-2.0","source":"https://github.com/bridgecrewio/checkov","pin_source":"config/code-analysis/workflow-templates/03-dependency-security.yml","native_format":"sarif","sarif":true,"overlap":["trivy"],"expected_value":"Broad infrastructure-as-code policy coverage."},
+    "hadolint": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:dockerfile"],"license":"GPL-3.0-only","source":"https://github.com/hadolint/hadolint","pin_source":"config/code-analysis/workflow-templates/03-dependency-security.yml","native_format":"sarif","sarif":true,"overlap":["trivy"],"expected_value":"Dockerfile-specific correctness and hardening advice."},
+    "vulture": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"MIT","source":"https://github.com/jendrikseipp/vulture","pin_source":".ci/requirements.txt","native_format":"text","sarif":false,"overlap":["ruff"],"expected_value":"Python dead-code evidence."},
+    "radon": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"MIT","source":"https://github.com/rubik/radon","pin_source":".ci/requirements.txt","native_format":"json","sarif":false,"overlap":["xenon"],"expected_value":"Python complexity measurements."},
+    "xenon": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"MIT","source":"https://github.com/yunojuno/xenon","pin_source":".ci/requirements.txt","native_format":"text","sarif":false,"overlap":["radon"],"expected_value":"Enforceable Python complexity thresholds."},
+    "coverage": {"profile":"credentialless-source","layer":"extension","capabilities":["runtime:python-tests"],"license":"Apache-2.0","source":"https://github.com/nedbat/coveragepy","pin_source":"config/code-analysis/workflow-templates/04-code-health.yml","native_format":"json","sarif":false,"overlap":[],"expected_value":"Executed-line evidence from reviewed tests."},
+    "schemathesis": {"profile":"credentialless-dynamic","layer":"extension","capabilities":["api:openapi"],"license":"MIT","source":"https://github.com/schemathesis/schemathesis","pin_source":".github/code-analysis/projects.json","native_format":"junit-xml","sarif":false,"overlap":[],"expected_value":"Property-based OpenAPI contract fuzzing."},
+    "snyk": {"profile":"isolated-vendor","layer":"baseline","capabilities":["repository"],"license":"Proprietary service","source":"https://snyk.io/product/open-source-security-management/","pin_source":"scripts/code_analysis/snyk_scan.py","native_format":"json","sarif":true,"overlap":["osv","trivy","codeql"],"expected_value":"Vendor SCA and code analysis with explicit quota status."},
+    "coderabbit-ai-advisory": {"profile":"isolated-vendor","layer":"extension","capabilities":["target:pull-request"],"license":"Proprietary service","source":"https://coderabbit.ai/","pin_source":"scripts/code_analysis/collect_coderabbit.py","native_format":"github-review","sarif":false,"overlap":["codeql","semgrep"],"expected_value":"Exact-head advisory review evidence kept separate from deterministic findings."},
+    "shipping-image-cves": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:shipping-image"],"license":"Apache-2.0","source":"https://github.com/aquasecurity/trivy","pin_source":"config/code-analysis/workflow-templates/03-dependency-security.yml","native_format":"sarif","sarif":true,"overlap":["trivy"],"expected_value":"Post-build vulnerabilities in actual shipping images."},
+    "sbom-license-provenance": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:shipping-image"],"license":"Mixed SPDX-compatible tooling","source":"https://cyclonedx.org/","pin_source":"config/code-analysis/workflow-templates/03-dependency-security.yml","native_format":"cyclonedx-spdx-in-toto","sarif":true,"overlap":["shipping-image-cves"],"expected_value":"Component, license, image digest, and provenance evidence."},
+    "github-secret-protection-posture": {"profile":"readonly-platform","layer":"baseline","capabilities":["repository"],"license":"GitHub API terms","source":"https://docs.github.com/en/code-security/secret-scanning","pin_source":"scripts/code_analysis/github_security_advisories.py","native_format":"json-sanitized","sarif":false,"overlap":["gitleaks","owasp-iac-secrets"],"expected_value":"Repository secret-scanning and push-protection posture without secret values."},
+    "openssf-scorecard": {"profile":"readonly-platform","layer":"baseline","capabilities":["repository"],"license":"Apache-2.0","source":"https://github.com/ossf/scorecard","pin_source":".ci/scorecard.json","native_format":"sarif-json","sarif":true,"overlap":["github-actions-security"],"expected_value":"Repository supply-chain practice evidence."},
+    "github-actions-security": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:github-actions"],"license":"MIT","source":"https://github.com/woodruffw/zizmor","pin_source":"scripts/code_analysis/community_workflow.py","native_format":"sarif","sarif":true,"overlap":["ext-actionlint","openssf-scorecard"],"expected_value":"GitHub Actions security policy findings."},
+    "owasp-js": {"profile":"credentialless-source","layer":"extension","capabilities":["language:javascript-typescript"],"license":"GPL-3.0-only","source":"https://github.com/ajinabraham/njsscan","pin_source":"scripts/code_analysis/community_workflow.py","native_format":"sarif","sarif":true,"overlap":["semgrep","eslint"],"expected_value":"JavaScript and Node.js security-specific rules."},
+    "owasp-iac-secrets": {"profile":"credentialless-source","layer":"baseline","capabilities":["repository"],"license":"AGPL-3.0-only","source":"https://github.com/trufflesecurity/trufflehog","pin_source":".ci/trufflehog.json","native_format":"sarif-redacted","sarif":true,"overlap":["gitleaks","ext-detect-secrets"],"expected_value":"Independent secret detectors with values removed before retention."},
+    "sonarqube-cloud": {"profile":"isolated-vendor","layer":"baseline","capabilities":["repository"],"license":"Proprietary service","source":"https://www.sonarsource.com/products/sonarcloud/","pin_source":"config/code-analysis/workflow-templates/01-code-quality.yml","native_format":"provider-json","sarif":false,"overlap":["codeql","semgrep","ruff","eslint"],"expected_value":"Provider-native quality and security issue export."},
+    "atheris": {"profile":"credentialless-dynamic","layer":"extension","capabilities":["runtime:python-fuzz-target"],"license":"Apache-2.0","source":"https://github.com/google/atheris","pin_source":"config/code-analysis/workflow-templates/07-api-fuzzing.yml","native_format":"native-log-status","sarif":false,"overlap":[],"expected_value":"Execution-grounded Python fuzzing of reviewed targets."}
+  },
+  "discovery_backlog": [
+    {"tool":"Grype","source":"https://github.com/anchore/grype","observed_version":"v0.122.1","license":"Apache-2.0","capabilities":["artifact:dependency-manifest","artifact:container"],"state":"discovered","promotion_blocker":"Benchmark incremental SCA value against OSV, Trivy, and Snyk."},
+    {"tool":"KICS","source":"https://github.com/Checkmarx/kics","observed_version":"v2.2.1","license":"Apache-2.0","capabilities":["surface:iac"],"state":"discovered","promotion_blocker":"Benchmark incremental IaC value against Checkov and Trivy."},
+    {"tool":"OWASP Dependency-Check","source":"https://github.com/dependency-check/DependencyCheck","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["artifact:jvm","artifact:dependency-manifest"],"state":"discovered","promotion_blocker":"Review NVD data cost, cache size, and JVM runtime."},
+    {"tool":"kube-linter","source":"https://github.com/stackrox/kube-linter","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["surface:kubernetes"],"state":"discovered","promotion_blocker":"Benchmark Kubernetes-only value and policy overlap."},
+    {"tool":"ModelScan","source":"https://github.com/protectai/modelscan","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["artifact:ml-model"],"state":"discovered","promotion_blocker":"Add a non-executing hostile-model corpus and artifact-size bounds."},
+    {"tool":"MCP-Scan","source":"https://github.com/invariantlabs-ai/mcp-scan","observed_version":"unreviewed","license":"unreviewed","capabilities":["surface:mcp"],"state":"discovered","promotion_blocker":"Complete license, execution, and prompt-injection evidence review."},
+    {"tool":"Open Code Review","source":"https://github.com/alibaba/open-code-review","observed_version":"unreviewed","license":"unreviewed","capabilities":["review:probabilistic"],"state":"discovered","promotion_blocker":"Requires model governance, repeatability, cost, and private-source controls."},
+    {"tool":"VulnAgent","source":"https://github.com/vulnerability-lookup/VulnAgent","observed_version":"unreviewed","license":"unreviewed","capabilities":["review:vulnerability-enrichment"],"state":"discovered","promotion_blocker":"Requires offline corpus validation and probabilistic-evidence separation."},
+    {"tool":"Flounder","source":"https://github.com/adshao/flounder","observed_version":"unreviewed","license":"unreviewed","capabilities":["review:execution-grounded"],"state":"discovered","promotion_blocker":"Requires a no-credential sandbox and explicit authorization boundary."}
   ]
 }

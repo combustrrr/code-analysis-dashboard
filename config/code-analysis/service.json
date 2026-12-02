@@ -100,51 +100,133 @@
       "channel": "ext-frontend-build",
       "name": "Frontend production build",
       "class": "reliability",
+      "surface": "frontend-build",
       "mode": "source",
       "adapter": "scripts/code_analysis/adapters/frontend_build.py",
       "timeout_minutes": 25,
       "evidence_source": "DETERMINISTIC",
-      "sensitive": false
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:ui","configured:frontend-profile"],"license":"Repository-defined dependencies","source":"reviewed-project-profile","pin_source":"config/code-analysis/service.json","native_format":"channel-evidence-json","sarif":false,"overlap":["ext-frontend-tests"],"expected_value":"Production bundler completion and diagnostics."}
     },
     {
       "channel": "ext-frontend-tests",
       "name": "Frontend test suite",
       "class": "reliability",
+      "surface": "frontend-tests",
       "mode": "source",
       "adapter": "scripts/code_analysis/adapters/frontend_tests.py",
       "timeout_minutes": 25,
       "evidence_source": "DETERMINISTIC",
-      "sensitive": false
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:ui","configured:frontend-profile"],"license":"Repository-defined dependencies","source":"reviewed-project-profile","pin_source":"config/code-analysis/service.json","native_format":"channel-evidence-json","sarif":false,"overlap":["coverage","ext-frontend-build"],"expected_value":"Reviewed frontend test execution evidence."}
     },
     {
       "channel": "ext-github-security-advisories",
       "name": "GitHub Security Advisories",
       "class": "security",
+      "surface": "github-security-advisories",
       "mode": "vendor",
       "adapter": "scripts/code_analysis/adapters/github_security_advisories.py",
       "timeout_minutes": 5,
       "evidence_source": "DETERMINISTIC",
-      "sensitive": false
+      "sensitive": false,
+      "catalog_contract": {"profile":"readonly-platform","layer":"baseline","capabilities":["repository"],"license":"GitHub API terms","source":"https://docs.github.com/en/code-security/security-advisories","pin_source":"scripts/code_analysis/adapters/github_security_advisories.py","native_format":"channel-evidence-json","sarif":false,"overlap":["osv","snyk"],"expected_value":"Repository-scoped advisory state with least-privilege access."}
     },
     {
       "channel": "ext-axe-accessibility",
       "name": "axe WCAG browser audit",
       "class": "reliability",
+      "surface": "browser-accessibility",
       "mode": "source",
       "adapter": "scripts/code_analysis/adapters/frontend_axe.py",
       "timeout_minutes": 20,
       "evidence_source": "DETERMINISTIC",
-      "sensitive": false
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-dynamic","layer":"extension","capabilities":["surface:ui","configured:frontend-profile"],"license":"MPL-2.0","source":"https://github.com/dequelabs/axe-core","pin_source":"analysis-ui/package-lock.json","native_format":"channel-evidence-json","sarif":false,"overlap":["ext-lighthouse-ui"],"expected_value":"Browser-executed WCAG violations."}
     },
     {
       "channel": "ext-lighthouse-ui",
       "name": "Lighthouse UI budgets",
       "class": "reliability",
+      "surface": "browser-performance",
       "mode": "source",
       "adapter": "scripts/code_analysis/adapters/frontend_lighthouse.py",
       "timeout_minutes": 25,
       "evidence_source": "DETERMINISTIC",
-      "sensitive": false
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-dynamic","layer":"extension","capabilities":["surface:ui","configured:frontend-profile"],"license":"Apache-2.0","source":"https://github.com/GoogleChrome/lighthouse","pin_source":"analysis-ui/package-lock.json","native_format":"channel-evidence-json","sarif":false,"overlap":["ext-axe-accessibility"],"expected_value":"Measured performance and accessibility budget evidence."}
+    },
+    {
+      "channel": "ext-pip-audit",
+      "name": "pip-audit",
+      "class": "dependencies",
+      "surface": "python-dependencies",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["build:pip"],"license":"Apache-2.0","source":"https://github.com/pypa/pip-audit","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["osv","trivy","snyk"],"expected_value":"Python packaging advisory coverage using PyPI and OSV identifiers."}
+    },
+    {
+      "channel": "ext-detect-secrets",
+      "name": "detect-secrets",
+      "class": "security",
+      "surface": "secrets",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "timeout_minutes": 15,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": true,
+      "catalog_contract": {"profile":"credentialless-source","layer":"baseline","capabilities":["repository"],"license":"Apache-2.0","source":"https://github.com/Yelp/detect-secrets","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-redacted","sarif":false,"overlap":["gitleaks","owasp-iac-secrets"],"expected_value":"Independent entropy and keyword secret detectors with values withheld."}
+    },
+    {
+      "channel": "ext-yamllint",
+      "name": "yamllint",
+      "class": "code",
+      "surface": "yaml-quality",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "timeout_minutes": 15,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"baseline","capabilities":["repository"],"license":"GPL-3.0-only","source":"https://github.com/adrienverge/yamllint","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"parsable-text-sanitized","sarif":false,"overlap":["checkov","ext-actionlint"],"expected_value":"YAML syntax and maintainability diagnostics across configuration surfaces."}
+    },
+    {
+      "channel": "ext-actionlint",
+      "name": "actionlint",
+      "class": "infrastructure",
+      "surface": "github-actions",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "timeout_minutes": 15,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:github-actions"],"license":"MIT","source":"https://github.com/rhysd/actionlint","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"parsable-text-sanitized","sarif":false,"overlap":["github-actions-security"],"expected_value":"Workflow syntax, expression typing, action inputs, and script-injection checks."}
+    },
+    {
+      "channel": "ext-shellcheck",
+      "name": "ShellCheck",
+      "class": "code",
+      "surface": "shell",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "timeout_minutes": 15,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:shell"],"license":"GPL-3.0-only","source":"https://github.com/koalaman/shellcheck","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-actionlint"],"expected_value":"Shell data-flow, quoting, portability, and correctness diagnostics."}
+    },
+    {
+      "channel": "ext-retirejs",
+      "name": "Retire.js",
+      "class": "dependencies",
+      "surface": "javascript-library-vulnerabilities",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:javascript-typescript"],"license":"Apache-2.0","source":"https://github.com/RetireJS/retire.js","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["osv","trivy","snyk"],"expected_value":"Known vulnerable JavaScript libraries committed outside package manifests."}
     }
   ],
   "launch_endpoint": "https://code-analysis-launcher.icsarthak9.workers.dev"

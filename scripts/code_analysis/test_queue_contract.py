@@ -1,3 +1,5 @@
+import hashlib
+import json
 import subprocess
 import unittest
 from pathlib import Path
@@ -7,6 +9,7 @@ from scripts.code_analysis.queue_contract import (
     scanner_target,
     workflow_definition_status,
 )
+from scripts.code_analysis.scanner_catalog import identity as scanner_catalog_identity
 
 
 class QueueContractTests(unittest.TestCase):
@@ -40,8 +43,21 @@ class QueueContractTests(unittest.TestCase):
             "profile_mode": "portable", "selection": {"kind": "branch", "ref": "Testing"},
             "resolved_selection": {"repository": "combustrrr/Agentic-Kibana",
                                    "repository_id": 1278177697, "kind": "commit", "ref": "a" * 40},
+            "scanner_catalog": scanner_catalog_identity(Path('.')),
+            "source_capabilities": self.capabilities(),
             "requested_channels": ["semgrep"],
         }}
+
+    @staticmethod
+    def capabilities():
+        inventory = {"schema_version": "source-capabilities-v1", "capabilities": ["repository"],
+                     "evidence": {"repository": ["."]}, "file_count": 0}
+        digest = hashlib.sha256(json.dumps(
+            inventory, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        return {"schema_version": "source-capability-identity-v1",
+                "inventory_schema_version": inventory["schema_version"], "digest": digest,
+                "capabilities": inventory["capabilities"], "evidence": inventory["evidence"],
+                "file_count": inventory["file_count"]}
 
     def test_claim_becomes_pinned_target_with_embedded_envelope(self):
         claim = self.intent()
@@ -54,6 +70,13 @@ class QueueContractTests(unittest.TestCase):
         self.assertEqual(row["sonar_project_key"], "combustrrr_Agentic-Kibana-ci-v3")
         self.assertEqual(row["sonar_analysis_mode"], "ci_exact_revision")
         self.assertEqual(row["sonar_main_branch"], "Testing")
+
+    def test_pre_promotion_old_tooling_remains_launchable_without_catalog_identity(self):
+        claim = self.intent()
+        claim['intent']['scanner_catalog'] = None
+        row = scanner_target(claim)
+        self.assertIsNone(row['scanner_catalog'])
+        self.assertEqual(row['execution_channels'], ['semgrep'])
 
     def test_runtime_definition_mismatch_is_explicitly_invalid(self):
         claim = self.intent()
