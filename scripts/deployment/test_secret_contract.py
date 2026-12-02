@@ -1,8 +1,12 @@
 import json
 from unittest.mock import Mock, patch
 
-from scripts.deployment.rotate_worker_api_token import rotate
-from scripts.deployment.secret_contract import contract_errors, load_manifest, provider_name_errors
+from scripts.deployment.rotate_worker_api_token import PRODUCTION_WORKER_ORIGIN, rotate
+from scripts.deployment.secret_contract import (
+    contract_errors,
+    load_manifest,
+    provider_name_errors,
+)
 
 
 def test_repository_secret_contract_passes():
@@ -41,8 +45,9 @@ def test_rotation_uses_stdin_and_preserves_transition_order():
         calls.append((command, kwargs))
         return Mock(returncode=0)
     response = Mock(status=204)
+    opener = Mock(return_value=response)
     with patch("scripts.deployment.rotate_worker_api_token._command", side_effect=lambda name: name):
-        rotate("https://worker.example", "owner/repo", run=run, opener=Mock(return_value=response), token="n" * 64)
+        rotate("owner/repo", run=run, opener=opener, token="n" * 64)
     assert [call[0][-2:] for call in calls] == [
         ["put", "WORKER_API_TOKEN_NEXT"],
         ["--repo", "owner/repo"],
@@ -53,3 +58,7 @@ def test_rotation_uses_stdin_and_preserves_transition_order():
         assert "n" * 64 not in command
         assert kwargs["input"] == "n" * 64 + "\n"
     assert calls[3][1]["input"] == "y\n"
+    assert [call.args[0].full_url for call in opener.call_args_list] == [
+        PRODUCTION_WORKER_ORIGIN + "/api/internal/rotation-probe",
+        PRODUCTION_WORKER_ORIGIN + "/api/internal/rotation-probe",
+    ]

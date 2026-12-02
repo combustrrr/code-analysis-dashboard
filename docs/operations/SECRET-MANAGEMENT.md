@@ -87,7 +87,6 @@ never printed or supplied as a command-line argument:
 
 ```bash
 python scripts/deployment/rotate_worker_api_token.py \
-  --worker-origin https://code-analysis-launcher.<account>.workers.dev \
   --repository combustrrr/code-analysis-dashboard \
   --confirm-production-rotation
 ```
@@ -97,7 +96,9 @@ rotation probe, updates the GitHub repository secret, promotes the same value to
 primary Worker secret, verifies it again, and removes the transition secret. If it
 stops before primary promotion, retain `WORKER_API_TOKEN_NEXT`, correct the provider
 or network failure, and rerun. Do not manually remove the transition secret until the
-new primary probe succeeds.
+new primary probe succeeds. The probe destination is the checked-in canonical production
+Worker origin; do not make it an operator-supplied URL or redirect it to an arbitrary
+host during a credential-bearing rotation.
 
 This is operator-triggered automation. No scheduled workflow currently invokes the
 procedure, so a deployment or successful secret-name audit must not be reported as a
