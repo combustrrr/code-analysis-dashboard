@@ -693,7 +693,7 @@ class MonitoringTests(unittest.TestCase):
 
     def test_manual_cross_branch_jobs_never_execute_target_only_analysis_tooling(self):
         quality=Path("config/code-analysis/workflow-templates/01-code-quality.yml").read_text(encoding="utf-8")
-        self.assertIn("python .analysis-tooling/scripts/code_analysis/audit_workflows.py",
+        self.assertIn("(cd .analysis-tooling && python -m scripts.code_analysis.audit_workflows)",
                       quality)
         self.assertNotIn("run: python scripts/code_analysis/audit_workflows.py", quality)
         self.assertGreaterEqual(quality.count("scripts/code_analysis"), 2)
