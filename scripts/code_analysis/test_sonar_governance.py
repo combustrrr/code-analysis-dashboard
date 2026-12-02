@@ -75,9 +75,10 @@ class SonarGovernanceTests(unittest.TestCase):
 
         with patch.dict(
             os.environ, {"SONAR_API_TOKEN": "secret"}, clear=True
-        ), patch.object(governance, "_request", side_effect=request):
-            with self.assertRaisesRegex(SystemExit, "previous settings restored"):
-                governance.configure("combustrrr_code-analysis-dashboard", 30)
+        ), patch.object(
+            governance, "_request", side_effect=request
+        ), self.assertRaisesRegex(SystemExit, "previous settings restored"):
+            governance.configure("combustrrr_code-analysis-dashboard", 30)
         self.assertEqual(values, {
             "sonar.leak.period": "previous_version",
             "sonar.leak.period.type": "previous_version",
