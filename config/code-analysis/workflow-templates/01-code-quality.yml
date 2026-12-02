@@ -205,7 +205,7 @@ jobs:
     - name: Install pinned tools
       run: python -m pip install --requirement .analysis-tooling/.ci/requirements.txt
     - name: Enforce code-analysis workflow policy
-      run: python .analysis-tooling/scripts/code_analysis/audit_workflows.py
+      run: (cd .analysis-tooling && python -m scripts.code_analysis.audit_workflows)
     - name: "Ruff lint (default rules \u2014 matches existing python-static CI gate)"
       run: python -m ruff check backend/app backend/tests --exit-zero
     - name: "Ruff lint (extended rules \u2014 advisory for baseline phase)"
