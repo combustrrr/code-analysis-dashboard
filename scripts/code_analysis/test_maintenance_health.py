@@ -257,6 +257,10 @@ class MaintenanceHealthTests(unittest.TestCase):
         })
         serialized = json.dumps(workflow)
         self.assertNotIn("secrets.", serialized)
+        self.assertEqual(
+            workflow["jobs"]["evaluate"]["steps"][0]["with"]["ref"],
+            "refs/heads/main",
+        )
         self.assertIn("maintenance_health evaluate", serialized)
         self.assertIn("maintenance_health publish", serialized)
         self.assertIn("maintenance_health assert", serialized)

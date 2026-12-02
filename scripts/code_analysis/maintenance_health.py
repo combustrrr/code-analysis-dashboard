@@ -443,11 +443,10 @@ def load_policy(path: Path) -> dict[str, Any]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=("evaluate", "publish", "assert"))
-    parser.add_argument("--policy", type=Path, default=DEFAULT_POLICY)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY", ""))
     args = parser.parse_args()
-    policy = load_policy(args.policy)
+    policy = load_policy(DEFAULT_POLICY)
     if args.command == "evaluate":
         if not args.repository:
             raise SystemExit("--repository or GITHUB_REPOSITORY is required")
