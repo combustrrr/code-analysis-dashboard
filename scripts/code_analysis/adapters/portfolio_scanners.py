@@ -42,7 +42,7 @@ MAX_NATIVE_BYTES = 20_000_000
 MAX_FINDINGS = 50_000
 def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[int]) -> subprocess.CompletedProcess[str]:
     if completed.returncode not in allowed:
-        raise RuntimeError('scanner execution failed')
+        raise RuntimeError(f'scanner execution failed with exit status {completed.returncode}')
     if len(completed.stdout.encode()) + len(completed.stderr.encode()) > MAX_NATIVE_BYTES:
         raise ValueError('scanner output exceeds the bounded native evidence limit')
     return completed
@@ -609,7 +609,7 @@ def jscpd(executable: list[str], source: Path, native: Path) -> list[dict]:
     report_root = native.parent / 'jscpd-report'
     completed = subprocess.run(
         [*executable, '.', '--reporters', 'sarif', '--output', str(report_root), '--min-lines', '3',
-         '--min-tokens', '20', '--threshold', '0', '--exitCode', '1', '--noTips'], cwd=source,
+         '--min-tokens', '20', '--threshold', '0', '--silent'], cwd=source,
         text=True, capture_output=True, timeout=600, check=False, shell=False,
         env={**os.environ, 'NO_COLOR': '1'},
     )
