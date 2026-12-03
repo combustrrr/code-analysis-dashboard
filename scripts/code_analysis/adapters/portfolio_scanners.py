@@ -57,6 +57,7 @@ NPM_PINS = {
     'ext-htmlhint': ('htmlhint', '1.9.2'),
     'ext-stylelint': ('stylelint', '18.2.0'),
     'ext-html-validate': ('html-validate', '11.25.0'),
+    'ext-nu-html-checker': ('vnu-jar', '26.11.28'),
 }
 NPM_AUX_PINS = {
     'ext-markdownlint': (('markdownlint-cli2-formatter-json', '0.0.10'),),
@@ -983,6 +984,49 @@ def gitlint(executable: list[str], source: Path, native: Path) -> list[dict]:
     return findings
 
 
+def nu_html_checker(executable: list[str], source: Path, native: Path) -> list[dict]:
+    ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'venv', 'vendor'}
+    files = sorted(path for path in source.rglob('*')
+                   if path.suffix.lower() in {'.html', '.htm'} and not path.is_symlink()
+                   and path.is_file() and ignored.isdisjoint(path.relative_to(source).parts))
+    if len(files) > 128:
+        raise ValueError('Nu Html Checker source inventory exceeds the bounded file limit')
+    deadline = time.monotonic() + 480
+    public = []
+    findings = []
+    for path in files:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or path.stat().st_size > 1_000_000:
+            raise ValueError('Nu Html Checker scan exceeds its time or input size limit')
+        completed = subprocess.run(
+            [*executable, '--stdout', '--format', 'json', '--errors-only', '-'],
+            cwd=native.parent, input=path.read_bytes(), capture_output=True,
+            timeout=min(30, remaining), check=False, shell=False,
+        )
+        if completed.returncode not in {0, 1}:
+            raise RuntimeError('Nu Html Checker returned an unexpected exit status')
+        if len(completed.stdout) + len(completed.stderr) > MAX_NATIVE_BYTES:
+            raise ValueError('Nu Html Checker output exceeds its evidence limit')
+        document = json.loads(completed.stdout.decode('utf-8'))
+        file = clean_path(source, str(path.resolve()))
+        errors = [item for item in document['messages'] if item['type'] == 'error']
+        if any(item['type'] == 'non-document-error' for item in document['messages']):
+            raise RuntimeError('Nu Html Checker was unable to validate the document')
+        if bool(completed.returncode) != bool(errors):
+            raise RuntimeError('Nu Html Checker status does not match its diagnostics')
+        for item in errors:
+            line = item.get('firstLine', item.get('lastLine', 0))
+            column = item.get('firstColumn', item.get('lastColumn', 0))
+            # Diagnostics can include source quotes. Keep the reason, without
+            # the quoted value or the separate source extract.
+            reason = re.sub(r'“[^”]*”', '[quoted text]', item['message'])[:500]
+            public.append({'file': file, 'line': line, 'column': column, 'message': reason})
+            findings.append(finding('html-conformance', reason, 'MEDIUM', file, line,
+                                    native_id=f'{line}:{column}:{reason}'))
+    native.write_text(json.dumps(public, sort_keys=True), encoding='utf-8')
+    return findings
+
+
 def htmlhint(executable: list[str], source: Path, native: Path) -> list[dict]:
     files = sorted(path for path in source.rglob('*') if path.is_file()
                    and path.suffix.lower() in {'.html', '.htm', '.xhtml'}
@@ -1260,7 +1304,7 @@ def main() -> None:
         'ext-dlint': dlint, 'ext-dodgy': dodgy, 'ext-interrogate': interrogate,
         'ext-depcheck': depcheck, 'ext-madge': madge, 'ext-htmlhint': htmlhint,
         'ext-dependency-cruiser': dependency_cruiser, 'ext-type-coverage': type_coverage,
-        'ext-taplo': taplo, 'ext-gitlint': gitlint,
+        'ext-taplo': taplo, 'ext-gitlint': gitlint, 'ext-nu-html-checker': nu_html_checker,
         'ext-stylelint': stylelint, 'ext-html-validate': html_validate,
         'ext-sqlfluff': sqlfluff, 'ext-lizard': lizard,
         'ext-flawfinder': flawfinder, 'ext-cfn-lint': cfn_lint,

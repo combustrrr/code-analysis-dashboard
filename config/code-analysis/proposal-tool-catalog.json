@@ -1,6 +1,6 @@
 {
   "schema_version": "3",
-  "catalog_version": "2026.12.8",
+  "catalog_version": "2026.12.9",
   "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
   "selection_policy": {
     "strategy": "coverage-maximizing",
@@ -424,7 +424,7 @@
     {"tool":"HTMLHint","channel":"ext-htmlhint","source":"https://github.com/htmlhint/HTMLHint","observed_version":"v1.9.2","license":"MIT","capabilities":["language:html"],"state":"active","activation_evidence":"Pinned JSON adapter with tag-pair and duplicate-attribute seeded/clean fixtures; source HTML scope is explicit."},
     {"tool":"stylelint","channel":"ext-stylelint","source":"https://github.com/stylelint/stylelint","observed_version":"v18.2.0","license":"MIT","capabilities":["language:css"],"state":"active","activation_evidence":"Pinned JSON adapter and reviewed repository-independent correctness rules with seeded/clean CSS fixtures."},
     {"tool":"html-validate","channel":"ext-html-validate","source":"https://gitlab.com/html-validate/html-validate","observed_version":"v11.25.0","license":"MIT","capabilities":["language:html"],"state":"active","activation_evidence":"Pinned recommended-rule JSON adapter with missing-alt and clean HTML benchmark fixtures."},
-    {"tool":"Nu Html Checker","source":"https://github.com/validator/validator","observed_version":"unreviewed","license":"MIT","capabilities":["language:html"],"state":"activation-planned","activation_requirements":"Pin the vnu image/JAR and run offline against generated HTML."},
+    {"tool":"Nu Html Checker","channel":"ext-nu-html-checker","source":"https://github.com/validator/validator","observed_version":"26.11.28","license":"MIT","capabilities":["artifact:html-document"],"state":"active","activation_evidence":"Pinned local HTML CLI with JSON diagnostics. Seeded and clean fixtures exercise duplicate visible main elements."},
     {"tool":"CSP Evaluator","source":"https://github.com/google/csp-evaluator","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["artifact:csp"],"state":"capability-gated","activation_requirements":"Evaluate discovered CSP headers/policies and retain parser limitations."},
     {"tool":"Mozilla HTTP Observatory","source":"https://github.com/mozilla/http-observatory","observed_version":"unreviewed","license":"MPL-2.0","capabilities":["runtime:loopback-app"],"state":"activation-planned","activation_requirements":"Use local scanner mode against the authorized preview without public submission."},
     {"tool":"dotenv-linter","source":"https://github.com/dotenv-linter/dotenv-linter","observed_version":"unreviewed","license":"MIT","capabilities":["artifact:dotenv"],"state":"capability-gated","activation_requirements":"Lint discovered dotenv templates while excluding secret values from evidence."},
