@@ -1,6 +1,6 @@
 # Scanner portfolio evaluation
 
-Status: **Wave 1 through Wave 4 promoted; Wave 5 candidate measured locally for catalog 2026.12.4**
+Status: **Wave 1 through Wave 4 promoted; Wave 5 hosted evaluation passed for catalog 2026.12.4**
 
 On 2026-12-02, the six new credentialless adapters were executed twice against the
 seeded corpus and once against the held-out corpus on Windows/Python 3.12. The exact
@@ -97,18 +97,18 @@ harness.
 
 Catalog `2026.12.4` adds five credentialless web and JavaScript engines without
 removing or replacing any channel: Depcheck 1.4.7, Madge 8.0.0, HTMLHint 1.9.2,
-Stylelint 18.2.0, and html-validate 11.25.0. Local Windows preflight on 2026-12-03
-proved seeded detection and zero held-out findings for each adapter. Hosted Linux
-remains the promotion authority; the hosted run and resource measurements are added
-before protected production adoption.
+Stylelint 18.2.0, and html-validate 11.25.0. Hosted Linux run `47148714072`
+proved seeded detection, zero held-out findings, and reproducible identities for every
+engine. All 30 engines in the complete portfolio harness were promotion-eligible. The
+retained artifact is `scanner-evaluation-47148714072-1`.
 
-| Channel | Pin | Seeded findings | Held-out findings |
-| --- | --- | ---: | ---: |
-| `ext-depcheck` | 1.4.7 | 1 | 0 |
-| `ext-madge` | 8.0.0 | 1 | 0 |
-| `ext-htmlhint` | 1.9.2 | 2 | 0 |
-| `ext-stylelint` | 18.2.0 | 1 | 0 |
-| `ext-html-validate` | 11.25.0 | 1 | 0 |
+| Channel | Pin | Seeded findings | Held-out findings | Peak RSS | Slowest run |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ext-depcheck` | 1.4.7 | 1 | 0 | 238.8 MiB | 0.80 s |
+| `ext-madge` | 8.0.0 | 1 | 0 | 269.5 MiB | 0.89 s |
+| `ext-htmlhint` | 1.9.2 | 2 | 0 | 201.8 MiB | 0.62 s |
+| `ext-stylelint` | 18.2.0 | 1 | 0 | 233.5 MiB | 0.74 s |
+| `ext-html-validate` | 11.25.0 | 1 | 0 | 239.1 MiB | 0.83 s |
 
 The existing ESLint producer also pins and executes `eslint-plugin-security` 4.2.1
 and `eslint-plugin-no-unsanitized` 4.1.5. A build canary requires their independent
