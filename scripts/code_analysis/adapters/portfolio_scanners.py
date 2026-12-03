@@ -40,6 +40,11 @@ NPM_PINS = {
     'ext-spectral': ('@stoplight/spectral-cli', '6.17.1'),
     'ext-markdownlint': ('markdownlint-cli2', '0.24.2'),
     'ext-jscpd': ('jscpd', '5.4.3'),
+    'ext-depcheck': ('depcheck', '1.4.7'),
+    'ext-madge': ('madge', '8.0.0'),
+    'ext-htmlhint': ('htmlhint', '1.9.2'),
+    'ext-stylelint': ('stylelint', '18.2.0'),
+    'ext-html-validate': ('html-validate', '11.25.0'),
 }
 NPM_AUX_PINS = {
     'ext-markdownlint': (('markdownlint-cli2-formatter-json', '0.0.10'),),
@@ -734,6 +739,169 @@ def interrogate(executable: list[str], source: Path, native: Path) -> list[dict]
     return findings
 
 
+def depcheck(executable: list[str], source: Path, native: Path) -> list[dict]:
+    completed = subprocess.run(
+        [*executable, '.', '--json'], cwd=source, text=True, capture_output=True,
+        timeout=600, check=False, shell=False, env={**os.environ, 'NO_COLOR': '1'},
+    )
+    # Depcheck intentionally exits -1 when it reports dependency problems. Node
+    # exposes that as 255 on POSIX and 2^32-1 on Windows.
+    validate_process(completed, {0, -1, 255, 4_294_967_295})
+    document = json.loads(completed.stdout or '{}')
+    public = {
+        'dependencies': document.get('dependencies') or [],
+        'devDependencies': document.get('devDependencies') or [],
+        'missing': document.get('missing') or {},
+        'invalidFiles': sorted((document.get('invalidFiles') or {}).keys()),
+        'invalidDirs': sorted((document.get('invalidDirs') or {}).keys()),
+    }
+    native.write_text(json.dumps(public, sort_keys=True), encoding='utf-8')
+    findings = []
+    for group in ('dependencies', 'devDependencies'):
+        for dependency in public[group]:
+            findings.append(finding('unused-dependency',
+                                    f'{dependency} is declared but unused ({group}).', 'LOW',
+                                    'package.json', 1, native_id=f'{group}:{dependency}'))
+    for dependency, files in public['missing'].items():
+        for file in files or ['package.json']:
+            safe = clean_path(source, file)
+            findings.append(finding('missing-dependency',
+                                    f'{dependency} is imported but not declared.', 'MEDIUM',
+                                    safe, 1, native_id=f'{dependency}:{safe}'))
+    for file in public['invalidFiles']:
+        findings.append(finding('invalid-source-file', 'Depcheck could not parse this source file.',
+                                'LOW', clean_path(source, file), 1, native_id=file))
+    for directory in public['invalidDirs']:
+        findings.append(finding('invalid-source-directory', 'Depcheck could not inspect this directory.',
+                                'LOW', clean_path(source, directory), 1, native_id=directory))
+    return findings
+
+
+def madge(executable: list[str], source: Path, native: Path) -> list[dict]:
+    files = sorted(path for path in source.rglob('*') if path.is_file()
+                   and path.suffix.lower() in {'.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx'}
+                   and not any(part in {'.git', 'node_modules', 'dist', 'build'} for part in path.parts))
+    if len(files) > 5000:
+        raise ValueError('madge source inventory exceeds the bounded file limit')
+    if not files:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    completed = subprocess.run(
+        [*executable, '--circular', '--json', '--no-spinner', *map(str, files)], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
+    document = json.loads(completed.stdout or '[]')
+    cycles = [[clean_path(source, item) for item in cycle] for cycle in document]
+    native.write_text(json.dumps(cycles, sort_keys=True), encoding='utf-8')
+    return [finding('circular-dependency', f"Circular dependency: {' -> '.join(cycle)}.",
+                    'MEDIUM', cycle[0], 1, native_id='->'.join(cycle))
+            for cycle in cycles if cycle]
+
+
+def htmlhint(executable: list[str], source: Path, native: Path) -> list[dict]:
+    files = sorted(path for path in source.rglob('*') if path.is_file()
+                   and path.suffix.lower() in {'.html', '.htm', '.xhtml'}
+                   and not any(part in {'.git', 'node_modules', 'dist', 'build'} for part in path.parts))
+    if len(files) > 5000:
+        raise ValueError('HTMLHint source inventory exceeds the bounded file limit')
+    if not files:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    completed = subprocess.run(
+        [*executable, '--format', 'json', '--rules',
+         'tag-pair,attr-no-duplication,id-unique', *map(str, files)], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
+    document = json.loads(completed.stdout or '[]')
+    public = []
+    findings = []
+    for result in document:
+        safe = clean_path(source, result.get('file', ''))
+        messages = []
+        for row in result.get('messages') or []:
+            rule = (row.get('rule') or {}).get('id') or 'htmlhint'
+            item = {'rule': rule, 'message': row.get('message'), 'line': row.get('line'),
+                    'column': row.get('col'), 'type': row.get('type')}
+            messages.append(item)
+            findings.append(finding(rule, row.get('message'),
+                                    'MEDIUM' if row.get('type') == 'error' else 'LOW', safe,
+                                    row.get('line'), native_id=f"{row.get('line')}:{row.get('col')}:{rule}"))
+        public.append({'file': safe, 'messages': messages})
+    native.write_text(json.dumps(public, sort_keys=True), encoding='utf-8')
+    return findings
+
+
+def stylelint(executable: list[str], source: Path, native: Path) -> list[dict]:
+    files = sorted(path for path in source.rglob('*') if path.is_file()
+                   and path.suffix.lower() == '.css'
+                   and not any(part in {'.git', 'node_modules', 'dist', 'build'} for part in path.parts))
+    if len(files) > 5000:
+        raise ValueError('Stylelint source inventory exceeds the bounded file limit')
+    if not files:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    config = Path(__file__).resolve().parents[3] / 'config/code-analysis/stylelint-portfolio.json'
+    completed = subprocess.run(
+        [*executable, *map(str, files), '--config', str(config), '--formatter', 'json',
+         '--no-color'], cwd=source, text=True, capture_output=True, timeout=600,
+        check=False, shell=False, env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 2})
+    document = json.loads(completed.stdout or completed.stderr or '[]')
+    public = []
+    findings = []
+    for result in document:
+        safe = clean_path(source, result.get('source', ''))
+        warnings = []
+        for row in result.get('warnings') or []:
+            item = {key: row.get(key) for key in ('line', 'column', 'endLine', 'endColumn',
+                                                   'rule', 'severity', 'text')}
+            warnings.append(item)
+            findings.append(finding(row.get('rule'), row.get('text'),
+                                    'MEDIUM' if row.get('severity') == 'error' else 'LOW', safe,
+                                    row.get('line'), native_id=f"{row.get('line')}:{row.get('column')}:{row.get('rule')}"))
+        public.append({'source': safe, 'warnings': warnings})
+    native.write_text(json.dumps(public, sort_keys=True), encoding='utf-8')
+    return findings
+
+
+def html_validate(executable: list[str], source: Path, native: Path) -> list[dict]:
+    files = sorted(path for path in source.rglob('*') if path.is_file()
+                   and path.suffix.lower() in {'.html', '.htm', '.xhtml'}
+                   and not any(part in {'.git', 'node_modules', 'dist', 'build'} for part in path.parts))
+    if len(files) > 5000:
+        raise ValueError('html-validate source inventory exceeds the bounded file limit')
+    if not files:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    completed = subprocess.run(
+        [*executable, '--formatter', 'json', *map(str, files)], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
+    document = json.loads(completed.stdout or '[]')
+    public = []
+    findings = []
+    for result in document:
+        safe = clean_path(source, result.get('filePath', ''))
+        messages = []
+        for row in result.get('messages') or []:
+            item = {key: row.get(key) for key in ('ruleId', 'severity', 'message', 'line',
+                                                   'column', 'size', 'selector')}
+            messages.append(item)
+            findings.append(finding(row.get('ruleId'), row.get('message'),
+                                    'MEDIUM' if row.get('severity') == 2 else 'LOW', safe,
+                                    row.get('line'), native_id=f"{row.get('line')}:{row.get('column')}:{row.get('ruleId')}"))
+        public.append({'filePath': safe, 'messages': messages})
+    native.write_text(json.dumps(public, sort_keys=True), encoding='utf-8')
+    return findings
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--request', type=Path, required=True)
@@ -759,6 +927,8 @@ def main() -> None:
         'ext-spectral': spectral, 'ext-markdownlint': markdownlint,
         'ext-jscpd': jscpd, 'ext-flake8-bugbear': flake8_bugbear,
         'ext-dlint': dlint, 'ext-dodgy': dodgy, 'ext-interrogate': interrogate,
+        'ext-depcheck': depcheck, 'ext-madge': madge, 'ext-htmlhint': htmlhint,
+        'ext-stylelint': stylelint, 'ext-html-validate': html_validate,
     }
     findings = retire(executable, args.source, native) if channel == 'ext-retirejs' else functions[channel](executable, args.source, native)
     if len(findings) > MAX_FINDINGS or native.stat().st_size > MAX_NATIVE_BYTES:

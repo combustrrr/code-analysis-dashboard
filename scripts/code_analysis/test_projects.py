@@ -40,7 +40,8 @@ class ProjectTests(unittest.TestCase):
         effective = builtins | {row['channel'] for row in registry(service)}
         accepted = set(document['projects'][0]['enabled_scanners'])
         pending_promotion = {
-            'ext-flake8-bugbear', 'ext-dlint', 'ext-dodgy', 'ext-interrogate',
+            'ext-depcheck', 'ext-madge', 'ext-htmlhint', 'ext-stylelint',
+            'ext-html-validate',
         }
         from scripts.code_analysis.scanner_catalog import identity as scanner_catalog_identity
         promoted = document.get('scanner_catalog') == scanner_catalog_identity()

@@ -455,6 +455,66 @@
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"MIT","source":"https://github.com/econchick/interrogate","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"text-sanitized","sarif":false,"overlap":["ext-markdownlint"],"expected_value":"Python module and callable docstring coverage as concrete documentation-maintenance evidence."}
+    },
+    {
+      "channel": "ext-depcheck",
+      "name": "Depcheck",
+      "class": "dependencies",
+      "surface": "javascript-dependency-hygiene",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["build:npm"],"license":"MIT","source":"https://github.com/depcheck/depcheck","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-knip"],"expected_value":"Independent unused and missing JavaScript dependency declarations without suppressing Knip overlap."}
+    },
+    {
+      "channel": "ext-madge",
+      "name": "Madge",
+      "class": "code",
+      "surface": "javascript-module-graph",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:javascript-typescript"],"license":"MIT","source":"https://github.com/pahen/madge","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-knip"],"expected_value":"Circular JavaScript and TypeScript module dependency graph evidence."}
+    },
+    {
+      "channel": "ext-htmlhint",
+      "name": "HTMLHint",
+      "class": "code",
+      "surface": "html-quality",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 15,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:html"],"license":"MIT","source":"https://github.com/htmlhint/HTMLHint","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-html-validate"],"expected_value":"Independent HTML tag-pair, duplicate-attribute, and identifier diagnostics."}
+    },
+    {
+      "channel": "ext-stylelint",
+      "name": "Stylelint",
+      "class": "code",
+      "surface": "css-quality",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:css"],"license":"MIT","source":"https://github.com/stylelint/stylelint","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-htmlhint"],"expected_value":"CSS parser and reviewed correctness-rule diagnostics with a repository-independent ruleset."}
+    },
+    {
+      "channel": "ext-html-validate",
+      "name": "html-validate",
+      "class": "reliability",
+      "surface": "html-accessibility-quality",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:html"],"license":"MIT","source":"https://gitlab.com/html-validate/html-validate","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-htmlhint","ext-axe-accessibility"],"expected_value":"Static HTML conformance and accessibility rules independent of runtime axe evidence."}
     }
   ],
   "launch_endpoint": "https://code-analysis-launcher.icsarthak9.workers.dev"

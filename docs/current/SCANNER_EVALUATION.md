@@ -1,6 +1,6 @@
 # Scanner portfolio evaluation
 
-Status: **Wave 1 through Wave 4 measured for catalog 2026.12.3**
+Status: **Wave 1 through Wave 4 promoted; Wave 5 hosted evaluation passed for catalog 2026.12.4**
 
 On 2026-12-02, the six new credentialless adapters were executed twice against the
 seeded corpus and once against the held-out corpus on Windows/Python 3.12. The exact
@@ -92,6 +92,29 @@ harness.
 | `ext-dlint` | 0.17.0 | 1 | 0 | 37.0 MiB | 0.15 s |
 | `ext-dodgy` | 0.2.1 | 1 | 0 | 25.7 MiB | 0.07 s |
 | `ext-interrogate` | 1.7.0 | 2 | 0 | 36.2 MiB | 0.18 s |
+
+## Wave 5 portfolio engines
+
+Catalog `2026.12.4` adds five credentialless web and JavaScript engines without
+removing or replacing any channel: Depcheck 1.4.7, Madge 8.0.0, HTMLHint 1.9.2,
+Stylelint 18.2.0, and html-validate 11.25.0. Hosted Linux run `47148714072`
+proved seeded detection, zero held-out findings, and reproducible identities for every
+engine. All 30 engines in the complete portfolio harness were promotion-eligible. The
+retained artifact is `scanner-evaluation-47148714072-1`.
+
+| Channel | Pin | Seeded findings | Held-out findings | Peak RSS | Slowest run |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ext-depcheck` | 1.4.7 | 1 | 0 | 238.8 MiB | 0.80 s |
+| `ext-madge` | 8.0.0 | 1 | 0 | 269.5 MiB | 0.89 s |
+| `ext-htmlhint` | 1.9.2 | 2 | 0 | 201.8 MiB | 0.62 s |
+| `ext-stylelint` | 18.2.0 | 1 | 0 | 233.5 MiB | 0.74 s |
+| `ext-html-validate` | 11.25.0 | 1 | 0 | 239.1 MiB | 0.83 s |
+
+The existing ESLint producer also pins and executes `eslint-plugin-security` 4.2.1
+and `eslint-plugin-no-unsanitized` 4.1.5. A build canary requires their independent
+`security/detect-eval-with-expression` and `no-unsanitized/property` rule IDs.
+`eslint-plugin-jsx-a11y` 6.10.2 is retained in the portfolio but is not force-installed:
+its peer contract currently stops at ESLint 9 while this repository uses ESLint 10.13.0.
 
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,

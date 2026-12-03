@@ -19,21 +19,22 @@ class ScannerCatalogTests(unittest.TestCase):
         channels = {row['channel'] for row in catalog['channels']}
         projects = json.loads(Path('.github/code-analysis/projects.json').read_text())
         accepted = set(projects['projects'][0]['enabled_scanners'])
-        additions = {'ext-flake8-bugbear', 'ext-dlint', 'ext-dodgy', 'ext-interrogate'}
-        self.assertEqual(len(channels), 58)
+        additions = {'ext-depcheck', 'ext-madge', 'ext-htmlhint', 'ext-stylelint',
+                     'ext-html-validate'}
+        self.assertEqual(len(channels), 63)
         if projects.get('scanner_catalog') != identity():
-            self.assertEqual(len(accepted), 54)
+            self.assertEqual(len(accepted), 58)
             self.assertEqual(channels - accepted, additions)
         else:
-            self.assertEqual(len(accepted), 58)
+            self.assertEqual(len(accepted), 63)
             self.assertEqual(accepted, channels)
             self.assertEqual(projects['scanner_catalog'], identity())
-        self.assertEqual(identity()['channel_count'], 58)
+        self.assertEqual(identity()['channel_count'], 63)
         self.assertFalse(catalog['selection_policy']['repository_name_rules'])
 
     def test_every_channel_has_complete_governance_and_immutable_selection_contract(self):
         contracts = contract_by_channel()
-        self.assertEqual(len(contracts), 58)
+        self.assertEqual(len(contracts), 63)
         for channel, contract in contracts.items():
             with self.subTest(channel=channel):
                 self.assertIn(contract['layer'], {'baseline', 'extension'})
@@ -83,7 +84,8 @@ class ScannerCatalogTests(unittest.TestCase):
         self.assertLessEqual({row['state'] for row in portfolio}, allowed)
         active_channels = {row.get('channel') for row in portfolio if row['state'] == 'active'}
         self.assertTrue({'ext-flake8-bugbear', 'ext-dlint', 'ext-dodgy',
-                         'ext-interrogate'} <= active_channels)
+                         'ext-interrogate', 'ext-depcheck', 'ext-madge', 'ext-htmlhint',
+                         'ext-stylelint', 'ext-html-validate'} <= active_channels)
 
 
 if __name__ == '__main__':
