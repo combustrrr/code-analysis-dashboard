@@ -48,12 +48,16 @@ NPM_PINS = {
     'ext-jscpd': ('jscpd', '5.4.3'),
     'ext-depcheck': ('depcheck', '1.4.7'),
     'ext-madge': ('madge', '8.0.0'),
+    'ext-dependency-cruiser': ('dependency-cruiser', '18.9.0'),
+    'ext-type-coverage': ('type-coverage', '2.31.2'),
     'ext-htmlhint': ('htmlhint', '1.9.2'),
     'ext-stylelint': ('stylelint', '18.2.0'),
     'ext-html-validate': ('html-validate', '11.25.0'),
 }
 NPM_AUX_PINS = {
     'ext-markdownlint': (('markdownlint-cli2-formatter-json', '0.0.10'),),
+    'ext-dependency-cruiser': (('typescript', '6.0.3'),),
+    'ext-type-coverage': (('typescript', '6.0.3'),),
 }
 RETIRE_VERSION = '6.1.2'
 MAX_NATIVE_BYTES = 20_000_000
@@ -820,6 +824,86 @@ def madge(executable: list[str], source: Path, native: Path) -> list[dict]:
             for cycle in cycles if cycle]
 
 
+def dependency_cruiser(executable: list[str], source: Path, native: Path) -> list[dict]:
+    ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'vendor'}
+    suffixes = {'.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx'}
+    files = sorted(path for path in source.rglob('*')
+                   if path.suffix.lower() in suffixes and not path.is_symlink() and path.is_file()
+                   and ignored.isdisjoint(path.relative_to(source).parts))
+    if len(files) > 5000:
+        raise ValueError('dependency-cruiser source inventory exceeds the bounded file limit')
+    if not files:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    config = native.parent / 'dependency-cruiser.json'
+    config.write_text(json.dumps({
+        'forbidden': [{'name': 'circular-dependency', 'severity': 'error',
+                       'from': {}, 'to': {'circular': True}}],
+        'options': {'doNotFollow': {'path': '(^|/)node_modules(/|$)'}},
+    }), encoding='utf-8')
+    completed = subprocess.run(
+        [*executable, '--config', str(config), '--output-type', 'json',
+         '--', *['./' + path.relative_to(source).as_posix() for path in files]],
+        cwd=source, text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
+    violations = json.loads(completed.stdout)['summary']['violations']
+    if completed.returncode == 1 and not violations:
+        raise RuntimeError('dependency-cruiser failed without rule violations')
+    public = []
+    findings = []
+    for row in violations:
+        origin = clean_path(source, row['from'])
+        target = clean_path(source, row['to'])
+        rule = row['rule']['name']
+        public.append({'from': origin, 'to': target, 'rule': rule})
+        findings.append(finding(rule, f'Circular dependency from {origin} to {target}.',
+                                'MEDIUM', origin, 1, native_id=f'{origin}->{target}'))
+    native.write_text(json.dumps(public, sort_keys=True), encoding='utf-8')
+    return findings
+
+
+def type_coverage(executable: list[str], source: Path, native: Path) -> list[dict]:
+    ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'vendor'}
+    files = sorted(path for path in source.rglob('*')
+                   if path.suffix.lower() in {'.ts', '.tsx'} and not path.is_symlink()
+                   and path.is_file() and ignored.isdisjoint(path.relative_to(source).parts))
+    if len(files) > 5000:
+        raise ValueError('type-coverage source inventory exceeds the bounded file limit')
+    if not files:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    config = native.parent / 'type-coverage-tsconfig.json'
+    config.write_text(json.dumps({
+        'compilerOptions': {'jsx': 'preserve', 'noEmit': True, 'types': []},
+        'files': [str(path.resolve()) for path in files],
+    }), encoding='utf-8')
+    completed = subprocess.run(
+        [*executable, '--project', str(config), '--detail', '--json-output', '--show-relative-path'],
+        cwd=source, text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0})
+    document = json.loads(completed.stdout)
+    if not document['succeeded']:
+        raise RuntimeError('type-coverage did not produce a coverage result')
+    details = []
+    findings = []
+    for item in document['details']:
+        path = clean_path(source, item['filePath'])
+        line = int(item['line']) + 1
+        column = int(item['character']) + 1
+        details.append({'file': path, 'line': line, 'column': column})
+        findings.append(finding('uncovered-type', 'Identifier lacks a concrete TypeScript type.',
+                                'LOW', path, line, native_id=f'{line}:{column}'))
+    native.write_text(json.dumps({'details': details, 'percent': document['percent'],
+                                  'totalCount': document['totalCount'],
+                                  'correctCount': document['correctCount']}, sort_keys=True),
+                      encoding='utf-8')
+    return findings
+
+
 def htmlhint(executable: list[str], source: Path, native: Path) -> list[dict]:
     files = sorted(path for path in source.rglob('*') if path.is_file()
                    and path.suffix.lower() in {'.html', '.htm', '.xhtml'}
@@ -1096,6 +1180,7 @@ def main() -> None:
         'ext-jscpd': jscpd, 'ext-flake8-bugbear': flake8_bugbear,
         'ext-dlint': dlint, 'ext-dodgy': dodgy, 'ext-interrogate': interrogate,
         'ext-depcheck': depcheck, 'ext-madge': madge, 'ext-htmlhint': htmlhint,
+        'ext-dependency-cruiser': dependency_cruiser, 'ext-type-coverage': type_coverage,
         'ext-stylelint': stylelint, 'ext-html-validate': html_validate,
         'ext-sqlfluff': sqlfluff, 'ext-lizard': lizard,
         'ext-flawfinder': flawfinder, 'ext-cfn-lint': cfn_lint,

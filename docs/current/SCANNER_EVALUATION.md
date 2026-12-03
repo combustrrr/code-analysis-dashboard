@@ -132,6 +132,16 @@ harness were promotion-eligible. The retained artifact is
 | `ext-flawfinder` | 2.0.20 | 1 | 0 | 33.8 MiB | 0.18 s |
 | `ext-cfn-lint` | 1.61.0 | 1 | 0 | 135.5 MiB | 0.78 s |
 
+## Wave 7 portfolio engines
+
+Catalog `2026.12.6` registers dependency-cruiser 18.9.0 and type-coverage 2.31.2.
+Both use service-owned configuration and TypeScript 6.0.3. Type-coverage uses
+an explicit source-file list. Its coverage describes this scan configuration,
+which may differ from the project's own TypeScript build. Local corpus execution
+recorded one seeded finding, zero held-out findings, and reproducible finding
+identities for each engine. The hosted compatibility workflow retains its own
+evaluation artifact.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

@@ -15,6 +15,7 @@ MAX_MANIFEST_BYTES = 1_000_000
 LANGUAGES = {
     'python': {'.py'},
     'javascript-typescript': {'.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs'},
+    'typescript': {'.ts', '.tsx'},
     'go': {'.go'}, 'rust': {'.rs'}, 'jvm': {'.java', '.kt', '.kts'},
     'ruby': {'.rb'}, 'php': {'.php'}, 'dotnet': {'.cs', '.fs'},
     'shell': {'.sh', '.bash', '.zsh', '.ksh'},

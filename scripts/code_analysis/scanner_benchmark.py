@@ -87,7 +87,8 @@ def install() -> None:
     npx = shutil.which("npx")
     if not npx:
         raise RuntimeError("npx is required for Retire.js evaluation")
-    npm_packages = [("retire", "6.1.2"), *NPM_PINS.values()]
+    npm_packages = [("retire", "6.1.2"),
+                    *(pin for channel, pin in NPM_PINS.items() if channel not in NPM_AUX_PINS)]
     for package, version in npm_packages:
         subprocess.run([npx, "--yes", f"{package}@{version}", "--version"], cwd=ROOT,
                        check=True, stdout=subprocess.DEVNULL)
