@@ -19,21 +19,21 @@ class ScannerCatalogTests(unittest.TestCase):
         channels = {row['channel'] for row in catalog['channels']}
         projects = json.loads(Path('.github/code-analysis/projects.json').read_text())
         accepted = set(projects['projects'][0]['enabled_scanners'])
-        additions = {'ext-gitlint'}
-        self.assertEqual(len(channels), 71)
+        additions = {'ext-nu-html-checker'}
+        self.assertEqual(len(channels), 72)
         if projects.get('scanner_catalog') != identity():
-            self.assertEqual(len(accepted), 70)
+            self.assertEqual(len(accepted), 71)
             self.assertEqual(channels - accepted, additions)
         else:
-            self.assertEqual(len(accepted), 71)
+            self.assertEqual(len(accepted), 72)
             self.assertEqual(accepted, channels)
             self.assertEqual(projects['scanner_catalog'], identity())
-        self.assertEqual(identity()['channel_count'], 71)
+        self.assertEqual(identity()['channel_count'], 72)
         self.assertFalse(catalog['selection_policy']['repository_name_rules'])
 
     def test_every_channel_has_complete_governance_and_immutable_selection_contract(self):
         contracts = contract_by_channel()
-        self.assertEqual(len(contracts), 71)
+        self.assertEqual(len(contracts), 72)
         for channel, contract in contracts.items():
             with self.subTest(channel=channel):
                 self.assertIn(contract['layer'], {'baseline', 'extension'})
@@ -63,10 +63,12 @@ class ScannerCatalogTests(unittest.TestCase):
                 (root / 'package.json').write_text('{"dependencies":{"react":"1"}}', encoding='utf-8')
                 (root / 'src.ts').touch()
                 (root / 'settings.toml').touch()
+                (root / 'index.html').touch()
             first, second = detect(Path(left)), detect(Path(right))
             self.assertEqual(first['capabilities'], second['capabilities'])
             self.assertIn('language:typescript', first['capabilities'])
             self.assertIn('artifact:toml', first['capabilities'])
+            self.assertIn('artifact:html-document', first['capabilities'])
             self.assertEqual(first['evidence'], second['evidence'])
 
     def test_wave_six_capabilities_are_source_evidenced(self):
@@ -100,7 +102,8 @@ class ScannerCatalogTests(unittest.TestCase):
                          'ext-interrogate', 'ext-depcheck', 'ext-madge', 'ext-htmlhint',
                          'ext-stylelint', 'ext-html-validate', 'ext-sqlfluff', 'ext-lizard',
                          'ext-flawfinder', 'ext-cfn-lint', 'ext-dependency-cruiser',
-                         'ext-type-coverage', 'ext-taplo', 'ext-gitlint'} <= active_channels)
+                         'ext-type-coverage', 'ext-taplo', 'ext-gitlint',
+                         'ext-nu-html-checker'} <= active_channels)
 
 
 if __name__ == '__main__':

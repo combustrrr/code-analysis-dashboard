@@ -156,6 +156,13 @@ the commit-message line number and rule ID. The scanner runs outside the source
 directory and the report contains no commit-message text. The benchmark uses
 isolated Git commits with a seeded title-rule violation and a clean subject.
 
+## Nu Html Checker
+
+Catalog `2026.12.9` registers Nu Html Checker `26.11.28`. The adapter requires
+Java 17 or later and sends local `.html` and `.htm` inputs to the official CLI
+over standard input. Evidence includes the conformance reason and location.
+The source extract and quoted text are excluded.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review
