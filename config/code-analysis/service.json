@@ -227,6 +227,102 @@
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:javascript-typescript"],"license":"Apache-2.0","source":"https://github.com/RetireJS/retire.js","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["osv","trivy","snyk"],"expected_value":"Known vulnerable JavaScript libraries committed outside package manifests."}
+    },
+    {
+      "channel": "ext-mypy",
+      "name": "mypy",
+      "class": "code",
+      "surface": "python-types",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"MIT","source":"https://github.com/python/mypy","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-lines-sanitized","sarif":false,"overlap":["pyright","ext-basedpyright"],"expected_value":"Independent gradual type analysis and corroboration of Python typing defects."}
+    },
+    {
+      "channel": "ext-pylint",
+      "name": "Pylint",
+      "class": "code",
+      "surface": "python-quality",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"GPL-2.0-or-later","source":"https://github.com/pylint-dev/pylint","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json2-sanitized","sarif":false,"overlap":["ruff","bandit"],"expected_value":"Independent Python semantic, correctness, convention, and refactoring diagnostics."}
+    },
+    {
+      "channel": "ext-deptry",
+      "name": "deptry",
+      "class": "dependencies",
+      "surface": "python-dependency-hygiene",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["build:pip"],"license":"MIT","source":"https://github.com/fpgmaas/deptry","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["vulture","ext-pip-audit"],"expected_value":"Undeclared, obsolete, and missing Python dependency evidence not covered by vulnerability scanners."}
+    },
+    {
+      "channel": "ext-basedpyright",
+      "name": "basedpyright",
+      "class": "code",
+      "surface": "python-types",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"MIT","source":"https://github.com/DetachHead/basedpyright","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["pyright","ext-mypy"],"expected_value":"Stricter Pyright-derived diagnostics and an independent configuration surface for type-analysis corroboration."}
+    },
+    {
+      "channel": "ext-oxlint",
+      "name": "Oxlint",
+      "class": "code",
+      "surface": "javascript-typescript-quality",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:javascript-typescript"],"license":"MIT","source":"https://github.com/oxc-project/oxc","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["eslint","owasp-js"],"expected_value":"Independent Rust-based JavaScript and TypeScript correctness and suspicious-code diagnostics."}
+    },
+    {
+      "channel": "ext-biome",
+      "name": "Biome",
+      "class": "code",
+      "surface": "javascript-typescript-quality",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:javascript-typescript"],"license":"MIT OR Apache-2.0","source":"https://github.com/biomejs/biome","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["eslint","ext-oxlint"],"expected_value":"Independent parser and lint rule implementation for JavaScript and TypeScript corroboration."}
+    },
+    {
+      "channel": "ext-knip",
+      "name": "Knip",
+      "class": "code",
+      "surface": "javascript-typescript-dead-code",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["build:npm"],"license":"ISC","source":"https://github.com/webpro-nl/knip","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["vulture","ext-deptry"],"expected_value":"Unused JavaScript and TypeScript files, exports, and dependency declarations."}
+    },
+    {
+      "channel": "ext-lockfile-lint",
+      "name": "lockfile-lint",
+      "class": "dependencies",
+      "surface": "lockfile-supply-chain",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "timeout_minutes": 15,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:lockfile"],"license":"Apache-2.0","source":"https://github.com/lirantal/lockfile-lint","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"plain-text-sanitized","sarif":false,"overlap":["osv","trivy","snyk"],"expected_value":"Lockfile registry-host and transport-integrity policy evidence beyond package vulnerability databases."}
     }
   ],
   "launch_endpoint": "https://code-analysis-launcher.icsarthak9.workers.dev"

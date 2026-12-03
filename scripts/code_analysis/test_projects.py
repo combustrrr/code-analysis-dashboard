@@ -40,10 +40,12 @@ class ProjectTests(unittest.TestCase):
         effective = builtins | {row['channel'] for row in registry(service)}
         accepted = set(document['projects'][0]['enabled_scanners'])
         pending_promotion = {
-            'ext-pip-audit', 'ext-detect-secrets', 'ext-yamllint',
-            'ext-actionlint', 'ext-shellcheck', 'ext-retirejs',
+            'ext-mypy', 'ext-pylint', 'ext-deptry', 'ext-basedpyright',
+            'ext-oxlint', 'ext-biome', 'ext-knip', 'ext-lockfile-lint',
         }
-        if document.get('scanner_catalog') is None:
+        from scripts.code_analysis.scanner_catalog import identity as scanner_catalog_identity
+        promoted = document.get('scanner_catalog') == scanner_catalog_identity()
+        if not promoted:
             self.assertEqual(effective - accepted, pending_promotion)
         else:
             self.assertEqual(accepted, effective)
@@ -51,7 +53,7 @@ class ProjectTests(unittest.TestCase):
             # New adapters become active only through the protected tooling
             # promotion that updates the catalog identity and membership atomically.
             self.assertEqual(set(project['enabled_scanners']), accepted)
-            if document.get('scanner_catalog') is None:
+            if not promoted:
                 self.assertLess(set(project['enabled_scanners']), effective)
             else:
                 self.assertEqual(set(project['enabled_scanners']), effective)

@@ -1,6 +1,6 @@
 # Additive scanner evaluation
 
-Status: **Measured candidate evidence for catalog 2026.12.0**
+Status: **Wave 1 measured; Wave 2 evaluation required for catalog 2026.12.1**
 
 On 2026-12-02, the six new credentialless adapters were executed twice against the
 seeded corpus and once against the held-out corpus on Windows/Python 3.12. The exact
@@ -21,6 +21,22 @@ These measurements validate adapter behavior on a bounded corpus; they are not a
 population-wide precision estimate. Resource values are host-specific regression
 evidence. The job contract limits network use to package installation and advisory
 databases; this run recorded the policy but did not packet-capture destinations.
+
+## Wave 2 additive candidates
+
+Catalog `2026.12.1` adds evaluation cases for eight independent engines: mypy 2.4.1,
+Pylint 4.1.5, deptry 0.25.1, basedpyright 1.40.2, Oxlint 1.96.0, Biome 2.6.10,
+Knip 6.50.0, and lockfile-lint 5.1.1. They cover Python type and quality analysis,
+Python and JavaScript dependency hygiene, independent JavaScript/TypeScript parsers,
+and lockfile transport/registry policy. Overlap is an intended corroboration signal.
+
+These candidates are not production-adopted merely because they are registered. The
+same seeded/held-out harness must prove recall, zero held-out findings, repeatable
+identities, bounded resources, exact pins, and no credentials on hosted Linux before
+the protected tooling promotion updates project membership. Windows Application
+Control may block downloaded native executables, so hosted Linux is the authoritative
+native-binary compatibility environment; that limitation must not be converted into a
+passing local result.
 
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,

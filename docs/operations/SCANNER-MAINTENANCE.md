@@ -277,6 +277,18 @@ publication below the Worker request-body limit.
 
 ## Adoption of validated tooling
 
+Research issues and user-supplied source inventories must be reconciled into the single
+`discovery_backlog` in `proposal-tool-catalog.json` before the research issue is closed.
+Every named candidate must be active, explicitly discovered with a promotion blocker,
+or rejected with a recorded reason; a small promoted subset is not evidence that the
+broader inventory was completed. Do not create a second scanner-roadmap document.
+
+Scanner overlap is allowed and often desirable. Promotion may be justified by unique
+findings, independent corroboration, or useful disagreement that exposes false-positive
+or false-negative differences. The evidence pipeline still deduplicates canonical
+findings while retaining every scanner's provenance. Cost, runtime, license, sandbox,
+and credential gates remain mandatory even when redundancy is the reason for adoption.
+
 15-tooling-rollout.yml validates trusted main with scanner tests and canaries, then proposes an exact tooling-pin PR. A main tooling change or daily reconciliation merges only matching managed files after exact-head Scanner compatibility and remaining branch protections pass. Stale rollout branches are compared with current main and refreshed before their checks are trusted. No default-branch force updates are used. The publisher uses the maintenance token separately from scanner validation. Main advancing during validation postpones promotion. New connections read the adopted revision from the service profile rather than requiring a Worker redeploy. Existing external execution repositories keep their own reviewed pins; this instance currently hosts both active projects itself.
 
 Registration must be wired into the selected execution profile and reusable producer,

@@ -14,27 +14,27 @@ from scripts.code_analysis.scanner_catalog import (
 
 
 class ScannerCatalogTests(unittest.TestCase):
-    def test_catalog_preserves_existing_channels_and_adds_six_measured_adapters(self):
+    def test_catalog_preserves_existing_channels_and_adds_measured_adapters(self):
         catalog = effective()
         channels = {row['channel'] for row in catalog['channels']}
         projects = json.loads(Path('.github/code-analysis/projects.json').read_text())
         accepted = set(projects['projects'][0]['enabled_scanners'])
-        additions = {'ext-pip-audit', 'ext-detect-secrets', 'ext-yamllint',
-                     'ext-actionlint', 'ext-shellcheck', 'ext-retirejs'}
-        self.assertEqual(len(channels), 39)
-        if projects.get('scanner_catalog') is None:
-            self.assertEqual(len(accepted), 33)
+        additions = {'ext-mypy', 'ext-pylint', 'ext-deptry', 'ext-basedpyright',
+                     'ext-oxlint', 'ext-biome', 'ext-knip', 'ext-lockfile-lint'}
+        self.assertEqual(len(channels), 47)
+        if projects.get('scanner_catalog') != identity():
+            self.assertEqual(len(accepted), 39)
             self.assertEqual(channels - accepted, additions)
         else:
-            self.assertEqual(len(accepted), 39)
+            self.assertEqual(len(accepted), 47)
             self.assertEqual(accepted, channels)
             self.assertEqual(projects['scanner_catalog'], identity())
-        self.assertEqual(identity()['channel_count'], 39)
+        self.assertEqual(identity()['channel_count'], 47)
         self.assertFalse(catalog['selection_policy']['repository_name_rules'])
 
     def test_every_channel_has_complete_governance_and_immutable_selection_contract(self):
         contracts = contract_by_channel()
-        self.assertEqual(len(contracts), 39)
+        self.assertEqual(len(contracts), 47)
         for channel, contract in contracts.items():
             with self.subTest(channel=channel):
                 self.assertIn(contract['layer'], {'baseline', 'extension'})

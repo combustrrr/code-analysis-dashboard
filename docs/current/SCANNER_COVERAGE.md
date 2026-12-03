@@ -24,17 +24,21 @@ remain visible with their reason but cannot be selected. The four browser/fronte
 (`ext-axe-accessibility`, `ext-frontend-build`, `ext-frontend-tests`, and
 `ext-lighthouse-ui`) are registered launch channels, not hidden implementation details.
 
-Catalog version `2026.12.0` formalizes two layers. The common baseline runs for every
+Catalog version `2026.12.1` formalizes two layers. The common baseline runs for every
 immutable revision. Every extension whose required capabilities are proved by the
 immutable source tree is also selected; capability detection covers language, package
 manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surfaces.
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The catalog contains 39 accepted channels: all 33 previously accepted channels plus
-six credentialless adapters (`ext-pip-audit`, `ext-detect-secrets`, `ext-yamllint`,
-`ext-actionlint`, `ext-shellcheck`, and `ext-retirejs`). Promotion updates the catalog
-digest and project membership atomically through the protected tooling-rollout PR.
+The effective catalog contains 47 governed channels: the prior 39 plus eight pinned,
+credentialless engines (`ext-mypy`, `ext-pylint`, `ext-deptry`, `ext-basedpyright`,
+`ext-oxlint`, `ext-biome`, `ext-knip`, and `ext-lockfile-lint`). Redundant engines are
+intentional: independent agreement and disagreement are useful corroboration evidence,
+so an adapter does not need a unique canonical finding to remain valuable. Promotion
+updates the catalog digest and every project's membership atomically through the
+protected tooling-rollout PR. Until that protected promotion lands, the production
+project registry truthfully remains on its previously adopted catalog identity.
 The discovery backlog remains visible in `proposal-tool-catalog.json`; discovery is
 not presented as an active adapter until license, pin, sandbox, evidence, and measured
 evaluation gates pass.

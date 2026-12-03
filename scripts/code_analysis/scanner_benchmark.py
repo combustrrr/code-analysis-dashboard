@@ -13,11 +13,11 @@ from pathlib import Path
 
 import psutil
 
-from scripts.code_analysis.adapters.additive_scanners import PINS
+from scripts.code_analysis.adapters.additive_scanners import NPM_PINS, PINS
 from scripts.code_analysis.scanner_catalog import contract_by_channel, identity
 
 ROOT = Path(__file__).resolve().parents[2]
-CHANNELS = (*PINS, "ext-retirejs")
+CHANNELS = (*PINS, *NPM_PINS, "ext-retirejs")
 
 
 def canonical(findings: list[dict]) -> list[tuple]:
@@ -86,8 +86,10 @@ def install() -> None:
     npx = shutil.which("npx")
     if not npx:
         raise RuntimeError("npx is required for Retire.js evaluation")
-    subprocess.run([npx, "--yes", "retire@6.1.2", "--version"], cwd=ROOT,
-                   check=True, stdout=subprocess.DEVNULL)
+    npm_packages = [("retire", "6.1.2"), *NPM_PINS.values()]
+    for package, version in npm_packages:
+        subprocess.run([npx, "--yes", f"{package}@{version}", "--version"], cwd=ROOT,
+                       check=True, stdout=subprocess.DEVNULL)
 
 
 def evaluate(corpus: Path) -> dict:
@@ -107,7 +109,8 @@ def evaluate(corpus: Path) -> dict:
             all_keys.setdefault(key, set()).add(channel)
         row = {
             "channel": channel,
-            "tool_version": (PINS[channel][2] if channel in PINS else "6.1.2"),
+            "tool_version": (PINS[channel][2] if channel in PINS else
+                             NPM_PINS[channel][1] if channel in NPM_PINS else "6.1.2"),
             "seeded_expected": 1, "seeded_detected": len(first_keys),
             "true_positives": min(1, len(first_keys)),
             "false_negatives": max(0, 1 - len(first_keys)),
