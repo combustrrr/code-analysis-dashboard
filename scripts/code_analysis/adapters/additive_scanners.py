@@ -328,7 +328,8 @@ def basedpyright(executable: list[str], source: Path, native: Path) -> list[dict
 
 def oxlint(executable: list[str], source: Path, native: Path) -> list[dict]:
     completed = subprocess.run(
-        [*executable, '--format=json', '.'], cwd=source, text=True, capture_output=True,
+        [*executable, '--format=json', '--deny', 'no-undef', '.'], cwd=source,
+        text=True, capture_output=True,
         timeout=600, check=False, shell=False, env={**os.environ, 'NO_COLOR': '1'},
     )
     validate_process(completed, {0, 1})
@@ -368,7 +369,7 @@ def biome(executable: list[str], source: Path, native: Path) -> list[dict]:
 def knip(executable: list[str], source: Path, native: Path) -> list[dict]:
     completed = subprocess.run(
         [*executable, '--reporter', 'json', '--include', 'files,exports',
-         '--include-entry-exports', '--no-exit-code'], cwd=source, text=True,
+         '--no-exit-code'], cwd=source, text=True,
         capture_output=True, timeout=600, check=False, shell=False,
         env={**os.environ, 'NO_COLOR': '1', 'CI': '1'},
     )
