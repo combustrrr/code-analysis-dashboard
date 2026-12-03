@@ -462,7 +462,7 @@ def fawltydeps(executable: list[str], source: Path, native: Path) -> list[dict]:
 
 def picklescan(executable: list[str], source: Path, native: Path) -> list[dict]:
     del executable
-    from picklescan.scanner import SafetyLevel, scan_file_path
+    from picklescan.scanner import SafetyLevel, scan_file_path  # pyright: ignore[reportMissingImports]
 
     suffixes = {'.pkl', '.pickle', '.joblib', '.pt', '.pth', '.bin', '.npy', '.npz'}
     files = sorted(path for path in source.rglob('*') if path.is_file() and path.suffix.lower() in suffixes
