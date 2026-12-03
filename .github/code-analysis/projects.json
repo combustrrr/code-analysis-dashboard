@@ -222,8 +222,10 @@
                 "install",
                 "--no-save",
                 "--ignore-scripts",
-                "eslint@9.39.5",
-                "typescript-eslint@8.71.0"
+                "eslint@10.13.0",
+                "typescript-eslint@8.72.0",
+                "eslint-plugin-security@4.2.1",
+                "eslint-plugin-no-unsanitized@4.1.5"
               ]
             ],
             "argv": [

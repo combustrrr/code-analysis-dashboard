@@ -18,6 +18,8 @@ LANGUAGES = {
     'go': {'.go'}, 'rust': {'.rs'}, 'jvm': {'.java', '.kt', '.kts'},
     'ruby': {'.rb'}, 'php': {'.php'}, 'dotnet': {'.cs', '.fs'},
     'shell': {'.sh', '.bash', '.zsh', '.ksh'},
+    'html': {'.html', '.htm', '.xhtml'},
+    'css': {'.css'},
 }
 DEPENDENCY_NAMES = {
     'Cargo.lock', 'Cargo.toml', 'Gemfile', 'Gemfile.lock', 'Pipfile', 'Pipfile.lock',

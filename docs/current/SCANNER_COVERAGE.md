@@ -24,16 +24,21 @@ remain visible with their reason but cannot be selected. The four browser/fronte
 (`ext-axe-accessibility`, `ext-frontend-build`, `ext-frontend-tests`, and
 `ext-lighthouse-ui`) are registered launch channels, not hidden implementation details.
 
-Catalog version `2026.12.3` formalizes two layers. The common baseline runs for every
+Catalog version `2026.12.4` formalizes two layers. The common baseline runs for every
 immutable revision. Every extension whose required capabilities are proved by the
 immutable source tree is also selected; capability detection covers language, package
 manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surfaces.
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The effective catalog contains 58 governed channels. The latest portfolio wave adds
-`ext-flake8-bugbear`, `ext-dlint`, `ext-dodgy`, and `ext-interrogate` to the previously
-governed 54. Redundant engines are
+The effective catalog contains 63 governed channels. The latest portfolio wave adds
+`ext-depcheck`, `ext-madge`, `ext-htmlhint`, `ext-stylelint`, and
+`ext-html-validate` to the previously governed 58. It also enables the independently
+pinned `eslint-plugin-security` and `eslint-plugin-no-unsanitized` rule packs inside
+the existing ESLint producer; their native rule IDs remain distinct. The current
+`eslint-plugin-jsx-a11y` release declares support only through ESLint 9, so it remains
+visible in the same portfolio with an explicit ESLint 10 compatibility gate rather
+than being force-installed or omitted. Redundant engines are
 intentional: independent agreement and disagreement are useful corroboration evidence,
 so an adapter does not need a unique canonical finding to remain valuable. Promotion
 updates the catalog digest and every project's membership atomically through the
