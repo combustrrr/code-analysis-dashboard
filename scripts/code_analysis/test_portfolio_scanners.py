@@ -1,5 +1,6 @@
 import json
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -8,6 +9,7 @@ from unittest.mock import patch
 
 from scripts.code_analysis.adapters.portfolio_scanners import (
     biome,
+    checkmake,
     clean_sarif_path,
     lockfile_lint,
     pylint,
@@ -16,6 +18,32 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_portfolio_adapter_starts_in_isolated_script_mode(self):
+        adapter = Path('scripts/code_analysis/adapters/portfolio_scanners.py').resolve()
+        with tempfile.TemporaryDirectory() as directory:
+            completed = subprocess.run([sys.executable, '-I', str(adapter), '--help'],
+                                       cwd=directory, capture_output=True, text=True)
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+
+    def test_checkmake_normalizes_native_json(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            makefile = source / 'Makefile'
+            makefile.touch()
+            violation = {'rule': 'minphony', 'file_name': str(makefile),
+                         'line_number': 1, 'violation': 'Required target test is missing.'}
+            result = subprocess.CompletedProcess(['checkmake'], 1, json.dumps([violation]), '')
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       return_value=result) as invocation:
+                rows = checkmake(['checkmake'], source, source / 'native.json')
+            self.assertIn('--output', invocation.call_args.args[0])
+            self.assertEqual([(row['rule_id'], row['file'], row['start_line']) for row in rows],
+                             [('minphony', 'Makefile', 1)])
+            clean = subprocess.CompletedProcess(['checkmake'], 0, '', '')
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       return_value=clean):
+                self.assertEqual(checkmake(['checkmake'], source, source / 'native.json'), [])
+
     def test_taplo_preserves_location_without_retaining_source_excerpt(self):
         output = 'error: conflicting keys\n  ┌─ -:2:1\n2 │ key = "fixture-value"\n'
         completed = subprocess.CompletedProcess(['taplo'], 1, '', output)
