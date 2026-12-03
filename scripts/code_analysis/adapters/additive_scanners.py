@@ -264,12 +264,14 @@ def mypy(executable: list[str], source: Path, native: Path) -> list[dict]:
 def pylint(executable: list[str], source: Path, native: Path) -> list[dict]:
     files = sorted(path for path in source.rglob('*.py')
                    if not any(part in {'.git', '.venv', 'venv', 'node_modules'} for part in path.parts))
+    if len(files) > 5000:
+        raise ValueError('pylint source inventory exceeds the bounded file limit')
     if not files:
         native.write_text('[]', encoding='utf-8')
         return []
     completed = subprocess.run(
         [*executable, '--output-format=json2', '--reports=no', '--disable=all',
-         '--enable=undefined-variable,used-before-assignment', *map(str, files[:5000])], cwd=source,
+        '--enable=undefined-variable,used-before-assignment', *map(str, files)], cwd=source,
         text=True, capture_output=True, timeout=600, check=False, shell=False,
         env={**os.environ, 'NO_COLOR': '1'},
     )
@@ -358,11 +360,11 @@ def biome(executable: list[str], source: Path, native: Path) -> list[dict]:
     findings = []
     for row in document.get('diagnostics', []):
         location = row.get('location') or {}
-        span = location.get('span') or [0, 0]
+        start = location.get('start') or {}
         advice = row.get('description') or row.get('message') or 'Biome diagnostic retained.'
         findings.append(finding(row.get('category') or 'biome', advice, 'MEDIUM',
-                                clean_path(source, location.get('path', '')), location.get('line') or 0,
-                                native_id=f"{span[0] if span else 0}:{row.get('category')}"))
+                                clean_path(source, location.get('path', '')), start.get('line') or 0,
+                                native_id=f"{start.get('line') or 0}:{start.get('column') or 0}:{row.get('category')}"))
     return findings
 
 
@@ -392,9 +394,11 @@ def knip(executable: list[str], source: Path, native: Path) -> list[dict]:
 
 def lockfile_lint(executable: list[str], source: Path, native: Path) -> list[dict]:
     lockfiles = sorted(source.rglob('package-lock.json'))
+    if len(lockfiles) > 100:
+        raise ValueError('lockfile inventory exceeds the bounded file limit')
     findings = []
     documents = []
-    for path in lockfiles[:100]:
+    for path in lockfiles:
         completed = subprocess.run(
             [*executable, '--path', clean_path(source, str(path)), '--type', 'npm', '--validate-https',
              '--allowed-hosts', 'npm', '--format', 'plain'], cwd=source, text=True,
