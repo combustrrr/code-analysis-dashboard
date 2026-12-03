@@ -159,6 +159,12 @@ def main() -> None:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     if result["summary"]["promotion_eligible"] != result["summary"]["evaluated"]:
+        failures = [
+            {key: row[key] for key in ("channel", "seeded_detected", "false_positives",
+                                       "reproducible", "credentials", "promotion_eligible")}
+            for row in result["channels"] if not row["promotion_eligible"]
+        ]
+        print(json.dumps({"failed_scanner_evaluations": failures}, sort_keys=True), file=sys.stderr)
         raise SystemExit("one or more additive scanners missed promotion thresholds")
 
 
