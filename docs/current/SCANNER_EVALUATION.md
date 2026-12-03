@@ -148,6 +148,14 @@ Catalog `2026.12.7` registers Taplo via `@taplo/cli@0.7.0`, which reports engine
 version 0.9.0. TOML syntax and duplicate-key lint run with schema validation
 disabled. Evidence retains rule, repository-relative path, line, and column.
 
+## Gitlint commit metadata
+
+Catalog `2026.12.8` registers Gitlint Core 0.19.1. It checks the message of the
+checked-out commit, which is available in a shallow clone. Evidence contains
+the commit-message line number and rule ID. The scanner runs outside the source
+directory and the report contains no commit-message text. The benchmark uses
+isolated Git commits with a seeded title-rule violation and a clean subject.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

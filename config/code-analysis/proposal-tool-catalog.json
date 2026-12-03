@@ -1,6 +1,6 @@
 {
   "schema_version": "3",
-  "catalog_version": "2026.12.7",
+  "catalog_version": "2026.12.8",
   "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
   "selection_policy": {
     "strategy": "coverage-maximizing",
@@ -434,7 +434,7 @@
     {"tool":"Vale","source":"https://github.com/errata-ai/vale","observed_version":"unreviewed","license":"MIT","capabilities":["repository"],"state":"activation-planned","activation_requirements":"Pin reviewed styles and run alongside markdownlint without deduplicating provenance."},
     {"tool":"Lychee","source":"https://github.com/lycheeverse/lychee","observed_version":"unreviewed","license":"Apache-2.0 OR MIT","capabilities":["repository"],"state":"activation-planned","activation_requirements":"Use bounded retries/cache and record network-unavailable links separately."},
     {"tool":"editorconfig-checker","source":"https://github.com/editorconfig-checker/editorconfig-checker","observed_version":"unreviewed","license":"MIT","capabilities":["repository"],"state":"activation-planned","activation_requirements":"Pin binary and retain formatting-policy findings without rewriting files."},
-    {"tool":"gitlint","source":"https://github.com/jorisroovers/gitlint","observed_version":"unreviewed","license":"MIT","capabilities":["repository:git-history"],"state":"activation-planned","activation_requirements":"Run against available immutable commit metadata with shallow-history limitations explicit."},
+    {"tool":"gitlint","channel":"ext-gitlint","source":"https://github.com/jorisroovers/gitlint","observed_version":"v0.19.1","license":"MIT","capabilities":["repository"],"state":"active","activation_evidence":"Checks the immutable checked-out commit in shallow and full checkouts and retains rule IDs and message line numbers."},
     {"tool":"Lizard","channel":"ext-lizard","source":"https://github.com/terryyin/lizard","observed_version":"v1.26.1","license":"MIT","capabilities":["repository"],"state":"active","activation_evidence":"Pinned CSV adapter with bounded cross-language inventory and seeded complex/clean function fixtures."},
 
     {"tool":"gosec","source":"https://github.com/securego/gosec","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["language:go"],"state":"capability-gated","activation_requirements":"Run for Go sources with pinned SARIF output."},

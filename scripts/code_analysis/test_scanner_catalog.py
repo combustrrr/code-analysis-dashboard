@@ -19,21 +19,21 @@ class ScannerCatalogTests(unittest.TestCase):
         channels = {row['channel'] for row in catalog['channels']}
         projects = json.loads(Path('.github/code-analysis/projects.json').read_text())
         accepted = set(projects['projects'][0]['enabled_scanners'])
-        additions = {'ext-taplo'}
-        self.assertEqual(len(channels), 70)
+        additions = {'ext-gitlint'}
+        self.assertEqual(len(channels), 71)
         if projects.get('scanner_catalog') != identity():
-            self.assertEqual(len(accepted), 69)
+            self.assertEqual(len(accepted), 70)
             self.assertEqual(channels - accepted, additions)
         else:
-            self.assertEqual(len(accepted), 70)
+            self.assertEqual(len(accepted), 71)
             self.assertEqual(accepted, channels)
             self.assertEqual(projects['scanner_catalog'], identity())
-        self.assertEqual(identity()['channel_count'], 70)
+        self.assertEqual(identity()['channel_count'], 71)
         self.assertFalse(catalog['selection_policy']['repository_name_rules'])
 
     def test_every_channel_has_complete_governance_and_immutable_selection_contract(self):
         contracts = contract_by_channel()
-        self.assertEqual(len(contracts), 70)
+        self.assertEqual(len(contracts), 71)
         for channel, contract in contracts.items():
             with self.subTest(channel=channel):
                 self.assertIn(contract['layer'], {'baseline', 'extension'})
@@ -100,7 +100,7 @@ class ScannerCatalogTests(unittest.TestCase):
                          'ext-interrogate', 'ext-depcheck', 'ext-madge', 'ext-htmlhint',
                          'ext-stylelint', 'ext-html-validate', 'ext-sqlfluff', 'ext-lizard',
                          'ext-flawfinder', 'ext-cfn-lint', 'ext-dependency-cruiser',
-                         'ext-type-coverage', 'ext-taplo'} <= active_channels)
+                         'ext-type-coverage', 'ext-taplo', 'ext-gitlint'} <= active_channels)
 
 
 if __name__ == '__main__':

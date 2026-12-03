@@ -40,6 +40,15 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
             workflow_root.mkdir(parents=True, exist_ok=True)
             fixture = next(isolated_source.glob("workflow-*.fixture"))
             fixture.rename(workflow_root / "evaluation.yml")
+        if channel == "ext-gitlint":
+            git = ["git", "-c", f"core.hooksPath={root / 'no-hooks'}",
+                   "-c", "commit.gpgSign=false", "-c", "user.name=Scanner fixture",
+                   "-c", "user.email=scanner@example.invalid"]
+            subprocess.run([*git, "init", "--quiet", "--template="], cwd=isolated_source,
+                           capture_output=True, check=True)
+            subprocess.run([*git, "commit", "--quiet", "--allow-empty", "--cleanup=verbatim",
+                            "-F", "commit-message.fixture"], cwd=isolated_source,
+                           capture_output=True, check=True)
         request = root / "request.json"
         output = root / "channel.json"
         request.write_text(json.dumps({"channel": channel, "target": {

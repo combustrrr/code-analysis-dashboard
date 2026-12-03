@@ -34,6 +34,7 @@ PINS = {
     'ext-lizard': ('lizard==1.26.1', 'lizard', '1.26.1'),
     'ext-flawfinder': ('flawfinder==2.0.20', 'flawfinder', '2.0.20'),
     'ext-cfn-lint': ('cfn-lint==1.61.0', 'cfn-lint', '1.61.0'),
+    'ext-gitlint': ('gitlint-core==0.19.1', 'gitlint', '0.19.1'),
 }
 PIP_AUX_PINS = {
     'ext-flake8-bugbear': ('flake8-bugbear==26.11.22',),
@@ -110,7 +111,8 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
                'ext-fickling': 'fickling', 'ext-flake8-bugbear': 'flake8',
                'ext-dlint': 'flake8', 'ext-dodgy': 'dodgy',
                'ext-interrogate': 'interrogate', 'ext-sqlfluff': 'sqlfluff',
-               'ext-lizard': 'lizard', 'ext-flawfinder': 'flawfinder'}
+               'ext-lizard': 'lizard', 'ext-flawfinder': 'flawfinder',
+               'ext-gitlint': 'gitlint.cli'}
     if channel == 'ext-cfn-lint':
         command = [sys.executable, str(Path(__file__).with_name('cfn_lint_entrypoint.py'))]
     else:
@@ -944,6 +946,43 @@ def taplo(executable: list[str], source: Path, native: Path) -> list[dict]:
     return findings
 
 
+def gitlint(executable: list[str], source: Path, native: Path) -> list[dict]:
+    revision = subprocess.run(
+        ['git', '--no-replace-objects', 'show', '--no-patch', '--encoding=UTF-8',
+         '--format=%B', 'HEAD', '--'],
+        cwd=source, text=True, encoding='utf-8', capture_output=True, timeout=30,
+        check=False, shell=False,
+    )
+    validate_process(revision, {0})
+    if len(revision.stdout.encode('utf-8')) > 64_000:
+        raise ValueError('Commit message exceeds the Gitlint input limit')
+    completed = subprocess.run(
+        [*executable, '-c', 'general.verbosity=1', '--ignore', 'B5,B6'],
+        # Run outside the analyzed repository so a source-owned .gitlint
+        # cannot load rules, plugins, or arbitrary code.
+        cwd=native.parent, input=revision.stdout, text=True, encoding='utf-8',
+        capture_output=True, timeout=30, check=False, shell=False,
+    )
+    validate_process(completed, set(range(101)))
+    lines = [line for line in (completed.stdout + '\n' + completed.stderr).splitlines()
+             if line.strip()]
+    public = []
+    findings = []
+    for line in lines:
+        match = re.fullmatch(r'(\d+): ([TB]\d+)', line.strip())
+        if not match:
+            raise RuntimeError('Gitlint returned an unexpected diagnostic')
+        line_no, rule = match.groups()
+        public.append({'message_line': int(line_no), 'rule': rule})
+        findings.append(finding(rule, f'Gitlint rule {rule} on commit message line {line_no}.',
+                                'LOW', '', 0, native_id=f'commit-message:{line_no}:{rule}'))
+    if completed.returncode != len(public):
+        raise RuntimeError('Gitlint status does not match the retained diagnostics')
+    native.write_text(json.dumps({'scope': 'checked-out-commit', 'diagnostics': public},
+                                 sort_keys=True), encoding='utf-8')
+    return findings
+
+
 def htmlhint(executable: list[str], source: Path, native: Path) -> list[dict]:
     files = sorted(path for path in source.rglob('*') if path.is_file()
                    and path.suffix.lower() in {'.html', '.htm', '.xhtml'}
@@ -1221,7 +1260,7 @@ def main() -> None:
         'ext-dlint': dlint, 'ext-dodgy': dodgy, 'ext-interrogate': interrogate,
         'ext-depcheck': depcheck, 'ext-madge': madge, 'ext-htmlhint': htmlhint,
         'ext-dependency-cruiser': dependency_cruiser, 'ext-type-coverage': type_coverage,
-        'ext-taplo': taplo,
+        'ext-taplo': taplo, 'ext-gitlint': gitlint,
         'ext-stylelint': stylelint, 'ext-html-validate': html_validate,
         'ext-sqlfluff': sqlfluff, 'ext-lizard': lizard,
         'ext-flawfinder': flawfinder, 'ext-cfn-lint': cfn_lint,
