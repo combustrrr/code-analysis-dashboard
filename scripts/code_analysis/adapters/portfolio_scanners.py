@@ -474,12 +474,16 @@ def picklescan(executable: list[str], source: Path, native: Path) -> list[dict]:
     findings = []
     for path in files:
         result = scan_file_path(path, strict=False)
-        if result.scan_err:
+        # PickleScan deliberately retains dangerous globals found before a
+        # trailing parse error (for example, concatenated or partially broken
+        # pickle streams). Preserve those security findings; only fail when the
+        # scanner reports an error without any evidence to normalize.
+        if result.scan_err and not result.globals:
             raise RuntimeError(f'PickleScan could not safely parse {clean_path(source, str(path))}')
         rows = [{'module': item.module, 'name': item.name, 'safety': item.safety.value}
                 for item in result.globals]
         safe = clean_path(source, str(path))
-        documents.append({'file': safe, 'globals': rows})
+        documents.append({'file': safe, 'globals': rows, 'scan_error': result.scan_err})
         for row in rows:
             if row['safety'] == SafetyLevel.Innocuous.value:
                 continue
