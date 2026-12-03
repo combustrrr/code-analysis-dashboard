@@ -4,7 +4,7 @@ export const CONFIGURED_TARGETS = [
   { id: '1278177697', repository_id: 1278177697, repository: 'combustrrr/Agentic-Kibana', relationship: 'observer', branch: 'Testing', native_feedback: false },
   { id: '1360051890', repository_id: 1360051890, repository: EXECUTION_REPOSITORY, relationship: 'connected', branch: 'main', native_feedback: false },
 ];
-export const SUPPORTED_SCANNERS = ['atheris','bandit','checkov','codeql','coderabbit-ai-advisory','coverage','eslint','ext-actionlint','ext-axe-accessibility','ext-basedpyright','ext-biome','ext-deptry','ext-detect-secrets','ext-frontend-build','ext-frontend-tests','ext-github-security-advisories','ext-knip','ext-lighthouse-ui','ext-lockfile-lint','ext-mypy','ext-oxlint','ext-pip-audit','ext-pylint','ext-retirejs','ext-shellcheck','ext-yamllint','github-actions-security','github-secret-protection-posture','gitleaks','hadolint','openssf-scorecard','osv','owasp-iac-secrets','owasp-js','pyright','radon','ruff','sbom-license-provenance','schemathesis','semgrep','shipping-image-cves','snyk','sonarqube-cloud','trivy','typescript','vulture','xenon'];
+export const SUPPORTED_SCANNERS = ['atheris','bandit','checkov','codeql','coderabbit-ai-advisory','coverage','eslint','ext-actionlint','ext-axe-accessibility','ext-basedpyright','ext-biome','ext-deptry','ext-detect-secrets','ext-fawltydeps','ext-fickling','ext-frontend-build','ext-frontend-tests','ext-github-security-advisories','ext-jscpd','ext-knip','ext-lighthouse-ui','ext-lockfile-lint','ext-markdownlint','ext-mypy','ext-oxlint','ext-picklescan','ext-pip-audit','ext-pylint','ext-retirejs','ext-secretlint','ext-shellcheck','ext-spectral','ext-yamllint','github-actions-security','github-secret-protection-posture','gitleaks','hadolint','openssf-scorecard','osv','owasp-iac-secrets','owasp-js','pyright','radon','ruff','sbom-license-provenance','schemathesis','semgrep','shipping-image-cves','snyk','sonarqube-cloud','trivy','typescript','vulture','xenon'];
 export const VENDOR_SCANNERS = new Set(['coderabbit-ai-advisory','github-secret-protection-posture','snyk','sonarqube-cloud']);
 export const UNAVAILABLE_SCANNERS = new Set();
 export const SCANNER_GROUPS = [['eslint','typescript'],['radon','xenon'],['shipping-image-cves','sbom-license-provenance']];
@@ -14,11 +14,13 @@ export const SCANNER_CAPABILITIES = {
   'coderabbit-ai-advisory':['target:pull-request'],coverage:['runtime:python-tests'],eslint:['language:javascript-typescript'],
   'ext-actionlint':['surface:github-actions'],'ext-axe-accessibility':['surface:ui','configured:frontend-profile'],
   'ext-basedpyright':['language:python'],'ext-biome':['language:javascript-typescript'],'ext-deptry':['build:pip'],
-  'ext-knip':['build:npm'],'ext-lockfile-lint':['artifact:lockfile'],'ext-mypy':['language:python'],
-  'ext-oxlint':['language:javascript-typescript'],'ext-pylint':['language:python'],
+  'ext-fawltydeps':['build:pip'],'ext-fickling':['artifact:pickle-model'],'ext-jscpd':['repository'],
+  'ext-knip':['build:npm'],'ext-lockfile-lint':['artifact:lockfile'],'ext-markdownlint':['repository'],'ext-mypy':['language:python'],
+  'ext-oxlint':['language:javascript-typescript'],'ext-picklescan':['artifact:pickle-model'],'ext-pylint':['language:python'],
   'ext-frontend-build':['surface:ui','configured:frontend-profile'],'ext-frontend-tests':['surface:ui','configured:frontend-profile'],
   'ext-lighthouse-ui':['surface:ui','configured:frontend-profile'],'ext-pip-audit':['build:pip'],
-  'ext-retirejs':['language:javascript-typescript'],'ext-shellcheck':['language:shell'],
+  'ext-retirejs':['language:javascript-typescript'],'ext-secretlint':['repository'],'ext-shellcheck':['language:shell'],
+  'ext-spectral':['api:openapi'],
   'github-actions-security':['surface:github-actions'],hadolint:['artifact:dockerfile'],osv:['artifact:dependency-manifest'],
   'owasp-js':['language:javascript-typescript'],pyright:['language:python'],radon:['language:python'],ruff:['language:python'],
   'sbom-license-provenance':['artifact:shipping-image'],schemathesis:['api:openapi'],

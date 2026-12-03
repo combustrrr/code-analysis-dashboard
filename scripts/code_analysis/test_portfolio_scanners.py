@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.code_analysis.adapters.additive_scanners import biome, lockfile_lint, pylint
+from scripts.code_analysis.adapters.portfolio_scanners import biome, lockfile_lint, pylint
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
@@ -33,7 +33,7 @@ class PortfolioScannerAdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory)
             native = source / 'native.json'
-            with patch('scripts.code_analysis.adapters.additive_scanners.subprocess.run',
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
                        return_value=completed):
                 findings = biome(['biome'], source, native)
         self.assertEqual(findings[0]['start_line'], 7)

@@ -162,11 +162,11 @@
       "class": "dependencies",
       "surface": "python-dependencies",
       "mode": "source",
-      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
       "timeout_minutes": 20,
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
-      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["build:pip"],"license":"Apache-2.0","source":"https://github.com/pypa/pip-audit","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["osv","trivy","snyk"],"expected_value":"Python packaging advisory coverage using PyPI and OSV identifiers."}
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["build:pip"],"license":"Apache-2.0","source":"https://github.com/pypa/pip-audit","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["osv","trivy","snyk"],"expected_value":"Python packaging advisory coverage using PyPI and OSV identifiers."}
     },
     {
       "channel": "ext-detect-secrets",
@@ -174,11 +174,11 @@
       "class": "security",
       "surface": "secrets",
       "mode": "source",
-      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
       "timeout_minutes": 15,
       "evidence_source": "DETERMINISTIC",
       "sensitive": true,
-      "catalog_contract": {"profile":"credentialless-source","layer":"baseline","capabilities":["repository"],"license":"Apache-2.0","source":"https://github.com/Yelp/detect-secrets","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-redacted","sarif":false,"overlap":["gitleaks","owasp-iac-secrets"],"expected_value":"Independent entropy and keyword secret detectors with values withheld."}
+      "catalog_contract": {"profile":"credentialless-source","layer":"baseline","capabilities":["repository"],"license":"Apache-2.0","source":"https://github.com/Yelp/detect-secrets","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-redacted","sarif":false,"overlap":["gitleaks","owasp-iac-secrets"],"expected_value":"Independent entropy and keyword secret detectors with values withheld."}
     },
     {
       "channel": "ext-yamllint",
@@ -186,11 +186,11 @@
       "class": "code",
       "surface": "yaml-quality",
       "mode": "source",
-      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
       "timeout_minutes": 15,
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
-      "catalog_contract": {"profile":"credentialless-source","layer":"baseline","capabilities":["repository"],"license":"GPL-3.0-only","source":"https://github.com/adrienverge/yamllint","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"parsable-text-sanitized","sarif":false,"overlap":["checkov","ext-actionlint"],"expected_value":"YAML syntax and maintainability diagnostics across configuration surfaces."}
+      "catalog_contract": {"profile":"credentialless-source","layer":"baseline","capabilities":["repository"],"license":"GPL-3.0-only","source":"https://github.com/adrienverge/yamllint","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"parsable-text-sanitized","sarif":false,"overlap":["checkov","ext-actionlint"],"expected_value":"YAML syntax and maintainability diagnostics across configuration surfaces."}
     },
     {
       "channel": "ext-actionlint",
@@ -198,11 +198,11 @@
       "class": "infrastructure",
       "surface": "github-actions",
       "mode": "source",
-      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
       "timeout_minutes": 15,
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
-      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:github-actions"],"license":"MIT","source":"https://github.com/rhysd/actionlint","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"parsable-text-sanitized","sarif":false,"overlap":["github-actions-security"],"expected_value":"Workflow syntax, expression typing, action inputs, and script-injection checks."}
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:github-actions"],"license":"MIT","source":"https://github.com/rhysd/actionlint","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"parsable-text-sanitized","sarif":false,"overlap":["github-actions-security"],"expected_value":"Workflow syntax, expression typing, action inputs, and script-injection checks."}
     },
     {
       "channel": "ext-shellcheck",
@@ -210,11 +210,11 @@
       "class": "code",
       "surface": "shell",
       "mode": "source",
-      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
       "timeout_minutes": 15,
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
-      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:shell"],"license":"GPL-3.0-only","source":"https://github.com/koalaman/shellcheck","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-actionlint"],"expected_value":"Shell data-flow, quoting, portability, and correctness diagnostics."}
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:shell"],"license":"GPL-3.0-only","source":"https://github.com/koalaman/shellcheck","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-actionlint"],"expected_value":"Shell data-flow, quoting, portability, and correctness diagnostics."}
     },
     {
       "channel": "ext-retirejs",
@@ -222,11 +222,11 @@
       "class": "dependencies",
       "surface": "javascript-library-vulnerabilities",
       "mode": "source",
-      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
       "timeout_minutes": 20,
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
-      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:javascript-typescript"],"license":"Apache-2.0","source":"https://github.com/RetireJS/retire.js","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["osv","trivy","snyk"],"expected_value":"Known vulnerable JavaScript libraries committed outside package manifests."}
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:javascript-typescript"],"license":"Apache-2.0","source":"https://github.com/RetireJS/retire.js","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["osv","trivy","snyk"],"expected_value":"Known vulnerable JavaScript libraries committed outside package manifests."}
     },
     {
       "channel": "ext-mypy",
@@ -234,11 +234,11 @@
       "class": "code",
       "surface": "python-types",
       "mode": "source",
-      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
       "timeout_minutes": 20,
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
-      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"MIT","source":"https://github.com/python/mypy","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-lines-sanitized","sarif":false,"overlap":["pyright","ext-basedpyright"],"expected_value":"Independent gradual type analysis and corroboration of Python typing defects."}
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"MIT","source":"https://github.com/python/mypy","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-lines-sanitized","sarif":false,"overlap":["pyright","ext-basedpyright"],"expected_value":"Independent gradual type analysis and corroboration of Python typing defects."}
     },
     {
       "channel": "ext-pylint",
@@ -246,11 +246,11 @@
       "class": "code",
       "surface": "python-quality",
       "mode": "source",
-      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
       "timeout_minutes": 20,
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
-      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"GPL-2.0-or-later","source":"https://github.com/pylint-dev/pylint","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json2-sanitized","sarif":false,"overlap":["ruff","bandit"],"expected_value":"Independent Python semantic, correctness, convention, and refactoring diagnostics."}
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"GPL-2.0-or-later","source":"https://github.com/pylint-dev/pylint","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json2-sanitized","sarif":false,"overlap":["ruff","bandit"],"expected_value":"Independent Python semantic, correctness, convention, and refactoring diagnostics."}
     },
     {
       "channel": "ext-deptry",
@@ -258,11 +258,11 @@
       "class": "dependencies",
       "surface": "python-dependency-hygiene",
       "mode": "source",
-      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
       "timeout_minutes": 20,
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
-      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["build:pip"],"license":"MIT","source":"https://github.com/fpgmaas/deptry","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["vulture","ext-pip-audit"],"expected_value":"Undeclared, obsolete, and missing Python dependency evidence not covered by vulnerability scanners."}
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["build:pip"],"license":"MIT","source":"https://github.com/fpgmaas/deptry","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["vulture","ext-pip-audit"],"expected_value":"Undeclared, obsolete, and missing Python dependency evidence not covered by vulnerability scanners."}
     },
     {
       "channel": "ext-basedpyright",
@@ -270,11 +270,11 @@
       "class": "code",
       "surface": "python-types",
       "mode": "source",
-      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
       "timeout_minutes": 20,
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
-      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"MIT","source":"https://github.com/DetachHead/basedpyright","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["pyright","ext-mypy"],"expected_value":"Stricter Pyright-derived diagnostics and an independent configuration surface for type-analysis corroboration."}
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"MIT","source":"https://github.com/DetachHead/basedpyright","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["pyright","ext-mypy"],"expected_value":"Stricter Pyright-derived diagnostics and an independent configuration surface for type-analysis corroboration."}
     },
     {
       "channel": "ext-oxlint",
@@ -282,11 +282,11 @@
       "class": "code",
       "surface": "javascript-typescript-quality",
       "mode": "source",
-      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
       "timeout_minutes": 20,
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
-      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:javascript-typescript"],"license":"MIT","source":"https://github.com/oxc-project/oxc","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["eslint","owasp-js"],"expected_value":"Independent Rust-based JavaScript and TypeScript correctness and suspicious-code diagnostics."}
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:javascript-typescript"],"license":"MIT","source":"https://github.com/oxc-project/oxc","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["eslint","owasp-js"],"expected_value":"Independent Rust-based JavaScript and TypeScript correctness and suspicious-code diagnostics."}
     },
     {
       "channel": "ext-biome",
@@ -294,11 +294,11 @@
       "class": "code",
       "surface": "javascript-typescript-quality",
       "mode": "source",
-      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
       "timeout_minutes": 20,
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
-      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:javascript-typescript"],"license":"MIT OR Apache-2.0","source":"https://github.com/biomejs/biome","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["eslint","ext-oxlint"],"expected_value":"Independent parser and lint rule implementation for JavaScript and TypeScript corroboration."}
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:javascript-typescript"],"license":"MIT OR Apache-2.0","source":"https://github.com/biomejs/biome","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["eslint","ext-oxlint"],"expected_value":"Independent parser and lint rule implementation for JavaScript and TypeScript corroboration."}
     },
     {
       "channel": "ext-knip",
@@ -306,11 +306,11 @@
       "class": "code",
       "surface": "javascript-typescript-dead-code",
       "mode": "source",
-      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
       "timeout_minutes": 20,
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
-      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["build:npm"],"license":"ISC","source":"https://github.com/webpro-nl/knip","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["vulture","ext-deptry"],"expected_value":"Unused JavaScript and TypeScript files, exports, and dependency declarations."}
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["build:npm"],"license":"ISC","source":"https://github.com/webpro-nl/knip","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["vulture","ext-deptry"],"expected_value":"Unused JavaScript and TypeScript files, exports, and dependency declarations."}
     },
     {
       "channel": "ext-lockfile-lint",
@@ -318,11 +318,95 @@
       "class": "dependencies",
       "surface": "lockfile-supply-chain",
       "mode": "source",
-      "adapter": "scripts/code_analysis/adapters/additive_scanners.py",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
       "timeout_minutes": 15,
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
-      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:lockfile"],"license":"Apache-2.0","source":"https://github.com/lirantal/lockfile-lint","pin_source":"scripts/code_analysis/adapters/additive_scanners.py","native_format":"plain-text-sanitized","sarif":false,"overlap":["osv","trivy","snyk"],"expected_value":"Lockfile registry-host and transport-integrity policy evidence beyond package vulnerability databases."}
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:lockfile"],"license":"Apache-2.0","source":"https://github.com/lirantal/lockfile-lint","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"plain-text-sanitized","sarif":false,"overlap":["osv","trivy","snyk"],"expected_value":"Lockfile registry-host and transport-integrity policy evidence beyond package vulnerability databases."}
+    },
+    {
+      "channel": "ext-fawltydeps",
+      "name": "FawltyDeps",
+      "class": "dependencies",
+      "surface": "python-dependency-declarations",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["build:pip"],"license":"MPL-2.0","source":"https://github.com/tweag/FawltyDeps","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-deptry","vulture"],"expected_value":"Undeclared Python imports using an independent dependency-to-import mapping engine."}
+    },
+    {
+      "channel": "ext-picklescan",
+      "name": "PickleScan",
+      "class": "security",
+      "surface": "serialized-model-artifacts",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:pickle-model"],"license":"Apache-2.0","source":"https://github.com/mmaitre314/picklescan","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["modelscan","ext-fickling"],"expected_value":"Dangerous and suspicious globals in Python pickle and common ML model containers."}
+    },
+    {
+      "channel": "ext-fickling",
+      "name": "Fickling",
+      "class": "security",
+      "surface": "pickle-static-analysis",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:pickle-model"],"license":"LGPL-3.0-only","source":"https://github.com/trailofbits/fickling","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["modelscan","ext-picklescan"],"expected_value":"Symbolic pickle interpretation and malicious-operation analysis independent of PickleScan."}
+    },
+    {
+      "channel": "ext-secretlint",
+      "name": "Secretlint",
+      "class": "security",
+      "surface": "secrets",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": true,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["repository"],"license":"MIT","source":"https://github.com/secretlint/secretlint","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-redacted","sarif":false,"overlap":["gitleaks","ext-detect-secrets","owasp-iac-secrets"],"expected_value":"Additional secret rule implementations with masked values and independent token patterns."}
+    },
+    {
+      "channel": "ext-spectral",
+      "name": "Spectral",
+      "class": "reliability",
+      "surface": "openapi-contract-quality",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["api:openapi"],"license":"Apache-2.0","source":"https://github.com/stoplightio/spectral","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["schemathesis"],"expected_value":"Static OpenAPI correctness and design-rule evidence before runtime API probing."}
+    },
+    {
+      "channel": "ext-markdownlint",
+      "name": "markdownlint-cli2",
+      "class": "code",
+      "surface": "markdown-quality",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["repository"],"license":"MIT","source":"https://github.com/DavidAnson/markdownlint-cli2","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["vale"],"expected_value":"Repository Markdown structure and consistency diagnostics, including documentation drift signals."}
+    },
+    {
+      "channel": "ext-jscpd",
+      "name": "jscpd",
+      "class": "code",
+      "surface": "cross-language-duplication",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["repository"],"license":"MIT","source":"https://github.com/kucherenko/jscpd","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"sarif-sanitized","sarif":true,"overlap":["radon","lizard"],"expected_value":"Cross-language copy-paste duplication evidence independent of complexity metrics."}
     }
   ],
   "launch_endpoint": "https://code-analysis-launcher.icsarthak9.workers.dev"

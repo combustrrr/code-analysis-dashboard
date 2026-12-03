@@ -19,22 +19,22 @@ class ScannerCatalogTests(unittest.TestCase):
         channels = {row['channel'] for row in catalog['channels']}
         projects = json.loads(Path('.github/code-analysis/projects.json').read_text())
         accepted = set(projects['projects'][0]['enabled_scanners'])
-        additions = {'ext-mypy', 'ext-pylint', 'ext-deptry', 'ext-basedpyright',
-                     'ext-oxlint', 'ext-biome', 'ext-knip', 'ext-lockfile-lint'}
-        self.assertEqual(len(channels), 47)
+        additions = {'ext-fawltydeps', 'ext-picklescan', 'ext-fickling',
+                     'ext-secretlint', 'ext-spectral', 'ext-markdownlint', 'ext-jscpd'}
+        self.assertEqual(len(channels), 54)
         if projects.get('scanner_catalog') != identity():
-            self.assertEqual(len(accepted), 39)
+            self.assertEqual(len(accepted), 47)
             self.assertEqual(channels - accepted, additions)
         else:
-            self.assertEqual(len(accepted), 47)
+            self.assertEqual(len(accepted), 54)
             self.assertEqual(accepted, channels)
             self.assertEqual(projects['scanner_catalog'], identity())
-        self.assertEqual(identity()['channel_count'], 47)
+        self.assertEqual(identity()['channel_count'], 54)
         self.assertFalse(catalog['selection_policy']['repository_name_rules'])
 
     def test_every_channel_has_complete_governance_and_immutable_selection_contract(self):
         contracts = contract_by_channel()
-        self.assertEqual(len(contracts), 47)
+        self.assertEqual(len(contracts), 54)
         for channel, contract in contracts.items():
             with self.subTest(channel=channel):
                 self.assertIn(contract['layer'], {'baseline', 'extension'})

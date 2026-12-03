@@ -1,6 +1,6 @@
 # Scanner portfolio evaluation
 
-Status: **Wave 1 and Wave 2 measured for catalog 2026.12.1**
+Status: **Wave 1, Wave 2, and Wave 3 measured for catalog 2026.12.2**
 
 On 2026-12-02, the six new credentialless adapters were executed twice against the
 seeded corpus and once against the held-out corpus on Windows/Python 3.12. The exact
@@ -49,6 +49,30 @@ These engines are production-adopted only after the protected tooling promotion
 updates project membership. Windows Application Control may block downloaded native
 executables, so hosted Linux remains the authoritative native-binary compatibility
 environment; that limitation must not be converted into a passing local result.
+
+## Wave 3 portfolio engines
+
+Catalog `2026.12.2` adds seven more independent engines without removing or replacing
+the existing portfolio: FawltyDeps 0.20.0, PickleScan 1.0.5, Fickling 0.1.13,
+Secretlint 14.1.0, Spectral 6.17.1, markdownlint-cli2 0.24.2, and jscpd 5.4.3.
+They extend dependency-declaration, serialized-model, secret, API-description,
+documentation, and duplication coverage. Overlap with existing scanners remains
+intentional corroboration evidence.
+
+Hosted Linux run `47136361074` proved all seven engines met the promotion thresholds:
+seeded recall 1.0, zero held-out findings, repeatable identities, and no credentials.
+All 21 engines in the portfolio evaluation passed. The retained artifact is
+`scanner-evaluation-47136361074-1`.
+
+| Channel | Pin | Seeded findings | Held-out findings | Peak RSS | Slowest run |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ext-fawltydeps` | 0.20.0 | 1 | 0 | 57.9 MiB | 0.64 s |
+| `ext-picklescan` | 1.0.5 | 1 | 0 | 24.8 MiB | 0.12 s |
+| `ext-fickling` | 0.1.13 | 1 | 0 | 29.2 MiB | 0.12 s |
+| `ext-secretlint` | 14.1.0 | 1 | 0 | 174.3 MiB | 0.48 s |
+| `ext-spectral` | 6.17.1 | 8 | 0 | 273.6 MiB | 1.47 s |
+| `ext-markdownlint` | 0.24.2 | 2 | 0 | 190.7 MiB | 0.61 s |
+| `ext-jscpd` | 5.4.3 | 1 | 0 | 196.5 MiB | 0.82 s |
 
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
