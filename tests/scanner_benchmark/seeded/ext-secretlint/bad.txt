@@ -1,1 +1,1 @@
-github_token = ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+npm_token = npm_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
