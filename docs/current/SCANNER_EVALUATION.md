@@ -79,17 +79,19 @@ All 21 engines in the portfolio evaluation passed. The retained artifact is
 Catalog `2026.12.3` adds four independent Python engines without removing any existing
 channel: flake8-bugbear 26.11.22, Dlint 0.17.0, Dodgy 0.2.1, and Interrogate 1.7.0.
 They add likely-bug diagnostics, an independent security ruleset, hardcoded-value
-detection, and documentation-coverage evidence. Local adapter measurements passed the
-seeded/held-out and reproducibility thresholds. Hosted Linux Scanner compatibility is
-the promotion authority because Windows Application Control blocks some unrelated
-native engines in the complete harness.
+detection, and documentation-coverage evidence. Hosted Linux run `47142436664` proved
+all four met the seeded/held-out and reproducibility thresholds; all 25 evaluated
+engines were promotion-eligible. The retained artifact is
+`scanner-evaluation-47142436664-1`. Hosted Linux is the promotion authority because
+Windows Application Control blocks some unrelated native engines in the complete
+harness.
 
 | Channel | Pin | Seeded findings | Held-out findings | Peak RSS | Slowest run |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `ext-flake8-bugbear` | 7.5.0 + bugbear 26.11.22 | 1 | 0 | 46.8 MiB | 0.51 s |
-| `ext-dlint` | 0.17.0 | 1 | 0 | 46.4 MiB | 0.50 s |
-| `ext-dodgy` | 0.2.1 | 1 | 0 | 28.1 MiB | 0.20 s |
-| `ext-interrogate` | 1.7.0 | 2 | 0 | 44.0 MiB | 0.34 s |
+| `ext-flake8-bugbear` | 7.5.0 + bugbear 26.11.22 | 1 | 0 | 36.9 MiB | 0.37 s |
+| `ext-dlint` | 0.17.0 | 1 | 0 | 37.0 MiB | 0.15 s |
+| `ext-dodgy` | 0.2.1 | 1 | 0 | 25.7 MiB | 0.07 s |
+| `ext-interrogate` | 1.7.0 | 2 | 0 | 36.2 MiB | 0.18 s |
 
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
