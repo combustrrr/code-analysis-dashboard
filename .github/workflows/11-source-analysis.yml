@@ -1809,6 +1809,265 @@ jobs:
           .extension-output/ext-lockfile-lint-native/'
         retention-days: 7
         if-no-files-found: error
+  ext-fawltydeps:
+    name: FawltyDeps
+    needs:
+    - identity
+    if: ${{ contains(fromJSON(needs.identity.outputs.jobs), 'ext-fawltydeps') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        ref: ${{ inputs.tooling_sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.11'
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        repository: ${{ fromJSON(inputs.target).source_repository }}
+        ref: ${{ fromJSON(inputs.target).head_sha }}
+        path: .source
+        persist-credentials: false
+    - name: Run trusted scanner adapter
+      env:
+        TARGET_JSON: ${{ inputs.target }}
+        TOOLING_SHA: ${{ inputs.tooling_sha }}
+      run: python -m scripts.code_analysis.extension_runner ext-fawltydeps
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: ext-fawltydeps
+        path: '.extension-output/ext-fawltydeps.channel-evidence
+
+          .extension-output/ext-fawltydeps-native/'
+        retention-days: 7
+        if-no-files-found: error
+  ext-picklescan:
+    name: PickleScan
+    needs:
+    - identity
+    if: ${{ contains(fromJSON(needs.identity.outputs.jobs), 'ext-picklescan') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        ref: ${{ inputs.tooling_sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.11'
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        repository: ${{ fromJSON(inputs.target).source_repository }}
+        ref: ${{ fromJSON(inputs.target).head_sha }}
+        path: .source
+        persist-credentials: false
+    - name: Run trusted scanner adapter
+      env:
+        TARGET_JSON: ${{ inputs.target }}
+        TOOLING_SHA: ${{ inputs.tooling_sha }}
+      run: python -m scripts.code_analysis.extension_runner ext-picklescan
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: ext-picklescan
+        path: '.extension-output/ext-picklescan.channel-evidence
+
+          .extension-output/ext-picklescan-native/'
+        retention-days: 7
+        if-no-files-found: error
+  ext-fickling:
+    name: Fickling
+    needs:
+    - identity
+    if: ${{ contains(fromJSON(needs.identity.outputs.jobs), 'ext-fickling') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        ref: ${{ inputs.tooling_sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.11'
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        repository: ${{ fromJSON(inputs.target).source_repository }}
+        ref: ${{ fromJSON(inputs.target).head_sha }}
+        path: .source
+        persist-credentials: false
+    - name: Run trusted scanner adapter
+      env:
+        TARGET_JSON: ${{ inputs.target }}
+        TOOLING_SHA: ${{ inputs.tooling_sha }}
+      run: python -m scripts.code_analysis.extension_runner ext-fickling
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: ext-fickling
+        path: '.extension-output/ext-fickling.channel-evidence
+
+          .extension-output/ext-fickling-native/'
+        retention-days: 7
+        if-no-files-found: error
+  ext-secretlint:
+    name: Secretlint
+    needs:
+    - identity
+    if: ${{ contains(fromJSON(needs.identity.outputs.jobs), 'ext-secretlint') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        ref: ${{ inputs.tooling_sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.11'
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        repository: ${{ fromJSON(inputs.target).source_repository }}
+        ref: ${{ fromJSON(inputs.target).head_sha }}
+        path: .source
+        persist-credentials: false
+    - name: Run trusted scanner adapter
+      env:
+        TARGET_JSON: ${{ inputs.target }}
+        TOOLING_SHA: ${{ inputs.tooling_sha }}
+      run: python -m scripts.code_analysis.extension_runner ext-secretlint
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: ext-secretlint
+        path: '.extension-output/ext-secretlint.channel-evidence
+
+          .extension-output/ext-secretlint-native/'
+        retention-days: 7
+        if-no-files-found: error
+  ext-spectral:
+    name: Spectral
+    needs:
+    - identity
+    if: ${{ contains(fromJSON(needs.identity.outputs.jobs), 'ext-spectral') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        ref: ${{ inputs.tooling_sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.11'
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        repository: ${{ fromJSON(inputs.target).source_repository }}
+        ref: ${{ fromJSON(inputs.target).head_sha }}
+        path: .source
+        persist-credentials: false
+    - name: Run trusted scanner adapter
+      env:
+        TARGET_JSON: ${{ inputs.target }}
+        TOOLING_SHA: ${{ inputs.tooling_sha }}
+      run: python -m scripts.code_analysis.extension_runner ext-spectral
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: ext-spectral
+        path: '.extension-output/ext-spectral.channel-evidence
+
+          .extension-output/ext-spectral-native/'
+        retention-days: 7
+        if-no-files-found: error
+  ext-markdownlint:
+    name: markdownlint-cli2
+    needs:
+    - identity
+    if: ${{ contains(fromJSON(needs.identity.outputs.jobs), 'ext-markdownlint') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        ref: ${{ inputs.tooling_sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.11'
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        repository: ${{ fromJSON(inputs.target).source_repository }}
+        ref: ${{ fromJSON(inputs.target).head_sha }}
+        path: .source
+        persist-credentials: false
+    - name: Run trusted scanner adapter
+      env:
+        TARGET_JSON: ${{ inputs.target }}
+        TOOLING_SHA: ${{ inputs.tooling_sha }}
+      run: python -m scripts.code_analysis.extension_runner ext-markdownlint
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: ext-markdownlint
+        path: '.extension-output/ext-markdownlint.channel-evidence
+
+          .extension-output/ext-markdownlint-native/'
+        retention-days: 7
+        if-no-files-found: error
+  ext-jscpd:
+    name: jscpd
+    needs:
+    - identity
+    if: ${{ contains(fromJSON(needs.identity.outputs.jobs), 'ext-jscpd') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        ref: ${{ inputs.tooling_sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.11'
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        repository: ${{ fromJSON(inputs.target).source_repository }}
+        ref: ${{ fromJSON(inputs.target).head_sha }}
+        path: .source
+        persist-credentials: false
+    - name: Run trusted scanner adapter
+      env:
+        TARGET_JSON: ${{ inputs.target }}
+        TOOLING_SHA: ${{ inputs.tooling_sha }}
+      run: python -m scripts.code_analysis.extension_runner ext-jscpd
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: ext-jscpd
+        path: '.extension-output/ext-jscpd.channel-evidence
+
+          .extension-output/ext-jscpd-native/'
+        retention-days: 7
+        if-no-files-found: error
   community-github-actions-security:
     name: GitHub Actions security (zizmor)
     needs:
@@ -1971,6 +2230,13 @@ jobs:
     - ext-biome
     - ext-knip
     - ext-lockfile-lint
+    - ext-fawltydeps
+    - ext-picklescan
+    - ext-fickling
+    - ext-secretlint
+    - ext-spectral
+    - ext-markdownlint
+    - ext-jscpd
     - community-github-actions-security
     - community-owasp-js
     - community-owasp-iac-secrets

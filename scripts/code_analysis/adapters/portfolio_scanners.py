@@ -1,4 +1,4 @@
-"""Pinned credentialless adapters that add independent scanner coverage."""
+"""Pinned credentialless adapters for the governed scanner portfolio."""
 from __future__ import annotations
 
 import argparse
@@ -19,12 +19,23 @@ PINS = {
     'ext-pylint': ('pylint==4.1.5', 'pylint', '4.1.5'),
     'ext-deptry': ('deptry==0.25.1', 'deptry', '0.25.1'),
     'ext-basedpyright': ('basedpyright==1.40.2', 'basedpyright', '1.40.2'),
+    'ext-fawltydeps': ('fawltydeps==0.20.0', 'fawltydeps', '0.20.0'),
+    'ext-picklescan': ('picklescan==1.0.5', 'picklescan', '1.0.5'),
+    'ext-fickling': ('fickling==0.1.13', 'fickling', '0.1.13'),
 }
 NPM_PINS = {
     'ext-oxlint': ('oxlint', '1.96.0'),
     'ext-biome': ('@biomejs/biome', '2.6.10'),
     'ext-knip': ('knip', '6.50.0'),
     'ext-lockfile-lint': ('lockfile-lint', '5.1.1'),
+    'ext-secretlint': ('secretlint', '14.1.0'),
+    'ext-spectral': ('@stoplight/spectral-cli', '6.17.1'),
+    'ext-markdownlint': ('markdownlint-cli2', '0.24.2'),
+    'ext-jscpd': ('jscpd', '5.4.3'),
+}
+NPM_AUX_PINS = {
+    'ext-secretlint': (('@secretlint/secretlint-rule-preset-recommend', '13.1.0'),),
+    'ext-markdownlint': (('markdownlint-cli2-formatter-json', '0.0.10'),),
 }
 RETIRE_VERSION = '6.1.2'
 MAX_NATIVE_BYTES = 20_000_000
@@ -48,9 +59,18 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
         if not executable:
             raise RuntimeError('npx is required for the pinned npm scanner adapter')
         package, version = NPM_PINS[channel]
+        if channel in NPM_AUX_PINS:
+            packages = [(package, version), *NPM_AUX_PINS[channel]]
+            command = [executable, '--yes']
+            for dependency, dependency_version in packages:
+                command.extend(('--package', f'{dependency}@{dependency_version}'))
+            command.extend(('--', package.removeprefix('@stoplight/')))
+            if channel == 'ext-markdownlint':
+                command[-1] = 'markdownlint-cli2'
+            return command, version
         return [executable, '--yes', f'{package}@{version}'], version
     package, executable, version = PINS[channel]
-    if os.environ.get('ADDITIVE_SCANNER_SKIP_INSTALL') != '1':
+    if os.environ.get('PORTFOLIO_SCANNER_SKIP_INSTALL') != '1':
         completed = subprocess.run(
             [sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', package],
             cwd=cwd, text=True, capture_output=True, timeout=600, check=False, shell=False,
@@ -59,7 +79,9 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
         validate_process(completed, {0})
     modules = {'ext-pip-audit': 'pip_audit', 'ext-detect-secrets': 'detect_secrets',
                'ext-yamllint': 'yamllint', 'ext-mypy': 'mypy', 'ext-pylint': 'pylint',
-               'ext-deptry': 'deptry', 'ext-basedpyright': 'basedpyright'}
+               'ext-deptry': 'deptry', 'ext-basedpyright': 'basedpyright',
+               'ext-fawltydeps': 'fawltydeps', 'ext-picklescan': 'picklescan',
+               'ext-fickling': 'fickling'}
     command = [sys.executable, '-m', modules[channel]] if channel in modules else [executable]
     return command, version
 
@@ -416,6 +438,195 @@ def lockfile_lint(executable: list[str], source: Path, native: Path) -> list[dic
     return findings
 
 
+def fawltydeps(executable: list[str], source: Path, native: Path) -> list[dict]:
+    completed = subprocess.run(
+        [*executable, '--check-undeclared', '--json', '.'], cwd=source, text=True,
+        capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 3})
+    document = json.loads(completed.stdout or '{}')
+    native.write_text(json.dumps(document, sort_keys=True), encoding='utf-8')
+    findings = []
+    for row in document.get('undeclared_deps') or []:
+        references = row.get('references') or [{}]
+        for reference in references:
+            path = reference.get('path') or 'pyproject.toml'
+            candidates = ', '.join(row.get('candidates') or [])
+            suffix = f' Candidate packages: {candidates}.' if candidates else ''
+            findings.append(finding('undeclared-dependency',
+                                    f"Import {row.get('name', 'unknown')} is not declared.{suffix}",
+                                    'MEDIUM', clean_path(source, str(path)), reference.get('lineno'),
+                                    native_id=str(row.get('name') or 'unknown')))
+    return findings
+
+
+def picklescan(executable: list[str], source: Path, native: Path) -> list[dict]:
+    del executable
+    from picklescan.scanner import SafetyLevel, scan_file_path
+
+    suffixes = {'.pkl', '.pickle', '.joblib', '.pt', '.pth', '.bin', '.npy', '.npz'}
+    files = sorted(path for path in source.rglob('*') if path.is_file() and path.suffix.lower() in suffixes
+                   and not any(part in {'.git', '.venv', 'venv', 'node_modules'} for part in path.parts))
+    if len(files) > 5000:
+        raise ValueError('PickleScan artifact inventory exceeds the bounded file limit')
+    documents = []
+    findings = []
+    for path in files:
+        result = scan_file_path(path, strict=False)
+        if result.scan_err:
+            raise RuntimeError(f'PickleScan could not safely parse {clean_path(source, str(path))}')
+        rows = [{'module': item.module, 'name': item.name, 'safety': item.safety.value}
+                for item in result.globals]
+        safe = clean_path(source, str(path))
+        documents.append({'file': safe, 'globals': rows})
+        for row in rows:
+            if row['safety'] == SafetyLevel.Innocuous.value:
+                continue
+            severity = 'HIGH' if row['safety'] == SafetyLevel.Dangerous.value else 'MEDIUM'
+            native_id = f"{row['module']}.{row['name']}"
+            findings.append(finding(f"pickle-{row['safety']}",
+                                    f"Pickle references {native_id}, classified {row['safety']}.",
+                                    severity, safe, 1, native_id=native_id))
+    native.write_text(json.dumps(documents, sort_keys=True), encoding='utf-8')
+    return findings
+
+
+def fickling(executable: list[str], source: Path, native: Path) -> list[dict]:
+    files = sorted(path for path in source.rglob('*') if path.is_file()
+                   and path.suffix.lower() in {'.pkl', '.pickle'}
+                   and not any(part in {'.git', '.venv', 'venv', 'node_modules'} for part in path.parts))
+    if len(files) > 5000:
+        raise ValueError('Fickling artifact inventory exceeds the bounded file limit')
+    documents = []
+    findings = []
+    for index, path in enumerate(files):
+        report = native.parent / f'fickling-{index}.json'
+        completed = subprocess.run(
+            [*executable, '--check-safety', '--json-output', str(report), str(path)], cwd=source,
+            text=True, capture_output=True, timeout=600, check=False, shell=False,
+            env={**os.environ, 'NO_COLOR': '1'},
+        )
+        validate_process(completed, {0, 1})
+        document = json.loads(report.read_text(encoding='utf-8')) if report.exists() else {}
+        safe = clean_path(source, str(path))
+        documents.append({'file': safe, 'analysis': document})
+        severity_name = str(document.get('severity') or '').upper()
+        if completed.returncode or severity_name not in {'', 'LIKELY_SAFE'}:
+            severity = ('CRITICAL' if 'OVERTLY_MALICIOUS' in severity_name else
+                        'HIGH' if 'UNSAFE' in severity_name or 'MALICIOUS' in severity_name else 'MEDIUM')
+            message = document.get('analysis') or 'Fickling reported an unsafe pickle artifact.'
+            findings.append(finding(f'fickling-{severity_name.lower() or "unsafe"}', message,
+                                    severity, safe, 1, native_id=severity_name or 'unsafe'))
+    native.write_text(json.dumps(documents, sort_keys=True), encoding='utf-8')
+    return findings
+
+
+def secretlint(executable: list[str], source: Path, native: Path) -> list[dict]:
+    config = native.parent / 'secretlint.json'
+    config.write_text(json.dumps({'rules': [{'id': '@secretlint/secretlint-rule-preset-recommend'}]}),
+                      encoding='utf-8')
+    report = native.parent / 'secretlint-report.json'
+    completed = subprocess.run(
+        [*executable, '**/*', '--format=json', f'--output={report}', f'--secretlintrc={config}',
+         '--no-color', '--no-terminalLink'], cwd=source, text=True, capture_output=True,
+        timeout=600, check=False, shell=False, env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0})
+    document = json.loads(report.read_text(encoding='utf-8')) if report.exists() else []
+    sanitized = []
+    findings = []
+    for file_result in document:
+        safe = clean_path(source, file_result.get('filePath') or file_result.get('fileName') or '')
+        messages = []
+        for row in file_result.get('messages') or []:
+            public = {key: row.get(key) for key in ('ruleId', 'message', 'severity', 'line', 'column')}
+            messages.append(public)
+            severity = {2: 'HIGH', 1: 'MEDIUM'}.get(row.get('severity'), 'UNKNOWN')
+            findings.append(finding(row.get('ruleId') or 'secretlint', row.get('message'), severity,
+                                    safe, row.get('line'), native_id=f"{row.get('line')}:{row.get('column')}:{row.get('ruleId')}"))
+        sanitized.append({'file': safe, 'messages': messages})
+    native.write_text(json.dumps(sanitized, sort_keys=True), encoding='utf-8')
+    return findings
+
+
+def spectral(executable: list[str], source: Path, native: Path) -> list[dict]:
+    files = sorted(path for path in source.rglob('*') if path.is_file()
+                   and path.name.lower() in {'openapi.json', 'openapi.yaml', 'openapi.yml',
+                                             'swagger.json', 'swagger.yaml', 'swagger.yml'})
+    if len(files) > 1000:
+        raise ValueError('Spectral API document inventory exceeds the bounded file limit')
+    if not files:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    ruleset = native.parent / 'spectral-ruleset.yaml'
+    ruleset.write_text('extends: ["spectral:oas"]\n', encoding='utf-8')
+    completed = subprocess.run(
+        [*executable, 'lint', '--ruleset', str(ruleset), '--format', 'json', '--quiet',
+         *map(str, files)], cwd=source, text=True, capture_output=True, timeout=600,
+        check=False, shell=False, env={**os.environ, 'NO_COLOR': '1', 'DO_NOT_TRACK': '1'},
+    )
+    validate_process(completed, {0, 1})
+    document = json.loads(completed.stdout or '[]')
+    native.write_text(json.dumps(document, sort_keys=True), encoding='utf-8')
+    levels = {0: 'CRITICAL', 1: 'HIGH', 2: 'MEDIUM', 3: 'LOW'}
+    findings = []
+    for row in document:
+        position = (row.get('range') or {}).get('start') or {}
+        findings.append(finding(row.get('code') or 'spectral', row.get('message'),
+                                levels.get(row.get('severity'), 'UNKNOWN'),
+                                clean_path(source, row.get('source') or ''),
+                                int(position.get('line', 0)) + 1,
+                                native_id=f"{position.get('line')}:{position.get('character')}:{row.get('code')}"))
+    return findings
+
+
+def markdownlint(executable: list[str], source: Path, native: Path) -> list[dict]:
+    config = native.parent / 'markdownlint-cli2.jsonc'
+    report = native.parent / 'markdownlint-results.json'
+    config.write_text(json.dumps({'noBanner': True, 'noProgress': True,
+                                  'outputFormatters': [['markdownlint-cli2-formatter-json',
+                                                        {'name': str(report)}]]}), encoding='utf-8')
+    completed = subprocess.run(
+        [*executable, '**/*.md', '#node_modules', '#.git', '--config', str(config)], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
+    document = json.loads(report.read_text(encoding='utf-8')) if report.exists() else []
+    native.write_text(json.dumps(document, sort_keys=True), encoding='utf-8')
+    return [finding((row.get('ruleNames') or ['markdownlint'])[0], row.get('ruleDescription'),
+                    'LOW', clean_path(source, row.get('fileName') or ''), row.get('lineNumber'),
+                    native_id=f"{row.get('lineNumber')}:{(row.get('ruleNames') or ['markdownlint'])[0]}")
+            for row in document]
+
+
+def jscpd(executable: list[str], source: Path, native: Path) -> list[dict]:
+    report_root = native.parent / 'jscpd-report'
+    completed = subprocess.run(
+        [*executable, '.', '--reporters', 'sarif', '--output', str(report_root), '--min-lines', '3',
+         '--min-tokens', '20', '--threshold', '0', '--exitCode', '1', '--noTips'], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
+    reports = list(report_root.glob('*.sarif'))
+    document = json.loads(reports[0].read_text(encoding='utf-8')) if reports else {'runs': []}
+    native.write_text(json.dumps(document, sort_keys=True), encoding='utf-8')
+    findings = []
+    for run in document.get('runs') or []:
+        for row in run.get('results') or []:
+            location = ((row.get('locations') or [{}])[0].get('physicalLocation') or {})
+            artifact = (location.get('artifactLocation') or {}).get('uri') or ''
+            region = location.get('region') or {}
+            message = (row.get('message') or {}).get('text') or 'Duplicated code detected.'
+            findings.append(finding(row.get('ruleId') or 'jscpd-duplicate', message, 'LOW',
+                                    clean_path(source, artifact), region.get('startLine'),
+                                    native_id=row.get('partialFingerprints', {}).get('primaryLocationLineHash')
+                                    or row.get('ruleId')))
+    return findings
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--request', type=Path, required=True)
@@ -436,6 +647,10 @@ def main() -> None:
         'ext-mypy': mypy, 'ext-pylint': pylint, 'ext-deptry': deptry,
         'ext-basedpyright': basedpyright, 'ext-oxlint': oxlint,
         'ext-biome': biome, 'ext-knip': knip, 'ext-lockfile-lint': lockfile_lint,
+        'ext-fawltydeps': fawltydeps, 'ext-picklescan': picklescan,
+        'ext-fickling': fickling, 'ext-secretlint': secretlint,
+        'ext-spectral': spectral, 'ext-markdownlint': markdownlint,
+        'ext-jscpd': jscpd,
     }
     findings = retire(executable, args.source, native) if channel == 'ext-retirejs' else functions[channel](executable, args.source, native)
     if len(findings) > MAX_FINDINGS or native.stat().st_size > MAX_NATIVE_BYTES:

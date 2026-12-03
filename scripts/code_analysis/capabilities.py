@@ -75,6 +75,8 @@ def detect_paths(paths: list[str], profile: dict | None = None) -> dict:
             add('api:openapi', path)
         if suffix in {'.graphql', '.gql'}:
             add('api:graphql', path)
+        if suffix in {'.pkl', '.pickle', '.joblib', '.pt', '.pth', '.bin', '.npy', '.npz'}:
+            add('artifact:pickle-model', path)
         if name in {'mcp.json', 'mcp.yaml', 'mcp.yml'} or '.mcp' in path.split('/'):
             add('surface:mcp', path)
 

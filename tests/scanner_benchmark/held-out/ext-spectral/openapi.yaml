@@ -1,0 +1,31 @@
+openapi: 3.0.3
+info:
+  title: Clean API
+  description: A clean benchmark API.
+  version: 1.0.0
+  contact:
+    name: Example
+    url: https://example.com
+  license:
+    name: MIT
+    url: https://opensource.org/license/mit
+servers:
+  - url: https://api.example.com
+tags:
+  - name: items
+paths:
+  /items:
+    get:
+      operationId: listItems
+      summary: List items
+      description: Returns the available items.
+      tags: [items]
+      responses:
+        '200':
+          description: Items returned successfully.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string

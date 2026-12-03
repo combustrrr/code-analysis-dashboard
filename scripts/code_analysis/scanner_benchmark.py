@@ -13,7 +13,7 @@ from pathlib import Path
 
 import psutil
 
-from scripts.code_analysis.adapters.additive_scanners import NPM_PINS, PINS
+from scripts.code_analysis.adapters.portfolio_scanners import NPM_AUX_PINS, NPM_PINS, PINS
 from scripts.code_analysis.scanner_catalog import contract_by_channel, identity
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -45,10 +45,10 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
         request.write_text(json.dumps({"channel": channel, "target": {
             "source_repository": "offline/evaluation", "head_sha": "a" * 40,
         }}), encoding="utf-8")
-        env = {**os.environ, "ADDITIVE_SCANNER_SKIP_INSTALL": "1"}
+        env = {**os.environ, "PORTFOLIO_SCANNER_SKIP_INSTALL": "1"}
         started = time.perf_counter()
         process = subprocess.Popen([
-            sys.executable, "-m", "scripts.code_analysis.adapters.additive_scanners",
+            sys.executable, "-m", "scripts.code_analysis.adapters.portfolio_scanners",
             "--request", str(request), "--output", str(output), "--source", str(isolated_source),
         ], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         observed = psutil.Process(process.pid)
@@ -90,6 +90,14 @@ def install() -> None:
     for package, version in npm_packages:
         subprocess.run([npx, "--yes", f"{package}@{version}", "--version"], cwd=ROOT,
                        check=True, stdout=subprocess.DEVNULL)
+    for channel, auxiliaries in NPM_AUX_PINS.items():
+        package, version = NPM_PINS[channel]
+        command = [npx, "--yes", "--package", f"{package}@{version}"]
+        for auxiliary, auxiliary_version in auxiliaries:
+            command.extend(("--package", f"{auxiliary}@{auxiliary_version}"))
+        binary = "markdownlint-cli2" if channel == "ext-markdownlint" else package
+        subprocess.run([*command, "--", binary, "--help"], cwd=ROOT, check=True,
+                       stdout=subprocess.DEVNULL)
 
 
 def evaluate(corpus: Path) -> dict:

@@ -1,0 +1,4 @@
+[project]
+name = "scanner-seed"
+version = "0.0.0"
+dependencies = []

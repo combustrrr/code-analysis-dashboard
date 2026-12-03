@@ -11,7 +11,7 @@ The existing finding and observation contract remains the dashboard interface.
 
 ## Add a channel
 
-The service uses an additive, coverage-maximizing catalog. Do not remove or replace an
+The service uses a coverage-maximizing portfolio. Do not remove or replace an
 accepted scanner merely because another tool overlaps it. Prefer an existing maintained
 adapter or upstream output format over building a scanner. A new entry must declare its
 layer, immutable-source capabilities, execution/network/credential/cost profile, license,
