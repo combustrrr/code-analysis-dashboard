@@ -135,7 +135,7 @@ harness were promotion-eligible. The retained artifact is
 ## Wave 7 portfolio engines
 
 Catalog `2026.12.6` registers dependency-cruiser 18.9.0 and type-coverage 2.31.2.
-Both use service-owned configuration. Type-coverage uses TypeScript 6.0.3 and
+Both use service-owned configuration and TypeScript 6.0.3. Type-coverage uses
 an explicit source-file list. Its coverage describes this scan configuration,
 which may differ from the project's own TypeScript build. Local corpus execution
 recorded one seeded finding, zero held-out findings, and reproducible finding

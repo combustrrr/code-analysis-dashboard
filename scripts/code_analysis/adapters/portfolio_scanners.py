@@ -56,6 +56,7 @@ NPM_PINS = {
 }
 NPM_AUX_PINS = {
     'ext-markdownlint': (('markdownlint-cli2-formatter-json', '0.0.10'),),
+    'ext-dependency-cruiser': (('typescript', '6.0.3'),),
     'ext-type-coverage': (('typescript', '6.0.3'),),
 }
 RETIRE_VERSION = '6.1.2'
