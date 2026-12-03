@@ -34,7 +34,6 @@ NPM_PINS = {
     'ext-jscpd': ('jscpd', '5.4.3'),
 }
 NPM_AUX_PINS = {
-    'ext-secretlint': (('@secretlint/secretlint-rule-preset-recommend', '13.1.0'),),
     'ext-markdownlint': (('markdownlint-cli2-formatter-json', '0.0.10'),),
 }
 RETIRE_VERSION = '6.1.2'
