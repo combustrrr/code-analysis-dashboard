@@ -76,6 +76,8 @@ def detect_paths(paths: list[str], profile: dict | None = None) -> dict:
             add('surface:iac', path)
         if suffix in {'.yml', '.yaml'}:
             add('surface:yaml', path)
+        if suffix == '.toml':
+            add('artifact:toml', path)
         if re.fullmatch(r'(openapi|swagger)\.(json|ya?ml)', name, re.IGNORECASE):
             add('api:openapi', path)
         if suffix in {'.graphql', '.gql'}:

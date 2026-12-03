@@ -142,6 +142,12 @@ recorded one seeded finding, zero held-out findings, and reproducible finding
 identities for each engine. The hosted compatibility workflow retains its own
 evaluation artifact.
 
+## Taplo TOML validation
+
+Catalog `2026.12.7` registers Taplo via `@taplo/cli@0.7.0`, which reports engine
+version 0.9.0. TOML syntax and duplicate-key lint run with schema validation
+disabled. Evidence retains rule, repository-relative path, line, and column.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

@@ -58,6 +58,7 @@ export function detectedCapabilities(paths,profile={}){
     if(/\.py$/i.test(path)){add('language:python',path);add('language:any-codeql',path);}
     if(/\.(?:[cm]?[jt]sx?)$/i.test(path)){add('language:javascript-typescript',path);add('language:any-codeql',path);}
     if(/\.tsx?$/i.test(path))add('language:typescript',path);
+    if(/\.toml$/i.test(path))add('artifact:toml',path);
     if(/\.go$/i.test(path)){add('language:go',path);add('language:any-codeql',path);}
     if(/\.rs$/i.test(path)){add('language:rust',path);add('language:any-codeql',path);}
     if(/\.(?:java|kt|kts)$/i.test(path)){add('language:jvm',path);add('language:any-codeql',path);}

@@ -90,8 +90,15 @@ def install() -> None:
     npm_packages = [("retire", "6.1.2"),
                     *(pin for channel, pin in NPM_PINS.items() if channel not in NPM_AUX_PINS)]
     for package, version in npm_packages:
-        subprocess.run([npx, "--yes", f"{package}@{version}", "--version"], cwd=ROOT,
-                       check=True, stdout=subprocess.DEVNULL)
+        command = [npx, "--yes", f"{package}@{version}"]
+        if package == "@taplo/cli":
+            # The packaged CLI exits 1 after printing --version. Prime it with
+            # a clean offline lint and require a successful tool invocation.
+            subprocess.run([*command, "lint", "--no-auto-config", "--no-schema", "-"],
+                           input="test = true\n", text=True, cwd=ROOT, check=True)
+        else:
+            subprocess.run([*command, "--version"], cwd=ROOT,
+                           check=True, stdout=subprocess.DEVNULL)
     for channel, auxiliaries in NPM_AUX_PINS.items():
         package, version = NPM_PINS[channel]
         command = [npx, "--yes", "--package", f"{package}@{version}"]
