@@ -35,7 +35,7 @@ jobs:
           python -m scripts.code_analysis.audit_workflows
       - name: Exercise native scanner output compatibility
         run: python -m scripts.code_analysis.scanner_smoke
-      - name: Measure additive scanner candidates on seeded and held-out corpora
+      - name: Measure scanner portfolio engines on seeded and held-out corpora
         run: python -m scripts.code_analysis.scanner_benchmark --install --output scanner-evaluation.json
       - name: Retain scanner evaluation evidence
         if: ${{ always() && hashFiles('scanner-evaluation.json') != '' }}

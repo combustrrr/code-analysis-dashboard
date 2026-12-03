@@ -421,7 +421,7 @@ def main() -> None:
     request = json.loads(args.request.read_text(encoding='utf-8'))
     channel = request.get('channel')
     if channel not in set(PINS) | set(NPM_PINS) | {'ext-retirejs'}:
-        raise ValueError('unsupported additive scanner channel')
+        raise ValueError('unsupported scanner portfolio channel')
     target = request['target']
     executable, version = install(channel, args.output.parent)
     native = args.output.parent / 'native.json'

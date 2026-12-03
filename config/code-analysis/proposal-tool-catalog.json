@@ -318,7 +318,7 @@
     "sonarqube-cloud": {"profile":"isolated-vendor","layer":"baseline","capabilities":["repository"],"license":"Proprietary service","source":"https://www.sonarsource.com/products/sonarcloud/","pin_source":"config/code-analysis/workflow-templates/01-code-quality.yml","native_format":"provider-json","sarif":false,"overlap":["codeql","semgrep","ruff","eslint"],"expected_value":"Provider-native quality and security issue export."},
     "atheris": {"profile":"credentialless-dynamic","layer":"extension","capabilities":["runtime:python-fuzz-target"],"license":"Apache-2.0","source":"https://github.com/google/atheris","pin_source":"config/code-analysis/workflow-templates/07-api-fuzzing.yml","native_format":"native-log-status","sarif":false,"overlap":[],"expected_value":"Execution-grounded Python fuzzing of reviewed targets."}
   },
-  "discovery_backlog": [
+  "portfolio": [
     {"tool":"Grype","source":"https://github.com/anchore/grype","observed_version":"v0.122.1","license":"Apache-2.0","capabilities":["artifact:dependency-manifest","artifact:container"],"state":"discovered","promotion_blocker":"Benchmark incremental SCA value against OSV, Trivy, and Snyk."},
     {"tool":"KICS","source":"https://github.com/Checkmarx/kics","observed_version":"v2.2.1","license":"Apache-2.0","capabilities":["surface:iac"],"state":"discovered","promotion_blocker":"Benchmark incremental IaC value against Checkov and Trivy."},
     {"tool":"OWASP Dependency-Check","source":"https://github.com/dependency-check/DependencyCheck","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["artifact:jvm","artifact:dependency-manifest"],"state":"discovered","promotion_blocker":"Review NVD data cost, cache size, and JVM runtime."},

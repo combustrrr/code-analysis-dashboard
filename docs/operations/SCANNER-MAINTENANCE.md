@@ -278,7 +278,7 @@ publication below the Worker request-body limit.
 ## Adoption of validated tooling
 
 Research issues and user-supplied source inventories must be reconciled into the single
-`discovery_backlog` in `proposal-tool-catalog.json` before the research issue is closed.
+`portfolio` in `proposal-tool-catalog.json` before the research issue is closed.
 Every named candidate must be active, explicitly discovered with a promotion blocker,
 or rejected with a recorded reason; a small promoted subset is not evidence that the
 broader inventory was completed. Do not create a second scanner-roadmap document.

@@ -1,4 +1,4 @@
-# Additive scanner evaluation
+# Scanner portfolio evaluation
 
 Status: **Wave 1 measured; Wave 2 evaluation required for catalog 2026.12.1**
 
@@ -22,7 +22,7 @@ population-wide precision estimate. Resource values are host-specific regression
 evidence. The job contract limits network use to package installation and advisory
 databases; this run recorded the policy but did not packet-capture destinations.
 
-## Wave 2 additive candidates
+## Wave 2 portfolio engines
 
 Catalog `2026.12.1` adds evaluation cases for eight independent engines: mypy 2.4.1,
 Pylint 4.1.5, deptry 0.25.1, basedpyright 1.40.2, Oxlint 1.96.0, Biome 2.6.10,

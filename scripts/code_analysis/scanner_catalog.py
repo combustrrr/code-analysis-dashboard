@@ -79,7 +79,7 @@ def effective(root: Path = ROOT, *, ref: str | None = None) -> dict[str, Any]:
         "catalog_version": catalog["catalog_version"],
         "selection_policy": policy,
         "channels": sorted(rows, key=lambda row: row["channel"]),
-        "discovery_backlog": catalog.get("discovery_backlog", []),
+        "portfolio": catalog.get("portfolio", []),
     }
 
 

@@ -1,4 +1,4 @@
-"""Offline-corpus evaluation for additive credentialless scanner adapters."""
+"""Offline-corpus evaluation for credentialless scanner portfolio engines."""
 from __future__ import annotations
 
 import argparse
@@ -165,7 +165,7 @@ def main() -> None:
             for row in result["channels"] if not row["promotion_eligible"]
         ]
         print(json.dumps({"failed_scanner_evaluations": failures}, sort_keys=True), file=sys.stderr)
-        raise SystemExit("one or more additive scanners missed promotion thresholds")
+        raise SystemExit("one or more scanner portfolio engines missed promotion thresholds")
 
 
 if __name__ == "__main__":

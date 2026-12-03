@@ -39,9 +39,10 @@ so an adapter does not need a unique canonical finding to remain valuable. Promo
 updates the catalog digest and every project's membership atomically through the
 protected tooling-rollout PR. Until that protected promotion lands, the production
 project registry truthfully remains on its previously adopted catalog identity.
-The discovery backlog remains visible in `proposal-tool-catalog.json`; discovery is
-not presented as an active adapter until license, pin, sandbox, evidence, and measured
-evaluation gates pass.
+The full supplied portfolio remains visible in `proposal-tool-catalog.json`; each entry
+must progress to a producer/applicability path. License, pin, sandbox, evidence, and
+measured evaluation requirements control safe activation, not whether the scanner is
+part of the portfolio.
 
 Every request and report retains the catalog version/digest, admitted source-capability
 identity, execution-time capability evidence, requested channels, native sanitized

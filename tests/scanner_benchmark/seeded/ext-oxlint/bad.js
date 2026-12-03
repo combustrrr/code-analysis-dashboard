@@ -1,1 +1,1 @@
-console.log(missingName);
+missingName;
