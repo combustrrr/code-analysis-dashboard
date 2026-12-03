@@ -5,9 +5,11 @@ import argparse
 import csv
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
@@ -50,6 +52,7 @@ NPM_PINS = {
     'ext-madge': ('madge', '8.0.0'),
     'ext-dependency-cruiser': ('dependency-cruiser', '18.9.0'),
     'ext-type-coverage': ('type-coverage', '2.31.2'),
+    'ext-taplo': ('@taplo/cli', '0.7.0'),
     'ext-htmlhint': ('htmlhint', '1.9.2'),
     'ext-stylelint': ('stylelint', '18.2.0'),
     'ext-html-validate': ('html-validate', '11.25.0'),
@@ -904,6 +907,43 @@ def type_coverage(executable: list[str], source: Path, native: Path) -> list[dic
     return findings
 
 
+def taplo(executable: list[str], source: Path, native: Path) -> list[dict]:
+    ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'venv', 'vendor'}
+    files = sorted(path for path in source.rglob('*')
+                   if path.suffix.lower() == '.toml' and not path.is_symlink()
+                   and path.is_file() and ignored.isdisjoint(path.relative_to(source).parts))
+    if len(files) > 128:
+        raise ValueError('Taplo source inventory exceeds the bounded file limit')
+    deadline = time.monotonic() + 480
+    public = []
+    findings = []
+    for path in files:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or path.stat().st_size > 1_000_000:
+            raise ValueError('Taplo scan exceeds its time or input size limit')
+        completed = subprocess.run(
+            [*executable, 'lint', '--no-auto-config', '--no-schema', '--colors', 'never', '-'],
+            cwd=native.parent, input=path.read_text(encoding='utf-8'), text=True, encoding='utf-8',
+            capture_output=True, timeout=min(30, remaining), check=False, shell=False,
+            env={**os.environ, 'RUST_LOG': 'error', 'NO_COLOR': '1'},
+        )
+        validate_process(completed, {0, 1})
+        if completed.returncode == 0:
+            continue
+        output = completed.stderr + '\n' + completed.stdout
+        diagnostics = re.findall(r'(?m)^error: (invalid TOML|conflicting keys)\s*\n[^\n]* -:(\d+):(\d+)', output)
+        if not diagnostics:
+            raise RuntimeError('Taplo failed without a recognized TOML diagnostic')
+        file = clean_path(source, str(path.resolve()))
+        for category, line, column in diagnostics:
+            rule = 'toml-duplicate-key' if category == 'conflicting keys' else 'toml-syntax'
+            public.append({'file': file, 'rule': rule, 'line': int(line), 'column': int(column)})
+            findings.append(finding(rule, category, 'MEDIUM', file, line,
+                                    native_id=f'{line}:{column}:{rule}'))
+    native.write_text(json.dumps(public, sort_keys=True), encoding='utf-8')
+    return findings
+
+
 def htmlhint(executable: list[str], source: Path, native: Path) -> list[dict]:
     files = sorted(path for path in source.rglob('*') if path.is_file()
                    and path.suffix.lower() in {'.html', '.htm', '.xhtml'}
@@ -1181,6 +1221,7 @@ def main() -> None:
         'ext-dlint': dlint, 'ext-dodgy': dodgy, 'ext-interrogate': interrogate,
         'ext-depcheck': depcheck, 'ext-madge': madge, 'ext-htmlhint': htmlhint,
         'ext-dependency-cruiser': dependency_cruiser, 'ext-type-coverage': type_coverage,
+        'ext-taplo': taplo,
         'ext-stylelint': stylelint, 'ext-html-validate': html_validate,
         'ext-sqlfluff': sqlfluff, 'ext-lizard': lizard,
         'ext-flawfinder': flawfinder, 'ext-cfn-lint': cfn_lint,

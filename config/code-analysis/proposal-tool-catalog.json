@@ -1,6 +1,6 @@
 {
   "schema_version": "3",
-  "catalog_version": "2026.12.6",
+  "catalog_version": "2026.12.7",
   "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
   "selection_policy": {
     "strategy": "coverage-maximizing",
@@ -428,7 +428,7 @@
     {"tool":"CSP Evaluator","source":"https://github.com/google/csp-evaluator","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["artifact:csp"],"state":"capability-gated","activation_requirements":"Evaluate discovered CSP headers/policies and retain parser limitations."},
     {"tool":"Mozilla HTTP Observatory","source":"https://github.com/mozilla/http-observatory","observed_version":"unreviewed","license":"MPL-2.0","capabilities":["runtime:loopback-app"],"state":"activation-planned","activation_requirements":"Use local scanner mode against the authorized preview without public submission."},
     {"tool":"dotenv-linter","source":"https://github.com/dotenv-linter/dotenv-linter","observed_version":"unreviewed","license":"MIT","capabilities":["artifact:dotenv"],"state":"capability-gated","activation_requirements":"Lint discovered dotenv templates while excluding secret values from evidence."},
-    {"tool":"Taplo","source":"https://github.com/tamasfe/taplo","observed_version":"unreviewed","license":"MIT","capabilities":["artifact:toml"],"state":"activation-planned","activation_requirements":"Run TOML lint in non-formatting mode with structured diagnostics."},
+    {"tool":"Taplo","channel":"ext-taplo","source":"https://github.com/tamasfe/taplo","observed_version":"0.9.0 via @taplo/cli 0.7.0","license":"MIT","capabilities":["artifact:toml"],"state":"active","activation_evidence":"Pinned offline syntax and duplicate-key lint with sanitized locations and seeded and held-out fixtures."},
     {"tool":"checkmake","source":"https://github.com/mrtazz/checkmake","observed_version":"unreviewed","license":"MIT","capabilities":["artifact:makefile"],"state":"activation-planned","activation_requirements":"Pin binary and normalize Makefile diagnostics."},
     {"tool":"SQLFluff","channel":"ext-sqlfluff","source":"https://github.com/sqlfluff/sqlfluff","observed_version":"v4.5.0","license":"MIT","capabilities":["language:sql"],"state":"active","activation_evidence":"Pinned JSON adapter with deterministic ANSI/raw fallback and seeded/clean SQL fixtures; parse failures remain findings."},
     {"tool":"Vale","source":"https://github.com/errata-ai/vale","observed_version":"unreviewed","license":"MIT","capabilities":["repository"],"state":"activation-planned","activation_requirements":"Pin reviewed styles and run alongside markdownlint without deduplicating provenance."},

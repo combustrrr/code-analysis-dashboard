@@ -11,10 +11,26 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     clean_sarif_path,
     lockfile_lint,
     pylint,
+    taplo,
 )
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_taplo_preserves_location_without_retaining_source_excerpt(self):
+        output = 'error: conflicting keys\n  ┌─ -:2:1\n2 │ key = "fixture-value"\n'
+        completed = subprocess.CompletedProcess(['taplo'], 1, '', output)
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            (source / 'settings.toml').touch()
+            native = source / 'native.json'
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       return_value=completed):
+                findings = taplo(['taplo'], source, native)
+            self.assertEqual(findings[0]['start_line'], 2)
+            self.assertEqual(json.loads(native.read_text(encoding='utf-8')), [{
+                'file': 'settings.toml', 'rule': 'toml-duplicate-key', 'line': 2, 'column': 1,
+            }])
+
     def test_sarif_paths_are_decoded_and_restricted_to_source(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory)
