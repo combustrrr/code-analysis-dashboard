@@ -24,14 +24,15 @@ remain visible with their reason but cannot be selected. The four browser/fronte
 (`ext-axe-accessibility`, `ext-frontend-build`, `ext-frontend-tests`, and
 `ext-lighthouse-ui`) are registered launch channels, not hidden implementation details.
 
-Catalog version `2026.12.7` provides two layers. The common baseline runs for every
+Catalog version `2026.12.8` provides two layers. The common baseline runs for every
 immutable revision. Every extension whose required capabilities are proved by the
 immutable source tree is also selected; capability detection covers language, package
 manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surfaces.
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The tooling catalog contains 70 governed channels. Taplo lints TOML syntax and
+The tooling catalog contains 71 governed channels. Gitlint checks the commit
+message of the selected revision. Taplo lints TOML syntax and
 duplicate keys without schema downloads. Dependency-cruiser provides an
 independent check for JavaScript and TypeScript dependency cycles, alongside Madge.
 Type-coverage reports TypeScript identifiers without concrete types. The catalog also
