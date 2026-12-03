@@ -328,7 +328,7 @@ def basedpyright(executable: list[str], source: Path, native: Path) -> list[dict
 
 def oxlint(executable: list[str], source: Path, native: Path) -> list[dict]:
     completed = subprocess.run(
-        [*executable, '--format=json', '--deny', 'no-undef', '.'], cwd=source,
+        [*executable, '--format=json', '--allow', 'correctness', '--deny', 'no-undef', '.'], cwd=source,
         text=True, capture_output=True,
         timeout=600, check=False, shell=False, env={**os.environ, 'NO_COLOR': '1'},
     )
