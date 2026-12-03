@@ -20,6 +20,8 @@ LANGUAGES = {
     'shell': {'.sh', '.bash', '.zsh', '.ksh'},
     'html': {'.html', '.htm', '.xhtml'},
     'css': {'.css'},
+    'sql': {'.sql'},
+    'c-cpp': {'.c', '.h', '.cc', '.cpp', '.cxx', '.hpp'},
 }
 DEPENDENCY_NAMES = {
     'Cargo.lock', 'Cargo.toml', 'Gemfile', 'Gemfile.lock', 'Pipfile', 'Pipfile.lock',
@@ -169,13 +171,15 @@ def detect(source: Path, profile: dict | None = None) -> dict:
 
     for relative in paths:
         path = root / relative
-        if path.suffix.lower() not in {'.yml', '.yaml'}:
+        if path.suffix.lower() not in {'.yml', '.yaml', '.json'}:
             continue
         text = _bounded_text(path)
         if re.search(r'(?m)^\s*(apiVersion|kind):\s*', text):
             add('surface:kubernetes', relative)
         if re.search(r'(?im)^\s*(openapi|swagger):\s*', text):
             add('api:openapi', relative)
+        if 'AWSTemplateFormatVersion' in text or re.search(r'(?m)^\s*Type:\s*AWS::', text):
+            add('surface:cloudformation', relative)
 
     ui_dependencies = {'react', 'react-dom', 'vue', '@angular/core', 'svelte', 'next', 'vite'}
     if dependencies & ui_dependencies:

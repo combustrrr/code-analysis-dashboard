@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 PINS = {
     'ext-pip-audit': ('pip-audit==2.10.1', 'pip-audit', '2.10.1'),
@@ -26,6 +28,10 @@ PINS = {
     'ext-dlint': ('dlint==0.17.0', 'flake8', '0.17.0'),
     'ext-dodgy': ('dodgy==0.2.1', 'dodgy', '0.2.1'),
     'ext-interrogate': ('interrogate==1.7.0', 'interrogate', '1.7.0'),
+    'ext-sqlfluff': ('sqlfluff==4.5.0', 'sqlfluff', '4.5.0'),
+    'ext-lizard': ('lizard==1.26.1', 'lizard', '1.26.1'),
+    'ext-flawfinder': ('flawfinder==2.0.20', 'flawfinder', '2.0.20'),
+    'ext-cfn-lint': ('cfn-lint==1.61.0', 'cfn-lint', '1.61.0'),
 }
 PIP_AUX_PINS = {
     'ext-flake8-bugbear': ('flake8-bugbear==26.11.22',),
@@ -96,8 +102,12 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
                'ext-fawltydeps': 'fawltydeps', 'ext-picklescan': 'picklescan',
                'ext-fickling': 'fickling', 'ext-flake8-bugbear': 'flake8',
                'ext-dlint': 'flake8', 'ext-dodgy': 'dodgy',
-               'ext-interrogate': 'interrogate'}
-    command = [sys.executable, '-m', modules[channel]] if channel in modules else [executable]
+               'ext-interrogate': 'interrogate', 'ext-sqlfluff': 'sqlfluff',
+               'ext-lizard': 'lizard', 'ext-flawfinder': 'flawfinder'}
+    if channel == 'ext-cfn-lint':
+        command = [sys.executable, str(Path(__file__).with_name('cfn_lint_entrypoint.py'))]
+    else:
+        command = [sys.executable, '-m', modules[channel]] if channel in modules else [executable]
     return command, version
 
 
@@ -112,6 +122,16 @@ def clean_path(source: Path, value: str) -> str:
     if not normalized or '..' in Path(normalized).parts or '\x00' in normalized:
         raise ValueError('scanner path is unsafe')
     return normalized
+
+
+def clean_sarif_path(source: Path, value: str) -> str:
+    if value.startswith('file:'):
+        value = unquote(urlparse(value).path)
+        if os.name == 'nt' and len(value) > 2 and value[0] == '/' and value[2] == ':':
+            value = value[1:]
+    else:
+        value = unquote(value)
+    return clean_path(source, value)
 
 
 def finding(rule: object, message: object, severity: str, file: str, line: object,
@@ -902,6 +922,154 @@ def html_validate(executable: list[str], source: Path, native: Path) -> list[dic
     return findings
 
 
+def sqlfluff(executable: list[str], source: Path, native: Path) -> list[dict]:
+    files = sorted(path for path in source.rglob('*.sql')
+                   if not any(part in {'.git', 'node_modules', 'vendor', 'dist', 'build'} for part in path.parts))
+    if len(files) > 5000:
+        raise ValueError('SQLFluff source inventory exceeds the bounded file limit')
+    if not files:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    completed = subprocess.run(
+        [*executable, 'lint', '--format', 'json', '--dialect', 'ansi', '--templater', 'raw',
+         '--ignore-local-config', '--disable-progress-bar', *map(str, files)], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
+    document = json.loads(completed.stdout or '[]')
+    public = []
+    findings = []
+    for result in document:
+        safe = clean_path(source, result.get('filepath', ''))
+        violations = []
+        for row in result.get('violations') or []:
+            item = {key: row.get(key) for key in ('start_line_no', 'start_line_pos', 'code',
+                                                   'description', 'name', 'warning')}
+            violations.append(item)
+            findings.append(finding(row.get('code'), row.get('description'),
+                                    'LOW' if row.get('warning') else 'MEDIUM', safe,
+                                    row.get('start_line_no'),
+                                    native_id=f"{row.get('start_line_no')}:{row.get('start_line_pos')}:{row.get('code')}"))
+        public.append({'filepath': safe, 'violations': violations})
+    native.write_text(json.dumps(public, sort_keys=True), encoding='utf-8')
+    return findings
+
+
+def lizard(executable: list[str], source: Path, native: Path) -> list[dict]:
+    suffixes = {'.c', '.h', '.cc', '.cpp', '.cxx', '.hpp', '.java', '.cs', '.js', '.jsx',
+                '.ts', '.tsx', '.py', '.rb', '.php', '.go', '.rs', '.kt', '.kts', '.swift'}
+    files = sorted(path for path in source.rglob('*') if path.is_file()
+                   and path.suffix.lower() in suffixes
+                   and not any(part in {'.git', 'node_modules', 'vendor', 'dist', 'build'} for part in path.parts))
+    if len(files) > 5000:
+        raise ValueError('Lizard source inventory exceeds the bounded file limit')
+    if not files:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    completed = subprocess.run(
+        [*executable, '--csv', '-C', '2', *map(str, files)], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
+    public = []
+    findings = []
+    for row in csv.reader(completed.stdout.splitlines()):
+        if len(row) < 11 or not row[1].isdigit() or int(row[1]) <= 2:
+            continue
+        safe = clean_path(source, row[6])
+        item = {'nloc': int(row[0]), 'cyclomatic_complexity': int(row[1]),
+                'token_count': int(row[2]), 'parameter_count': int(row[3]),
+                'length': int(row[4]), 'file': safe, 'function': row[7],
+                'start_line': int(row[9]), 'end_line': int(row[10])}
+        public.append(item)
+        findings.append(finding('cyclomatic-complexity',
+                                f"{row[7]} has cyclomatic complexity {row[1]} (limit 2).",
+                                'LOW', safe, row[9],
+                                native_id=f'{row[9]}:{row[7]}:{row[1]}'))
+    native.write_text(json.dumps(public, sort_keys=True), encoding='utf-8')
+    return findings
+
+
+def flawfinder(executable: list[str], source: Path, native: Path) -> list[dict]:
+    suffixes = {'.c', '.h', '.cc', '.cpp', '.cxx', '.hpp'}
+    files = sorted(path for path in source.rglob('*') if path.is_file()
+                   and path.suffix.lower() in suffixes
+                   and not any(part in {'.git', 'node_modules', 'vendor', 'dist', 'build'} for part in path.parts))
+    if len(files) > 5000:
+        raise ValueError('Flawfinder source inventory exceeds the bounded file limit')
+    if not files:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    completed = subprocess.run(
+        [*executable, '--sarif', '--quiet', '--minlevel', '1', *map(str, files)], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0})
+    document = json.loads(completed.stdout or '{"runs": []}')
+    public = []
+    findings = []
+    levels = {'error': 'HIGH', 'warning': 'MEDIUM', 'note': 'LOW', 'none': 'INFO'}
+    for run in document.get('runs') or []:
+        for row in run.get('results') or []:
+            location = ((row.get('locations') or [{}])[0].get('physicalLocation') or {})
+            artifact = (location.get('artifactLocation') or {}).get('uri') or ''
+            region = location.get('region') or {}
+            safe = clean_sarif_path(source, artifact)
+            rule = row.get('ruleId') or 'flawfinder'
+            message = (row.get('message') or {}).get('text') or 'Potential C/C++ weakness detected.'
+            item = {'ruleId': rule, 'level': row.get('level'), 'message': message,
+                    'file': safe, 'line': region.get('startLine'),
+                    'column': region.get('startColumn')}
+            public.append(item)
+            findings.append(finding(rule, message, levels.get(row.get('level'), 'UNKNOWN'), safe,
+                                    region.get('startLine'), native_id=(row.get('fingerprints') or {}).get('contextHash/v1') or rule))
+    native.write_text(json.dumps(public, sort_keys=True), encoding='utf-8')
+    return findings
+
+
+def cfn_lint(executable: list[str], source: Path, native: Path) -> list[dict]:
+    files = sorted(path for path in source.rglob('*') if path.is_file()
+                   and path.suffix.lower() in {'.yaml', '.yml', '.json'}
+                   and not any(part in {'.git', 'node_modules', 'vendor', 'dist', 'build'} for part in path.parts))
+    candidates = []
+    for path in files:
+        if path.stat().st_size <= 1_000_000:
+            text = path.read_text(encoding='utf-8', errors='replace')
+            if 'AWSTemplateFormatVersion' in text or ('Resources' in text and 'AWS::' in text):
+                candidates.append(path)
+    if len(candidates) > 1000:
+        raise ValueError('cfn-lint template inventory exceeds the bounded file limit')
+    if not candidates:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    completed = subprocess.run(
+        [*executable, '-f', 'json', *map(str, candidates)], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 2, 4, 6, 8, 10, 12, 14})
+    document = json.loads(completed.stdout or '[]')
+    public = []
+    findings = []
+    levels = {'Error': 'HIGH', 'Warning': 'MEDIUM', 'Informational': 'INFO'}
+    for row in document:
+        location = row.get('Location') or {}
+        start = location.get('Start') or {}
+        rule = (row.get('Rule') or {}).get('Id') or 'cfn-lint'
+        safe = clean_path(source, row.get('Filename', ''))
+        item = {'rule': rule, 'level': row.get('Level'), 'message': row.get('Message'),
+                'file': safe, 'line': start.get('LineNumber'), 'column': start.get('ColumnNumber')}
+        public.append(item)
+        findings.append(finding(rule, row.get('Message'), levels.get(row.get('Level'), 'UNKNOWN'),
+                                safe, start.get('LineNumber'),
+                                native_id=f"{start.get('LineNumber')}:{start.get('ColumnNumber')}:{rule}"))
+    native.write_text(json.dumps(public, sort_keys=True), encoding='utf-8')
+    return findings
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--request', type=Path, required=True)
@@ -929,6 +1097,8 @@ def main() -> None:
         'ext-dlint': dlint, 'ext-dodgy': dodgy, 'ext-interrogate': interrogate,
         'ext-depcheck': depcheck, 'ext-madge': madge, 'ext-htmlhint': htmlhint,
         'ext-stylelint': stylelint, 'ext-html-validate': html_validate,
+        'ext-sqlfluff': sqlfluff, 'ext-lizard': lizard,
+        'ext-flawfinder': flawfinder, 'ext-cfn-lint': cfn_lint,
     }
     findings = retire(executable, args.source, native) if channel == 'ext-retirejs' else functions[channel](executable, args.source, native)
     if len(findings) > MAX_FINDINGS or native.stat().st_size > MAX_NATIVE_BYTES:
