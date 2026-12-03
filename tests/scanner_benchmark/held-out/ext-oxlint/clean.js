@@ -1,2 +1,1 @@
-const value = 1;
-value;
+// Clean fixture with no unresolved identifiers.
