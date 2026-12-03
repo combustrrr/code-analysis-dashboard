@@ -24,25 +24,29 @@ remain visible with their reason but cannot be selected. The four browser/fronte
 (`ext-axe-accessibility`, `ext-frontend-build`, `ext-frontend-tests`, and
 `ext-lighthouse-ui`) are registered launch channels, not hidden implementation details.
 
-Catalog version `2026.12.2` formalizes two layers. The common baseline runs for every
+Catalog version `2026.12.3` formalizes two layers. The common baseline runs for every
 immutable revision. Every extension whose required capabilities are proved by the
 immutable source tree is also selected; capability detection covers language, package
 manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surfaces.
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The effective catalog contains 54 governed channels. The latest portfolio wave adds
-`ext-fawltydeps`, `ext-picklescan`, `ext-fickling`, `ext-secretlint`, `ext-spectral`,
-`ext-markdownlint`, and `ext-jscpd` to the previously governed 47. Redundant engines are
+The effective catalog contains 58 governed channels. The latest portfolio wave adds
+`ext-flake8-bugbear`, `ext-dlint`, `ext-dodgy`, and `ext-interrogate` to the previously
+governed 54. Redundant engines are
 intentional: independent agreement and disagreement are useful corroboration evidence,
 so an adapter does not need a unique canonical finding to remain valuable. Promotion
 updates the catalog digest and every project's membership atomically through the
 protected tooling-rollout PR. Until that protected promotion lands, the production
 project registry truthfully remains on its previously adopted catalog identity.
-The full supplied portfolio remains visible in `proposal-tool-catalog.json`; each entry
-must progress to a producer/applicability path. License, pin, sandbox, evidence, and
-measured evaluation requirements control safe activation, not whether the scanner is
-part of the portfolio.
+The full supplied portfolio is a single 154-entry ledger in
+`proposal-tool-catalog.json`; no second roadmap or agent-only list is authoritative.
+There is no ambiguous queued state. Each entry is active, activation-planned,
+capability-gated, setup-required, or an aggregator/discovery source whose bundled
+engines are reconciled individually. These states describe current operational truth;
+they do not permit silently selecting a smaller portfolio. Every compatible entry must
+progress to a producer/applicability path. License, pin, sandbox, evidence, and measured
+evaluation requirements control how it runs, not whether it belongs to the portfolio.
 
 Every request and report retains the catalog version/digest, admitted source-capability
 identity, execution-time capability evidence, requested channels, native sanitized

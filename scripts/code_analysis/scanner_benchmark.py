@@ -13,7 +13,7 @@ from pathlib import Path
 
 import psutil
 
-from scripts.code_analysis.adapters.portfolio_scanners import NPM_AUX_PINS, NPM_PINS, PINS
+from scripts.code_analysis.adapters.portfolio_scanners import NPM_AUX_PINS, NPM_PINS, PINS, PIP_AUX_PINS
 from scripts.code_analysis.scanner_catalog import contract_by_channel, identity
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -79,6 +79,7 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
 
 def install() -> None:
     packages = [value[0] for value in PINS.values()]
+    packages.extend(package for values in PIP_AUX_PINS.values() for package in values)
     subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check",
                     "--no-input", *packages], cwd=ROOT, check=True)
     # Prime the exact npm package without scanning source. Its package cache is

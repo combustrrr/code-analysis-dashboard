@@ -19,22 +19,21 @@ class ScannerCatalogTests(unittest.TestCase):
         channels = {row['channel'] for row in catalog['channels']}
         projects = json.loads(Path('.github/code-analysis/projects.json').read_text())
         accepted = set(projects['projects'][0]['enabled_scanners'])
-        additions = {'ext-fawltydeps', 'ext-picklescan', 'ext-fickling',
-                     'ext-secretlint', 'ext-spectral', 'ext-markdownlint', 'ext-jscpd'}
-        self.assertEqual(len(channels), 54)
+        additions = {'ext-flake8-bugbear', 'ext-dlint', 'ext-dodgy', 'ext-interrogate'}
+        self.assertEqual(len(channels), 58)
         if projects.get('scanner_catalog') != identity():
-            self.assertEqual(len(accepted), 47)
+            self.assertEqual(len(accepted), 54)
             self.assertEqual(channels - accepted, additions)
         else:
-            self.assertEqual(len(accepted), 54)
+            self.assertEqual(len(accepted), 58)
             self.assertEqual(accepted, channels)
             self.assertEqual(projects['scanner_catalog'], identity())
-        self.assertEqual(identity()['channel_count'], 54)
+        self.assertEqual(identity()['channel_count'], 58)
         self.assertFalse(catalog['selection_policy']['repository_name_rules'])
 
     def test_every_channel_has_complete_governance_and_immutable_selection_contract(self):
         contracts = contract_by_channel()
-        self.assertEqual(len(contracts), 54)
+        self.assertEqual(len(contracts), 58)
         for channel, contract in contracts.items():
             with self.subTest(channel=channel):
                 self.assertIn(contract['layer'], {'baseline', 'extension'})
@@ -71,6 +70,20 @@ class ScannerCatalogTests(unittest.TestCase):
         rows = [{'rule_id': 'B', 'file': 'b', 'start_line': 2, 'message': 'b'},
                 {'rule_id': 'A', 'file': 'a', 'start_line': 1, 'message': 'a'}]
         self.assertEqual(canonical(rows), canonical(list(reversed(rows))))
+
+    def test_supplied_portfolio_is_single_complete_operational_ledger(self):
+        proposal = json.loads(Path('config/code-analysis/proposal-tool-catalog.json').read_text())
+        portfolio = proposal['portfolio']
+        names = [row['tool'].casefold() for row in portfolio]
+        self.assertEqual(len(portfolio), 154)
+        self.assertEqual(len(names), len(set(names)))
+        self.assertNotIn('queued', {row['state'] for row in portfolio})
+        allowed = {'active', 'activation-planned', 'capability-gated',
+                   'setup-required', 'discovery-source'}
+        self.assertLessEqual({row['state'] for row in portfolio}, allowed)
+        active_channels = {row.get('channel') for row in portfolio if row['state'] == 'active'}
+        self.assertTrue({'ext-flake8-bugbear', 'ext-dlint', 'ext-dodgy',
+                         'ext-interrogate'} <= active_channels)
 
 
 if __name__ == '__main__':
