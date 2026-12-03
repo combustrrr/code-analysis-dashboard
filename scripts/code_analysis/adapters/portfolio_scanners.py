@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -714,16 +713,21 @@ def interrogate(executable: list[str], source: Path, native: Path) -> list[dict]
     current_file = ''
     for line in completed.stdout.splitlines():
         stripped = line.strip()
-        module_match = re.match(r'^\|\s+(.+?\.py) \(module\)\s+\|\s+MISSED\s+\|$', stripped)
-        if module_match:
-            current_file = clean_path(source, module_match.group(1))
+        if not stripped.startswith('|') or not stripped.endswith('|'):
+            continue
+        cells = [cell.strip() for cell in stripped.strip('|').split('|')]
+        if len(cells) != 2 or cells[1] != 'MISSED':
+            continue
+        label = cells[0]
+        if label.endswith(' (module)'):
+            current_file = clean_path(source, label.removesuffix(' (module)'))
             findings.append(finding('missing-module-docstring', 'Python module is missing a docstring.',
                                     'LOW', current_file, 1, native_id='1:module'))
             continue
-        member_match = re.match(r'^\|\s+(.+?) \(L(\d+)\)\s+\|\s+MISSED\s+\|$', stripped)
-        if not member_match or not current_file:
+        name, marker, line_label = label.rpartition(' (L')
+        if not marker or not line_label.endswith(')') or not line_label[:-1].isdigit() or not current_file:
             continue
-        name, line_number = member_match.groups()
+        line_number = line_label[:-1]
         findings.append(finding('missing-docstring', f'{name} is missing a docstring.', 'LOW',
                                 current_file, line_number,
                                 native_id=f'{line_number}:{name[:80]}'))
