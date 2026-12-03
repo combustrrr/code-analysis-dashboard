@@ -75,7 +75,7 @@ class ScannerCatalogTests(unittest.TestCase):
         proposal = json.loads(Path('config/code-analysis/proposal-tool-catalog.json').read_text())
         portfolio = proposal['portfolio']
         names = [row['tool'].casefold() for row in portfolio]
-        self.assertEqual(len(portfolio), 154)
+        self.assertEqual(len(portfolio), 158)
         self.assertEqual(len(names), len(set(names)))
         self.assertNotIn('queued', {row['state'] for row in portfolio})
         allowed = {'active', 'activation-planned', 'capability-gated',

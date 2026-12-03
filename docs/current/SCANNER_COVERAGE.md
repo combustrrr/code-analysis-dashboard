@@ -39,7 +39,7 @@ so an adapter does not need a unique canonical finding to remain valuable. Promo
 updates the catalog digest and every project's membership atomically through the
 protected tooling-rollout PR. Until that protected promotion lands, the production
 project registry truthfully remains on its previously adopted catalog identity.
-The full supplied portfolio is a single 154-entry ledger in
+The full supplied portfolio is a single 158-entry ledger in
 `proposal-tool-catalog.json`; no second roadmap or agent-only list is authoritative.
 There is no ambiguous queued state. Each entry is active, activation-planned,
 capability-gated, setup-required, or an aggregator/discovery source whose bundled
