@@ -563,6 +563,30 @@
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:cloudformation"],"license":"MIT-0","source":"https://github.com/aws-cloudformation/cfn-lint","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["checkov","trivy"],"expected_value":"CloudFormation resource, property, and specification diagnostics with explicit template applicability."}
+    },
+    {
+      "channel": "ext-dependency-cruiser",
+      "name": "dependency-cruiser",
+      "class": "code",
+      "surface": "dependency-architecture",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:javascript-typescript"],"license":"MIT","source":"https://github.com/sverweij/dependency-cruiser","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-madge"],"expected_value":"Independent JavaScript and TypeScript cycle validation with a trusted rule configuration."}
+    },
+    {
+      "channel": "ext-type-coverage",
+      "name": "type-coverage",
+      "class": "code",
+      "surface": "type-coverage",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:typescript"],"license":"MIT","source":"https://github.com/plantain-00/type-coverage","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["typescript"],"expected_value":"Identifier-level TypeScript coverage evidence with a pinned compiler API."}
     }
   ],
   "launch_endpoint": "https://code-analysis-launcher.icsarthak9.workers.dev"

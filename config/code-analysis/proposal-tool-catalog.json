@@ -1,6 +1,6 @@
 {
   "schema_version": "3",
-  "catalog_version": "2026.12.5",
+  "catalog_version": "2026.12.6",
   "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
   "selection_policy": {
     "strategy": "coverage-maximizing",
@@ -382,8 +382,8 @@
 
     {"tool":"depcheck","channel":"ext-depcheck","source":"https://github.com/depcheck/depcheck","observed_version":"v1.4.7","license":"MIT","capabilities":["build:npm"],"state":"active","activation_evidence":"Pinned JSON adapter with seeded unused dependency and clean benchmark fixtures; overlap with Knip remains visible."},
     {"tool":"Madge","channel":"ext-madge","source":"https://github.com/pahen/madge","observed_version":"v8.0.0","license":"MIT","capabilities":["language:javascript-typescript"],"state":"active","activation_evidence":"Pinned bounded circular-graph JSON adapter with cyclic and acyclic benchmark fixtures."},
-    {"tool":"dependency-cruiser","source":"https://github.com/sverweij/dependency-cruiser","observed_version":"unreviewed","license":"MIT","capabilities":["language:javascript-typescript"],"state":"activation-planned","activation_requirements":"Use reviewed default rules and explicit applicability when no project rule file exists."},
-    {"tool":"type-coverage","source":"https://github.com/plantain-00/type-coverage","observed_version":"unreviewed","license":"MIT","capabilities":["language:javascript-typescript"],"state":"activation-planned","activation_requirements":"Normalize uncovered TypeScript locations independently of compiler errors."},
+    {"tool":"dependency-cruiser","channel":"ext-dependency-cruiser","source":"https://github.com/sverweij/dependency-cruiser","observed_version":"v18.9.0","license":"MIT","capabilities":["language:javascript-typescript"],"state":"active","activation_evidence":"Pinned graph analysis with a trusted cycle rule and seeded and held-out fixtures."},
+    {"tool":"type-coverage","channel":"ext-type-coverage","source":"https://github.com/plantain-00/type-coverage","observed_version":"v2.31.2","license":"MIT","capabilities":["language:typescript"],"state":"active","activation_evidence":"Pinned engine and TypeScript 6 compiler API with seeded and held-out coverage fixtures."},
     {"tool":"size-limit","source":"https://github.com/ai/size-limit","observed_version":"unreviewed","license":"MIT","capabilities":["build:npm"],"state":"activation-planned","activation_requirements":"Require reviewed bundle targets and retain measured size/budget evidence."},
     {"tool":"is-website-vulnerable","source":"https://github.com/lirantal/is-website-vulnerable","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["runtime:loopback-app"],"state":"activation-planned","activation_requirements":"Restrict to the authorized loopback preview and retain Lighthouse-independent client vulnerability evidence."},
 
