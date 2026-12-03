@@ -96,8 +96,13 @@ def install() -> None:
         for auxiliary, auxiliary_version in auxiliaries:
             command.extend(("--package", f"{auxiliary}@{auxiliary_version}"))
         binary = "markdownlint-cli2" if channel == "ext-markdownlint" else package
-        subprocess.run([*command, "--", binary, "--help"], cwd=ROOT, check=True,
-                       stdout=subprocess.DEVNULL)
+        completed = subprocess.run([*command, "--", binary, "--help"], cwd=ROOT,
+                                   check=False, stdout=subprocess.DEVNULL)
+        # markdownlint-cli2 documents --help as a successful no-scan command but
+        # intentionally exits 2 after printing usage. Accept only those two
+        # documented prime outcomes; scanner execution remains fail closed.
+        if completed.returncode not in {0, 2}:
+            raise subprocess.CalledProcessError(completed.returncode, completed.args)
 
 
 def evaluate(corpus: Path) -> dict:
