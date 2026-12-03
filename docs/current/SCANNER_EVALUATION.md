@@ -1,6 +1,6 @@
-# Additive scanner evaluation
+# Scanner portfolio evaluation
 
-Status: **Measured candidate evidence for catalog 2026.12.0**
+Status: **Wave 1 and Wave 2 measured for catalog 2026.12.1**
 
 On 2026-12-02, the six new credentialless adapters were executed twice against the
 seeded corpus and once against the held-out corpus on Windows/Python 3.12. The exact
@@ -21,6 +21,34 @@ These measurements validate adapter behavior on a bounded corpus; they are not a
 population-wide precision estimate. Resource values are host-specific regression
 evidence. The job contract limits network use to package installation and advisory
 databases; this run recorded the policy but did not packet-capture destinations.
+
+## Wave 2 portfolio engines
+
+Catalog `2026.12.1` adds evaluation cases for eight independent engines: mypy 2.4.1,
+Pylint 4.1.5, deptry 0.25.1, basedpyright 1.40.2, Oxlint 1.96.0, Biome 2.6.10,
+Knip 6.50.0, and lockfile-lint 5.1.1. They cover Python type and quality analysis,
+Python and JavaScript dependency hygiene, independent JavaScript/TypeScript parsers,
+and lockfile transport/registry policy. Overlap is an intended corroboration signal.
+
+Hosted Linux run `47128334852` proved all eight engines met the same promotion
+thresholds: seeded recall 1.0, zero held-out findings, repeatable identities, and no
+credentials. The retained artifact is `scanner-evaluation-47128334852-1`.
+
+| Channel | Pin | Seeded findings | Held-out findings | Peak RSS | Slowest run |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ext-mypy` | 2.4.1 | 1 | 0 | 111.3 MiB | 0.63 s |
+| `ext-pylint` | 4.1.5 | 1 | 0 | 52.5 MiB | 0.27 s |
+| `ext-deptry` | 0.25.1 | 1 | 0 | 36.3 MiB | 0.13 s |
+| `ext-basedpyright` | 1.40.2 | 1 | 0 | 217.6 MiB | 0.56 s |
+| `ext-oxlint` | 1.96.0 | 1 | 0 | 218.9 MiB | 0.60 s |
+| `ext-biome` | 2.6.10 | 1 | 0 | 207.1 MiB | 0.59 s |
+| `ext-knip` | 6.50.0 | 1 | 0 | 235.9 MiB | 0.77 s |
+| `ext-lockfile-lint` | 5.1.1 | 1 | 0 | 197.6 MiB | 0.64 s |
+
+These engines are production-adopted only after the protected tooling promotion
+updates project membership. Windows Application Control may block downloaded native
+executables, so hosted Linux remains the authoritative native-binary compatibility
+environment; that limitation must not be converted into a passing local result.
 
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,

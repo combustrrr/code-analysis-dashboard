@@ -1,0 +1,4 @@
+[project]
+name = "deptry-seeded"
+version = "0.0.0"
+dependencies = []

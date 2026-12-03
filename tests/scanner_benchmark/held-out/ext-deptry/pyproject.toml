@@ -1,0 +1,4 @@
+[project]
+name = "deptry-clean"
+version = "0.0.0"
+dependencies = ["requests"]

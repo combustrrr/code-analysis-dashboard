@@ -15,6 +15,16 @@ PINS = {
     'ext-yamllint': ('yamllint==1.38.0', 'yamllint', '1.38.0'),
     'ext-actionlint': ('actionlint-py==1.7.12.25', 'actionlint', '1.7.12'),
     'ext-shellcheck': ('shellcheck-py==0.11.0.1', 'shellcheck', '0.11.0'),
+    'ext-mypy': ('mypy==2.4.1', 'mypy', '2.4.1'),
+    'ext-pylint': ('pylint==4.1.5', 'pylint', '4.1.5'),
+    'ext-deptry': ('deptry==0.25.1', 'deptry', '0.25.1'),
+    'ext-basedpyright': ('basedpyright==1.40.2', 'basedpyright', '1.40.2'),
+}
+NPM_PINS = {
+    'ext-oxlint': ('oxlint', '1.96.0'),
+    'ext-biome': ('@biomejs/biome', '2.6.10'),
+    'ext-knip': ('knip', '6.50.0'),
+    'ext-lockfile-lint': ('lockfile-lint', '5.1.1'),
 }
 RETIRE_VERSION = '6.1.2'
 MAX_NATIVE_BYTES = 20_000_000
@@ -33,6 +43,12 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
         if not executable:
             raise RuntimeError('npx is required for the pinned Retire.js adapter')
         return [executable], RETIRE_VERSION
+    if channel in NPM_PINS:
+        executable = shutil.which('npx')
+        if not executable:
+            raise RuntimeError('npx is required for the pinned npm scanner adapter')
+        package, version = NPM_PINS[channel]
+        return [executable, '--yes', f'{package}@{version}'], version
     package, executable, version = PINS[channel]
     if os.environ.get('ADDITIVE_SCANNER_SKIP_INSTALL') != '1':
         completed = subprocess.run(
@@ -42,7 +58,8 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
         )
         validate_process(completed, {0})
     modules = {'ext-pip-audit': 'pip_audit', 'ext-detect-secrets': 'detect_secrets',
-               'ext-yamllint': 'yamllint'}
+               'ext-yamllint': 'yamllint', 'ext-mypy': 'mypy', 'ext-pylint': 'pylint',
+               'ext-deptry': 'deptry', 'ext-basedpyright': 'basedpyright'}
     command = [sys.executable, '-m', modules[channel]] if channel in modules else [executable]
     return command, version
 
@@ -228,6 +245,177 @@ def retire(executable: list[str], source: Path, native: Path) -> list[dict]:
     return findings
 
 
+def mypy(executable: list[str], source: Path, native: Path) -> list[dict]:
+    completed = subprocess.run(
+        [*executable, '--output=json', '--show-error-codes', '.'], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
+    rows = [json.loads(line) for line in completed.stdout.splitlines() if line.strip()]
+    native.write_text(json.dumps(rows, sort_keys=True), encoding='utf-8')
+    return [finding(row.get('code') or 'mypy', row.get('message'),
+                    'MEDIUM' if row.get('severity') == 'error' else 'LOW',
+                    clean_path(source, row.get('file', '')), row.get('line'),
+                    native_id=f"{row.get('line')}:{row.get('column')}:{row.get('code')}")
+            for row in rows]
+
+
+def pylint(executable: list[str], source: Path, native: Path) -> list[dict]:
+    files = sorted(path for path in source.rglob('*.py')
+                   if not any(part in {'.git', '.venv', 'venv', 'node_modules'} for part in path.parts))
+    if len(files) > 5000:
+        raise ValueError('pylint source inventory exceeds the bounded file limit')
+    if not files:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    completed = subprocess.run(
+        [*executable, '--output-format=json2', '--reports=no', '--disable=all',
+        '--enable=undefined-variable,used-before-assignment', *map(str, files)], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, set(range(0, 32)))
+    document = json.loads(completed.stdout or '{}')
+    native.write_text(json.dumps(document, sort_keys=True), encoding='utf-8')
+    levels = {'fatal': 'CRITICAL', 'error': 'HIGH', 'warning': 'MEDIUM',
+              'refactor': 'LOW', 'convention': 'INFO', 'info': 'INFO'}
+    return [finding(row.get('messageId') or row.get('symbol'), row.get('message'),
+                    levels.get(str(row.get('type', '')).lower(), 'UNKNOWN'),
+                    clean_path(source, row.get('absolutePath') or row.get('path', '')),
+                    row.get('line'), native_id=f"{row.get('line')}:{row.get('column')}:{row.get('symbol')}")
+            for row in document.get('messages', [])]
+
+
+def deptry(executable: list[str], source: Path, native: Path) -> list[dict]:
+    report = native.parent / 'deptry.json'
+    completed = subprocess.run(
+        [*executable, '.', '--json-output', str(report)], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
+    document = json.loads(report.read_text(encoding='utf-8')) if report.exists() else []
+    native.write_text(json.dumps(document, sort_keys=True), encoding='utf-8')
+    rows = document.get('violations', []) if isinstance(document, dict) else document
+    findings = []
+    for row in rows:
+        location = row.get('location') or {}
+        path = location.get('path') or row.get('file') or row.get('module', 'pyproject.toml')
+        findings.append(finding(row.get('error_code') or row.get('code') or 'deptry',
+                                row.get('message') or row.get('error'), 'MEDIUM',
+                                clean_path(source, path), location.get('line') or row.get('line'),
+                                native_id=row.get('module') or row.get('dependency')))
+    return findings
+
+
+def basedpyright(executable: list[str], source: Path, native: Path) -> list[dict]:
+    completed = subprocess.run(
+        [*executable, '--outputjson', '.'], cwd=source, text=True, capture_output=True,
+        timeout=600, check=False, shell=False, env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
+    document = json.loads(completed.stdout or '{}')
+    native.write_text(json.dumps(document, sort_keys=True), encoding='utf-8')
+    levels = {'error': 'HIGH', 'warning': 'MEDIUM', 'information': 'INFO'}
+    findings = []
+    for row in document.get('generalDiagnostics', []):
+        position = (row.get('range') or {}).get('start') or {}
+        findings.append(finding(row.get('rule') or 'basedpyright', row.get('message'),
+                                levels.get(row.get('severity'), 'UNKNOWN'),
+                                clean_path(source, row.get('file', '')), int(position.get('line', 0)) + 1,
+                                native_id=f"{position.get('line')}:{position.get('character')}:{row.get('rule')}"))
+    return findings
+
+
+def oxlint(executable: list[str], source: Path, native: Path) -> list[dict]:
+    completed = subprocess.run(
+        [*executable, '--format=json', '--allow', 'correctness', '--deny', 'no-undef', '.'], cwd=source,
+        text=True, capture_output=True,
+        timeout=600, check=False, shell=False, env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
+    document = json.loads(completed.stdout or '[]')
+    native.write_text(json.dumps(document, sort_keys=True), encoding='utf-8')
+    rows = document.get('diagnostics', []) if isinstance(document, dict) else document
+    findings = []
+    for row in rows:
+        labels = row.get('labels') or []
+        label = labels[0] if labels else {}
+        location = label.get('span') or row.get('span') or {}
+        findings.append(finding(row.get('code') or 'oxlint', row.get('message'), 'MEDIUM',
+                                clean_path(source, row.get('filename') or location.get('file', '')),
+                                location.get('line') or row.get('line'), native_id=row.get('code')))
+    return findings
+
+
+def biome(executable: list[str], source: Path, native: Path) -> list[dict]:
+    completed = subprocess.run(
+        [*executable, 'lint', '--reporter=json', '.'], cwd=source, text=True, capture_output=True,
+        timeout=600, check=False, shell=False, env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
+    document = json.loads(completed.stdout or '{}')
+    native.write_text(json.dumps(document, sort_keys=True), encoding='utf-8')
+    findings = []
+    for row in document.get('diagnostics', []):
+        location = row.get('location') or {}
+        start = location.get('start') or {}
+        advice = row.get('description') or row.get('message') or 'Biome diagnostic retained.'
+        findings.append(finding(row.get('category') or 'biome', advice, 'MEDIUM',
+                                clean_path(source, location.get('path', '')), start.get('line') or 0,
+                                native_id=f"{start.get('line') or 0}:{start.get('column') or 0}:{row.get('category')}"))
+    return findings
+
+
+def knip(executable: list[str], source: Path, native: Path) -> list[dict]:
+    completed = subprocess.run(
+        [*executable, '--reporter', 'json', '--include', 'files,exports',
+         '--no-exit-code'], cwd=source, text=True,
+        capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1', 'CI': '1'},
+    )
+    validate_process(completed, {0})
+    document = json.loads(completed.stdout or '{}')
+    native.write_text(json.dumps(document, sort_keys=True), encoding='utf-8')
+    findings = []
+    for issue_type, rows in document.items():
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            row = row if isinstance(row, dict) else {'name': row}
+            path = row.get('file') or row.get('path') or 'package.json'
+            name = row.get('name') or row.get('symbol') or str(row)
+            findings.append(finding(f'knip-{issue_type}', f'Unused or unresolved {issue_type}: {name}',
+                                    'LOW', clean_path(source, path), row.get('line'),
+                                    native_id=f'{issue_type}:{name}'))
+    return findings
+
+
+def lockfile_lint(executable: list[str], source: Path, native: Path) -> list[dict]:
+    lockfiles = sorted(source.rglob('package-lock.json'))
+    if len(lockfiles) > 100:
+        raise ValueError('lockfile inventory exceeds the bounded file limit')
+    findings = []
+    documents = []
+    for path in lockfiles:
+        completed = subprocess.run(
+            [*executable, '--path', clean_path(source, str(path)), '--type', 'npm', '--validate-https',
+             '--allowed-hosts', 'npm', '--format', 'plain'], cwd=source, text=True,
+            capture_output=True, timeout=600, check=False, shell=False,
+            env={**os.environ, 'NO_COLOR': '1'},
+        )
+        validate_process(completed, {0, 1})
+        output = '\n'.join(value for value in (completed.stdout, completed.stderr) if value).strip()
+        documents.append({'lockfile': clean_path(source, str(path)), 'output': output})
+        if completed.returncode:
+            findings.append(finding('lockfile-policy', output or 'Lockfile policy violation detected.',
+                                    'HIGH', clean_path(source, str(path)), 1,
+                                    native_id=clean_path(source, str(path))))
+    native.write_text(json.dumps(documents, sort_keys=True), encoding='utf-8')
+    return findings
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--request', type=Path, required=True)
@@ -236,8 +424,8 @@ def main() -> None:
     args = parser.parse_args()
     request = json.loads(args.request.read_text(encoding='utf-8'))
     channel = request.get('channel')
-    if channel not in set(PINS) | {'ext-retirejs'}:
-        raise ValueError('unsupported additive scanner channel')
+    if channel not in set(PINS) | set(NPM_PINS) | {'ext-retirejs'}:
+        raise ValueError('unsupported scanner portfolio channel')
     target = request['target']
     executable, version = install(channel, args.output.parent)
     native = args.output.parent / 'native.json'
@@ -245,6 +433,9 @@ def main() -> None:
         'ext-pip-audit': pip_audit, 'ext-detect-secrets': detect_secrets,
         'ext-yamllint': yamllint, 'ext-actionlint': actionlint,
         'ext-shellcheck': shellcheck,
+        'ext-mypy': mypy, 'ext-pylint': pylint, 'ext-deptry': deptry,
+        'ext-basedpyright': basedpyright, 'ext-oxlint': oxlint,
+        'ext-biome': biome, 'ext-knip': knip, 'ext-lockfile-lint': lockfile_lint,
     }
     findings = retire(executable, args.source, native) if channel == 'ext-retirejs' else functions[channel](executable, args.source, native)
     if len(findings) > MAX_FINDINGS or native.stat().st_size > MAX_NATIVE_BYTES:
