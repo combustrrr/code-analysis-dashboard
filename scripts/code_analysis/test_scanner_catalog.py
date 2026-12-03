@@ -19,22 +19,21 @@ class ScannerCatalogTests(unittest.TestCase):
         channels = {row['channel'] for row in catalog['channels']}
         projects = json.loads(Path('.github/code-analysis/projects.json').read_text())
         accepted = set(projects['projects'][0]['enabled_scanners'])
-        additions = {'ext-depcheck', 'ext-madge', 'ext-htmlhint', 'ext-stylelint',
-                     'ext-html-validate'}
-        self.assertEqual(len(channels), 63)
+        additions = {'ext-sqlfluff', 'ext-lizard', 'ext-flawfinder', 'ext-cfn-lint'}
+        self.assertEqual(len(channels), 67)
         if projects.get('scanner_catalog') != identity():
-            self.assertEqual(len(accepted), 58)
+            self.assertEqual(len(accepted), 63)
             self.assertEqual(channels - accepted, additions)
         else:
-            self.assertEqual(len(accepted), 63)
+            self.assertEqual(len(accepted), 67)
             self.assertEqual(accepted, channels)
             self.assertEqual(projects['scanner_catalog'], identity())
-        self.assertEqual(identity()['channel_count'], 63)
+        self.assertEqual(identity()['channel_count'], 67)
         self.assertFalse(catalog['selection_policy']['repository_name_rules'])
 
     def test_every_channel_has_complete_governance_and_immutable_selection_contract(self):
         contracts = contract_by_channel()
-        self.assertEqual(len(contracts), 63)
+        self.assertEqual(len(contracts), 67)
         for channel, contract in contracts.items():
             with self.subTest(channel=channel):
                 self.assertIn(contract['layer'], {'baseline', 'extension'})
@@ -67,6 +66,17 @@ class ScannerCatalogTests(unittest.TestCase):
             self.assertEqual(first['capabilities'], second['capabilities'])
             self.assertEqual(first['evidence'], second['evidence'])
 
+    def test_wave_six_capabilities_are_source_evidenced(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'query.sql').write_text('SELECT 1;\n', encoding='utf-8')
+            (root / 'native.c').write_text('int main(void) { return 0; }\n', encoding='utf-8')
+            (root / 'template.yaml').write_text(
+                "AWSTemplateFormatVersion: '2010-09-09'\nResources: {}\n", encoding='utf-8')
+            capabilities = set(detect(root)['capabilities'])
+            self.assertTrue({'language:sql', 'language:c-cpp',
+                             'surface:cloudformation'} <= capabilities)
+
     def test_benchmark_finding_identity_is_order_independent(self):
         rows = [{'rule_id': 'B', 'file': 'b', 'start_line': 2, 'message': 'b'},
                 {'rule_id': 'A', 'file': 'a', 'start_line': 1, 'message': 'a'}]
@@ -85,7 +95,8 @@ class ScannerCatalogTests(unittest.TestCase):
         active_channels = {row.get('channel') for row in portfolio if row['state'] == 'active'}
         self.assertTrue({'ext-flake8-bugbear', 'ext-dlint', 'ext-dodgy',
                          'ext-interrogate', 'ext-depcheck', 'ext-madge', 'ext-htmlhint',
-                         'ext-stylelint', 'ext-html-validate'} <= active_channels)
+                         'ext-stylelint', 'ext-html-validate', 'ext-sqlfluff', 'ext-lizard',
+                         'ext-flawfinder', 'ext-cfn-lint'} <= active_channels)
 
 
 if __name__ == '__main__':

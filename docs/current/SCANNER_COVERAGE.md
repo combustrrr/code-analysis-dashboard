@@ -24,16 +24,16 @@ remain visible with their reason but cannot be selected. The four browser/fronte
 (`ext-axe-accessibility`, `ext-frontend-build`, `ext-frontend-tests`, and
 `ext-lighthouse-ui`) are registered launch channels, not hidden implementation details.
 
-Catalog version `2026.12.4` formalizes two layers. The common baseline runs for every
+Catalog version `2026.12.5` formalizes two layers. The common baseline runs for every
 immutable revision. Every extension whose required capabilities are proved by the
 immutable source tree is also selected; capability detection covers language, package
 manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surfaces.
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The effective catalog contains 63 governed channels. The latest portfolio wave adds
-`ext-depcheck`, `ext-madge`, `ext-htmlhint`, `ext-stylelint`, and
-`ext-html-validate` to the previously governed 58. It also enables the independently
+The effective catalog contains 67 governed channels. The latest portfolio wave adds
+`ext-sqlfluff`, `ext-lizard`, `ext-flawfinder`, and `ext-cfn-lint` to the previously
+governed 63. The preceding wave also enables the independently
 pinned `eslint-plugin-security` and `eslint-plugin-no-unsanitized` rule packs inside
 the existing ESLint producer; their native rule IDs remain distinct. The current
 `eslint-plugin-jsx-a11y` release declares support only through ESLint 9, so it remains

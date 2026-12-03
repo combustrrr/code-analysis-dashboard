@@ -515,6 +515,54 @@
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:html"],"license":"MIT","source":"https://gitlab.com/html-validate/html-validate","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-htmlhint","ext-axe-accessibility"],"expected_value":"Static HTML conformance and accessibility rules independent of runtime axe evidence."}
+    },
+    {
+      "channel": "ext-sqlfluff",
+      "name": "SQLFluff",
+      "class": "code",
+      "surface": "sql-quality",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:sql"],"license":"MIT","source":"https://github.com/sqlfluff/sqlfluff","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":[],"expected_value":"SQL parsing and layout diagnostics under a deterministic ANSI/raw fallback configuration."}
+    },
+    {
+      "channel": "ext-lizard",
+      "name": "Lizard",
+      "class": "code",
+      "surface": "cross-language-complexity",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["repository"],"license":"MIT","source":"https://github.com/terryyin/lizard","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"csv-sanitized","sarif":false,"overlap":["radon","ext-jscpd"],"expected_value":"Independent cross-language function complexity evidence using a bounded source inventory."}
+    },
+    {
+      "channel": "ext-flawfinder",
+      "name": "Flawfinder",
+      "class": "security",
+      "surface": "c-cpp-security",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:c-cpp"],"license":"GPL-2.0-or-later","source":"https://github.com/david-a-wheeler/flawfinder","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"sarif-sanitized","sarif":true,"overlap":["cppcheck","semgrep"],"expected_value":"C and C++ dangerous-function and CWE evidence from an independent ruleset."}
+    },
+    {
+      "channel": "ext-cfn-lint",
+      "name": "cfn-lint",
+      "class": "infrastructure",
+      "surface": "cloudformation",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:cloudformation"],"license":"MIT-0","source":"https://github.com/aws-cloudformation/cfn-lint","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["checkov","trivy"],"expected_value":"CloudFormation resource, property, and specification diagnostics with explicit template applicability."}
     }
   ],
   "launch_endpoint": "https://code-analysis-launcher.icsarthak9.workers.dev"

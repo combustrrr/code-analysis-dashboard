@@ -3,12 +3,26 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import quote
 from unittest.mock import patch
 
-from scripts.code_analysis.adapters.portfolio_scanners import biome, lockfile_lint, pylint
+from scripts.code_analysis.adapters.portfolio_scanners import (
+    biome,
+    clean_sarif_path,
+    lockfile_lint,
+    pylint,
+)
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_sarif_paths_are_decoded_and_restricted_to_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            target = source / 'unsafe.c'
+            encoded = quote(target.as_posix(), safe='/')
+            self.assertEqual(clean_sarif_path(source, target.as_uri()), 'unsafe.c')
+            self.assertEqual(clean_sarif_path(source, encoded), 'unsafe.c')
+
     def test_pylint_fails_instead_of_silently_truncating_source_inventory(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory)

@@ -1,6 +1,6 @@
 # Scanner portfolio evaluation
 
-Status: **Wave 1 through Wave 4 promoted; Wave 5 hosted evaluation passed for catalog 2026.12.4**
+Status: **Wave 1 through Wave 5 promoted; Wave 6 candidate measured locally for catalog 2026.12.5**
 
 On 2026-12-02, the six new credentialless adapters were executed twice against the
 seeded corpus and once against the held-out corpus on Windows/Python 3.12. The exact
@@ -115,6 +115,21 @@ and `eslint-plugin-no-unsanitized` 4.1.5. A build canary requires their independ
 `security/detect-eval-with-expression` and `no-unsanitized/property` rule IDs.
 `eslint-plugin-jsx-a11y` 6.10.2 is retained in the portfolio but is not force-installed:
 its peer contract currently stops at ESLint 9 while this repository uses ESLint 10.13.0.
+
+## Wave 6 portfolio engines
+
+Catalog `2026.12.5` adds four credentialless engines without removing or replacing
+any channel: SQLFluff 4.5.0, Lizard 1.26.1, Flawfinder 2.0.20, and cfn-lint 1.61.0.
+Local Windows module-level preflight on 2026-12-03 proved seeded detection and zero
+held-out findings for each adapter. Hosted Linux remains the promotion authority; its
+complete-catalog run and resource measurements are recorded before protected adoption.
+
+| Channel | Pin | Seeded findings | Held-out findings |
+| --- | --- | ---: | ---: |
+| `ext-sqlfluff` | 4.5.0 | 2 | 0 |
+| `ext-lizard` | 1.26.1 | 1 | 0 |
+| `ext-flawfinder` | 2.0.20 | 1 | 0 |
+| `ext-cfn-lint` | 1.61.0 | 1 | 0 |
 
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
