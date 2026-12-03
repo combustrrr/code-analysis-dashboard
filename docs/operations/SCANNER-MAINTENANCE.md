@@ -279,9 +279,11 @@ publication below the Worker request-body limit.
 
 Research issues and user-supplied source inventories must be reconciled into the single
 `portfolio` in `proposal-tool-catalog.json` before the research issue is closed.
-Every named candidate must be active, explicitly discovered with a promotion blocker,
-or rejected with a recorded reason; a small promoted subset is not evidence that the
-broader inventory was completed. Do not create a second scanner-roadmap document.
+Every named candidate must be active, activation-planned, capability-gated,
+setup-required, or identified as an aggregator/discovery source with its bundled
+engines reconciled individually. These are truthful execution states, not permission to
+omit a compatible scanner; a small promoted subset is not evidence that the broader
+inventory was completed. Do not create a second scanner-roadmap document.
 
 Scanner overlap is allowed and often desirable. Promotion may be justified by unique
 findings, independent corroboration, or useful disagreement that exposes false-positive

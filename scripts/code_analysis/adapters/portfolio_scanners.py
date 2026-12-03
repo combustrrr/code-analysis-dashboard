@@ -22,6 +22,14 @@ PINS = {
     'ext-fawltydeps': ('fawltydeps==0.20.0', 'fawltydeps', '0.20.0'),
     'ext-picklescan': ('picklescan==1.0.5', 'picklescan', '1.0.5'),
     'ext-fickling': ('fickling==0.1.13', 'fickling', '0.1.13'),
+    'ext-flake8-bugbear': ('flake8==7.5.0', 'flake8', '7.5.0+bugbear.26.11.22'),
+    'ext-dlint': ('dlint==0.17.0', 'flake8', '0.17.0'),
+    'ext-dodgy': ('dodgy==0.2.1', 'dodgy', '0.2.1'),
+    'ext-interrogate': ('interrogate==1.7.0', 'interrogate', '1.7.0'),
+}
+PIP_AUX_PINS = {
+    'ext-flake8-bugbear': ('flake8-bugbear==26.11.22',),
+    'ext-dlint': ('flake8==7.5.0',),
 }
 NPM_PINS = {
     'ext-oxlint': ('oxlint', '1.96.0'),
@@ -70,8 +78,9 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
         return [executable, '--yes', f'{package}@{version}'], version
     package, executable, version = PINS[channel]
     if os.environ.get('PORTFOLIO_SCANNER_SKIP_INSTALL') != '1':
+        packages = [package, *PIP_AUX_PINS.get(channel, ())]
         completed = subprocess.run(
-            [sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', package],
+            [sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', *packages],
             cwd=cwd, text=True, capture_output=True, timeout=600, check=False, shell=False,
             env={**os.environ, 'NO_COLOR': '1'},
         )
@@ -80,7 +89,9 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
                'ext-yamllint': 'yamllint', 'ext-mypy': 'mypy', 'ext-pylint': 'pylint',
                'ext-deptry': 'deptry', 'ext-basedpyright': 'basedpyright',
                'ext-fawltydeps': 'fawltydeps', 'ext-picklescan': 'picklescan',
-               'ext-fickling': 'fickling'}
+               'ext-fickling': 'fickling', 'ext-flake8-bugbear': 'flake8',
+               'ext-dlint': 'flake8', 'ext-dodgy': 'dodgy',
+               'ext-interrogate': 'interrogate'}
     command = [sys.executable, '-m', modules[channel]] if channel in modules else [executable]
     return command, version
 
@@ -630,6 +641,99 @@ def jscpd(executable: list[str], source: Path, native: Path) -> list[dict]:
     return findings
 
 
+def flake8_plugin(executable: list[str], source: Path, native: Path, select: str) -> list[dict]:
+    files = sorted(path for path in source.rglob('*.py')
+                   if not any(part in {'.git', '.venv', 'venv', 'node_modules'} for part in path.parts))
+    if len(files) > 5000:
+        raise ValueError('flake8 source inventory exceeds the bounded file limit')
+    if not files:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    completed = subprocess.run(
+        [*executable, '--isolated', '--select', select,
+         '--format=%(path)s:%(row)d:%(col)d:%(code)s:%(text)s', *map(str, files)],
+        cwd=source, text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
+    rows = []
+    findings = []
+    for line in completed.stdout.splitlines():
+        parts = line.rsplit(':', 4)
+        if len(parts) != 5 or not parts[1].isdigit() or not parts[2].isdigit():
+            continue
+        path, row, column, code, message = parts
+        public = {'file': clean_path(source, path), 'line': int(row), 'column': int(column),
+                  'code': code, 'message': message.strip()}
+        rows.append(public)
+        findings.append(finding(code, message.strip(), 'MEDIUM', public['file'], row,
+                                native_id=f'{row}:{column}:{code}'))
+    native.write_text(json.dumps(rows, sort_keys=True), encoding='utf-8')
+    return findings
+
+
+def flake8_bugbear(executable: list[str], source: Path, native: Path) -> list[dict]:
+    return flake8_plugin(executable, source, native, 'B')
+
+
+def dlint(executable: list[str], source: Path, native: Path) -> list[dict]:
+    return flake8_plugin(executable, source, native, 'DUO')
+
+
+def dodgy(executable: list[str], source: Path, native: Path) -> list[dict]:
+    completed = subprocess.run(
+        [*executable, '--zero-exit'], cwd=source, text=True, capture_output=True,
+        timeout=600, check=False, shell=False, env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0})
+    document = json.loads(completed.stdout or '{"warnings": []}')
+    sanitized = []
+    findings = []
+    for row in document.get('warnings') or []:
+        path = clean_path(source, row.get('path') or row.get('filename') or '')
+        line = row.get('line') or row.get('line_number') or 0
+        code = row.get('code') or row.get('key') or 'dodgy-hardcoded-value'
+        message = row.get('message') or 'Dodgy detected a potentially hardcoded sensitive value.'
+        sanitized.append({'path': path, 'line': line, 'code': code, 'message': message})
+        findings.append(finding(code, message, 'HIGH', path, line,
+                                native_id=f'{line}:{code}'))
+    native.write_text(json.dumps({'warnings': sanitized}, sort_keys=True), encoding='utf-8')
+    return findings
+
+
+def interrogate(executable: list[str], source: Path, native: Path) -> list[dict]:
+    completed = subprocess.run(
+        [*executable, '-vv', '--fail-under', '100', '--no-color', '.'], cwd=source,
+        text=True, capture_output=True, timeout=600, check=False, shell=False,
+        env={**os.environ, 'NO_COLOR': '1'},
+    )
+    validate_process(completed, {0, 1})
+    native.write_text(completed.stdout, encoding='utf-8')
+    findings = []
+    current_file = ''
+    for line in completed.stdout.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith('|') or not stripped.endswith('|'):
+            continue
+        cells = [cell.strip() for cell in stripped.strip('|').split('|')]
+        if len(cells) != 2 or cells[1] != 'MISSED':
+            continue
+        label = cells[0]
+        if label.endswith(' (module)'):
+            current_file = clean_path(source, label.removesuffix(' (module)'))
+            findings.append(finding('missing-module-docstring', 'Python module is missing a docstring.',
+                                    'LOW', current_file, 1, native_id='1:module'))
+            continue
+        name, marker, line_label = label.rpartition(' (L')
+        if not marker or not line_label.endswith(')') or not line_label[:-1].isdigit() or not current_file:
+            continue
+        line_number = line_label[:-1]
+        findings.append(finding('missing-docstring', f'{name} is missing a docstring.', 'LOW',
+                                current_file, line_number,
+                                native_id=f'{line_number}:{name[:80]}'))
+    return findings
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--request', type=Path, required=True)
@@ -653,7 +757,8 @@ def main() -> None:
         'ext-fawltydeps': fawltydeps, 'ext-picklescan': picklescan,
         'ext-fickling': fickling, 'ext-secretlint': secretlint,
         'ext-spectral': spectral, 'ext-markdownlint': markdownlint,
-        'ext-jscpd': jscpd,
+        'ext-jscpd': jscpd, 'ext-flake8-bugbear': flake8_bugbear,
+        'ext-dlint': dlint, 'ext-dodgy': dodgy, 'ext-interrogate': interrogate,
     }
     findings = retire(executable, args.source, native) if channel == 'ext-retirejs' else functions[channel](executable, args.source, native)
     if len(findings) > MAX_FINDINGS or native.stat().st_size > MAX_NATIVE_BYTES:

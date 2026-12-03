@@ -1,6 +1,6 @@
 # Scanner portfolio evaluation
 
-Status: **Wave 1, Wave 2, and Wave 3 measured for catalog 2026.12.2**
+Status: **Wave 1 through Wave 4 measured for catalog 2026.12.3**
 
 On 2026-12-02, the six new credentialless adapters were executed twice against the
 seeded corpus and once against the held-out corpus on Windows/Python 3.12. The exact
@@ -73,6 +73,25 @@ All 21 engines in the portfolio evaluation passed. The retained artifact is
 | `ext-spectral` | 6.17.1 | 8 | 0 | 273.6 MiB | 1.47 s |
 | `ext-markdownlint` | 0.24.2 | 2 | 0 | 190.7 MiB | 0.61 s |
 | `ext-jscpd` | 5.4.3 | 1 | 0 | 196.5 MiB | 0.82 s |
+
+## Wave 4 portfolio engines
+
+Catalog `2026.12.3` adds four independent Python engines without removing any existing
+channel: flake8-bugbear 26.11.22, Dlint 0.17.0, Dodgy 0.2.1, and Interrogate 1.7.0.
+They add likely-bug diagnostics, an independent security ruleset, hardcoded-value
+detection, and documentation-coverage evidence. Hosted Linux run `47142436664` proved
+all four met the seeded/held-out and reproducibility thresholds; all 25 evaluated
+engines were promotion-eligible. The retained artifact is
+`scanner-evaluation-47142436664-1`. Hosted Linux is the promotion authority because
+Windows Application Control blocks some unrelated native engines in the complete
+harness.
+
+| Channel | Pin | Seeded findings | Held-out findings | Peak RSS | Slowest run |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ext-flake8-bugbear` | 7.5.0 + bugbear 26.11.22 | 1 | 0 | 36.9 MiB | 0.37 s |
+| `ext-dlint` | 0.17.0 | 1 | 0 | 37.0 MiB | 0.15 s |
+| `ext-dodgy` | 0.2.1 | 1 | 0 | 25.7 MiB | 0.07 s |
+| `ext-interrogate` | 1.7.0 | 2 | 0 | 36.2 MiB | 0.18 s |
 
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
