@@ -120,16 +120,17 @@ its peer contract currently stops at ESLint 9 while this repository uses ESLint 
 
 Catalog `2026.12.5` adds four credentialless engines without removing or replacing
 any channel: SQLFluff 4.5.0, Lizard 1.26.1, Flawfinder 2.0.20, and cfn-lint 1.61.0.
-Local Windows module-level preflight on 2026-12-03 proved seeded detection and zero
-held-out findings for each adapter. Hosted Linux remains the promotion authority; its
-complete-catalog run and resource measurements are recorded before protected adoption.
+Hosted Linux run `47154535506` proved seeded detection, zero held-out findings, and
+reproducible identities for every engine. All 34 engines in the complete portfolio
+harness were promotion-eligible. The retained artifact is
+`scanner-evaluation-47154535506-1`.
 
-| Channel | Pin | Seeded findings | Held-out findings |
-| --- | --- | ---: | ---: |
-| `ext-sqlfluff` | 4.5.0 | 2 | 0 |
-| `ext-lizard` | 1.26.1 | 1 | 0 |
-| `ext-flawfinder` | 2.0.20 | 1 | 0 |
-| `ext-cfn-lint` | 1.61.0 | 1 | 0 |
+| Channel | Pin | Seeded findings | Held-out findings | Peak RSS | Slowest run |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ext-sqlfluff` | 4.5.0 | 2 | 0 | 63.2 MiB | 0.43 s |
+| `ext-lizard` | 1.26.1 | 1 | 0 | 31.5 MiB | 0.09 s |
+| `ext-flawfinder` | 2.0.20 | 1 | 0 | 33.8 MiB | 0.18 s |
+| `ext-cfn-lint` | 1.61.0 | 1 | 0 | 135.5 MiB | 0.78 s |
 
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
