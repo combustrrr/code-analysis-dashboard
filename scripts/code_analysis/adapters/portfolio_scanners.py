@@ -29,12 +29,12 @@ from scripts.code_analysis.adapters.release_scanners import (
     GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
     KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION,
     PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, SYFT_VERSION, TALISMAN_VERSION, TFLINT_VERSION,
-    VACUUM_VERSION, VALE_VERSION,
+    TFSEC_VERSION, VACUUM_VERSION, VALE_VERSION,
     install_checkmake, install_conftest,
     install_dotenv_linter,
     install_editorconfig_checker, install_frizbee, install_git_secrets, install_kube_linter, install_kube_score, install_lychee,
     install_nosey_parker, install_pluto, install_polaris, install_poutine, install_syft, install_talisman,
-    install_tflint, install_vacuum, install_vale,
+    install_tflint, install_tfsec, install_vacuum, install_vale,
 )
 from scripts.code_analysis.capabilities import DEPENDENCY_NAMES, IGNORED
 
@@ -127,6 +127,8 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 
 
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
+    if channel == 'ext-tfsec':
+        return [str(install_tfsec(cwd))], TFSEC_VERSION
     if channel == 'ext-tflint':
         return [str(install_tflint(cwd))], TFLINT_VERSION
     if channel == 'ext-syft':
@@ -2808,6 +2810,49 @@ def tflint(executable: list[str], source: Path, native: Path, files: list[Path])
     return findings
 
 
+def tfsec(executable: list[str], source: Path, native: Path, files: list[Path]) -> list[dict]:
+    if len(files) > 2000 or sum(path.stat().st_size for path in files) > 25_000_000:
+        raise ScannerInputLimitError('tfsec exceeds its Terraform file or byte input limit.')
+    relative_files = {path.relative_to(source).as_posix() for path in files}
+    findings = []
+    with tempfile.TemporaryDirectory(prefix='analysis-tfsec-') as directory:
+        root = Path(directory)
+        snapshot = root / 'source'
+        for path in files:
+            staged = snapshot / path.relative_to(source)
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, staged)
+        raw = root / 'report.json'
+        completed = subprocess.run(
+            [*executable, '--format=json', '--out', str(raw), '--no-module-downloads',
+             '--disable-grouping', '--no-color', str(snapshot)],
+            cwd=root, text=True, encoding='utf-8', capture_output=True, check=False,
+            timeout=180, stdin=subprocess.DEVNULL,
+        )
+        validate_process(completed, {0, 1})
+        if not raw.is_file() or raw.stat().st_size > MAX_NATIVE_BYTES:
+            raise ScannerEvidenceError('tfsec did not produce bounded Terraform evidence.')
+        report = json.loads(raw.read_text(encoding='utf-8'))
+        if not isinstance(report, dict) or 'results' not in report:
+            raise ScannerEvidenceError('tfsec did not return a results envelope.')
+        for issue in report['results'] or []:
+            location = issue['location']
+            path = clean_path(snapshot, location['filename'])
+            rule = issue['long_id']
+            if path not in relative_files or not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)+', rule):
+                raise ScannerEvidenceError('tfsec returned an unknown rule or source location.')
+            severity = issue['severity'].upper()
+            if severity not in {'CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'}:
+                severity = 'UNKNOWN'
+            line = location['start_line']
+            findings.append(finding(rule, f'tfsec reported {rule}.', severity, path, line,
+                                    native_id=f'{rule}:{line}:{location["end_line"]}'))
+        if completed.returncode == 1 and not findings:
+            raise ScannerEvidenceError('tfsec failed without reporting a Terraform policy finding.')
+    native.write_text(json.dumps(findings, sort_keys=True), encoding='utf-8')
+    return findings
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--request', type=Path, required=True)
@@ -2819,7 +2864,7 @@ def main() -> None:
     kubernetes_scanners = {'ext-conftest': conftest, 'ext-kube-linter': kube_linter, 'ext-kube-score': kube_score,
                            'ext-pluto': pluto, 'ext-polaris': polaris}
     native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-git-secrets', 'ext-nosey-parker',
-                       'ext-poutine', 'ext-vacuum', 'ext-frizbee', 'ext-kics', 'ext-syft', 'ext-tflint',
+                       'ext-poutine', 'ext-vacuum', 'ext-frizbee', 'ext-kics', 'ext-syft', 'ext-tflint', 'ext-tfsec',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y', 'ext-talisman',
                        *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
@@ -2828,7 +2873,7 @@ def main() -> None:
     manifests = kubernetes_manifests(args.source) if channel in kubernetes_scanners else []
     workflows = poutine_workflows(args.source) if channel in {'ext-poutine', 'ext-frizbee'} else []
     infrastructure = kics_inputs(args.source) if channel == 'ext-kics' else []
-    terraform = terraform_sources(args.source) if channel == 'ext-tflint' else []
+    terraform = terraform_sources(args.source) if channel in {'ext-tflint', 'ext-tfsec'} else []
     api_documents = [path for path in openapi_documents(args.source)
                      if not path.is_symlink() and path.resolve().is_relative_to(args.source.resolve())
                      ] if channel == 'ext-vacuum' else []
@@ -2845,7 +2890,7 @@ def main() -> None:
         reason = 'No GitHub Actions workflow or action metadata files were found.'
     elif channel == 'ext-vacuum' and not api_documents:
         reason = 'No OpenAPI or Swagger documents were found in the selected revision.'
-    elif channel == 'ext-tflint' and not terraform:
+    elif channel in {'ext-tflint', 'ext-tfsec'} and not terraform:
         reason = 'No Terraform module sources were found in the selected revision.'
     elif channel == 'ext-kics' and (sys.platform != 'linux' or not infrastructure):
         reason = ('KICS requires a Linux Docker runner.' if sys.platform != 'linux'
@@ -2901,6 +2946,8 @@ def main() -> None:
             findings = kics(executable, args.source, native, infrastructure)
         elif channel == 'ext-tflint':
             findings = tflint(executable, args.source, native, terraform)
+        elif channel == 'ext-tfsec':
+            findings = tfsec(executable, args.source, native, terraform)
         elif contract and config_file is not None:
             findings = contract[0](executable, args.source, native, config_file)
         else:

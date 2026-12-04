@@ -359,6 +359,13 @@ unused variable in a nested module and a clean nested module. The producer retai
 rule, severity, and source location. Separate cloud-provider plugins require pinned
 rulesets and their own fixtures.
 
+## tfsec
+
+Standalone tfsec `1.28.14` runs bundled policies on staged Terraform without
+remote module downloads. Its benchmark exercises a bucket missing security
+controls and a clean module. Evidence retains the rule, severity, and original
+source location independently of Trivy findings.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

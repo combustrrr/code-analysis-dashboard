@@ -42,6 +42,13 @@ POUTINE_VERSION = '1.1.6'
 FRIZBEE_VERSION = '0.1.12'
 SYFT_VERSION = '1.57.2'
 TFLINT_VERSION = '0.66.0'
+TFSEC_VERSION = '1.28.14'
+TFSEC_ASSETS = {
+    ('Linux', 'x86_64'): ('tfsec-linux-amd64',
+                          'a32d0799bbefababaa4fcd814da9f4d251cd932789590b99d1d5fcb89ace6f68'),
+    ('Windows', 'x86_64'): ('tfsec-windows-amd64.exe',
+                            'c177de9da7f75965fdd7b7785ad7d668dfec36b28e6f6b5d62c84a4dfa6374b5'),
+}
 TFLINT_ASSETS = {
     ('Linux', 'x86_64'): ('tflint_linux_amd64.zip',
                           '22be11cadc25cd02401e94c0ccc91aa63467debb8485c2a755d98f4c0a9d1e2e'),
@@ -249,6 +256,15 @@ def install_syft(directory: Path) -> Path:
 def install_tflint(directory: Path) -> Path:
     return install_archived_release(directory, 'terraform-linters/tflint', f'v{TFLINT_VERSION}',
                                     'tflint', TFLINT_ASSETS)
+
+
+def install_tfsec(directory: Path) -> Path:
+    asset = TFSEC_ASSETS.get(release_platform())
+    if not asset:
+        raise RuntimeError('tfsec release is unavailable for this runner architecture')
+    filename, checksum = asset
+    data = verified_release('aquasecurity/tfsec', f'v{TFSEC_VERSION}', filename, checksum, max_bytes=80_000_000)
+    return write_executable(directory, filename, data, max_bytes=80_000_000)
 
 
 def install_vacuum(directory: Path) -> Path:
