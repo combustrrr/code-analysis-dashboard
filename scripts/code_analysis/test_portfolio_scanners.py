@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 from scripts.code_analysis.adapters import release_scanners
 from scripts.code_analysis.adapters.portfolio_scanners import (
+    actionlint,
     biome,
     checkmake,
     clean_sarif_path,
@@ -27,6 +28,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     nosey_parker_locations,
     npm_audit,
     pluto,
+    polaris,
     poutine_evidence,
     poutine_workflows,
     pylint,
@@ -40,6 +42,42 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_actionlint_keeps_colons_in_the_message_and_discards_snippets(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            relative = '.github/workflows/check.yml'
+            workflow = source / relative
+            workflow.parent.mkdir(parents=True)
+            workflow.touch()
+            native = source / 'native.json'
+            diagnostic = {'filepath': relative, 'line': 6, 'column': 7, 'kind': 'shellcheck',
+                          'message': 'shellcheck: SC1009: message', 'snippet': 'example source text'}
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       return_value=subprocess.CompletedProcess([], 1, json.dumps([diagnostic]), '')):
+                findings = actionlint(['actionlint'], source, native)
+            self.assertEqual(findings[0]['file'], relative)
+            self.assertEqual(findings[0]['message'], diagnostic['message'])
+            self.assertNotIn('snippet', json.loads(native.read_text(encoding='utf-8'))[0])
+
+    def test_polaris_keeps_whole_source_audit_and_attributes_resource_to_manifest(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            manifest = source / 'pod.yaml'
+            manifest.write_text('apiVersion: v1\nkind: Pod\nmetadata:\n  name: example\n',
+                                encoding='utf-8')
+            native = source / 'native.json'
+            check = {'Success': False, 'ID': 'example-rule', 'Severity': 'danger', 'Message': 'Example'}
+            result = {'Kind': 'Pod', 'Name': 'example', 'Namespace': '',
+                      'Results': {'example-rule': check}, 'PodResult': None}
+            report = {'SourceType': 'Path', 'SourceName': '.', 'Score': 50, 'Results': [result]}
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       return_value=subprocess.CompletedProcess([], 0, json.dumps(report), '')) as run:
+                findings = polaris(['polaris'], source, native, [manifest])
+                self.assertIn('--audit-path', run.call_args.args[0])
+                self.assertEqual(run.call_args.args[0][run.call_args.args[0].index('--audit-path') + 1], '.')
+            self.assertEqual(findings[0]['file'], manifest.name)
+            self.assertEqual(findings[0]['native_result_id'], 'Pod//example:resource')
+
     def test_vacuum_does_not_lint_after_reference_bundling_fails(self):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary)
