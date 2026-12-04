@@ -155,6 +155,15 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
     if channel == 'ext-pluto':
         return [str(install_pluto(cwd))], PLUTO_VERSION
     if channel == 'ext-polaris':
+        if os.environ.get('PORTFOLIO_SCANNER_SKIP_INSTALL') != '1':
+            requirements = Path(__file__).resolve().parents[3] / '.ci' / 'requirements.txt'
+            dependency = next(line for line in requirements.read_text(encoding='utf-8').splitlines()
+                              if line.startswith('PyYAML=='))
+            completed = subprocess.run(
+                [sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', dependency],
+                cwd=cwd, text=True, capture_output=True, timeout=300, check=False,
+            )
+            validate_process(completed, {0})
         return [str(install_polaris(cwd))], POLARIS_VERSION
     if channel == 'ext-retirejs':
         executable = shutil.which('npx')
@@ -738,28 +747,36 @@ def yamllint(executable: list[str], source: Path, native: Path) -> list[dict]:
 
 def actionlint(executable: list[str], source: Path, native: Path) -> list[dict]:
     workflow_root = source / '.github' / 'workflows'
-    workflows = sorted(path for path in workflow_root.glob('*.y*ml') if path.is_file()) if workflow_root.exists() else []
+    workflows = sorted(path.relative_to(source).as_posix() for path in workflow_root.iterdir()
+                       if path.suffix in {'.yaml', '.yml'} and path.is_file()
+                       and not path.is_symlink() and path.resolve().is_relative_to(source.resolve())
+                       ) if workflow_root.is_dir() else []
     if not workflows:
-        native.write_text('', encoding='utf-8')
+        native.write_text('[]', encoding='utf-8')
         return []
+    if len(workflows) > 1000:
+        raise ScannerInputLimitError('actionlint exceeds its 1,000-workflow input limit')
     completed = subprocess.run(
-        [*executable, '-oneline', *map(str, workflows[:1000])], cwd=source,
+        [*executable, '-format', '{{json .}}', *workflows], cwd=source,
         text=True, capture_output=True, timeout=600, check=False, shell=False,
         env={**os.environ, 'NO_COLOR': '1'},
     )
     validate_process(completed, {0, 1})
-    native.write_text(completed.stdout, encoding='utf-8')
+    diagnostics = json.loads(completed.stdout) if completed.stdout.strip() else []
+    diagnostics = diagnostics or []
+    candidates = set(workflows)
     findings = []
-    for line in completed.stdout.splitlines():
-        content, rule_separator, rule = line.rpartition(' [')
-        location, message_separator, message = content.rpartition(': ')
-        parts = location.rsplit(':', 2)
-        if (rule_separator and message_separator and rule.endswith(']') and len(parts) == 3
-                and parts[1].isdigit() and parts[2].isdigit()):
-            rule = rule[:-1]
-            severity = 'HIGH' if 'untrusted' in message.lower() or rule == 'expression' else 'MEDIUM'
-            findings.append(finding(rule, message, severity, clean_path(source, parts[0]),
-                                    parts[1], native_id=f'{parts[1]}:{parts[2]}:{rule}'))
+    for row in diagnostics:
+        file = clean_path(source, row['filepath'])
+        if file not in candidates:
+            raise ValueError('actionlint reported a path outside the selected workflows')
+        rule, message = row['kind'], row['message']
+        severity = 'HIGH' if 'untrusted' in message.lower() or rule == 'expression' else 'MEDIUM'
+        findings.append(finding(rule, message, severity, file, row['line'],
+                                native_id=f"{row['line']}:{row['column']}:{rule}"))
+    if bool(findings) != (completed.returncode == 1):
+        raise ValueError('actionlint status does not match its diagnostic report')
+    native.write_text(json.dumps(findings, sort_keys=True), encoding='utf-8')
     return findings
 
 
@@ -1984,6 +2001,16 @@ def conftest(executable: list[str], source: Path, native: Path, manifests: list[
 
 
 def polaris(executable: list[str], source: Path, native: Path, manifests: list[Path]) -> list[dict]:
+    import yaml
+
+    locations: dict[tuple[str, str, str], set[str]] = {}
+    for manifest in manifests:
+        for resource in yaml.load_all(manifest.read_text(encoding='utf-8-sig'), Loader=yaml.BaseLoader):
+            if isinstance(resource, dict) and isinstance(resource.get('metadata'), dict):
+                metadata = resource['metadata']
+                locator = (resource.get('kind', ''), metadata.get('namespace', ''), metadata.get('name', ''))
+                if all(isinstance(value, str) for value in locator):
+                    locations.setdefault(locator, set()).add(manifest.relative_to(source).as_posix())
     with tempfile.TemporaryDirectory(prefix='analysis-polaris-') as folder:
         snapshot = Path(folder)
         stage_kubernetes_manifests(source, snapshot, manifests)
@@ -2000,19 +2027,23 @@ def polaris(executable: list[str], source: Path, native: Path, manifests: list[P
     evidence = []
     severities = {'danger': 'HIGH', 'warning': 'MEDIUM'}
     for resource in report['Results'] or []:
-        name = '{Kind}/{Namespace}/{Name}'.format_map(resource)
+        locator = (resource['Kind'], resource['Namespace'], resource['Name'])
+        name = '/'.join(locator)
         pod = resource['PodResult'] or {}
         scopes = [('resource', resource), ('pod', pod)]
         scopes.extend((f"container/{item['Name']}", item) for item in pod.get('ContainerResults') or [])
         for scope, result in scopes:
             for check in (result.get('Results') or {}).values():
                 if check['Success'] is False:
-                    evidence.append({'resource': name, 'scope': scope, 'rule': check['ID'],
+                    paths = locations.get(locator, set())
+                    if len(paths) != 1:
+                        raise ValueError('Polaris finding does not identify a unique staged manifest')
+                    evidence.append({'file': next(iter(paths)), 'resource': name, 'scope': scope, 'rule': check['ID'],
                                      'severity': severities[check['Severity']], 'message': check['Message']})
     evidence.sort(key=lambda item: (item['resource'], item['scope'], item['rule']))
     native.write_text(json.dumps({'policy_score': report['Score'], 'findings': evidence},
                                  sort_keys=True), encoding='utf-8')
-    return [finding(item['rule'], item['message'], item['severity'], '', 0,
+    return [finding(item['rule'], item['message'], item['severity'], item['file'], 0,
                     native_id=f"{item['resource']}:{item['scope']}") for item in evidence]
 
 
