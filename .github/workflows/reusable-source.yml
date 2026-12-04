@@ -3686,6 +3686,7 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+        fetch-depth: 0
     - name: Run reviewed coverage adapter
       run: python -I scripts/code_analysis/trusted_entry.py portable_runner coverage --source .source --output portable-output/coverage
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
