@@ -280,6 +280,14 @@ using neutral names and runs file scanning only. It restores original paths and
 retains rule ID, line, and column. Native matches, snippets, fingerprints, and
 the datastore stay in the temporary scanner directory.
 
+## Tach
+
+Catalog `2026.12.22` pins Tach `0.35.3`. The adapter stages Python files and
+the selected revision's Tach policy, calls the local analyzer, and returns
+`NOT_APPLICABLE` when the revision has no policy. The dashboard's policy
+allows scanner code to depend on its network-access module and checks for a
+reverse dependency. The benchmark covers a prohibited import and a clean project.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review
