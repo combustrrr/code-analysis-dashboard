@@ -19,7 +19,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
     KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION,
-    PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, TALISMAN_VERSION, VALE_VERSION,
+    PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, TALISMAN_VERSION, VACUUM_VERSION, VALE_VERSION,
 )
 from scripts.code_analysis.scanner_catalog import contract_by_channel, identity
 
@@ -32,7 +32,7 @@ OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
               "ext-kube-score": KUBE_SCORE_VERSION, "ext-polaris": POLARIS_VERSION,
               "ext-talisman": TALISMAN_VERSION, "ext-git-secrets": GIT_SECRETS_REVISION,
               "ext-conftest": CONFTEST_VERSION, "ext-nosey-parker": NOSEY_PARKER_VERSION,
-              "ext-poutine": POUTINE_VERSION}
+              "ext-poutine": POUTINE_VERSION, "ext-vacuum": VACUUM_VERSION}
 CHANNELS = (*PINS, *NPM_PINS, *OTHER_PINS)
 
 

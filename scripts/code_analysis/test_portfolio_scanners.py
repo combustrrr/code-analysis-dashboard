@@ -35,10 +35,27 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     tach_diagnostics,
     taplo,
     vale,
+    vacuum,
 )
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_vacuum_does_not_lint_after_reference_bundling_fails(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            spec = source / 'openapi.yaml'
+            spec.write_text('openapi: 3.0.3\n', encoding='utf-8')
+            adapter = 'scripts.code_analysis.adapters.portfolio_scanners'
+            with patch(f'{adapter}.shutil.which', side_effect=lambda name: name), patch(
+                f'{adapter}.subprocess.run',
+                side_effect=[subprocess.CompletedProcess([], 0, '', ''),
+                             subprocess.CompletedProcess([], 1, '', 'reference blocked')],
+            ) as run:
+                with self.assertRaisesRegex(ValueError, 'could not safely bundle'):
+                    vacuum(['vacuum'], source, source / 'native.json', [spec])
+                self.assertEqual(run.call_count, 2)
+                self.assertFalse((source / 'native.json').exists())
+
     def test_poutine_evidence_attributes_workflows_and_omits_native_text(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

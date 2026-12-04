@@ -1,0 +1,33 @@
+openapi: 3.0.3
+info:
+  title: Inventory API
+  description: Lists the items in a sample inventory.
+  version: 1.0.0
+  contact:
+    name: Example Maintainer
+    url: https://example.com/support
+    email: support@example.com
+  license:
+    name: MIT
+    url: https://opensource.org/license/mit
+servers:
+  - url: https://api.example.com
+tags:
+  - name: items
+    description: Inventory items.
+paths:
+  /items:
+    get:
+      operationId: listItems
+      summary: List items
+      description: Returns the available items.
+      tags: [items]
+      responses:
+        '200':
+          description: Items returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: './schemas/items.yaml'
+        '400':
+          description: The request is invalid.
