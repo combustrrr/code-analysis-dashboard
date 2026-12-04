@@ -1,11 +1,16 @@
 import hashlib
 import json
+import os
 import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from scripts.code_analysis.executable_surface import identity
 from scripts.code_analysis.queue_contract import (
+    main,
     scanner_target,
     workflow_definition_status,
 )
@@ -70,6 +75,23 @@ class QueueContractTests(unittest.TestCase):
         self.assertEqual(row["sonar_project_key"], "combustrrr_Agentic-Kibana-ci-v3")
         self.assertEqual(row["sonar_analysis_mode"], "ci_exact_revision")
         self.assertEqual(row["sonar_main_branch"], "Testing")
+
+    def test_incomplete_claim_retains_valid_lease_only_for_terminal_completion(self):
+        claim = self.intent()
+        claim['lease_token'] = '22222222-2222-4222-8222-222222222222'
+        claim['intent'].pop('source_capabilities')
+        with tempfile.TemporaryDirectory() as temporary:
+            claim_path = Path(temporary) / 'claim.json'
+            claim_path.write_text(json.dumps(claim), encoding='utf-8')
+            output = Path(temporary) / 'github-output'
+            with patch.object(sys, 'argv', ['queue_contract', str(claim_path)]), patch.dict(
+                os.environ, GITHUB_OUTPUT=str(output)
+            ), patch('builtins.print'):
+                main()
+            fields = dict(line.split('=', 1) for line in output.read_text(encoding='utf-8').splitlines())
+        self.assertEqual(fields, {'request_id': claim['request_id'], 'generation': str(claim['generation']),
+                                  'lease_token': claim['lease_token'], 'provenance_valid': 'false',
+                                  'provenance_status': 'invalid', 'target': '{}'})
 
     def test_pre_promotion_old_tooling_remains_launchable_without_catalog_identity(self):
         claim = self.intent()
