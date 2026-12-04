@@ -2930,7 +2930,7 @@ def main() -> None:
     result = {
         'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
         'status': 'COMPLETED', 'reason': 'Pinned credentialless scanner completed; sanitized native evidence retained.',
-        'findings': findings, 'native_artifacts': ['native.json'],
+        'findings': findings, 'native_artifacts': ['native.json'], 'scanner_version': version,
     }
     args.output.write_text(json.dumps(result, sort_keys=True), encoding='utf-8')
 

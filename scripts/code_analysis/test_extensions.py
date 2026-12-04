@@ -42,6 +42,7 @@ class ExtensionTests(unittest.TestCase):
             self.envelope[key] = old
 
     def test_new_channel_flows_to_hosted_report_without_ui_changes(self):
+        self.envelope['scanner_version'] = '1.2.3'
         self.envelope['findings'] = [{'rule_id':'RULE-1', 'message':'Example finding', 'severity':'HIGH',
                                      'file':'src/example.rs', 'start_line':4}]
         raw, status = self.ingest()
@@ -54,6 +55,7 @@ class ExtensionTests(unittest.TestCase):
         report = h.build(snapshot, self.identity, self.root/'report', producer_repository='observer/host')
         self.assertEqual(report['finding_count'], 1)
         self.assertEqual(report['channels'][0]['channel'], 'ext-example')
+        self.assertEqual(report['channels'][0]['scanner_version'], '1.2.3')
         self.assertIn('/another/project/blob/' + 'a'*40, h.load(self.root/'report/details/0.json')[0]['source_url'])
 
     def test_malformed_rows_do_not_discard_other_channels(self):
