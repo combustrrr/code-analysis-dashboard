@@ -20,6 +20,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     conftest,
     dotenv_linter,
     editorconfig_checker,
+    grype,
     import_linter_config,
     kube_linter,
     kubernetes_manifests,
@@ -43,6 +44,33 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_grype_retains_manifest_and_database_from_file_backed_json(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            native = source / 'native.json'
+            database = {'built': '2026-12-04T00:00:00Z', 'schemaVersion': '6.1.0'}
+
+            def run(command, *, stdout, **_kwargs):
+                json.dump({
+                    'descriptor': {'name': 'grype', 'db': database},
+                    'matches': [{
+                        'vulnerability': {'id': 'ADVISORY-TEST', 'severity': 'High'},
+                        'artifact': {'name': 'example-package', 'version': '1.0.0',
+                                     'locations': [{'path': '/app/package-lock.json'}]},
+                    }],
+                }, stdout)
+                return subprocess.CompletedProcess(command, 0, None, '')
+
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.syft_inventory',
+                       return_value=(source / 'inventory.json', {'app/package-lock.json'})), patch(
+                           'scripts.code_analysis.adapters.portfolio_scanners.subprocess.run', side_effect=run):
+                findings = grype(['grype', 'syft'], source, native)
+
+            finding, = findings
+            self.assertEqual(finding['file'], 'app/package-lock.json')
+            self.assertEqual(finding['severity'], 'HIGH')
+            self.assertEqual(json.loads(native.read_text(encoding='utf-8'))['database'], database)
+
     def test_pytype_keeps_warning_rows_when_native_exit_is_zero(self):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary)

@@ -122,7 +122,7 @@ class ScannerEvidenceError(ValueError):
 def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[int]) -> subprocess.CompletedProcess[str]:
     if completed.returncode not in allowed:
         raise ScannerProcessError(f'exited with status {completed.returncode}')
-    if len(completed.stdout.encode()) + len(completed.stderr.encode()) > MAX_NATIVE_BYTES:
+    if len((completed.stdout or '').encode()) + len((completed.stderr or '').encode()) > MAX_NATIVE_BYTES:
         raise ValueError('scanner output exceeds the bounded native evidence limit')
     return completed
 
