@@ -246,6 +246,15 @@ supplies resource identities without per-object source file locations.
 The clean fixture keeps a Pod and its matching NetworkPolicy in separate files.
 The benchmark materializes the intentionally deficient Pod in its temporary workspace.
 
+## Talisman
+
+Catalog `2026.12.18` pins the Talisman `1.37.0` release by checksum. The
+adapter scans the selected Git revision from a temporary working directory
+without installing hooks or loading repository ignore rules. The benchmark
+commits a harmless file with a sensitive filename and checks a separate clean
+Git repository. The adapter retains file, rule, and severity and discards native
+messages and raw output.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

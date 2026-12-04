@@ -18,7 +18,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 )
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, KUBE_LINTER_VERSION, KUBE_SCORE_VERSION, LYCHEE_VERSION,
-    PLUTO_VERSION, POLARIS_VERSION, VALE_VERSION,
+    PLUTO_VERSION, POLARIS_VERSION, TALISMAN_VERSION, VALE_VERSION,
 )
 from scripts.code_analysis.scanner_catalog import contract_by_channel, identity
 
@@ -28,7 +28,8 @@ OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
               "ext-editorconfig-checker": EDITORCONFIG_VERSION, "ext-vale": VALE_VERSION,
               "ext-lychee": LYCHEE_VERSION, "ext-kube-linter": KUBE_LINTER_VERSION,
               "ext-pluto": PLUTO_VERSION, "ext-eslint-jsx-a11y": JSX_A11Y_VERSION,
-              "ext-kube-score": KUBE_SCORE_VERSION, "ext-polaris": POLARIS_VERSION}
+              "ext-kube-score": KUBE_SCORE_VERSION, "ext-polaris": POLARIS_VERSION,
+              "ext-talisman": TALISMAN_VERSION}
 CHANNELS = (*PINS, *NPM_PINS, *OTHER_PINS)
 
 
@@ -57,14 +58,22 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
             workflow_root.mkdir(parents=True, exist_ok=True)
             fixture = next(isolated_source.glob("workflow-*.fixture"))
             fixture.rename(workflow_root / "evaluation.yml")
-        if channel == "ext-gitlint":
+        if channel in {"ext-gitlint", "ext-talisman"}:
             git = ["git", "-c", f"core.hooksPath={root / 'no-hooks'}",
                    "-c", "commit.gpgSign=false", "-c", "user.name=Scanner fixture",
                    "-c", "user.email=scanner@example.invalid"]
             subprocess.run([*git, "init", "--quiet", "--template="], cwd=isolated_source,
                            capture_output=True, check=True)
-            subprocess.run([*git, "commit", "--quiet", "--allow-empty", "--cleanup=verbatim",
-                            "-F", "commit-message.fixture"], cwd=isolated_source,
+            if channel == "ext-talisman":
+                fixture = isolated_source / "credentials.pem.fixture"
+                if fixture.is_file():
+                    fixture.rename(isolated_source / "credentials.pem")
+                subprocess.run([*git, "add", "--", "."], cwd=isolated_source,
+                               capture_output=True, check=True)
+            message = (["-F", "commit-message.fixture"] if channel == "ext-gitlint"
+                       else ["-m", "Talisman fixture"])
+            subprocess.run([*git, "commit", "--quiet", "--allow-empty", "--cleanup=verbatim", *message],
+                           cwd=isolated_source,
                            capture_output=True, check=True)
         request = root / "request.json"
         output = root / "channel.json"
