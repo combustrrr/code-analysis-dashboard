@@ -43,6 +43,13 @@ POUTINE_ASSETS = {
     ('Linux', 'x86_64'): (
         'poutine_Linux_x86_64.tar.gz', 'abde716599a65608b023a69ed9316e5f083a7bca48612151c2720835883757ea'),
 }
+VACUUM_VERSION = '0.43.0'
+VACUUM_ASSETS = {
+    ('Linux', 'x86_64'): (
+        'vacuum_0.43.0_linux_x86_64.tar.gz', 'dda7f381ad4429b0a788b888e646989554246c0116e93b7cf577b1ed1e8864c5'),
+    ('Windows', 'x86_64'): (
+        'vacuum_0.43.0_windows_x86_64.tar.gz', '75fc30b50ef3e0e2e2b6e888587cd322ea8aba3959e5e3387a1db613e2411b61'),
+}
 DOTENV_VERSION = '4.0.0'
 DOTENV_ASSETS = {
     ('Linux', 'x86_64'): (
@@ -206,6 +213,12 @@ def install_nosey_parker(directory: Path) -> Path:
 def install_poutine(directory: Path) -> Path:
     return install_archived_release(directory, 'boostsecurityio/poutine', f'v{POUTINE_VERSION}',
                                     'poutine', POUTINE_ASSETS)
+
+
+def install_vacuum(directory: Path) -> Path:
+    return install_archived_release(directory, 'daveshanley/vacuum', f'v{VACUUM_VERSION}',
+                                    'vacuum', VACUUM_ASSETS, max_archive_bytes=26_000_000,
+                                    max_executable_bytes=90_000_000)
 
 
 def install_dotenv_linter(directory: Path) -> Path:

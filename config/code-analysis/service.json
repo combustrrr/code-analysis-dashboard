@@ -850,7 +850,19 @@
       "timeout_minutes": 20,
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
-      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"Apache-2.0","source":"https://github.com/google/pytype","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["pyright","ext-mypy","ext-basedpyright"],"expected_value":"Apply Pytype's independent Python type inference and checking to staged source with local import resolution."}
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"Apache-2.0","source":"https://github.com/google/pytype","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["pyright","ext-mypy","ext-basedpyright"],"expected_value":"Apply Pytype's independent Python type inference and checking to staged source with local stub resolution."}
+    },
+    {
+      "channel": "ext-vacuum",
+      "name": "Vacuum",
+      "class": "reliability",
+      "surface": "openapi-contract-quality",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["api:openapi"],"license":"MIT","source":"https://github.com/daveshanley/vacuum","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-spectral","schemathesis"],"expected_value":"Independent OpenAPI and Swagger static linting with checkout-local reference resolution and source evidence."}
     }
   ],
   "launch_endpoint": "https://code-analysis-launcher.icsarthak9.workers.dev"

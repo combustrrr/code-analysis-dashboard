@@ -316,6 +316,15 @@ the staged roots for resolving local stubs. It projects native CSV diagnostics
 to JSON with the rule, message, original path, and line. The benchmark checks
 that an incompatible return type is reported and that the corrected version is clean.
 
+## Vacuum
+
+Catalog `2026.12.25` pins Vacuum `0.43.0` by release checksum and the
+OpenAPI reference bundler separately. References must resolve to JSON or YAML
+files in the selected checkout. The scanner disables native file and network
+reference lookup. It retains original line numbers for self-contained specs.
+Findings on bundled specs use the entry file and JSON path. A reference that
+cannot be safely resolved produces an operational failure.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

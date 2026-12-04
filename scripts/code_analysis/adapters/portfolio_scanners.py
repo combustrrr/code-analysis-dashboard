@@ -26,10 +26,11 @@ if not __package__:
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
     KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION,
-    PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, TALISMAN_VERSION, VALE_VERSION, install_checkmake, install_conftest,
+    PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, TALISMAN_VERSION, VACUUM_VERSION, VALE_VERSION,
+    install_checkmake, install_conftest,
     install_dotenv_linter,
     install_editorconfig_checker, install_git_secrets, install_kube_linter, install_kube_score, install_lychee,
-    install_nosey_parker, install_pluto, install_polaris, install_poutine, install_talisman, install_vale,
+    install_nosey_parker, install_pluto, install_polaris, install_poutine, install_talisman, install_vacuum, install_vale,
 )
 
 PINS = {
@@ -90,6 +91,7 @@ NPM_AUX_PINS = {
 }
 RETIRE_VERSION = '6.1.2'
 JSX_A11Y_VERSION = '6.10.2'
+OPENAPI_REF_PARSER = '@apidevtools/json-schema-ref-parser@16.1.1'
 ESLINT_A11Y_PACKAGES = ('eslint@9.39.5', f'eslint-plugin-jsx-a11y@{JSX_A11Y_VERSION}',
                        '@typescript-eslint/parser@8.74.0', 'typescript@6.0.3')
 MAX_NATIVE_BYTES = 20_000_000
@@ -109,6 +111,8 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 
 
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
+    if channel == 'ext-vacuum':
+        return [str(install_vacuum(cwd))], VACUUM_VERSION
     if channel == 'ext-poutine':
         return [str(install_poutine(cwd))], POUTINE_VERSION
     if channel == 'ext-nosey-parker':
@@ -1225,10 +1229,13 @@ def secretlint(executable: list[str], source: Path, native: Path) -> list[dict]:
     return findings
 
 
+def openapi_documents(source: Path) -> list[Path]:
+    names = {'openapi.json', 'openapi.yaml', 'openapi.yml', 'swagger.json', 'swagger.yaml', 'swagger.yml'}
+    return sorted(path for path in source.rglob('*') if path.is_file() and path.name.lower() in names)
+
+
 def spectral(executable: list[str], source: Path, native: Path) -> list[dict]:
-    files = sorted(path for path in source.rglob('*') if path.is_file()
-                   and path.name.lower() in {'openapi.json', 'openapi.yaml', 'openapi.yml',
-                                             'swagger.json', 'swagger.yaml', 'swagger.yml'})
+    files = openapi_documents(source)
     if len(files) > 1000:
         raise ValueError('Spectral API document inventory exceeds the bounded file limit')
     if not files:
@@ -1254,6 +1261,63 @@ def spectral(executable: list[str], source: Path, native: Path) -> list[dict]:
                                 int(position.get('line', 0)) + 1,
                                 native_id=f"{position.get('line')}:{position.get('character')}:{row.get('code')}"))
     return findings
+
+
+def vacuum(executable: list[str], source: Path, native: Path, documents: list[Path]) -> list[dict]:
+    if len(documents) > 100:
+        raise ScannerInputLimitError('Vacuum OpenAPI inventory exceeds its bounded file limit')
+    npm, node = shutil.which('npm'), shutil.which('node')
+    if not npm or not node:
+        raise RuntimeError('Vacuum reference bundling requires Node.js and npm')
+    source = source.resolve()
+    env = {key: value for key, value in os.environ.items()
+           if not key.upper().startswith(('VACUUM_', 'NODE_OPTIONS', 'NODE_PATH', 'NPM_CONFIG_', 'NODE_AUTH_TOKEN'))}
+    evidence = []
+    with tempfile.TemporaryDirectory(prefix='analysis-vacuum-') as directory:
+        work = Path(directory)
+        installed = subprocess.run(
+            [npm, 'install', '--prefix', '.', '--no-save', '--no-package-lock',
+             '--ignore-scripts', '--no-audit', '--no-fund', '--', OPENAPI_REF_PARSER],
+            cwd=work, env=env, capture_output=True, text=True, encoding='utf-8',
+            timeout=180, check=False,
+        )
+        validate_process(installed, {0})
+        bundler = work / 'bundle_openapi.mjs'
+        shutil.copyfile(Path(__file__).with_name(bundler.name), bundler)
+        config = work / 'vacuum.yaml'
+        config.write_text('{}\n', encoding='utf-8')
+        for document in documents:
+            file = document.resolve().relative_to(source).as_posix()
+            bundled = work / 'bundled.json'
+            bundle = subprocess.run(
+                [node, str(bundler), str(source), str(document.resolve()), str(bundled)],
+                cwd=work, env=env, capture_output=True, text=True, encoding='utf-8', timeout=60, check=False,
+            )
+            if bundle.returncode:
+                raise ScannerInputLimitError('Vacuum could not safely bundle one or more OpenAPI documents')
+            validate_process(bundle, {0})
+            linked = json.loads(bundle.stdout)['files'] > 1
+            if not linked:
+                # Preserve original line numbers when no other source file was read.
+                shutil.copyfile(document, bundled.with_suffix(document.suffix))
+            selected = bundled if linked else bundled.with_suffix(document.suffix)
+            scan = subprocess.run(
+                [*executable, 'spectral-report', '--stdout', '--no-style', '--remote=false',
+                 '--config', str(config), str(selected)],
+                cwd=work, env=env, capture_output=True, text=True, encoding='utf-8', timeout=90, check=False,
+            )
+            validate_process(scan, {0})
+            for item in json.loads(scan.stdout):
+                start = (item.get('range') or {}).get('start') or {}
+                evidence.append({'file': file, 'rule': item.get('code') or 'vacuum',
+                                 'message': item.get('message'), 'severity': item.get('severity'),
+                                 'line': 0 if linked else int(start.get('line', -1)) + 1,
+                                 'path': item.get('path') or [], 'linked': linked})
+    evidence.sort(key=lambda item: (item['file'], item['line'], item['rule'], json.dumps(item['path'])))
+    native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
+    levels = {0: 'HIGH', 1: 'MEDIUM', 2: 'LOW', 3: 'INFO'}
+    return [finding(item['rule'], item['message'], levels.get(item['severity'], 'UNKNOWN'),
+                    item['file'], item['line'], native_id=json.dumps(item['path'])) for item in evidence]
 
 
 def markdownlint(executable: list[str], source: Path, native: Path) -> list[dict]:
@@ -2398,7 +2462,7 @@ def main() -> None:
     kubernetes_scanners = {'ext-conftest': conftest, 'ext-kube-linter': kube_linter, 'ext-kube-score': kube_score,
                            'ext-pluto': pluto, 'ext-polaris': polaris}
     native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-git-secrets', 'ext-nosey-parker',
-                       'ext-poutine',
+                       'ext-poutine', 'ext-vacuum',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y', 'ext-talisman',
                        *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
@@ -2406,6 +2470,9 @@ def main() -> None:
     target = request['target']
     manifests = kubernetes_manifests(args.source) if channel in kubernetes_scanners else []
     workflows = poutine_workflows(args.source) if channel == 'ext-poutine' else []
+    api_documents = [path for path in openapi_documents(args.source)
+                     if not path.is_symlink() and path.resolve().is_relative_to(args.source.resolve())
+                     ] if channel == 'ext-vacuum' else []
     python_contracts = {'ext-tach': (tach, tach_config, 'Tach'),
                         'ext-import-linter': (import_linter, import_linter_config, 'Import Linter')}
     contract = python_contracts.get(channel)
@@ -2417,7 +2484,9 @@ def main() -> None:
         reason = f'No {contract[2]} policy was configured for the selected revision.'
     elif channel == 'ext-poutine' and not workflows:
         reason = 'No GitHub Actions workflow or action metadata files were found.'
-    elif channel == 'ext-pytype' and (sys.platform != 'linux' or sys.version_info[:2] not in {(3, 10), (3, 11), (3, 12)}):
+    elif channel == 'ext-vacuum' and not api_documents:
+        reason = 'No OpenAPI or Swagger documents were found in the selected revision.'
+    elif channel == 'ext-pytype' and (sys.platform != 'linux' or not (3, 10) <= sys.version_info[:2] <= (3, 12)):
         reason = 'Pytype requires the supported Linux Python 3.10–3.12 runtime.'
     if reason:
         result = {'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
@@ -2458,6 +2527,8 @@ def main() -> None:
             findings = kubernetes_scanners[channel](executable, args.source, native, manifests)
         elif channel == 'ext-poutine':
             findings = poutine(executable, args.source, native, workflows)
+        elif channel == 'ext-vacuum':
+            findings = vacuum(executable, args.source, native, api_documents)
         elif contract and config_file is not None:
             findings = contract[0](executable, args.source, native, config_file)
         else:

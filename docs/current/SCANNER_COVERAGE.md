@@ -24,16 +24,17 @@ remain visible with their reason but cannot be selected. The four browser/fronte
 (`ext-axe-accessibility`, `ext-frontend-build`, `ext-frontend-tests`, and
 `ext-lighthouse-ui`) are registered launch channels, not hidden implementation details.
 
-Catalog version `2026.12.24` provides two layers. The common baseline runs for every
+Catalog version `2026.12.26` provides two layers. The common baseline runs for every
 immutable revision. Every extension whose required capabilities are proved by the
 immutable source tree is also selected; capability detection covers language, package
 manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surfaces.
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The tooling catalog contains 91 governed channels. Pytype checks Python types
+The tooling catalog contains 92 governed channels. Pytype checks Python types
 alongside Pyright, basedpyright, and mypy on hosted Linux with Python 3.10–3.12.
-Poutine checks GitHub Actions
+Vacuum checks OpenAPI and Swagger
+documents alongside Spectral. Poutine checks GitHub Actions
 workflow configuration alongside actionlint and the existing workflow security checks.
 Tach and Import Linter check
 declared Python import boundaries. Each uses the revision's own policy.

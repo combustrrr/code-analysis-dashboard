@@ -175,6 +175,11 @@ called-workflow identities. The retained report and audit export preserve that s
 record. A missing or mismatched identity is `unavailable` or `invalid`; no source or
 vendor lane runs and the request cannot publish clean evidence.
 
+Project preparation loads the approved registry from the exact execution workflow
+revision and installs it in the isolated tooling checkout. Source planning,
+reviewed frontend adapters, and report assembly read that same registry, including
+scanner membership added by the protected promotion.
+
 Rollout remains two-phase. Main-branch compatibility validates the candidate aggregate,
 then `15-tooling-rollout.yml` opens a protected, pin-only PR that advances both identities.
 The promotion job allows up to 30 minutes for the exact-head checks on that PR,
