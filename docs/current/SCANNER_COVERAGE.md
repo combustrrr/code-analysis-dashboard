@@ -94,6 +94,10 @@ and no credentials. The harness also records duration, child CPU, peak RSS, nati
 normalized artifact sizes, license, network policy, and cost. See
 [the measured evaluation](SCANNER_EVALUATION.md).
 
+The benchmark records a fixture execution failure against its scanner and continues
+with the remaining scanners. It retains the evaluation artifact and fails promotion
+when any required evaluation is incomplete.
+
 The `ext-github-security-advisories` lane inventories published repository
 security advisories through GitHub's public, read-only REST endpoint. It uses no
 credential, checks out only trusted dashboard tooling, and is enabled for all

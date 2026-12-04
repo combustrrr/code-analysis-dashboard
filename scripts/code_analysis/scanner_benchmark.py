@@ -197,9 +197,20 @@ def evaluate(corpus: Path) -> dict:
     for channel in CHANNELS:
         seeded = corpus / "seeded" / channel
         held_out = corpus / "held-out" / channel
-        first, first_metrics = execute(channel, seeded)
-        repeated, repeated_metrics = execute(channel, seeded)
-        clean, clean_metrics = execute(channel, held_out)
+        fixture = "seeded"
+        try:
+            first, first_metrics = execute(channel, seeded)
+            fixture = "seeded-repeat"
+            repeated, repeated_metrics = execute(channel, seeded)
+            fixture = "held-out"
+            clean, clean_metrics = execute(channel, held_out)
+        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+            rows.append({
+                "channel": channel, "execution_status": "OPERATIONAL_FAILURE", "failed_fixture": fixture,
+                "error_type": type(error).__name__, "credentials": contracts[channel]["credentials"],
+                "promotion_eligible": False,
+            })
+            continue
         if channel == "ext-syft":
             # Syft catalogs the named root package as well as its dependencies.
             expected = {("npm", "syft-seeded", "1.0.0"), ("npm", "left-pad", "1.3.0")}
@@ -223,7 +234,11 @@ def evaluate(corpus: Path) -> dict:
             continue
         first_keys = canonical(first.get("findings", []))
         if channel == "ext-tflint" and not any(key[0] == "terraform_unused_declarations" for key in first_keys):
-            raise RuntimeError("TFLint missed the seeded unused declaration")
+            rows.append({
+                "channel": channel, "execution_status": "COMPLETED", "missing_rule": "terraform_unused_declarations",
+                "credentials": contracts[channel]["credentials"], "promotion_eligible": False,
+            })
+            continue
         repeat_keys = canonical(repeated.get("findings", []))
         clean_keys = canonical(clean.get("findings", []))
         for key in first_keys:
@@ -250,7 +265,7 @@ def evaluate(corpus: Path) -> dict:
                                      and row["reproducible"] and row["credentials"] == "none")
         rows.append(row)
     for row in rows:
-        if row.get("measurement") == "component-inventory":
+        if "seeded_detected" not in row or row.get("measurement") == "component-inventory":
             continue
         own = {key for key, channels in all_keys.items() if channels == {row["channel"]}}
         row["unique_seeded_findings"] = len(own)
@@ -304,7 +319,8 @@ def main() -> None:
     if result["summary"]["promotion_eligible"] != result["summary"]["evaluated"]:
         failures = [
             {key: row[key] for key in ("channel", "seeded_detected", "false_positives", "held_out_rules",
-                                       "reproducible", "credentials", "promotion_eligible")}
+                                       "reproducible", "credentials", "promotion_eligible", "execution_status",
+                                       "failed_fixture", "error_type", "missing_rule") if key in row}
             for row in result["channels"] if not row["promotion_eligible"]
         ]
         print(json.dumps({"failed_scanner_evaluations": failures}, sort_keys=True), file=sys.stderr)
