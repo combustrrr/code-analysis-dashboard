@@ -297,6 +297,8 @@ tree without importing the application or loading custom contract plugins.
 The dashboard's policy checks imports from deployment helpers into scanner
 internals. The benchmark checks the same contract against failing and clean
 projects. Revisions without an Import Linter policy receive `NOT_APPLICABLE`.
+Hosted compatibility also evaluates the dashboard's checked-in Tach and Import
+Linter policies on the repository itself and records both results.
 
 ## Poutine
 

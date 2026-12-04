@@ -14,7 +14,7 @@ from pathlib import Path
 import psutil
 
 from scripts.code_analysis.adapters.portfolio_scanners import (
-    JSX_A11Y_VERSION, NPM_AUX_PINS, NPM_PINS, PINS, PIP_AUX_PINS,
+    JSX_A11Y_VERSION, NPM_AUX_PINS, NPM_PINS, PINS, PIP_AUX_PINS, import_linter, tach,
 )
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
@@ -217,6 +217,22 @@ def evaluate(corpus: Path) -> dict:
     }
 
 
+def verify_repository_architecture() -> list[dict]:
+    checks = (
+        ("ext-tach", tach, ROOT / "tach.toml"),
+        ("ext-import-linter", import_linter, ROOT / ".importlinter"),
+    )
+    results = []
+    with tempfile.TemporaryDirectory(prefix="repository-architecture-") as directory:
+        for channel, scan, policy in checks:
+            if not policy.is_file():
+                raise ValueError(f"{channel} is missing the dashboard's reviewed source policy")
+            native = Path(directory) / f"{channel}.json"
+            findings = scan([], ROOT, native, policy)
+            results.append({"channel": channel, "policy": policy.name, "findings": len(findings)})
+    return results
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--corpus", type=Path, default=ROOT / "tests/scanner_benchmark")
@@ -226,8 +242,11 @@ def main() -> None:
     if args.install:
         install()
     result = evaluate(args.corpus)
+    result["repository_architecture"] = verify_repository_architecture()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    if any(row["findings"] for row in result["repository_architecture"]):
+        raise SystemExit("the dashboard violates its checked-in Python architecture policy")
     if result["summary"]["promotion_eligible"] != result["summary"]["evaluated"]:
         failures = [
             {key: row[key] for key in ("channel", "seeded_detected", "false_positives",
