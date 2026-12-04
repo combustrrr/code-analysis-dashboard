@@ -27,12 +27,37 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     npm_audit,
     pluto,
     pylint,
+    tach_config,
+    tach_diagnostics,
     taplo,
     vale,
 )
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_tach_uses_explicit_policies_and_attributes_native_diagnostics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            self.assertIsNone(tach_config(source))
+            pyproject = source / 'pyproject.toml'
+            pyproject.write_text('[tool.tach]\nsource_roots = ["."]\n', encoding='utf-8')
+            self.assertEqual(tach_config(source), pyproject)
+            config = source / 'tach.toml'
+            config.write_text('source_roots = ["."]\n', encoding='utf-8')
+            self.assertEqual(tach_config(source), config)
+            module = source / 'sample.py'
+            module.touch()
+            report = [{'Located': {'file_path': str(module), 'line_number': 1, 'severity': 'Error',
+                                   'details': {'Code': {'InvalidDependency': {'dependency': 'restricted'}}}}}]
+            self.assertEqual(tach_diagnostics(report, source), [{
+                'file': 'sample.py', 'line': 1, 'rule': 'InvalidDependency',
+                'severity': 'MEDIUM', 'details': {'dependency': 'restricted'},
+            }])
+            with self.assertRaisesRegex(ValueError, 'could not evaluate'):
+                tach_diagnostics([{'Global': {'severity': 'Error', 'details': {
+                    'Configuration': {'ModuleNotFound': {'file_mod_path': 'missing'}},
+                }}}], source)
+
     def test_nosey_parker_retains_locations_and_discards_content_identifiers(self):
         with tempfile.TemporaryDirectory() as directory:
             snapshot = (Path(directory) / 'inputs').resolve()

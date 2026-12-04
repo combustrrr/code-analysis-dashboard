@@ -1,0 +1,11 @@
+source_roots = ["."]
+exclude = ["tests/scanner_benchmark/**"]
+forbid_circular_dependencies = true
+
+[[modules]]
+path = "scripts.code_analysis"
+depends_on = ["scripts.code_analysis.network_access"]
+
+[[modules]]
+path = "scripts.code_analysis.network_access"
+depends_on = []

@@ -1,0 +1,9 @@
+source_roots = ["."]
+
+[[modules]]
+path = "sample.reader"
+depends_on = []
+
+[[modules]]
+path = "sample.writer"
+depends_on = []
