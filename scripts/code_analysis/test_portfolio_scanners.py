@@ -16,6 +16,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     biome,
     checkmake,
     clean_sarif_path,
+    conftest,
     dotenv_linter,
     editorconfig_checker,
     kube_linter,
@@ -31,6 +32,34 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_conftest_report_identifies_the_policy_and_all_staged_manifests(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / 'pod.yaml'
+            manifest.write_text('apiVersion: v1\nkind: Pod\n', encoding='utf-8')
+            native = root / 'native.json'
+            rows = [{'filename': 'manifests/pod.yaml', 'failures': [{
+                'msg': 'Container explicitly requests privileged mode.',
+                'metadata': {'rule': 'privileged-container', 'resource': 'Pod/default/demo',
+                             'scope': 'containers/worker'},
+            }]}]
+
+            def scanner_result(command, *, cwd, **kwargs):
+                self.assertEqual((cwd / 'manifests' / 'pod.yaml').read_bytes(), manifest.read_bytes())
+                self.assertIn('--policy', command)
+                self.assertTrue((cwd / 'kubernetes.rego').is_file())
+                return subprocess.CompletedProcess(command, 1, json.dumps(rows), '')
+
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       side_effect=scanner_result):
+                findings = conftest(['conftest'], root, native, [manifest])
+                self.assertEqual([item['rule_id'] for item in findings], ['privileged-container'])
+                evidence = json.loads(native.read_text(encoding='utf-8'))
+                self.assertRegex(evidence['policy_sha256'], r'^[0-9a-f]{64}$')
+                rows.clear()
+                with self.assertRaisesRegex(ValueError, 'do not account'):
+                    conftest(['conftest'], root, native, [manifest])
+
     def test_git_secrets_download_uses_the_pinned_blob_when_raw_host_is_unavailable(self):
         script = b'#!/usr/bin/env bash\n'
         blob = json.dumps({'sha': release_scanners.GIT_SECRETS_BLOB, 'encoding': 'base64',
