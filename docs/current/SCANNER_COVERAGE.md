@@ -24,7 +24,7 @@ remain visible with their reason but cannot be selected. The four browser/fronte
 (`ext-axe-accessibility`, `ext-frontend-build`, `ext-frontend-tests`, and
 `ext-lighthouse-ui`) are registered launch channels, not hidden implementation details.
 
-Catalog version `2026.12.29` provides two layers. The common baseline runs for every
+The catalog provides two layers. The common baseline runs for every
 immutable revision. Every extension whose required capabilities are proved by the
 immutable source tree is also selected; capability detection covers language, package
 manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surfaces.
