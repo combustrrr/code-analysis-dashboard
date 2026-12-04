@@ -148,7 +148,28 @@ def main() -> None:
     parser.add_argument("claim", type=Path)
     args = parser.parse_args()
     claim = json.loads(args.claim.read_text(encoding="utf-8"))
-    row = scanner_target(claim)
+    output = os.environ.get("GITHUB_OUTPUT")
+    lease_outputs = {}
+    if output:
+        request_id, lease_token = claim.get("request_id"), claim.get("lease_token")
+        generation = claim.get("generation")
+        uuid_pattern = r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}"
+        if (not re.fullmatch(uuid_pattern, str(request_id or ""))
+                or not re.fullmatch(uuid_pattern, str(lease_token or ""))
+                or type(generation) is not int or generation <= 0):
+            raise ValueError("queue claim does not have a valid completion lease")
+        lease_outputs = {"request_id": request_id, "generation": generation, "lease_token": lease_token}
+    try:
+        row = scanner_target(claim)
+    except (KeyError, TypeError, ValueError):
+        if not output:
+            raise
+        # Let the normal fenced completion step terminate this invalid request.
+        # No scanner job receives a target from the rejected envelope.
+        write_outputs(output, {**lease_outputs, "provenance_valid": "false",
+                              "provenance_status": "invalid", "target": "{}"})
+        print("::warning::The claimed request is missing valid immutable analysis input.")
+        return
     execution_sha = os.environ.get("GITHUB_SHA", "").lower()
     if not re.fullmatch(r"[0-9a-f]{40}", execution_sha):
         raise ValueError("coordinator execution revision is unavailable")
@@ -156,20 +177,20 @@ def main() -> None:
     row["execution_sha"] = execution_sha
     row["workflow_provenance"] = provenance
     row["queue_intent"]["workflow_provenance"] = provenance
-    output = os.environ.get("GITHUB_OUTPUT")
     if output:
-        with open(output, "a", encoding="utf-8") as stream:
-            stream.write("request_id=" + claim["request_id"] + "\n")
-            stream.write("project_id=" + str(claim["intent"]["project_id"]) + "\n")
-            stream.write("tooling_sha=" + claim["intent"]["tooling_sha"] + "\n")
-            stream.write("provenance_valid=" + ("true" if provenance["status"] == "valid" else "false") + "\n")
-            stream.write("provenance_status=" + provenance["status"] + "\n")
-            stream.write("profile_mode=" + claim["intent"]["profile_mode"] + "\n")
-            stream.write("generation=" + str(claim["generation"]) + "\n")
-            stream.write("lease_token=" + claim["lease_token"] + "\n")
-            stream.write("target=" + json.dumps(row, separators=(",", ":")) + "\n")
+        write_outputs(output, {**lease_outputs, "project_id": str(row["project_id"]),
+                              "tooling_sha": row["tooling_sha"],
+                              "provenance_valid": "true" if provenance["status"] == "valid" else "false",
+                              "provenance_status": provenance["status"], "profile_mode": row["profile_mode"],
+                              "target": json.dumps(row, separators=(",", ":"))})
     else:
         print(json.dumps(row, separators=(",", ":")))
+
+
+def write_outputs(filename: str, values: dict) -> None:
+    with open(filename, "a", encoding="utf-8") as stream:
+        for name, value in values.items():
+            stream.write(f"{name}={value}\n")
 
 
 if __name__ == "__main__":

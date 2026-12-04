@@ -40,6 +40,20 @@ NOSEY_PARKER_ASSETS = {
 }
 POUTINE_VERSION = '1.1.6'
 FRIZBEE_VERSION = '0.1.12'
+SYFT_VERSION = '1.57.2'
+TFLINT_VERSION = '0.66.0'
+TFLINT_ASSETS = {
+    ('Linux', 'x86_64'): ('tflint_linux_amd64.zip',
+                          '22be11cadc25cd02401e94c0ccc91aa63467debb8485c2a755d98f4c0a9d1e2e'),
+    ('Windows', 'x86_64'): ('tflint_windows_amd64.zip',
+                            'e3acd1d89c735ce6e09108c9277f26076ebeb385c1f77a73c1cbf1826ed626a7'),
+}
+SYFT_ASSETS = {
+    ('Linux', 'x86_64'): ('syft_1.57.2_linux_amd64.tar.gz',
+                          'ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b'),
+    ('Windows', 'x86_64'): ('syft_1.57.2_windows_amd64.zip',
+                            '0a10e03ffd124c304fd7e7491262dba2e5f68eb12378b106d7525146675b2e3a'),
+}
 FRIZBEE_ASSETS = {
     ('Linux', 'x86_64'): ('frizbee_0.1.12_linux_amd64.tar.gz',
                           'feb47270e00843f96caf7b8790a51990eeef70199bc16fd0d3b1718d0f0994e6'),
@@ -225,6 +239,16 @@ def install_poutine(directory: Path) -> Path:
 def install_frizbee(directory: Path) -> Path:
     return install_archived_release(directory, 'stacklok/frizbee', f'v{FRIZBEE_VERSION}',
                                     'frizbee', FRIZBEE_ASSETS)
+
+
+def install_syft(directory: Path) -> Path:
+    return install_archived_release(directory, 'anchore/syft', f'v{SYFT_VERSION}', 'syft', SYFT_ASSETS,
+                                    max_archive_bytes=40_000_000, max_executable_bytes=120_000_000)
+
+
+def install_tflint(directory: Path) -> Path:
+    return install_archived_release(directory, 'terraform-linters/tflint', f'v{TFLINT_VERSION}',
+                                    'tflint', TFLINT_ASSETS)
 
 
 def install_vacuum(directory: Path) -> Path:

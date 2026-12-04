@@ -21,7 +21,8 @@ from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, FRIZBEE_VERSION,
     GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
     KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION,
-    PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, TALISMAN_VERSION, VACUUM_VERSION, VALE_VERSION,
+    PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, SYFT_VERSION, TALISMAN_VERSION, TFLINT_VERSION,
+    VACUUM_VERSION, VALE_VERSION,
 )
 from scripts.code_analysis.scanner_catalog import contract_by_channel, identity
 
@@ -35,7 +36,8 @@ OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
               "ext-talisman": TALISMAN_VERSION, "ext-git-secrets": GIT_SECRETS_REVISION,
               "ext-conftest": CONFTEST_VERSION, "ext-nosey-parker": NOSEY_PARKER_VERSION,
               "ext-poutine": POUTINE_VERSION, "ext-vacuum": VACUUM_VERSION,
-              "ext-frizbee": FRIZBEE_VERSION, "ext-kics": KICS_VERSION}
+              "ext-frizbee": FRIZBEE_VERSION, "ext-kics": KICS_VERSION, "ext-syft": SYFT_VERSION,
+              "ext-tflint": TFLINT_VERSION}
 CHANNELS = (*PINS, *NPM_PINS, *OTHER_PINS)
 
 
@@ -57,10 +59,15 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
         if channel == "ext-npm-audit":
             for filename in ("package.json", "package-lock.json"):
                 (isolated_source / f"{filename}.fixture").rename(isolated_source / filename)
-        if channel == "ext-lockfile-lint":
-            (isolated_source / "package-lock.json.fixture").rename(isolated_source / "package-lock.json")
+        if channel in {"ext-lockfile-lint", "ext-syft"}:
+            lock = isolated_source / "package-lock.json.fixture"
+            if channel == "ext-lockfile-lint" or lock.is_file():
+                lock.rename(lock.with_suffix(""))
         for fixture in isolated_source.rglob("*.yaml.fixture"):
             fixture.rename(fixture.with_suffix(""))
+        if channel == "ext-tflint":
+            for fixture in isolated_source.rglob("*.tf.fixture"):
+                fixture.rename(fixture.with_suffix(""))
         if channel == "ext-kics":
             fixture = isolated_source / "main.tf.fixture"
             fixture.rename(isolated_source / "main.tf")
@@ -125,6 +132,8 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
         if result.get("status") != "COMPLETED":
             raise RuntimeError(f"{channel} did not complete on its benchmark fixture: {result.get('reason')}")
         native = root / "native.json"
+        if channel == "ext-syft":
+            result["components"] = json.loads(native.read_text(encoding="utf-8"))["components"]
         metrics = {
             "duration_seconds": round(time.perf_counter() - started, 4),
             "cpu_seconds": round(cpu_seconds, 4),
@@ -191,7 +200,30 @@ def evaluate(corpus: Path) -> dict:
         first, first_metrics = execute(channel, seeded)
         repeated, repeated_metrics = execute(channel, seeded)
         clean, clean_metrics = execute(channel, held_out)
+        if channel == "ext-syft":
+            # Syft catalogs the named root package as well as its dependencies.
+            expected = {("npm", "syft-seeded", "1.0.0"), ("npm", "left-pad", "1.3.0")}
+            measured = {tuple(item[key] for key in ("type", "name", "version")) for item in first["components"]}
+            true_positives = len(measured & expected)
+            false_positives = len(measured - expected) + len(clean["components"])
+            reproducible = first["components"] == repeated["components"]
+            rows.append({
+                "channel": channel, "tool_version": SYFT_VERSION, "measurement": "component-inventory",
+                "seeded_expected": len(expected), "seeded_detected": len(measured),
+                "true_positives": true_positives, "false_negatives": len(expected - measured),
+                "false_positives": false_positives, "held_out_rules": [],
+                "precision": true_positives / max(1, true_positives + false_positives),
+                "recall": true_positives / len(expected), "reproducible": reproducible,
+                "runs": [first_metrics, repeated_metrics, clean_metrics],
+                "network_policy": contracts[channel]["network"], "credentials": contracts[channel]["credentials"],
+                "license": contracts[channel]["license"], "cost": contracts[channel]["cost"],
+                "promotion_eligible": measured == expected and false_positives == 0 and reproducible
+                                      and contracts[channel]["credentials"] == "none",
+            })
+            continue
         first_keys = canonical(first.get("findings", []))
+        if channel == "ext-tflint" and not any(key[0] == "terraform_unused_declarations" for key in first_keys):
+            raise RuntimeError("TFLint missed the seeded unused declaration")
         repeat_keys = canonical(repeated.get("findings", []))
         clean_keys = canonical(clean.get("findings", []))
         for key in first_keys:
@@ -218,6 +250,8 @@ def evaluate(corpus: Path) -> dict:
                                      and row["reproducible"] and row["credentials"] == "none")
         rows.append(row)
     for row in rows:
+        if row.get("measurement") == "component-inventory":
+            continue
         own = {key for key, channels in all_keys.items() if channels == {row["channel"]}}
         row["unique_seeded_findings"] = len(own)
     return {

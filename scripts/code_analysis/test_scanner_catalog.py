@@ -20,7 +20,7 @@ class ScannerCatalogTests(unittest.TestCase):
         projects = json.loads(Path('.github/code-analysis/projects.json').read_text())
         deployed = projects['scanner_catalog']
         accepted = set(deployed['baseline_channels']) | set(deployed['extension_channels'])
-        self.assertEqual(len(channels), 94)
+        self.assertEqual(len(channels), 96)
         self.assertEqual(len(accepted), deployed['channel_count'])
         for project in projects['projects']:
             self.assertEqual(set(project['enabled_scanners']), accepted)
@@ -31,13 +31,13 @@ class ScannerCatalogTests(unittest.TestCase):
                               'ext-npm-audit', 'ext-kube-score', 'ext-polaris', 'ext-talisman',
                               'ext-git-secrets', 'ext-conftest', 'ext-nosey-parker', 'ext-tach',
                               'ext-import-linter', 'ext-poutine', 'ext-pytype', 'ext-vacuum',
-                              'ext-kics', 'ext-frizbee'}, channels)
-        self.assertEqual(identity()['channel_count'], 94)
+                              'ext-kics', 'ext-frizbee', 'ext-syft', 'ext-tflint'}, channels)
+        self.assertEqual(identity()['channel_count'], 96)
         self.assertFalse(catalog['selection_policy']['repository_name_rules'])
 
     def test_every_channel_has_complete_governance_and_immutable_selection_contract(self):
         contracts = contract_by_channel()
-        self.assertEqual(len(contracts), 94)
+        self.assertEqual(len(contracts), 96)
         for channel, contract in contracts.items():
             with self.subTest(channel=channel):
                 self.assertIn(contract['layer'], {'baseline', 'extension'})
@@ -72,6 +72,7 @@ class ScannerCatalogTests(unittest.TestCase):
                 (root / 'Makefile').touch()
                 (root / '.env.example').touch()
                 (root / '.editorconfig').touch()
+                (root / 'main.tf.json').touch()
             first, second = detect(Path(left)), detect(Path(right))
             self.assertEqual(first['capabilities'], second['capabilities'])
             self.assertIn('language:typescript', first['capabilities'])
@@ -81,6 +82,7 @@ class ScannerCatalogTests(unittest.TestCase):
             self.assertIn('artifact:makefile', first['capabilities'])
             self.assertIn('artifact:dotenv-template', first['capabilities'])
             self.assertIn('artifact:editorconfig', first['capabilities'])
+            self.assertIn('artifact:terraform', first['capabilities'])
             self.assertEqual(first['evidence'], second['evidence'])
 
     def test_launcher_and_checkout_keep_the_same_capped_markdown_paths(self):
@@ -132,7 +134,7 @@ class ScannerCatalogTests(unittest.TestCase):
                          'ext-npm-audit', 'ext-kube-score', 'ext-polaris', 'ext-talisman',
                          'ext-git-secrets', 'ext-conftest', 'ext-nosey-parker', 'ext-tach',
                          'ext-import-linter', 'ext-poutine', 'ext-pytype', 'ext-vacuum',
-                         'ext-kics', 'ext-frizbee'} <= active_channels)
+                         'ext-kics', 'ext-frizbee', 'ext-syft', 'ext-tflint'} <= active_channels)
 
 
 if __name__ == '__main__':

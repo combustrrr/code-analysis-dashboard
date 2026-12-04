@@ -75,7 +75,10 @@ def detect_paths(paths: list[str], profile: dict | None = None) -> dict:
             add('surface:container', path)
         if path.startswith('.github/workflows/') and suffix in {'.yml', '.yaml'}:
             add('surface:github-actions', path)
-        if suffix == '.tf' or name in {'serverless.yml', 'serverless.yaml'}:
+        if suffix == '.tf' or name.endswith('.tf.json'):
+            add('artifact:terraform', path)
+            add('surface:iac', path)
+        if name in {'serverless.yml', 'serverless.yaml'}:
             add('surface:iac', path)
         if suffix in {'.yml', '.yaml'}:
             add('surface:yaml', path)

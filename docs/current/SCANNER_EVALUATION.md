@@ -343,6 +343,22 @@ CloudFormation files it can identify locally. It retains the query name and ID,
 severity, and original path and line from native JSON. The benchmark exercises
 an S3 bucket without its accompanying controls and a clean Terraform resource.
 
+## Syft
+
+Syft `1.57.2` inventories packages declared in staged manifests and lockfiles.
+The adapter retains component names, versions, ecosystems, catalogers, and
+manifest locations. Its benchmark compares components against a known inventory
+without creating risk findings from package presence. This producer covers source
+manifests. The shipping-image SBOM uses its existing producer.
+
+## TFLint
+
+TFLint `0.66.0` applies its bundled recommended Terraform rules to staged
+module directories using a trusted configuration. The benchmark exercises an
+unused variable in a nested module and a clean nested module. The producer retains
+rule, severity, and source location. Separate cloud-provider plugins require pinned
+rulesets and their own fixtures.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review
