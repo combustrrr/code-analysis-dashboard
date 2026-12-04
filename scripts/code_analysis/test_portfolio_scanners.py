@@ -32,6 +32,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     poutine_evidence,
     poutine_workflows,
     pylint,
+    pytype,
     stage_python_sources,
     tach_config,
     tach_diagnostics,
@@ -42,6 +43,22 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_pytype_keeps_warning_rows_when_native_exit_is_zero(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            (source / 'example.py').touch()
+            native = source / 'native.json'
+
+            def run(command, **_kwargs):
+                report = next(arg.split('=', 1)[1] for arg in command if arg.startswith('--output-errors-csv='))
+                Path(report).write_text(f'{command[-1]},1,ignored-type-comment,Test warning,\n', encoding='utf-8')
+                return subprocess.CompletedProcess(command, 0, '', '')
+
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run', side_effect=run):
+                findings = pytype(['pytype'], source, native)
+            self.assertEqual(findings[0]['file'], 'example.py')
+            self.assertEqual(findings[0]['severity'], 'LOW')
+
     def test_actionlint_keeps_colons_in_the_message_and_discards_snippets(self):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary)
@@ -257,6 +274,25 @@ class PortfolioScannerAdapterTests(unittest.TestCase):
             evidence = json.loads(result.read_text(encoding='utf-8'))
             self.assertEqual(evidence['status'], 'OPERATIONAL_FAILURE')
             self.assertIn('up to 1 MB', evidence['reason'])
+
+    def test_native_error_reports_exit_status_without_retaining_process_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            request, result = root / 'request.json', root / 'result.json'
+            request.write_text(json.dumps({'channel': 'ext-mypy', 'target': {
+                'source_repository': 'example/sample', 'head_sha': 'a' * 40,
+            }}), encoding='utf-8')
+            args = ['portfolio_scanners', '--request', str(request), '--output', str(result),
+                    '--source', str(root)]
+            adapter = 'scripts.code_analysis.adapters.portfolio_scanners'
+            with patch.object(sys, 'argv', args), patch(f'{adapter}.install', return_value=(['mypy'], '2.4.1')), patch(
+                f'{adapter}.subprocess.run', return_value=subprocess.CompletedProcess([], 2, '', 'private input detail')
+            ):
+                main()
+            evidence = json.loads(result.read_text(encoding='utf-8'))
+            self.assertEqual(evidence['status'], 'OPERATIONAL_FAILURE')
+            self.assertEqual(evidence['reason'], 'Scanner execution exited with status 2.')
+            self.assertEqual(evidence['native_artifacts'], [])
 
     def test_pluto_keeps_target_version_and_normalizes_removed_apis(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -1,6 +1,6 @@
 {
   "schema_version": "3",
-  "catalog_version": "2026.12.27",
+  "catalog_version": "2026.12.28",
   "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
   "selection_policy": {
     "strategy": "coverage-maximizing",
@@ -320,7 +320,7 @@
   },
   "portfolio": [
     {"tool":"Grype","source":"https://github.com/anchore/grype","observed_version":"v0.122.1","license":"Apache-2.0","capabilities":["artifact:dependency-manifest","artifact:container"],"state":"activation-planned","activation_requirements":"Benchmark incremental SCA value against OSV, Trivy, and Snyk."},
-    {"tool":"KICS","source":"https://github.com/Checkmarx/kics","observed_version":"v2.2.1","license":"Apache-2.0","capabilities":["surface:iac"],"state":"activation-planned","activation_requirements":"Benchmark incremental IaC value against Checkov and Trivy."},
+    {"tool":"KICS","channel":"ext-kics","source":"https://github.com/Checkmarx/kics","observed_version":"v2.2.2","license":"Apache-2.0","capabilities":["repository"],"state":"active","activation_evidence":"Digest-pinned Linux container evaluates detected infrastructure files with bundled KICS rules and no network. Seeded and clean Terraform fixtures exercise sanitized native evidence."},
     {"tool":"OWASP Dependency-Check","source":"https://github.com/dependency-check/DependencyCheck","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["artifact:jvm","artifact:dependency-manifest"],"state":"activation-planned","activation_requirements":"Review NVD data cost, cache size, and JVM runtime."},
     {"tool":"kube-linter","channel":"ext-kube-linter","source":"https://github.com/stackrox/kube-linter","observed_version":"v0.8.3","license":"Apache-2.0","capabilities":["surface:yaml"],"state":"active","activation_evidence":"Checksum-pinned default policy checks for Kubernetes YAML manifests with seeded and clean Pod fixtures."},
     {"tool":"ModelScan","source":"https://github.com/protectai/modelscan","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["artifact:ml-model"],"state":"capability-gated","activation_requirements":"Add a non-executing hostile-model corpus and artifact-size bounds."},

@@ -7,6 +7,7 @@ import csv
 import hashlib
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -92,6 +93,9 @@ NPM_AUX_PINS = {
 }
 RETIRE_VERSION = '6.1.2'
 JSX_A11Y_VERSION = '6.10.2'
+KICS_VERSION = '2.2.2'
+KICS_IMAGE = 'docker.io/checkmarx/kics@sha256:36858e851d1e7b651df140a9c8961f8b33d49c7b3ae707e2543fe54758439fff'
+KICS_WORKDIR = '/app/bin'
 OPENAPI_REF_PARSER = '@apidevtools/json-schema-ref-parser@16.1.1'
 ESLINT_A11Y_PACKAGES = ('eslint@9.39.5', f'eslint-plugin-jsx-a11y@{JSX_A11Y_VERSION}',
                        '@typescript-eslint/parser@8.74.0', 'typescript@6.0.3')
@@ -103,9 +107,17 @@ class ScannerInputLimitError(ValueError):
     """An adapter exceeded an input limit with a safe public explanation."""
 
 
+class ScannerProcessError(RuntimeError):
+    """A native command returned an unexpected exit status."""
+
+
+class ScannerEvidenceError(ValueError):
+    """A native output check failed with a fixed public explanation."""
+
+
 def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[int]) -> subprocess.CompletedProcess[str]:
     if completed.returncode not in allowed:
-        raise RuntimeError(f'scanner execution failed with exit status {completed.returncode}')
+        raise ScannerProcessError(f'exited with status {completed.returncode}')
     if len(completed.stdout.encode()) + len(completed.stderr.encode()) > MAX_NATIVE_BYTES:
         raise ValueError('scanner output exceeds the bounded native evidence limit')
     return completed
@@ -114,6 +126,15 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
     if channel == 'ext-frizbee':
         return [str(install_frizbee(cwd))], FRIZBEE_VERSION
+    if channel == 'ext-kics':
+        docker = shutil.which('docker')
+        if not docker:
+            raise RuntimeError('KICS requires Docker on the Linux runner')
+        if os.environ.get('PORTFOLIO_SCANNER_SKIP_INSTALL') != '1':
+            pull = subprocess.run([docker, 'pull', KICS_IMAGE], cwd=cwd, text=True,
+                                  capture_output=True, check=False, timeout=300)
+            validate_process(pull, {0})
+        return [docker], KICS_VERSION
     if channel == 'ext-vacuum':
         return [str(install_vacuum(cwd))], VACUUM_VERSION
     if channel == 'ext-poutine':
@@ -869,23 +890,27 @@ def pytype(executable: list[str], source: Path, native: Path) -> list[dict]:
             )
             validate_process(completed, {0, 1})
             if not report.is_file() or report.stat().st_size > MAX_NATIVE_BYTES:
-                raise ValueError('Pytype did not return a bounded diagnostic report')
+                raise ScannerEvidenceError('Pytype did not return a bounded diagnostic report.')
             rows = []
             with report.open(encoding='utf-8', newline='') as stream:
                 for name, line, rule, message, _details in csv.reader(stream):
-                    if (snapshot / name).resolve() != file:
-                        raise ValueError('Pytype reported a diagnostic for a different source file')
-                    rows.append({'file': file.relative_to(snapshot).as_posix(), 'line': int(line),
-                                 'rule': rule, 'message': message})
-            if bool(rows) != (completed.returncode == 1):
-                raise ValueError('Pytype status does not match its diagnostic report')
+                    location = (snapshot / name).resolve()
+                    if (not location.is_relative_to(snapshot) or not location.is_file()
+                            or location.suffix not in {'.py', '.pyi'}):
+                        raise ScannerEvidenceError('Pytype reported a diagnostic outside the staged Python sources.')
+                    rows.append({'file': location.relative_to(snapshot).as_posix(), 'line': int(line or 0),
+                                 'rule': rule, 'message': message,
+                                 'severity': 'LOW' if completed.returncode == 0 else 'MEDIUM'})
+            # The CLI emits warning rows with exit status zero.
+            if completed.returncode == 1 and not rows:
+                raise ScannerEvidenceError('Pytype returned an error status without diagnostics.')
             return rows
 
         with ThreadPoolExecutor(max_workers=4) as pool:
             evidence = [item for rows in pool.map(analyze_file, enumerate(files)) for item in rows]
     evidence.sort(key=lambda item: (item['file'], item['line'], item['rule'], item['message']))
     native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
-    return [finding(item['rule'], item['message'], 'MEDIUM', item['file'], item['line'])
+    return [finding(item['rule'], item['message'], item['severity'], item['file'], item['line'])
             for item in evidence]
 
 
@@ -2517,6 +2542,94 @@ def frizbee(executable: list[str], source: Path, native: Path, workflows: list[P
             for row in evidence if not row['immutable']]
 
 
+def kics_inputs(source: Path) -> list[Path]:
+    ignored = {'.git', '.terraform', '.venv', 'node_modules', 'vendor', 'dist', 'build'}
+    manifests = set(kubernetes_manifests(source))
+    for path in source.rglob('*'):
+        if (path.is_symlink() or not path.is_file()
+                or not ignored.isdisjoint(path.relative_to(source).parts)):
+            continue
+        name = path.name.lower()
+        if (name == 'dockerfile' or name.startswith('dockerfile.')
+                or path.suffix in {'.tf', '.tfvars'}
+                or name in {'serverless.yml', 'serverless.yaml', 'compose.yml', 'compose.yaml',
+                            'docker-compose.yml', 'docker-compose.yaml'}):
+            manifests.add(path)
+            continue
+        if path.suffix in {'.yaml', '.yml', '.json'} and path.stat().st_size <= 1_000_000:
+            content = path.read_text(encoding='utf-8', errors='replace')
+            if 'AWSTemplateFormatVersion' in content or ('Resources' in content and 'AWS::' in content):
+                manifests.add(path)
+    return sorted(manifests)
+
+
+def kics(executable: list[str], source: Path, native: Path, manifests: list[Path],
+         *, fixture_diagnostics: bool = False) -> list[dict]:
+    if len(manifests) > 3000 or sum(path.stat().st_size for path in manifests) > 50_000_000:
+        raise ScannerInputLimitError('KICS exceeds its 3,000-file or 50 MB input limit')
+    with tempfile.TemporaryDirectory(prefix='analysis-kics-') as directory:
+        work = Path(directory)
+        snapshot = work / 'source'
+        output = work / 'reports'
+        output.mkdir()
+        originals = set()
+        for path in manifests:
+            relative = path.relative_to(source)
+            staged = snapshot / relative
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, staged)
+            originals.add(relative.as_posix())
+        cidfile = work / 'container.id'
+        try:
+            completed = subprocess.run([
+                *executable, 'run', '--rm', '--pull=never', '--cidfile', str(cidfile),
+                '--network=none', '--read-only', '--tmpfs', '/tmp:rw,noexec,nosuid,size=64m',
+                '--workdir', KICS_WORKDIR,
+                '--user', f'{os.getuid()}:{os.getgid()}', '--cap-drop=ALL',
+                '--security-opt=no-new-privileges', '--pids-limit=128', '--cpus=2', '--memory=3g',
+                '--env', 'HOME=/tmp', '--mount', f'type=bind,src={snapshot},dst=/scan,readonly',
+                '--mount', f'type=bind,src={output},dst=/reports', KICS_IMAGE,
+                'scan', '--path=/scan', '--output-path=/reports', '--report-formats=json',
+                '--no-progress', '--no-color', '--log-path=/tmp/kics.log',
+                '--ignore-on-exit=results', '--parallel=2', '--timeout=30',
+            ], cwd=work, text=True, encoding='utf-8', errors='replace', capture_output=True,
+                check=False, timeout=420, stdin=subprocess.DEVNULL)
+            if completed.returncode and fixture_diagnostics:
+                diagnostic = '\n'.join(
+                    stream.split('Usage:', 1)[0][:1600].strip()
+                    for stream in (completed.stderr, completed.stdout) if stream.strip()
+                )
+                raise RuntimeError(f'KICS benchmark fixture failed: {diagnostic}')
+            validate_process(completed, {0})
+        finally:
+            if cidfile.is_file():
+                container_id = cidfile.read_text(encoding='ascii').strip()
+                if re.fullmatch(r'[a-f0-9]{64}', container_id):
+                    subprocess.run([*executable, 'rm', '-f', container_id], cwd=work,
+                                   capture_output=True, check=False, timeout=30)
+        raw = output / 'results.json'
+        if not raw.is_file() or raw.stat().st_size > MAX_NATIVE_BYTES:
+            raise ValueError('KICS did not return a bounded JSON report')
+        report = json.loads(raw.read_text(encoding='utf-8'))
+        if (report['files_failed_to_scan'] or report['queries_failed_to_execute']
+                or not report['files_parsed'] or not report['queries_total']):
+            raise ValueError('KICS reported incomplete scanner execution')
+        evidence = []
+        levels = {'CRITICAL': 'CRITICAL', 'HIGH': 'HIGH', 'MEDIUM': 'MEDIUM',
+                  'LOW': 'LOW', 'INFO': 'INFO', 'TRACE': 'INFO'}
+        for query in report['queries'] or []:
+            for row in query['files']:
+                location = posixpath.normpath(posixpath.join(KICS_WORKDIR, row['file_name']))
+                relative = location.removeprefix('/scan/')
+                if not location.startswith('/scan/') or relative not in originals:
+                    raise ValueError('KICS reported a path outside the staged input')
+                evidence.append(finding(query['query_id'], query['query_name'],
+                                        levels[query['severity']], relative, row['line']))
+    evidence.sort(key=lambda row: (row['file'], row['start_line'], row['rule_id'], row['message']))
+    native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
+    return evidence
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--request', type=Path, required=True)
@@ -2528,7 +2641,7 @@ def main() -> None:
     kubernetes_scanners = {'ext-conftest': conftest, 'ext-kube-linter': kube_linter, 'ext-kube-score': kube_score,
                            'ext-pluto': pluto, 'ext-polaris': polaris}
     native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-git-secrets', 'ext-nosey-parker',
-                       'ext-poutine', 'ext-vacuum', 'ext-frizbee',
+                       'ext-poutine', 'ext-vacuum', 'ext-frizbee', 'ext-kics',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y', 'ext-talisman',
                        *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
@@ -2536,6 +2649,7 @@ def main() -> None:
     target = request['target']
     manifests = kubernetes_manifests(args.source) if channel in kubernetes_scanners else []
     workflows = poutine_workflows(args.source) if channel in {'ext-poutine', 'ext-frizbee'} else []
+    infrastructure = kics_inputs(args.source) if channel == 'ext-kics' else []
     api_documents = [path for path in openapi_documents(args.source)
                      if not path.is_symlink() and path.resolve().is_relative_to(args.source.resolve())
                      ] if channel == 'ext-vacuum' else []
@@ -2552,6 +2666,9 @@ def main() -> None:
         reason = 'No GitHub Actions workflow or action metadata files were found.'
     elif channel == 'ext-vacuum' and not api_documents:
         reason = 'No OpenAPI or Swagger documents were found in the selected revision.'
+    elif channel == 'ext-kics' and (sys.platform != 'linux' or not infrastructure):
+        reason = ('KICS requires a Linux Docker runner.' if sys.platform != 'linux'
+                  else 'No supported infrastructure files were found in the selected revision.')
     elif channel == 'ext-pytype' and (sys.platform != 'linux' or not (3, 10) <= sys.version_info[:2] <= (3, 12)):
         reason = 'Pytype requires the supported Linux Python 3.10–3.12 runtime.'
     if reason:
@@ -2560,7 +2677,6 @@ def main() -> None:
                   'findings': [], 'native_artifacts': []}
         args.output.write_text(json.dumps(result, sort_keys=True), encoding='utf-8')
         return
-    executable, version = install(channel, args.output.parent)
     native = args.output.parent / 'native.json'
     functions = {
         'ext-pip-audit': pip_audit, 'ext-detect-secrets': detect_secrets, 'ext-talisman': talisman,
@@ -2588,7 +2704,10 @@ def main() -> None:
         'ext-sqlfluff': sqlfluff, 'ext-lizard': lizard,
         'ext-flawfinder': flawfinder, 'ext-cfn-lint': cfn_lint,
     }
+    stage = 'Scanner installation'
     try:
+        executable, version = install(channel, args.output.parent)
+        stage = 'Scanner execution'
         if channel in kubernetes_scanners:
             findings = kubernetes_scanners[channel](executable, args.source, native, manifests)
         elif channel == 'ext-poutine':
@@ -2597,14 +2716,27 @@ def main() -> None:
             findings = frizbee(executable, args.source, native, workflows)
         elif channel == 'ext-vacuum':
             findings = vacuum(executable, args.source, native, api_documents)
+        elif channel == 'ext-kics':
+            findings = kics(executable, args.source, native, infrastructure)
         elif contract and config_file is not None:
             findings = contract[0](executable, args.source, native, config_file)
         else:
             scan = retire if channel == 'ext-retirejs' else functions[channel]
             findings = scan(executable, args.source, native)
-    except ScannerInputLimitError as error:
+    except (ScannerInputLimitError, ScannerEvidenceError, ScannerProcessError, subprocess.TimeoutExpired,
+            json.JSONDecodeError, OSError) as error:
+        if isinstance(error, (ScannerInputLimitError, ScannerEvidenceError)):
+            reason = str(error)
+        elif isinstance(error, ScannerProcessError):
+            reason = f'{stage} {error}.'
+        elif isinstance(error, subprocess.TimeoutExpired):
+            reason = f'{stage} exceeded its time limit.'
+        elif isinstance(error, json.JSONDecodeError):
+            reason = f'{stage} returned malformed JSON evidence.'
+        else:
+            reason = f'{stage} could not open a required file or launch a required command.'
         result = {'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
-                  'status': 'OPERATIONAL_FAILURE', 'reason': str(error),
+                  'status': 'OPERATIONAL_FAILURE', 'reason': reason,
                   'findings': [], 'native_artifacts': []}
         args.output.write_text(json.dumps(result, sort_keys=True), encoding='utf-8')
         return

@@ -333,6 +333,15 @@ It reports references that use an action tag or branch or a Docker action image
 without a digest. The inventory runs without resolving any references over the network.
 Seeded fixtures use mutable references, and held-out fixtures use immutable forms.
 
+## KICS
+
+KICS `2.2.2` runs from a digest-pinned Linux x64 image. The container uses a
+read-only source snapshot and filesystem, bounded CPU and memory, and no network.
+The adapter stages Terraform, Docker, Kubernetes, Compose, Serverless, and
+CloudFormation files it can identify locally. It retains the query name and ID,
+severity, and original path and line from native JSON. The benchmark exercises
+an S3 bucket without its accompanying controls and a clean Terraform resource.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review
