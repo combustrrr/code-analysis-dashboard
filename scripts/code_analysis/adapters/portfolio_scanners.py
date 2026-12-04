@@ -2451,7 +2451,7 @@ def kics(executable: list[str], source: Path, native: Path, manifests: list[Path
             completed = subprocess.run([
                 *executable, 'run', '--rm', '--pull=never', '--cidfile', str(cidfile),
                 '--network=none', '--read-only', '--tmpfs', '/tmp:rw,noexec,nosuid,size=64m',
-                '--user', f'{os.getuid()}:{os.getgid()}', '--cap-drop=ALL',
+                '--cap-drop=ALL',
                 '--security-opt=no-new-privileges', '--pids-limit=128', '--cpus=2', '--memory=3g',
                 '--env', 'HOME=/tmp', '--mount', f'type=bind,src={snapshot},dst=/scan,readonly',
                 '--mount', f'type=bind,src={output},dst=/reports', KICS_IMAGE,

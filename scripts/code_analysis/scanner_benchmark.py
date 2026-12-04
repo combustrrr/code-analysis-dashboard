@@ -131,6 +131,9 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
 
 def install() -> None:
     subprocess.run(["docker", "pull", KICS_IMAGE], cwd=ROOT, check=True, timeout=300)
+    subprocess.run(["docker", "run", "--rm", "--pull=never", "--network=none", "--read-only",
+                    "--cap-drop=ALL", "--security-opt=no-new-privileges", KICS_IMAGE, "version"],
+                   cwd=ROOT, check=True, timeout=60)
     packages = [value[0] for value in PINS.values()]
     packages.extend(package for values in PIP_AUX_PINS.values() for package in values)
     subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check",
