@@ -7,6 +7,7 @@ import csv
 import hashlib
 import json
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -91,6 +92,7 @@ RETIRE_VERSION = '6.1.2'
 JSX_A11Y_VERSION = '6.10.2'
 KICS_VERSION = '2.2.2'
 KICS_IMAGE = 'docker.io/checkmarx/kics@sha256:36858e851d1e7b651df140a9c8961f8b33d49c7b3ae707e2543fe54758439fff'
+KICS_WORKDIR = '/app/bin'
 OPENAPI_REF_PARSER = '@apidevtools/json-schema-ref-parser@16.1.1'
 ESLINT_A11Y_PACKAGES = ('eslint@9.39.5', f'eslint-plugin-jsx-a11y@{JSX_A11Y_VERSION}',
                        '@typescript-eslint/parser@8.74.0', 'typescript@6.0.3')
@@ -2452,6 +2454,7 @@ def kics(executable: list[str], source: Path, native: Path, manifests: list[Path
             completed = subprocess.run([
                 *executable, 'run', '--rm', '--pull=never', '--cidfile', str(cidfile),
                 '--network=none', '--read-only', '--tmpfs', '/tmp:rw,noexec,nosuid,size=64m',
+                '--workdir', KICS_WORKDIR,
                 '--user', f'{os.getuid()}:{os.getgid()}', '--cap-drop=ALL',
                 '--security-opt=no-new-privileges', '--pids-limit=128', '--cpus=2', '--memory=3g',
                 '--env', 'HOME=/tmp', '--mount', f'type=bind,src={snapshot},dst=/scan,readonly',
@@ -2486,8 +2489,9 @@ def kics(executable: list[str], source: Path, native: Path, manifests: list[Path
                   'LOW': 'LOW', 'INFO': 'INFO', 'TRACE': 'INFO'}
         for query in report['queries'] or []:
             for row in query['files']:
-                relative = row['file_name'].removeprefix('/scan/').removeprefix('./')
-                if relative not in originals:
+                location = posixpath.normpath(posixpath.join(KICS_WORKDIR, row['file_name']))
+                relative = location.removeprefix('/scan/')
+                if not location.startswith('/scan/') or relative not in originals:
                     raise ValueError('KICS reported a path outside the staged input')
                 evidence.append(finding(query['query_id'], query['query_name'],
                                         levels[query['severity']], relative, row['line']))

@@ -134,8 +134,11 @@ def install() -> None:
     with tempfile.TemporaryDirectory(prefix="kics-evaluation-smoke-") as directory:
         root = Path(directory)
         fixture = root / "main.tf"
-        fixture.write_text('resource "random_pet" "example" { length = 2 }\n', encoding="utf-8")
-        kics(["docker"], root, root / "native.json", [fixture], fixture_diagnostics=True)
+        seeded = ROOT / "tests/scanner_benchmark/seeded/ext-kics/main.tf.fixture"
+        shutil.copyfile(seeded, fixture)
+        findings = kics(["docker"], root, root / "native.json", [fixture], fixture_diagnostics=True)
+        if not findings:
+            raise ValueError("KICS missed the seeded infrastructure findings")
     packages = [value[0] for value in PINS.values()]
     packages.extend(package for values in PIP_AUX_PINS.values() for package in values)
     subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check",
