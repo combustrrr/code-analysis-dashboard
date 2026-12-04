@@ -1,6 +1,6 @@
 {
   "schema_version": "3",
-  "catalog_version": "2026.12.23",
+  "catalog_version": "2026.12.24",
   "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
   "selection_policy": {
     "strategy": "coverage-maximizing",
@@ -328,7 +328,7 @@
     {"tool":"Open Code Review","source":"https://github.com/alibaba/open-code-review","observed_version":"unreviewed","license":"unreviewed","capabilities":["review:probabilistic"],"state":"setup-required","activation_requirements":"Requires model governance, repeatability, cost, and private-source controls."},
     {"tool":"VulnAgent","source":"https://github.com/vulnerability-lookup/VulnAgent","observed_version":"unreviewed","license":"unreviewed","capabilities":["review:vulnerability-enrichment"],"state":"setup-required","activation_requirements":"Requires offline corpus validation and probabilistic-evidence separation."},
     {"tool":"Flounder","source":"https://github.com/adshao/flounder","observed_version":"unreviewed","license":"unreviewed","capabilities":["review:execution-grounded"],"state":"setup-required","activation_requirements":"Requires a no-credential sandbox and explicit authorization boundary."},
-    {"tool":"poutine","source":"https://github.com/boostsecurityio/poutine","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["surface:github-actions"],"state":"activation-planned","activation_requirements":"Pin a release, disable version-check telemetry, and benchmark cross-workflow findings against zizmor and actionlint."},
+    {"tool":"poutine","channel":"ext-poutine","source":"https://github.com/boostsecurityio/poutine","observed_version":"v1.1.6","license":"Apache-2.0","capabilities":["surface:github-actions"],"state":"active","activation_evidence":"Checksum-pinned executable analyzes staged GitHub Actions workflows and action metadata locally with bundled policies and no update check. Seeded and clean fixtures verify workflow evidence."},
     {"tool":"octoscan","source":"https://github.com/synacktiv/octoscan","observed_version":"unreviewed","license":"GPL-3.0-only","capabilities":["surface:github-actions"],"state":"activation-planned","activation_requirements":"Review maintained release pins and benchmark workflow-injection data-flow findings."},
     {"tool":"Frizbee","source":"https://github.com/stacklok/frizbee","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["surface:github-actions"],"state":"activation-planned","activation_requirements":"Define non-mutating audit mode and evidence for unpinned action and image references."},
     {"tool":"GuardDog","source":"https://github.com/DataDog/guarddog","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["artifact:dependency-manifest"],"state":"activation-planned","activation_requirements":"Build benign and malicious package corpora and retain its fail-closed package sandbox."},
