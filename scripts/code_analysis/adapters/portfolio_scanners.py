@@ -76,12 +76,17 @@ NPM_AUX_PINS = {
     'ext-type-coverage': (('typescript', '6.0.3'),),
 }
 RETIRE_VERSION = '6.1.2'
+JSX_A11Y_VERSION = '6.10.2'
+ESLINT_A11Y_PACKAGES = ('eslint@9.39.5', f'eslint-plugin-jsx-a11y@{JSX_A11Y_VERSION}',
+                       '@typescript-eslint/parser@8.74.0', 'typescript@6.0.3')
 MAX_NATIVE_BYTES = 20_000_000
+MAX_FINDINGS = 50_000
 
 
 class ScannerInputLimitError(ValueError):
     """An adapter exceeded an input limit with a safe public explanation."""
-MAX_FINDINGS = 50_000
+
+
 def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[int]) -> subprocess.CompletedProcess[str]:
     if completed.returncode not in allowed:
         raise RuntimeError(f'scanner execution failed with exit status {completed.returncode}')
@@ -91,6 +96,18 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 
 
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
+    if channel == 'ext-eslint-jsx-a11y':
+        npm, node = shutil.which('npm'), shutil.which('node')
+        if not npm or not node:
+            raise RuntimeError('Node.js and npm are required for the JSX accessibility adapter')
+        completed = subprocess.run(
+            [npm, 'install', '--prefix', '.', '--no-save', '--no-package-lock',
+             '--ignore-scripts', '--no-audit', '--no-fund', '--', *ESLINT_A11Y_PACKAGES],
+            cwd=cwd, text=True, encoding='utf-8', capture_output=True, timeout=300,
+            check=False, shell=False,
+        )
+        validate_process(completed, {0})
+        return [node, str(cwd / 'node_modules' / 'eslint' / 'bin' / 'eslint.js')], JSX_A11Y_VERSION
     if channel == 'ext-checkmake':
         return [str(install_checkmake(cwd))], CHECKMAKE_VERSION
     if channel == 'ext-dotenv-linter':
@@ -1419,6 +1436,55 @@ def htmlhint(executable: list[str], source: Path, native: Path) -> list[dict]:
     return findings
 
 
+def eslint_jsx_a11y(executable: list[str], source: Path, native: Path) -> list[dict]:
+    ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'venv', 'vendor'}
+    files = sorted(path for path in source.rglob('*')
+                   if path.suffix in {'.jsx', '.tsx'} and not path.is_symlink()
+                   and path.is_file() and ignored.isdisjoint(path.relative_to(source).parts))
+    if len(files) > 1000 or any(path.stat().st_size > 1_000_000 for path in files):
+        raise ScannerInputLimitError('JSX accessibility scanning supports up to 1,000 files of at most 1 MB each.')
+    if not files:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    config = native.parent / 'eslint-jsx-a11y.config.cjs'
+    config.write_text(
+        "const {flatConfigs} = require('eslint-plugin-jsx-a11y');\n"
+        "const parser = require('@typescript-eslint/parser');\n"
+        "const recommended = flatConfigs.recommended;\n"
+        "module.exports = [{...recommended, files: ['**/*.jsx', '**/*.tsx'],\n"
+        "  languageOptions: {...recommended.languageOptions, parser}}];\n",
+        encoding='utf-8',
+    )
+    evidence = []
+    findings = []
+    for start in range(0, len(files), 40):
+        batch = files[start:start + 40]
+        completed = subprocess.run(
+            [*executable, '--no-config-lookup', '--no-inline-config', '--no-ignore',
+             '--config', str(config), '--format', 'json', '--', *map(str, batch)],
+            cwd=source, text=True, encoding='utf-8', capture_output=True,
+            timeout=90, check=False, shell=False,
+        )
+        validate_process(completed, {0, 1})
+        expected = {path.relative_to(source).as_posix() for path in batch}
+        records = json.loads(completed.stdout)
+        if {clean_path(source, row['filePath']) for row in records} != expected:
+            raise ValueError('ESLint JSX accessibility output does not cover the requested input batch')
+        for row in records:
+            file = clean_path(source, row['filePath'])
+            for message in row['messages']:
+                rule, description = message.get('ruleId'), message['message']
+                if not rule or not rule.startswith('jsx-a11y/'):
+                    raise ValueError('ESLint did not produce a JSX accessibility rule result')
+                line, column = message['line'], message['column']
+                evidence.append({'file': file, 'rule': rule, 'line': line, 'column': column,
+                                 'message': description})
+                findings.append(finding(rule, description, 'LOW', file, line,
+                                        native_id=f'{line}:{column}:{rule}'))
+    native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
+    return findings
+
+
 def stylelint(executable: list[str], source: Path, native: Path) -> list[dict]:
     files = sorted(path for path in source.rglob('*') if path.is_file()
                    and path.suffix.lower() == '.css'
@@ -1644,7 +1710,8 @@ def main() -> None:
     channel = request.get('channel')
     kubernetes_scanners = {'ext-kube-linter': kube_linter, 'ext-pluto': pluto}
     native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter',
-                       'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', *kubernetes_scanners}
+                       'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y',
+                       *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
         raise ValueError('unsupported scanner portfolio channel')
     target = request['target']
@@ -1675,6 +1742,7 @@ def main() -> None:
         'ext-checkmake': checkmake, 'ext-dotenv-linter': dotenv_linter,
         'ext-editorconfig-checker': editorconfig_checker,
         'ext-vale': vale, 'ext-lychee': lychee,
+        'ext-eslint-jsx-a11y': eslint_jsx_a11y,
         'ext-stylelint': stylelint, 'ext-html-validate': html_validate,
         'ext-sqlfluff': sqlfluff, 'ext-lizard': lizard,
         'ext-flawfinder': flawfinder, 'ext-cfn-lint': cfn_lint,

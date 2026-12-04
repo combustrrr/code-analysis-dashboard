@@ -707,6 +707,18 @@
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:yaml"],"license":"Apache-2.0","source":"https://github.com/FairwindsOps/pluto","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-kube-linter"],"expected_value":"Report deprecated and removed Kubernetes API versions in local manifests for a fixed, recorded Kubernetes target version."}
+    },
+    {
+      "channel": "ext-eslint-jsx-a11y",
+      "name": "eslint-plugin-jsx-a11y",
+      "class": "reliability",
+      "surface": "jsx-accessibility",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:jsx-source"],"license":"MIT","source":"https://github.com/jsx-eslint/eslint-plugin-jsx-a11y","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["eslint","ext-axe-accessibility","ext-lighthouse-ui"],"expected_value":"Detect accessibility issues on JSX and TSX source with the dedicated recommended rule set on compatible ESLint 9."}
     }
   ],
   "launch_endpoint": "https://code-analysis-launcher.icsarthak9.workers.dev"

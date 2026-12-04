@@ -70,6 +70,7 @@ export function detectedCapabilities(paths,profile={}){
     if(/\.py$/i.test(path)){add('language:python',path);add('language:any-codeql',path);}
     if(/\.(?:[cm]?[jt]sx?)$/i.test(path)){add('language:javascript-typescript',path);add('language:any-codeql',path);}
     if(/\.tsx?$/i.test(path))add('language:typescript',path);
+    if(/\.(?:jsx|tsx)$/.test(path))add('artifact:jsx-source',path);
     if(/\.toml$/i.test(path))add('artifact:toml',path);
     if(/\.html?$/i.test(path))add('artifact:html-document',path);
     if(/(?:^|\/)(?:gnu)?makefile$/i.test(path)||/\.(?:mk|make)$/i.test(path))add('artifact:makefile',path);
