@@ -18,7 +18,7 @@ CHECKMAKE_ASSETS = {
         'windows.amd64.exe', '6adf4bde2dbfe8001ecf2918abfe02f7a57191568f1d185537eccd9c59625dca'),
 }
 MAX_RELEASE_BYTES = 20_000_000
-MAX_EXECUTABLE_BYTES = 40_000_000
+MAX_EXECUTABLE_BYTES = 55_000_000
 DOTENV_VERSION = '4.0.0'
 DOTENV_ASSETS = {
     ('Linux', 'x86_64'): (
@@ -46,6 +46,20 @@ LYCHEE_ASSETS = {
         'lychee-x86_64-unknown-linux-gnu.tar.gz', '1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a'),
     ('Windows', 'x86_64'): (
         'lychee-x86_64-pc-windows-msvc.zip', '32975d1493ee1a975d6bb41e4fb56fe419cb442ded628bb772ba2e614acfacad'),
+}
+KUBE_LINTER_VERSION = '0.8.3'
+KUBE_LINTER_ASSETS = {
+    ('Linux', 'x86_64'): (
+        'kube-linter-linux.tar.gz', '1a6d8419b11971372971fdbc22682b684ebfb7cf1c39591662d1b6ca736c41df'),
+    ('Windows', 'x86_64'): (
+        'kube-linter-windows.tar.gz', '27132f8505d156e3877c6235970f567f47bedf11102f79fd6780d4ab536f6525'),
+}
+PLUTO_VERSION = '5.24.6'
+PLUTO_ASSETS = {
+    ('Linux', 'x86_64'): (
+        'pluto_5.24.6_linux_amd64.tar.gz', 'e0c9517bb6fd3c7d5062432e538593195c7f73a477736a5f48760f171cc4b78e'),
+    ('Windows', 'x86_64'): (
+        'pluto_5.24.6_windows_amd64.tar.gz', '31198fd4873be04ec44d55e0973455a57c47126df84869c66bbc3484a7562df2'),
 }
 
 
@@ -86,19 +100,19 @@ def install_checkmake(directory: Path) -> Path:
 def install_archived_release(directory: Path, repository: str, tag: str,
                              executable: str, assets: dict[tuple[str, str], tuple[str, str]]) -> Path:
     """Read only the executable member from a verified upstream archive."""
-    asset = assets.get(release_platform())
+    runner = release_platform()
+    asset = assets.get(runner)
     if not asset:
         raise RuntimeError('Scanner release is unavailable for this runner architecture')
     filename, checksum = asset
     data = verified_release(repository, tag, filename, checksum)
+    binary = executable + '.exe' if runner[0] == 'Windows' else executable
     if filename.endswith('.zip'):
-        binary = executable + '.exe'
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             member, = (entry for entry in archive.infolist() if Path(entry.filename).name == binary
                        and not entry.is_dir())
             with archive.open(member) as stream:
                 return write_executable(directory, binary, stream.read(MAX_EXECUTABLE_BYTES + 1))
-    binary = executable
     with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as archive:
         member, = (entry for entry in archive if Path(entry.name).name == binary and entry.isfile())
         stream = archive.extractfile(member)
@@ -125,3 +139,13 @@ def install_vale(directory: Path) -> Path:
 def install_lychee(directory: Path) -> Path:
     return install_archived_release(directory, 'lycheeverse/lychee', f'lychee-v{LYCHEE_VERSION}',
                                     'lychee', LYCHEE_ASSETS)
+
+
+def install_kube_linter(directory: Path) -> Path:
+    return install_archived_release(directory, 'stackrox/kube-linter', f'v{KUBE_LINTER_VERSION}',
+                                    'kube-linter', KUBE_LINTER_ASSETS)
+
+
+def install_pluto(directory: Path) -> Path:
+    return install_archived_release(directory, 'FairwindsOps/pluto', f'v{PLUTO_VERSION}',
+                                    'pluto', PLUTO_ASSETS)

@@ -683,6 +683,30 @@
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:link-document"],"license":"Apache-2.0 OR MIT","source":"https://github.com/lycheeverse/lychee","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":[],"expected_value":"Find broken repository-local Markdown and HTML links without sending the source or requesting external URLs."}
+    },
+    {
+      "channel": "ext-kube-linter",
+      "name": "KubeLinter",
+      "class": "infrastructure",
+      "surface": "kubernetes-manifests",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:yaml"],"license":"Apache-2.0","source":"https://github.com/stackrox/kube-linter","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["checkov","trivy"],"expected_value":"Check local Kubernetes YAML with KubeLinter's default infrastructure policies without contacting a cluster."}
+    },
+    {
+      "channel": "ext-pluto",
+      "name": "Pluto",
+      "class": "infrastructure",
+      "surface": "kubernetes-api-lifecycle",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:yaml"],"license":"Apache-2.0","source":"https://github.com/FairwindsOps/pluto","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-kube-linter"],"expected_value":"Report deprecated and removed Kubernetes API versions in local manifests for a fixed, recorded Kubernetes target version."}
     }
   ],
   "launch_endpoint": "https://code-analysis-launcher.icsarthak9.workers.dev"
