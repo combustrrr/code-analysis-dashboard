@@ -841,6 +841,18 @@
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:github-actions"],"license":"Apache-2.0","source":"https://github.com/boostsecurityio/poutine","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["github-actions-security","ext-actionlint"],"expected_value":"Audit staged GitHub Actions workflows and action metadata with Poutine's bundled supply-chain rules in local mode."}
     },
     {
+      "channel": "ext-frizbee",
+      "name": "Frizbee",
+      "class": "security",
+      "surface": "github-actions-dependency-pins",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:github-actions"],"license":"Apache-2.0","source":"https://github.com/stacklok/frizbee","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["github-actions-security","ext-actionlint","ext-poutine"],"expected_value":"Inventory workflow action and container references using Frizbee and report mutable references without modifying files or resolving tags."}
+    },
+    {
       "channel": "ext-kics",
       "name": "KICS",
       "class": "security",
