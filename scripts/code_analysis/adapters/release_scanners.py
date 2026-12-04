@@ -54,6 +54,13 @@ KUBE_LINTER_ASSETS = {
     ('Windows', 'x86_64'): (
         'kube-linter-windows.tar.gz', '27132f8505d156e3877c6235970f567f47bedf11102f79fd6780d4ab536f6525'),
 }
+PLUTO_VERSION = '5.24.6'
+PLUTO_ASSETS = {
+    ('Linux', 'x86_64'): (
+        'pluto_5.24.6_linux_amd64.tar.gz', 'e0c9517bb6fd3c7d5062432e538593195c7f73a477736a5f48760f171cc4b78e'),
+    ('Windows', 'x86_64'): (
+        'pluto_5.24.6_windows_amd64.tar.gz', '31198fd4873be04ec44d55e0973455a57c47126df84869c66bbc3484a7562df2'),
+}
 
 
 def release_platform() -> tuple[str, str]:
@@ -137,3 +144,8 @@ def install_lychee(directory: Path) -> Path:
 def install_kube_linter(directory: Path) -> Path:
     return install_archived_release(directory, 'stackrox/kube-linter', f'v{KUBE_LINTER_VERSION}',
                                     'kube-linter', KUBE_LINTER_ASSETS)
+
+
+def install_pluto(directory: Path) -> Path:
+    return install_archived_release(directory, 'FairwindsOps/pluto', f'v{PLUTO_VERSION}',
+                                    'pluto', PLUTO_ASSETS)

@@ -31,8 +31,9 @@ manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surface
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The tooling catalog contains 78 governed channels. KubeLinter checks local
-Kubernetes YAML alongside Checkov and Trivy. Vale checks repeated words in
+The tooling catalog contains 79 governed channels. KubeLinter checks local
+Kubernetes YAML alongside Checkov and Trivy. Pluto adds Kubernetes API
+deprecation and removal checks. Vale checks repeated words in
 Markdown with the built-in repetition rule. Lychee finds broken local links
 in Markdown and HTML. EditorConfig Checker
 validates formatting when an EditorConfig policy is present. Checkmake statically lints

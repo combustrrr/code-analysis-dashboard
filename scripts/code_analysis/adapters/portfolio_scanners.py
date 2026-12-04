@@ -20,8 +20,8 @@ if not __package__:
 
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, KUBE_LINTER_VERSION, LYCHEE_VERSION,
-    VALE_VERSION, install_checkmake, install_dotenv_linter, install_editorconfig_checker,
-    install_kube_linter, install_lychee, install_vale,
+    PLUTO_VERSION, VALE_VERSION, install_checkmake, install_dotenv_linter,
+    install_editorconfig_checker, install_kube_linter, install_lychee, install_pluto, install_vale,
 )
 
 PINS = {
@@ -103,6 +103,8 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
         return [str(install_lychee(cwd))], LYCHEE_VERSION
     if channel == 'ext-kube-linter':
         return [str(install_kube_linter(cwd))], KUBE_LINTER_VERSION
+    if channel == 'ext-pluto':
+        return [str(install_pluto(cwd))], PLUTO_VERSION
     if channel == 'ext-retirejs':
         executable = shutil.which('npx')
         if not executable:
@@ -1295,6 +1297,50 @@ def kube_linter(executable: list[str], source: Path, native: Path, manifests: li
     return findings
 
 
+def pluto(executable: list[str], source: Path, native: Path, manifests: list[Path]) -> list[dict]:
+    kubernetes_version = 'v1.35.0'
+    allowed = {path.relative_to(source).as_posix() for path in manifests}
+    with tempfile.TemporaryDirectory(prefix='analysis-pluto-') as folder:
+        snapshot = Path(folder)
+        for path in manifests:
+            staged = snapshot / path.relative_to(source)
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, staged)
+        completed = subprocess.run(
+            [*executable, 'detect-files', '--directory', '.', '--output', 'json',
+             '--components', 'k8s', '--target-versions', f'k8s={kubernetes_version}'],
+            cwd=snapshot, text=True, encoding='utf-8', capture_output=True,
+            timeout=120, check=False, shell=False,
+        )
+        validate_process(completed, {0, 2, 3, 4})
+        report = json.loads(completed.stdout)
+        if report['target-versions']['k8s'] != kubernetes_version:
+            raise ValueError('Pluto returned a different Kubernetes target version')
+        evidence = []
+        findings = []
+        for item in report.get('items', []):
+            path = clean_path(snapshot, item['filePath'])
+            if path not in allowed:
+                raise ValueError('Pluto reported a file outside its manifest input list')
+            api = item['api']
+            kind, version = api['kind'], api['version']
+            replacement = api.get('replacement-api') or 'none'
+            removed = item['removed']
+            rule = 'removed-api' if removed else 'deprecated-api'
+            status = 'removed' if removed else 'deprecated'
+            description = (f'{kind} API {version} is {status} in Kubernetes {kubernetes_version}. '
+                           f'Replacement API: {replacement}.')
+            evidence.append({'file': path, 'kind': kind, 'version': version, 'rule': rule,
+                             'replacement': replacement})
+            findings.append(finding(rule, description, 'HIGH' if removed else 'MEDIUM', path, 0,
+                                    native_id=f"{kind}:{version}:{item.get('namespace')}:{item.get('name')}"))
+    if bool(findings) != (completed.returncode != 0):
+        raise ValueError('Pluto status does not match its retained diagnostics')
+    native.write_text(json.dumps({'target_version': kubernetes_version, 'items': evidence},
+                                 sort_keys=True), encoding='utf-8')
+    return findings
+
+
 def nu_html_checker(executable: list[str], source: Path, native: Path) -> list[dict]:
     ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'venv', 'vendor'}
     files = sorted(path for path in source.rglob('*')
@@ -1596,13 +1642,14 @@ def main() -> None:
     args = parser.parse_args()
     request = json.loads(args.request.read_text(encoding='utf-8'))
     channel = request.get('channel')
+    kubernetes_scanners = {'ext-kube-linter': kube_linter, 'ext-pluto': pluto}
     native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter',
-                       'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-kube-linter'}
+                       'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
         raise ValueError('unsupported scanner portfolio channel')
     target = request['target']
-    manifests = kubernetes_manifests(args.source) if channel == 'ext-kube-linter' else []
-    if channel == 'ext-kube-linter' and not manifests:
+    manifests = kubernetes_manifests(args.source) if channel in kubernetes_scanners else []
+    if channel in kubernetes_scanners and not manifests:
         result = {'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
                   'status': 'NOT_APPLICABLE', 'reason': 'No Kubernetes YAML manifests were found.',
                   'findings': [], 'native_artifacts': []}
@@ -1633,8 +1680,8 @@ def main() -> None:
         'ext-flawfinder': flawfinder, 'ext-cfn-lint': cfn_lint,
     }
     try:
-        if channel == 'ext-kube-linter':
-            findings = kube_linter(executable, args.source, native, manifests)
+        if channel in kubernetes_scanners:
+            findings = kubernetes_scanners[channel](executable, args.source, native, manifests)
         else:
             scan = retire if channel == 'ext-retirejs' else functions[channel]
             findings = scan(executable, args.source, native)

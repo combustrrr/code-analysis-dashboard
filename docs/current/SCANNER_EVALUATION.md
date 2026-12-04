@@ -204,6 +204,13 @@ It records file-level findings because upstream SARIF assigns a fixed line.
 YAML repositories without Kubernetes manifests produce a not-applicable result.
 Helm rendering and JSON manifests are outside this channel's current coverage.
 
+## Pluto
+
+Catalog `2026.12.13` also registers the checksum-verified Pluto `5.24.6` release.
+Pluto checks manifest API versions against Kubernetes `v1.35.0` without cluster
+access. Evidence includes the target Kubernetes version, the affected API, the
+replacement when available, and whether the API has been deprecated or removed.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review
