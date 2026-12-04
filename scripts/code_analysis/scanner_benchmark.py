@@ -204,7 +204,7 @@ def evaluate(corpus: Path) -> dict:
             repeated, repeated_metrics = execute(channel, seeded)
             fixture = "held-out"
             clean, clean_metrics = execute(channel, held_out)
-        except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+        except (OSError, RuntimeError, StopIteration, ValueError, subprocess.SubprocessError) as error:
             rows.append({
                 "channel": channel, "execution_status": "OPERATIONAL_FAILURE", "failed_fixture": fixture,
                 "error_type": type(error).__name__, "credentials": contracts[channel]["credentials"],
@@ -233,12 +233,6 @@ def evaluate(corpus: Path) -> dict:
             })
             continue
         first_keys = canonical(first.get("findings", []))
-        if channel == "ext-tflint" and not any(key[0] == "terraform_unused_declarations" for key in first_keys):
-            rows.append({
-                "channel": channel, "execution_status": "COMPLETED", "missing_rule": "terraform_unused_declarations",
-                "credentials": contracts[channel]["credentials"], "promotion_eligible": False,
-            })
-            continue
         repeat_keys = canonical(repeated.get("findings", []))
         clean_keys = canonical(clean.get("findings", []))
         for key in first_keys:
@@ -263,6 +257,9 @@ def evaluate(corpus: Path) -> dict:
         }
         row["promotion_eligible"] = (row["recall"] == 1 and row["false_positives"] == 0
                                      and row["reproducible"] and row["credentials"] == "none")
+        if channel == "ext-tflint" and not any(key[0] == "terraform_unused_declarations" for key in first_keys):
+            row.update(missing_rule="terraform_unused_declarations", true_positives=0, false_negatives=1,
+                       precision=0.0, recall=0.0, promotion_eligible=False)
         rows.append(row)
     for row in rows:
         if "seeded_detected" not in row or row.get("measurement") == "component-inventory":
