@@ -19,9 +19,9 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from scripts.code_analysis.adapters.release_scanners import (
-    CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, KUBE_LINTER_VERSION, LYCHEE_VERSION,
+    CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, KUBE_LINTER_VERSION, KUBE_SCORE_VERSION, LYCHEE_VERSION,
     PLUTO_VERSION, VALE_VERSION, install_checkmake, install_dotenv_linter,
-    install_editorconfig_checker, install_kube_linter, install_lychee, install_pluto, install_vale,
+    install_editorconfig_checker, install_kube_linter, install_kube_score, install_lychee, install_pluto, install_vale,
 )
 
 PINS = {
@@ -121,6 +121,8 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
         return [str(install_lychee(cwd))], LYCHEE_VERSION
     if channel == 'ext-kube-linter':
         return [str(install_kube_linter(cwd))], KUBE_LINTER_VERSION
+    if channel == 'ext-kube-score':
+        return [str(install_kube_score(cwd))], KUBE_SCORE_VERSION
     if channel == 'ext-pluto':
         return [str(install_pluto(cwd))], PLUTO_VERSION
     if channel == 'ext-retirejs':
@@ -1388,6 +1390,39 @@ def kube_linter(executable: list[str], source: Path, native: Path, manifests: li
     return findings
 
 
+def kube_score(executable: list[str], source: Path, native: Path, manifests: list[Path]) -> list[dict]:
+    kubernetes_version = 'v1.35'
+    completed = subprocess.run(
+        [*executable, 'score', '--output-format', 'json', '--output-version', 'v2',
+         '--kubernetes-version', kubernetes_version, '--disable-ignore-checks-annotations',
+         '--disable-optional-checks-annotations', '--exit-one-on-warning', '--', *map(str, manifests)],
+        cwd=source, text=True, encoding='utf-8', capture_output=True,
+        timeout=120, check=False, shell=False,
+    )
+    validate_process(completed, {0, 1})
+    allowed = {path.relative_to(source).as_posix() for path in manifests}
+    outcomes = []
+    for resource in json.loads(completed.stdout) or []:
+        path = clean_path(source, resource['file_name'])
+        if path not in allowed:
+            raise ValueError('kube-score returned a file outside its manifest input list')
+        for result in resource['checks'] or []:
+            if result['skipped'] or result['grade'] not in {1, 5}:
+                continue
+            rule = result['check']['id']
+            summary = ' '.join(comment['summary'] for comment in result['comments'] or [])
+            outcomes.append({'file': path, 'line': resource['file_row'], 'rule': rule,
+                             'name': resource['object_name'], 'message': summary or result['check']['name'],
+                             'severity': 'HIGH' if result['grade'] == 1 else 'MEDIUM'})
+    if bool(outcomes) != (completed.returncode == 1):
+        raise ValueError('kube-score status does not match its failed checks')
+    outcomes.sort(key=lambda row: (row['file'], row['line'], row['rule'], row['name']))
+    native.write_text(json.dumps({'target_version': kubernetes_version, 'findings': outcomes},
+                                 sort_keys=True), encoding='utf-8')
+    return [finding(row['rule'], row['message'], row['severity'], row['file'], row['line'],
+                    native_id=row['name']) for row in outcomes]
+
+
 def pluto(executable: list[str], source: Path, native: Path, manifests: list[Path]) -> list[dict]:
     kubernetes_version = 'v1.35.0'
     allowed = {path.relative_to(source).as_posix() for path in manifests}
@@ -1782,7 +1817,8 @@ def main() -> None:
     args = parser.parse_args()
     request = json.loads(args.request.read_text(encoding='utf-8'))
     channel = request.get('channel')
-    kubernetes_scanners = {'ext-kube-linter': kube_linter, 'ext-pluto': pluto}
+    kubernetes_scanners = {'ext-kube-linter': kube_linter, 'ext-kube-score': kube_score,
+                           'ext-pluto': pluto}
     native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y',
                        *kubernetes_scanners}

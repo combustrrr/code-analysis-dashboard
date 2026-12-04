@@ -61,6 +61,13 @@ PLUTO_ASSETS = {
     ('Windows', 'x86_64'): (
         'pluto_5.24.6_windows_amd64.tar.gz', '31198fd4873be04ec44d55e0973455a57c47126df84869c66bbc3484a7562df2'),
 }
+KUBE_SCORE_VERSION = '1.20.0'
+KUBE_SCORE_ASSETS = {
+    ('Linux', 'x86_64'): (
+        'kube-score_1.20.0_linux_amd64.tar.gz', 'ff777b4b3f45905b2d22c69e93c57a7a170e61529a79d54e59cb95cca4bc2a55'),
+    ('Windows', 'x86_64'): (
+        'kube-score_1.20.0_windows_amd64.tar.gz', '21524bac56fc7309bd822af31d52e8c329874adba6135dc68db2a5c55db1a63e'),
+}
 
 
 def release_platform() -> tuple[str, str]:
@@ -149,3 +156,8 @@ def install_kube_linter(directory: Path) -> Path:
 def install_pluto(directory: Path) -> Path:
     return install_archived_release(directory, 'FairwindsOps/pluto', f'v{PLUTO_VERSION}',
                                     'pluto', PLUTO_ASSETS)
+
+
+def install_kube_score(directory: Path) -> Path:
+    return install_archived_release(directory, 'zegl/kube-score', f'v{KUBE_SCORE_VERSION}',
+                                    'kube-score', KUBE_SCORE_ASSETS)

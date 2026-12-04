@@ -17,7 +17,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     JSX_A11Y_VERSION, NPM_AUX_PINS, NPM_PINS, PINS, PIP_AUX_PINS,
 )
 from scripts.code_analysis.adapters.release_scanners import (
-    CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, KUBE_LINTER_VERSION, LYCHEE_VERSION,
+    CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, KUBE_LINTER_VERSION, KUBE_SCORE_VERSION, LYCHEE_VERSION,
     PLUTO_VERSION, VALE_VERSION,
 )
 from scripts.code_analysis.scanner_catalog import contract_by_channel, identity
@@ -27,7 +27,8 @@ OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
               "ext-dotenv-linter": DOTENV_VERSION,
               "ext-editorconfig-checker": EDITORCONFIG_VERSION, "ext-vale": VALE_VERSION,
               "ext-lychee": LYCHEE_VERSION, "ext-kube-linter": KUBE_LINTER_VERSION,
-              "ext-pluto": PLUTO_VERSION, "ext-eslint-jsx-a11y": JSX_A11Y_VERSION}
+              "ext-pluto": PLUTO_VERSION, "ext-eslint-jsx-a11y": JSX_A11Y_VERSION,
+              "ext-kube-score": KUBE_SCORE_VERSION}
 CHANNELS = (*PINS, *NPM_PINS, *OTHER_PINS)
 
 

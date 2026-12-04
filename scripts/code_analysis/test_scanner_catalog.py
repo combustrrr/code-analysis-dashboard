@@ -20,20 +20,21 @@ class ScannerCatalogTests(unittest.TestCase):
         projects = json.loads(Path('.github/code-analysis/projects.json').read_text())
         deployed = projects['scanner_catalog']
         accepted = set(deployed['baseline_channels']) | set(deployed['extension_channels'])
-        self.assertEqual(len(channels), 81)
+        self.assertEqual(len(channels), 82)
         self.assertEqual(len(accepted), deployed['channel_count'])
         for project in projects['projects']:
             self.assertEqual(set(project['enabled_scanners']), accepted)
         self.assertLessEqual(accepted, channels)
         if deployed == identity():
             self.assertEqual(accepted, channels)
-        self.assertLessEqual({'ext-kube-linter', 'ext-pluto', 'ext-eslint-jsx-a11y', 'ext-npm-audit'}, channels)
-        self.assertEqual(identity()['channel_count'], 81)
+        self.assertLessEqual({'ext-kube-linter', 'ext-pluto', 'ext-eslint-jsx-a11y',
+                              'ext-npm-audit', 'ext-kube-score'}, channels)
+        self.assertEqual(identity()['channel_count'], 82)
         self.assertFalse(catalog['selection_policy']['repository_name_rules'])
 
     def test_every_channel_has_complete_governance_and_immutable_selection_contract(self):
         contracts = contract_by_channel()
-        self.assertEqual(len(contracts), 81)
+        self.assertEqual(len(contracts), 82)
         for channel, contract in contracts.items():
             with self.subTest(channel=channel):
                 self.assertIn(contract['layer'], {'baseline', 'extension'})
@@ -125,7 +126,7 @@ class ScannerCatalogTests(unittest.TestCase):
                          'ext-nu-html-checker', 'ext-checkmake', 'ext-dotenv-linter',
                          'ext-editorconfig-checker', 'ext-vale', 'ext-lychee',
                          'ext-kube-linter', 'ext-pluto', 'ext-eslint-jsx-a11y',
-                         'ext-npm-audit'} <= active_channels)
+                         'ext-npm-audit', 'ext-kube-score'} <= active_channels)
 
 
 if __name__ == '__main__':

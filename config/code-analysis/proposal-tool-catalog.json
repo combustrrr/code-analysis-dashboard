@@ -1,6 +1,6 @@
 {
   "schema_version": "3",
-  "catalog_version": "2026.12.15",
+  "catalog_version": "2026.12.16",
   "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
   "selection_policy": {
     "strategy": "coverage-maximizing",
@@ -393,7 +393,7 @@
     {"tool":"Polaris","source":"https://github.com/FairwindsOps/polaris","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["surface:kubernetes"],"state":"capability-gated","activation_requirements":"Run audit against Kubernetes manifests without cluster credentials."},
     {"tool":"Kubescape","source":"https://github.com/kubescape/kubescape","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["surface:kubernetes"],"state":"capability-gated","activation_requirements":"Use framework scans against local manifests and pin controls."},
     {"tool":"kubeaudit","source":"https://github.com/Shopify/kubeaudit","observed_version":"unreviewed","license":"MIT","capabilities":["surface:kubernetes"],"state":"capability-gated","activation_requirements":"Run manifest mode only and normalize audit results."},
-    {"tool":"kube-score","source":"https://github.com/zegl/kube-score","observed_version":"unreviewed","license":"MIT","capabilities":["surface:kubernetes"],"state":"capability-gated","activation_requirements":"Add manifest-only SARIF/JSON normalization and policy-version evidence."},
+    {"tool":"kube-score","channel":"ext-kube-score","source":"https://github.com/zegl/kube-score","observed_version":"v1.20.0","license":"MIT","capabilities":["surface:yaml"],"state":"active","activation_evidence":"Checksum-pinned native JSON grades and manifest locations with a recorded target Kubernetes version and seeded and clean service fixtures."},
     {"tool":"Pluto","channel":"ext-pluto","source":"https://github.com/FairwindsOps/pluto","observed_version":"v5.24.6","license":"Apache-2.0","capabilities":["surface:yaml"],"state":"active","activation_evidence":"Checksum-pinned manifest-only API lifecycle checks against Kubernetes v1.35.0 with deprecated and current API fixtures."},
     {"tool":"kubent","source":"https://github.com/doitintl/kube-no-trouble","observed_version":"unreviewed","license":"MIT","capabilities":["surface:kubernetes"],"state":"capability-gated","activation_requirements":"Use file mode only and record target Kubernetes version."},
     {"tool":"Dockle","source":"https://github.com/goodwithtech/dockle","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["artifact:shipping-image"],"state":"capability-gated","activation_requirements":"Run against exact shipping-image digest beside Trivy."},

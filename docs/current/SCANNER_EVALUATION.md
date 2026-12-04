@@ -229,6 +229,13 @@ The benchmark uses live advisories and measures the seeded and clean results
 against the registry available to the runner.
 The benchmark materializes its manifest fixtures inside its temporary source workspace.
 
+## kube-score
+
+Catalog `2026.12.16` registers the checksum-verified kube-score `1.20.0` release.
+It applies the default warning and critical resource checks for Kubernetes `v1.35`
+to local YAML manifests. Evidence retains the rule, resource location, and target
+version. The fixture pair exercises a NodePort service and a clean ExternalName service.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review
