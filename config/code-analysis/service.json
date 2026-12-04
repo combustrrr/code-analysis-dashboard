@@ -767,6 +767,18 @@
       "evidence_source": "DETERMINISTIC",
       "sensitive": true,
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["repository"],"license":"MIT","source":"https://github.com/thoughtworks/talisman","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-redacted","sarif":false,"overlap":["gitleaks","ext-detect-secrets","ext-secretlint"],"expected_value":"Independent Git tree checks for potential secrets, sensitive filenames, and large files in the selected revision."}
+    },
+    {
+      "channel": "ext-git-secrets",
+      "name": "git-secrets",
+      "class": "security",
+      "surface": "secrets",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": true,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["repository"],"license":"Apache-2.0","source":"https://github.com/awslabs/git-secrets","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-redacted","sarif":false,"overlap":["gitleaks","ext-detect-secrets","ext-secretlint","ext-talisman"],"expected_value":"Independent built-in AWS credential and account patterns over the selected Git tree, with match values withheld."}
     }
   ],
   "launch_endpoint": "https://code-analysis-launcher.icsarthak9.workers.dev"

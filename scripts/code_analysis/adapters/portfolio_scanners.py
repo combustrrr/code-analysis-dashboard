@@ -19,9 +19,10 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from scripts.code_analysis.adapters.release_scanners import (
-    CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, KUBE_LINTER_VERSION, KUBE_SCORE_VERSION, LYCHEE_VERSION,
+    CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
+    KUBE_SCORE_VERSION, LYCHEE_VERSION,
     PLUTO_VERSION, POLARIS_VERSION, TALISMAN_VERSION, VALE_VERSION, install_checkmake, install_dotenv_linter,
-    install_editorconfig_checker, install_kube_linter, install_kube_score, install_lychee,
+    install_editorconfig_checker, install_git_secrets, install_kube_linter, install_kube_score, install_lychee,
     install_pluto, install_polaris, install_talisman, install_vale,
 )
 
@@ -98,6 +99,13 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 
 
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
+    if channel == 'ext-git-secrets':
+        git = shutil.which('git')
+        bash = (Path(git).parent.parent / 'bin' / 'bash.exe' if os.name == 'nt' and git
+                else Path(shutil.which('bash') or '/bin/bash'))
+        if not bash.is_file():
+            raise RuntimeError('git-secrets requires Bash from the supported Git installation')
+        return [str(bash), '--noprofile', '--norc', str(install_git_secrets(cwd))], GIT_SECRETS_REVISION
     if channel == 'ext-talisman':
         return [str(install_talisman(cwd))], TALISMAN_VERSION
     if channel == 'ext-eslint-jsx-a11y':
@@ -267,6 +275,70 @@ def talisman(executable: list[str], source: Path, native: Path) -> list[dict]:
     native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
     return [finding(item['rule'], 'Talisman reported a finding for this file.',
                     item['severity'], item['file'], 0) for item in evidence]
+
+
+def git_secrets(executable: list[str], source: Path, native: Path) -> list[dict]:
+    git = shutil.which('git')
+    if git is None:
+        raise RuntimeError('git-secrets requires Git')
+    inherited = {'PATH', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR'}
+    env = {key: value for key, value in os.environ.items() if key.upper() in inherited}
+    if os.name == 'nt':
+        shell_tools = Path(executable[0]).parent.parent / 'usr' / 'bin'
+        env['PATH'] = os.pathsep.join((str(shell_tools), os.environ['PATH']))
+    env.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull, GIT_NO_REPLACE_OBJECTS='1')
+
+    def run_git(args: list[str], root: Path) -> str:
+        completed = subprocess.run([git, *args], cwd=root, env=env,
+                                   capture_output=True, text=True, encoding='utf-8',
+                                   check=False, timeout=45)
+        return validate_process(completed, {0}).stdout
+
+    tree = run_git(['rev-parse', 'HEAD^{tree}'], source).strip()
+    objects = run_git(['rev-parse', '--path-format=absolute', '--git-path', 'objects'], source).strip()
+    with tempfile.TemporaryDirectory(prefix='analysis-git-secrets-') as directory:
+        scratch = Path(directory)
+        env['HOME'] = directory
+        run_git(['init', '--quiet', '--template='], scratch)
+        env['GIT_ALTERNATE_OBJECT_DIRECTORIES'] = json.dumps(objects, ensure_ascii=False)
+        run_git(['read-tree', tree], scratch)
+        candidates = set(run_git(['ls-files', '-z'], scratch).rstrip('\0').split('\0')) - {''}
+        registration = subprocess.run([*executable, '--register-aws'], cwd=scratch, env=env,
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30,
+                                      check=False)
+        if registration.returncode:
+            raise RuntimeError('git-secrets could not register the built-in rules')
+        run_git(['config', '--local', '--unset-all', 'secrets.providers'], scratch)
+        raw = scratch / 'stderr.txt'
+        with raw.open('wb') as stream:
+            completed = subprocess.run([*executable, '--scan', '--cached'], cwd=scratch, env=env,
+                                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=stream,
+                                       check=False, timeout=180)
+        if raw.stat().st_size > MAX_NATIVE_BYTES:
+            raise ScannerInputLimitError('git-secrets output exceeds the evidence size limit')
+        diagnostics = raw.read_text(encoding='utf-8', errors='replace')
+
+    output, marker, _ = diagnostics.partition('\n[ERROR] Matched one or more prohibited patterns\n')
+    observed = set()
+    if completed.returncode == 1 and marker:
+        for line in output.splitlines():
+            if not line:
+                continue
+            matches = [(line[:match.start()], int(match[1])) for match in re.finditer(r':([1-9][0-9]*):', line)
+                       if line[:match.start()] in candidates]
+            if len(matches) != 1:
+                raise ValueError('git-secrets reported an unrecognized or ambiguous file location')
+            file, line_number = matches[0]
+            observed.add((clean_path(source, file), line_number))
+        if not observed:
+            raise ValueError('git-secrets reported a match without a file location')
+    elif completed.returncode or diagnostics:
+        raise RuntimeError('git-secrets did not complete the indexed scan')
+    evidence = [{'file': file, 'line': line, 'rule': 'git-secrets-aws-pattern'}
+                for file, line in sorted(observed)]
+    native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
+    return [finding(item['rule'], 'git-secrets matched a built-in AWS pattern.',
+                    'MEDIUM', item['file'], item['line']) for item in evidence]
 
 
 def pip_audit(executable: list[str], source: Path, native: Path) -> list[dict]:
@@ -1914,7 +1986,7 @@ def main() -> None:
     channel = request.get('channel')
     kubernetes_scanners = {'ext-kube-linter': kube_linter, 'ext-kube-score': kube_score,
                            'ext-pluto': pluto, 'ext-polaris': polaris}
-    native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter',
+    native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-git-secrets',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y', 'ext-talisman',
                        *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
@@ -1931,6 +2003,7 @@ def main() -> None:
     native = args.output.parent / 'native.json'
     functions = {
         'ext-pip-audit': pip_audit, 'ext-detect-secrets': detect_secrets, 'ext-talisman': talisman,
+        'ext-git-secrets': git_secrets,
         'ext-yamllint': yamllint, 'ext-actionlint': actionlint,
         'ext-shellcheck': shellcheck,
         'ext-mypy': mypy, 'ext-pylint': pylint, 'ext-deptry': deptry,

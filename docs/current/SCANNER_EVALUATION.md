@@ -255,6 +255,15 @@ commits a harmless file with a sensitive filename and checks a separate clean
 Git repository. The adapter retains file, rule, and severity and discards native
 messages and raw output.
 
+## git-secrets
+
+Catalog `2026.12.19` pins the git-secrets script by upstream commit and SHA-256.
+The adapter populates a temporary Git index from the selected revision and uses
+the built-in AWS patterns. It removes the AWS credentials provider before scanning.
+It writes file, line, and rule evidence. The seeded fixture pairs a harmless
+account-shaped value with a repository `.gitallowed` that would suppress it in a
+regular checkout. The clean fixture checks the zero-finding path.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

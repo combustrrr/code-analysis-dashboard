@@ -11,6 +11,8 @@ from pathlib import Path
 from scripts.code_analysis.network_access import open_url
 
 CHECKMAKE_VERSION = '0.3.2'
+GIT_SECRETS_REVISION = '7d6b970cbd3c216353cb22b383b70c150140662e'
+GIT_SECRETS_DIGEST = '775e3f0d2f2f8e4b5922115f1235f7369805de76f4efc69cb674bcba5590d0fa'
 CHECKMAKE_ASSETS = {
     ('Linux', 'x86_64'): (
         'linux.amd64', 'e2effb876913f3ee2caef0ba35f6202c5e8a3cd55a077d8d2b9ce2034257b6af'),
@@ -116,6 +118,16 @@ def install_checkmake(directory: Path) -> Path:
     filename = f'checkmake-v{CHECKMAKE_VERSION}.{suffix}'
     return write_executable(directory, filename, verified_release(
         'checkmake/checkmake', f'v{CHECKMAKE_VERSION}', filename, checksum))
+
+
+def install_git_secrets(directory: Path) -> Path:
+    host = 'raw.githubusercontent.com'
+    url = f'https://{host}/awslabs/git-secrets/{GIT_SECRETS_REVISION}/git-secrets'
+    with open_url(url, timeout=30, allowed_hosts={host}) as response:
+        data = response.read(48_001)
+    if len(data) > 48_000 or hashlib.sha256(data).hexdigest() != GIT_SECRETS_DIGEST:
+        raise ValueError('git-secrets script checksum or size validation failed')
+    return write_executable(directory, 'git-secrets', data)
 
 
 def install_archived_release(directory: Path, repository: str, tag: str,

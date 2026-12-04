@@ -24,16 +24,17 @@ remain visible with their reason but cannot be selected. The four browser/fronte
 (`ext-axe-accessibility`, `ext-frontend-build`, `ext-frontend-tests`, and
 `ext-lighthouse-ui`) are registered launch channels, not hidden implementation details.
 
-Catalog version `2026.12.18` provides two layers. The common baseline runs for every
+Catalog version `2026.12.19` provides two layers. The common baseline runs for every
 immutable revision. Every extension whose required capabilities are proved by the
 immutable source tree is also selected; capability detection covers language, package
 manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surfaces.
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The tooling catalog contains 84 governed channels. Talisman independently checks
+The tooling catalog contains 85 governed channels. Talisman and git-secrets check
 the selected Git revision alongside Gitleaks, detect-secrets, and Secretlint.
-Its published evidence contains file, rule, and severity. npm audit checks npm lockfiles
+git-secrets runs the built-in AWS patterns and retains locations without matched
+values. npm audit checks npm lockfiles
 against the public registry alongside OSV, Trivy, and Snyk. KubeLinter,
 kube-score, and Polaris check local Kubernetes YAML alongside Checkov and Trivy.
 Pluto adds Kubernetes API
