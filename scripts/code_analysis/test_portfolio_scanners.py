@@ -23,6 +23,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     kubernetes_manifests,
     lockfile_lint,
     main,
+    nosey_parker_locations,
     npm_audit,
     pluto,
     pylint,
@@ -32,6 +33,24 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_nosey_parker_retains_locations_and_discards_content_identifiers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            snapshot = (Path(directory) / 'inputs').resolve()
+            snapshot.mkdir()
+            provenance = [{'kind': 'file', 'path': 'inputs/000001.txt'}]
+            report = [{'rule_text_id': 'np.pem.1', 'finding_id': 'content-identifier', 'matches': [{
+                'location': {'source_span': {'start': {'line': 2, 'column': 3}}},
+                'provenance': provenance, 'snippet': 'sample content',
+                'groups': ['capture'], 'structural_id': 'match-identifier',
+            }]}]
+            paths = {'000001.txt': 'app/example.txt'}
+            self.assertEqual(nosey_parker_locations(report, snapshot, paths), [{
+                'file': 'app/example.txt', 'rule': 'np.pem.1', 'line': 2, 'column': 3,
+            }])
+            provenance[0]['path'] = 'outside/000001.txt'
+            with self.assertRaisesRegex(ValueError, 'outside the staged files'):
+                nosey_parker_locations(report, snapshot, paths)
+
     def test_conftest_report_identifies_the_policy_and_all_staged_manifests(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

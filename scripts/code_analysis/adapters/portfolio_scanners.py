@@ -21,11 +21,11 @@ if not __package__:
 
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
-    KUBE_SCORE_VERSION, LYCHEE_VERSION,
+    KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION,
     PLUTO_VERSION, POLARIS_VERSION, TALISMAN_VERSION, VALE_VERSION, install_checkmake, install_conftest,
     install_dotenv_linter,
     install_editorconfig_checker, install_git_secrets, install_kube_linter, install_kube_score, install_lychee,
-    install_pluto, install_polaris, install_talisman, install_vale,
+    install_nosey_parker, install_pluto, install_polaris, install_talisman, install_vale,
 )
 
 PINS = {
@@ -101,6 +101,8 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 
 
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
+    if channel == 'ext-nosey-parker':
+        return [str(install_nosey_parker(cwd))], NOSEY_PARKER_VERSION
     if channel == 'ext-conftest':
         return [str(install_conftest(cwd))], CONFTEST_VERSION
     if channel == 'ext-git-secrets':
@@ -343,6 +345,77 @@ def git_secrets(executable: list[str], source: Path, native: Path) -> list[dict]
     native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
     return [finding(item['rule'], 'git-secrets matched a built-in AWS pattern.',
                     'MEDIUM', item['file'], item['line']) for item in evidence]
+
+
+def nosey_parker_locations(report: list[dict], snapshot: Path, paths: dict[str, str]) -> list[dict]:
+    observed = set()
+    for group in report:
+        rule = group['rule_text_id']
+        if not re.fullmatch(r'[a-zA-Z0-9_.-]{1,128}', rule):
+            raise ValueError('Nosey Parker reported an invalid rule identifier')
+        for match in group['matches']:
+            start = match['location']['source_span']['start']
+            for provenance in match['provenance']:
+                if provenance['kind'] != 'file':
+                    raise ValueError('Nosey Parker reported non-file provenance for a staged file scan')
+                path = (snapshot.parent / provenance['path']).resolve()
+                if path.parent != snapshot or path.name not in paths:
+                    raise ValueError('Nosey Parker reported a location outside the staged files')
+                observed.add((paths[path.name], rule, start['line'], start['column']))
+    return [{'file': file, 'rule': rule, 'line': line, 'column': column}
+            for file, rule, line, column in sorted(observed)]
+
+
+def nosey_parker(executable: list[str], source: Path, native: Path) -> list[dict]:
+    env = {key: value for key, value in os.environ.items()
+           if not key.upper().startswith(('GIT_', 'NP_', 'NOSEYPARKER_', 'GH_', 'GITHUB_TOKEN'))}
+    env.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull, GIT_NO_REPLACE_OBJECTS='1')
+    inventory = subprocess.run(['git', 'ls-tree', '-r', '-z', 'HEAD'], cwd=source, env=env,
+                               capture_output=True, check=False, timeout=45)
+    if inventory.returncode:
+        raise RuntimeError('Nosey Parker could not enumerate the selected Git tree')
+    if len(inventory.stdout) > MAX_NATIVE_BYTES:
+        raise ScannerInputLimitError('Nosey Parker Git file inventory exceeds its size limit')
+    source_root = source.resolve()
+    with tempfile.TemporaryDirectory(prefix='analysis-nosey-parker-') as directory:
+        work = Path(directory)
+        snapshot = (work / 'inputs').resolve()
+        snapshot.mkdir()
+        paths = {}
+        total_bytes = 0
+        for entry in inventory.stdout.rstrip(b'\0').split(b'\0'):
+            if not entry.startswith((b'100644 blob ', b'100755 blob ')):
+                continue
+            root_path = entry.split(b'\t', 1)[1].decode('utf-8')
+            file = source_root / root_path
+            if file.is_symlink() or not file.resolve().is_relative_to(source_root) or not file.is_file():
+                raise ValueError('Nosey Parker could not stage a tracked regular file')
+            size = file.stat().st_size
+            total_bytes += size
+            if size > 32_000_000 or total_bytes > 300_000_000 or len(paths) >= 25_000:
+                raise ScannerInputLimitError('Nosey Parker checkout exceeds its bounded scan input limits')
+            name = f'{len(paths) + 1:06d}.txt'
+            shutil.copyfile(file, snapshot / name)
+            paths[name] = root_path
+        commands = [
+            ['scan', '--datastore', 'scan.np', '--git-history', 'none', '--ruleset', 'default',
+             '--copy-blobs', 'none', '--snippet-length', '0', '--max-file-size', '32', snapshot.name],
+            ['report', '--datastore', 'scan.np', '--format', 'json', '--max-matches', '0',
+             '--max-provenance', '0', '--suppress-redundant', 'false', '--output', 'report.json'],
+        ]
+        for arguments in commands:
+            completed = subprocess.run([*executable, *arguments], cwd=work, env=env, check=False,
+                                       timeout=180, stdin=subprocess.DEVNULL,
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if completed.returncode:
+                raise RuntimeError(f'Nosey Parker {arguments[0]} did not complete')
+        raw = work / 'report.json'
+        if raw.stat().st_size > MAX_NATIVE_BYTES:
+            raise ScannerInputLimitError('Nosey Parker native output exceeds its evidence size limit')
+        evidence = nosey_parker_locations(json.loads(raw.read_text(encoding='utf-8')), snapshot, paths)
+    native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
+    return [finding(item['rule'], 'Nosey Parker matched a built-in secret pattern.',
+                    'MEDIUM', item['file'], item['line'], native_id=str(item['column'])) for item in evidence]
 
 
 def pip_audit(executable: list[str], source: Path, native: Path) -> list[dict]:
@@ -2027,7 +2100,7 @@ def main() -> None:
     channel = request.get('channel')
     kubernetes_scanners = {'ext-conftest': conftest, 'ext-kube-linter': kube_linter, 'ext-kube-score': kube_score,
                            'ext-pluto': pluto, 'ext-polaris': polaris}
-    native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-git-secrets',
+    native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-git-secrets', 'ext-nosey-parker',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y', 'ext-talisman',
                        *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
@@ -2045,6 +2118,7 @@ def main() -> None:
     functions = {
         'ext-pip-audit': pip_audit, 'ext-detect-secrets': detect_secrets, 'ext-talisman': talisman,
         'ext-git-secrets': git_secrets,
+        'ext-nosey-parker': nosey_parker,
         'ext-yamllint': yamllint, 'ext-actionlint': actionlint,
         'ext-shellcheck': shellcheck,
         'ext-mypy': mypy, 'ext-pylint': pylint, 'ext-deptry': deptry,
