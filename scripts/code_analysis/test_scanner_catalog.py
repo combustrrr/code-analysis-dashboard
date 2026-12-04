@@ -20,7 +20,7 @@ class ScannerCatalogTests(unittest.TestCase):
         projects = json.loads(Path('.github/code-analysis/projects.json').read_text())
         deployed = projects['scanner_catalog']
         accepted = set(deployed['baseline_channels']) | set(deployed['extension_channels'])
-        self.assertEqual(len(channels), 93)
+        self.assertEqual(len(channels), 94)
         self.assertEqual(len(accepted), deployed['channel_count'])
         for project in projects['projects']:
             self.assertEqual(set(project['enabled_scanners']), accepted)
@@ -30,13 +30,14 @@ class ScannerCatalogTests(unittest.TestCase):
         self.assertLessEqual({'ext-kube-linter', 'ext-pluto', 'ext-eslint-jsx-a11y',
                               'ext-npm-audit', 'ext-kube-score', 'ext-polaris', 'ext-talisman',
                               'ext-git-secrets', 'ext-conftest', 'ext-nosey-parker', 'ext-tach',
-                              'ext-import-linter', 'ext-poutine', 'ext-pytype', 'ext-vacuum', 'ext-kics'}, channels)
-        self.assertEqual(identity()['channel_count'], 93)
+                              'ext-import-linter', 'ext-poutine', 'ext-pytype', 'ext-vacuum',
+                              'ext-kics', 'ext-frizbee'}, channels)
+        self.assertEqual(identity()['channel_count'], 94)
         self.assertFalse(catalog['selection_policy']['repository_name_rules'])
 
     def test_every_channel_has_complete_governance_and_immutable_selection_contract(self):
         contracts = contract_by_channel()
-        self.assertEqual(len(contracts), 93)
+        self.assertEqual(len(contracts), 94)
         for channel, contract in contracts.items():
             with self.subTest(channel=channel):
                 self.assertIn(contract['layer'], {'baseline', 'extension'})
@@ -130,7 +131,8 @@ class ScannerCatalogTests(unittest.TestCase):
                          'ext-kube-linter', 'ext-pluto', 'ext-eslint-jsx-a11y',
                          'ext-npm-audit', 'ext-kube-score', 'ext-polaris', 'ext-talisman',
                          'ext-git-secrets', 'ext-conftest', 'ext-nosey-parker', 'ext-tach',
-                         'ext-import-linter', 'ext-poutine', 'ext-pytype', 'ext-vacuum', 'ext-kics'} <= active_channels)
+                         'ext-import-linter', 'ext-poutine', 'ext-pytype', 'ext-vacuum',
+                         'ext-kics', 'ext-frizbee'} <= active_channels)
 
 
 if __name__ == '__main__':
