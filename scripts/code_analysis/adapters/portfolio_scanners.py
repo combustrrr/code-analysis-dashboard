@@ -2969,6 +2969,7 @@ def main() -> None:
         'ext-flawfinder': flawfinder, 'ext-cfn-lint': cfn_lint,
     }
     stage = 'Scanner installation'
+    version = ''
     try:
         executable, version = install(channel, args.output.parent)
         stage = 'Scanner execution'
@@ -3007,7 +3008,9 @@ def main() -> None:
                   'status': 'OPERATIONAL_FAILURE', 'reason': reason,
                   'findings': [], 'native_artifacts': []}
         if isinstance(error, ScannerPartialEvidenceError) and native.is_file() and native.stat().st_size <= MAX_NATIVE_BYTES:
-            result.update(native_artifacts=['native.json'], scanner_version=version)
+            result['native_artifacts'] = ['native.json']
+            if version:
+                result['scanner_version'] = version
         args.output.write_text(json.dumps(result, sort_keys=True), encoding='utf-8')
         return
     if len(findings) > MAX_FINDINGS or native.stat().st_size > MAX_NATIVE_BYTES:
