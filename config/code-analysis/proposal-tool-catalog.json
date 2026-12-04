@@ -1,6 +1,6 @@
 {
   "schema_version": "3",
-  "catalog_version": "2026.12.24",
+  "catalog_version": "2026.12.25",
   "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
   "selection_policy": {
     "strategy": "coverage-maximizing",
@@ -404,7 +404,7 @@
     {"tool":"cfn-nag","source":"https://github.com/stelligent/cfn_nag","observed_version":"unreviewed","license":"MIT","capabilities":["artifact:cloudformation"],"state":"capability-gated","activation_requirements":"Run independently of cfn-lint for CloudFormation security rules."},
     {"tool":"ansible-lint","source":"https://github.com/ansible/ansible-lint","observed_version":"unreviewed","license":"GPL-3.0-or-later","capabilities":["artifact:ansible"],"state":"capability-gated","activation_requirements":"Run offline against discovered playbooks with pinned rules."},
 
-    {"tool":"Vacuum","source":"https://github.com/daveshanley/vacuum","observed_version":"unreviewed","license":"MIT","capabilities":["api:openapi"],"state":"activation-planned","activation_requirements":"Pin rules and retain independent OpenAPI lint output beside Spectral."},
+    {"tool":"Vacuum","channel":"ext-vacuum","source":"https://github.com/daveshanley/vacuum","observed_version":"v0.43.0","license":"MIT","capabilities":["api:openapi"],"state":"active","activation_evidence":"Checksum-pinned native OpenAPI linting with bundled rule policy, checkout-only reference resolution, and seeded and clean fixtures."},
     {"tool":"RESTler","source":"https://github.com/microsoft/restler-fuzzer","observed_version":"unreviewed","license":"MIT","capabilities":["runtime:loopback-app","api:openapi"],"state":"activation-planned","activation_requirements":"Compile and fuzz only the authorized loopback API under strict request/time bounds."},
     {"tool":"Wapiti","source":"https://github.com/wapiti-scanner/wapiti","observed_version":"unreviewed","license":"GPL-2.0-or-later","capabilities":["runtime:loopback-app"],"state":"activation-planned","activation_requirements":"Restrict crawler and attacks to the ephemeral loopback preview."},
     {"tool":"Nikto","source":"https://github.com/sullo/nikto","observed_version":"unreviewed","license":"GPL-2.0-only","capabilities":["runtime:loopback-app"],"state":"activation-planned","activation_requirements":"Restrict target, plugins, requests, and duration to the authorized loopback preview."},

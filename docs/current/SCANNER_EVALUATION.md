@@ -308,6 +308,15 @@ metadata. The local analyzer uses its bundled policies with the update check
 disabled. It records the rule, file, line, and level from native SARIF.
 The fixture detects an explicitly enabled debug variable and tests a clean workflow.
 
+## Vacuum
+
+Catalog `2026.12.25` pins Vacuum `0.43.0` by release checksum and the
+OpenAPI reference bundler separately. References must resolve to JSON or YAML
+files in the selected checkout. The scanner disables native file and network
+reference lookup. It retains original line numbers for self-contained specs.
+Findings on bundled specs use the entry file and JSON path. A reference that
+cannot be safely resolved produces an operational failure.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review
