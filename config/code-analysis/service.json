@@ -202,7 +202,7 @@
       "timeout_minutes": 15,
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
-      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:github-actions"],"license":"MIT","source":"https://github.com/rhysd/actionlint","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"parsable-text-sanitized","sarif":false,"overlap":["github-actions-security"],"expected_value":"Workflow syntax, expression typing, action inputs, and script-injection checks."}
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:github-actions"],"license":"MIT","source":"https://github.com/rhysd/actionlint","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["github-actions-security"],"expected_value":"Workflow syntax, expression typing, action inputs, and script-injection checks."}
     },
     {
       "channel": "ext-shellcheck",
