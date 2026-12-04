@@ -1,12 +1,17 @@
+import base64
+import hashlib
+import io
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.error import URLError
 from urllib.parse import quote
 from unittest.mock import patch
 
+from scripts.code_analysis.adapters import release_scanners
 from scripts.code_analysis.adapters.portfolio_scanners import (
     biome,
     checkmake,
@@ -26,6 +31,18 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_git_secrets_download_uses_the_pinned_blob_when_raw_host_is_unavailable(self):
+        script = b'#!/usr/bin/env bash\n'
+        blob = json.dumps({'sha': release_scanners.GIT_SECRETS_BLOB, 'encoding': 'base64',
+                           'content': base64.b64encode(script).decode()}).encode()
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+            release_scanners, 'GIT_SECRETS_DIGEST', hashlib.sha256(script).hexdigest()
+        ), patch.object(release_scanners, 'open_url',
+                        side_effect=[URLError('connection reset'), io.BytesIO(blob)]) as request:
+            self.assertEqual(release_scanners.install_git_secrets(Path(directory)).read_bytes(), script)
+            self.assertEqual(request.call_count, 2)
+            self.assertEqual(request.call_args.kwargs['allowed_hosts'], {'api.github.com'})
+
     def test_npm_audit_uses_shrinkwrap_precedence_in_a_credentialless_workspace(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
