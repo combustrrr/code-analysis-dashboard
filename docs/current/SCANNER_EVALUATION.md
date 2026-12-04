@@ -244,6 +244,7 @@ YAML manifests. Related resources stay together for checks such as network polic
 matching. Evidence identifies the resource and policy check. Upstream output
 supplies resource identities without per-object source file locations.
 The clean fixture keeps a Pod and its matching NetworkPolicy in separate files.
+The benchmark materializes the intentionally deficient Pod in its temporary workspace.
 
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,

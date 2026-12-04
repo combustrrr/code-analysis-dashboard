@@ -34,9 +34,11 @@ spec:
         requests:
           cpu: 100m
           memory: 64Mi
+          ephemeral-storage: 32Mi
         limits:
           cpu: 100m
           memory: 64Mi
+          ephemeral-storage: 32Mi
       securityContext:
         runAsNonRoot: true
         allowPrivilegeEscalation: false

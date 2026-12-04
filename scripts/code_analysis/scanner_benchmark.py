@@ -50,6 +50,8 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
         if channel == "ext-npm-audit":
             for filename in ("package.json", "package-lock.json"):
                 (isolated_source / f"{filename}.fixture").rename(isolated_source / filename)
+        if channel == "ext-polaris" and (fixture := isolated_source / "pod.yaml.fixture").is_file():
+            fixture.rename(isolated_source / "pod.yaml")
         if channel == "ext-actionlint":
             workflow_root = isolated_source / ".github" / "workflows"
             workflow_root.mkdir(parents=True, exist_ok=True)
