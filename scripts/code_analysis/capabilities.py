@@ -45,7 +45,8 @@ def detect_paths(paths: list[str], profile: dict | None = None) -> dict:
 
     for path in paths:
         name = path.rsplit('/', 1)[-1]
-        suffix = Path(name).suffix.lower()
+        original_suffix = Path(name).suffix
+        suffix = original_suffix.lower()
         for language, suffixes in LANGUAGES.items():
             if suffix in suffixes:
                 add(f'language:{language}', path)
@@ -90,6 +91,8 @@ def detect_paths(paths: list[str], profile: dict | None = None) -> dict:
             add('language:markdown', path)
         if suffix in {'.md', '.markdown', '.html', '.htm'}:
             add('artifact:link-document', path)
+        if original_suffix in {'.jsx', '.tsx'}:
+            add('artifact:jsx-source', path)
         if re.fullmatch(r'(openapi|swagger)\.(json|ya?ml)', name, re.IGNORECASE):
             add('api:openapi', path)
         if suffix in {'.graphql', '.gql'}:

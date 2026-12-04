@@ -211,6 +211,13 @@ Pluto checks manifest API versions against Kubernetes `v1.35.0` without cluster
 access. Evidence includes the target Kubernetes version, the affected API, the
 replacement when available, and whether the API has been deprecated or removed.
 
+## JSX accessibility
+
+Catalog `2026.12.14` runs `eslint-plugin-jsx-a11y` `6.10.2` with its supported
+ESLint `9.39.5` runtime, isolated from the regular application lint jobs. The lane
+uses the plugin's recommended rule set and a pinned TypeScript parser. Evidence
+retains each rule ID and source location alongside independent browser checks.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

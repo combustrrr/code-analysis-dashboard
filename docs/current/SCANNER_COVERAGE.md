@@ -24,14 +24,14 @@ remain visible with their reason but cannot be selected. The four browser/fronte
 (`ext-axe-accessibility`, `ext-frontend-build`, `ext-frontend-tests`, and
 `ext-lighthouse-ui`) are registered launch channels, not hidden implementation details.
 
-Catalog version `2026.12.13` provides two layers. The common baseline runs for every
+Catalog version `2026.12.14` provides two layers. The common baseline runs for every
 immutable revision. Every extension whose required capabilities are proved by the
 immutable source tree is also selected; capability detection covers language, package
 manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surfaces.
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The tooling catalog contains 79 governed channels. KubeLinter checks local
+The tooling catalog contains 80 governed channels. KubeLinter checks local
 Kubernetes YAML alongside Checkov and Trivy. Pluto adds Kubernetes API
 deprecation and removal checks. Vale checks repeated words in
 Markdown with the built-in repetition rule. Lychee finds broken local links
@@ -45,10 +45,9 @@ independent check for JavaScript and TypeScript dependency cycles, alongside Mad
 Type-coverage reports TypeScript identifiers without concrete types. The catalog also
 includes the independently
 pinned `eslint-plugin-security` and `eslint-plugin-no-unsanitized` rule packs inside
-the existing ESLint producer; their native rule IDs remain distinct. The current
-`eslint-plugin-jsx-a11y` release declares support only through ESLint 9, so it remains
-visible in the same portfolio with an explicit ESLint 10 compatibility gate rather
-than being force-installed or omitted. Redundant engines are
+the existing ESLint producer; their native rule IDs remain distinct. The
+`eslint-plugin-jsx-a11y` channel runs the plugin's recommended rules in an isolated
+ESLint 9 installation for JSX and TSX. Redundant engines are
 intentional: independent agreement and disagreement are useful corroboration evidence,
 so an adapter does not need a unique canonical finding to remain valuable. Promotion
 updates the catalog digest and every project's membership atomically through the

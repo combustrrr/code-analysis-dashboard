@@ -20,20 +20,20 @@ class ScannerCatalogTests(unittest.TestCase):
         projects = json.loads(Path('.github/code-analysis/projects.json').read_text())
         deployed = projects['scanner_catalog']
         accepted = set(deployed['baseline_channels']) | set(deployed['extension_channels'])
-        self.assertEqual(len(channels), 79)
+        self.assertEqual(len(channels), 80)
         self.assertEqual(len(accepted), deployed['channel_count'])
         for project in projects['projects']:
             self.assertEqual(set(project['enabled_scanners']), accepted)
         self.assertLessEqual(accepted, channels)
         if deployed == identity():
             self.assertEqual(accepted, channels)
-        self.assertLessEqual({'ext-kube-linter', 'ext-pluto'}, channels)
-        self.assertEqual(identity()['channel_count'], 79)
+        self.assertLessEqual({'ext-kube-linter', 'ext-pluto', 'ext-eslint-jsx-a11y'}, channels)
+        self.assertEqual(identity()['channel_count'], 80)
         self.assertFalse(catalog['selection_policy']['repository_name_rules'])
 
     def test_every_channel_has_complete_governance_and_immutable_selection_contract(self):
         contracts = contract_by_channel()
-        self.assertEqual(len(contracts), 79)
+        self.assertEqual(len(contracts), 80)
         for channel, contract in contracts.items():
             with self.subTest(channel=channel):
                 self.assertIn(contract['layer'], {'baseline', 'extension'})
@@ -62,6 +62,7 @@ class ScannerCatalogTests(unittest.TestCase):
                 (root / '.github/workflows/ci.yml').write_text('name: ci\n', encoding='utf-8')
                 (root / 'package.json').write_text('{"dependencies":{"react":"1"}}', encoding='utf-8')
                 (root / 'src.ts').touch()
+                (root / 'component.tsx').touch()
                 (root / 'settings.toml').touch()
                 (root / 'index.html').touch()
                 (root / 'Makefile').touch()
@@ -70,6 +71,7 @@ class ScannerCatalogTests(unittest.TestCase):
             first, second = detect(Path(left)), detect(Path(right))
             self.assertEqual(first['capabilities'], second['capabilities'])
             self.assertIn('language:typescript', first['capabilities'])
+            self.assertIn('artifact:jsx-source', first['capabilities'])
             self.assertIn('artifact:toml', first['capabilities'])
             self.assertIn('artifact:html-document', first['capabilities'])
             self.assertIn('artifact:makefile', first['capabilities'])
@@ -122,7 +124,7 @@ class ScannerCatalogTests(unittest.TestCase):
                          'ext-type-coverage', 'ext-taplo', 'ext-gitlint',
                          'ext-nu-html-checker', 'ext-checkmake', 'ext-dotenv-linter',
                          'ext-editorconfig-checker', 'ext-vale', 'ext-lychee',
-                         'ext-kube-linter', 'ext-pluto'} <= active_channels)
+                         'ext-kube-linter', 'ext-pluto', 'ext-eslint-jsx-a11y'} <= active_channels)
 
 
 if __name__ == '__main__':

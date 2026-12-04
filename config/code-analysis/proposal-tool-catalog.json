@@ -1,6 +1,6 @@
 {
   "schema_version": "3",
-  "catalog_version": "2026.12.13",
+  "catalog_version": "2026.12.14",
   "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
   "selection_policy": {
     "strategy": "coverage-maximizing",
@@ -484,7 +484,7 @@
 
     {"tool":"eslint-plugin-security","channel":"eslint","source":"https://github.com/eslint-community/eslint-plugin-security","observed_version":"v4.2.1","license":"Apache-2.0","capabilities":["language:javascript-typescript"],"state":"active","activation_evidence":"Exact package pin and recommended flat rules enabled in the existing ESLint producer with distinct security rule IDs."},
     {"tool":"eslint-plugin-no-unsanitized","channel":"eslint","source":"https://github.com/mozilla/eslint-plugin-no-unsanitized","observed_version":"v4.1.5","license":"MPL-2.0","capabilities":["language:javascript-typescript"],"state":"active","activation_evidence":"Exact package pin and both DOM injection rules enabled in the existing ESLint producer with distinct rule IDs."},
-    {"tool":"eslint-plugin-jsx-a11y","source":"https://github.com/jsx-eslint/eslint-plugin-jsx-a11y","observed_version":"v6.10.2","license":"MIT","capabilities":["language:javascript-typescript"],"state":"activation-planned","activation_requirements":"Current release declares ESLint support only through v9 while the repository uses ESLint 10.13.0; activate when upstream compatibility is declared and verified, without forcing an unsupported dependency tree."},
+    {"tool":"eslint-plugin-jsx-a11y","channel":"ext-eslint-jsx-a11y","source":"https://github.com/jsx-eslint/eslint-plugin-jsx-a11y","observed_version":"v6.10.2","license":"MIT","capabilities":["artifact:jsx-source"],"state":"active","activation_evidence":"Runs the pinned plugin's recommended rules in an isolated ESLint 9 installation with JSX and TSX fixtures and native rule attribution."},
     {"tool":"tfsec","source":"https://github.com/aquasecurity/tfsec","observed_version":"upstream-integrated","license":"MIT","capabilities":["artifact:terraform"],"state":"discovery-source","activation_requirements":"Track explicitly as the engine folded into Trivy; retain Trivy provenance and reconsider a separate producer only if maintained standalone releases diverge."},
     {"tool":"MegaLinter","source":"https://github.com/oxsecurity/megalinter","observed_version":"unreviewed","license":"AGPL-3.0-only","capabilities":["discovery:scanner-aggregator"],"state":"discovery-source","activation_requirements":"Reconcile every bundled engine individually; do not count the orchestrator as replacement evidence."},
     {"tool":"Super-Linter","source":"https://github.com/super-linter/super-linter","observed_version":"unreviewed","license":"MIT","capabilities":["discovery:scanner-aggregator"],"state":"discovery-source","activation_requirements":"Reconcile every bundled engine individually; optionally benchmark the orchestrator as a separate execution path."},
