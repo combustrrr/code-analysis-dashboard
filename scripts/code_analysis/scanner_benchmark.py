@@ -15,7 +15,7 @@ import psutil
 
 from scripts.code_analysis.adapters.portfolio_scanners import (
     JSX_A11Y_VERSION, KICS_IMAGE, KICS_VERSION, NPM_AUX_PINS, NPM_PINS, PINS, PIP_AUX_PINS,
-    import_linter, tach,
+    import_linter, kics, tach,
 )
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
@@ -131,9 +131,11 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
 
 def install() -> None:
     subprocess.run(["docker", "pull", KICS_IMAGE], cwd=ROOT, check=True, timeout=300)
-    subprocess.run(["docker", "run", "--rm", "--pull=never", "--network=none", "--read-only",
-                    "--cap-drop=ALL", "--security-opt=no-new-privileges", KICS_IMAGE, "version"],
-                   cwd=ROOT, check=True, timeout=60)
+    with tempfile.TemporaryDirectory(prefix="kics-evaluation-smoke-") as directory:
+        root = Path(directory)
+        fixture = root / "main.tf"
+        fixture.write_text('resource "random_pet" "example" { length = 2 }\n', encoding="utf-8")
+        kics(["docker"], root, root / "native.json", [fixture], fixture_diagnostics=True)
     packages = [value[0] for value in PINS.values()]
     packages.extend(package for values in PIP_AUX_PINS.values() for package in values)
     subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check",

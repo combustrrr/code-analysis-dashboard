@@ -115,6 +115,10 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
         docker = shutil.which('docker')
         if not docker:
             raise RuntimeError('KICS requires Docker on the Linux runner')
+        if os.environ.get('PORTFOLIO_SCANNER_SKIP_INSTALL') != '1':
+            pull = subprocess.run([docker, 'pull', KICS_IMAGE], cwd=cwd, text=True,
+                                  capture_output=True, check=False, timeout=300)
+            validate_process(pull, {0})
         return [docker], KICS_VERSION
     if channel == 'ext-vacuum':
         return [str(install_vacuum(cwd))], VACUUM_VERSION
@@ -2427,7 +2431,8 @@ def kics_inputs(source: Path) -> list[Path]:
     return sorted(manifests)
 
 
-def kics(executable: list[str], source: Path, native: Path, manifests: list[Path]) -> list[dict]:
+def kics(executable: list[str], source: Path, native: Path, manifests: list[Path],
+         *, fixture_diagnostics: bool = False) -> list[dict]:
     if len(manifests) > 3000 or sum(path.stat().st_size for path in manifests) > 50_000_000:
         raise ScannerInputLimitError('KICS exceeds its 3,000-file or 50 MB input limit')
     with tempfile.TemporaryDirectory(prefix='analysis-kics-') as directory:
@@ -2442,10 +2447,6 @@ def kics(executable: list[str], source: Path, native: Path, manifests: list[Path
             staged.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, staged)
             originals.add(relative.as_posix())
-        if os.environ.get('PORTFOLIO_SCANNER_SKIP_INSTALL') != '1':
-            pull = subprocess.run([*executable, 'pull', KICS_IMAGE], cwd=work, text=True,
-                                  capture_output=True, check=False, timeout=300)
-            validate_process(pull, {0})
         cidfile = work / 'container.id'
         try:
             completed = subprocess.run([
@@ -2456,10 +2457,13 @@ def kics(executable: list[str], source: Path, native: Path, manifests: list[Path
                 '--env', 'HOME=/tmp', '--mount', f'type=bind,src={snapshot},dst=/scan,readonly',
                 '--mount', f'type=bind,src={output},dst=/reports', KICS_IMAGE,
                 'scan', '--path=/scan', '--output-path=/reports', '--report-formats=json',
-                '--disable-full-descriptions', '--no-progress', '--no-color',
+                '--no-progress', '--no-color', '--log-path=/tmp/kics.log',
                 '--ignore-on-exit=results', '--parallel=2', '--timeout=30',
             ], cwd=work, text=True, encoding='utf-8', errors='replace', capture_output=True,
                 check=False, timeout=420, stdin=subprocess.DEVNULL)
+            if completed.returncode and fixture_diagnostics:
+                diagnostic = (completed.stderr or completed.stdout)[-1000:]
+                raise RuntimeError(f'KICS benchmark fixture failed: {diagnostic}')
             validate_process(completed, {0})
         finally:
             if cidfile.is_file():
