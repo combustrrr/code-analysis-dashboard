@@ -2874,7 +2874,7 @@ def pmd(executable: list[str], source: Path, native: Path, files: list[Path]) ->
            if key.upper() not in {'CLASSPATH', 'JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS', 'JDK_JAVA_OPTIONS'}
            and not key.upper().startswith('PMD_')}
     levels = {1: 'HIGH', 2: 'HIGH', 3: 'MEDIUM', 4: 'LOW', 5: 'INFO'}
-    expected = {path.relative_to(source).as_posix() for path in files}
+    staged_paths = {path.relative_to(source).as_posix() for path in files}
     findings = []
     with tempfile.TemporaryDirectory(prefix='analysis-pmd-') as directory:
         work = Path(directory)
@@ -2887,7 +2887,8 @@ def pmd(executable: list[str], source: Path, native: Path, files: list[Path]) ->
         raw = work / 'pmd.json'
         completed = subprocess.run(
             [*executable, 'check', '--dir', str(snapshot), '--rulesets', ','.join(rules), '--format', 'json',
-             '--report-file', str(raw), '--no-cache', '--no-progress', '--threads', '2'],
+             '--relativize-paths-with', str(snapshot), '--report-file', str(raw),
+             '--no-cache', '--no-progress', '--threads', '2'],
             cwd=work, env=env, text=True, capture_output=True, encoding='utf-8', errors='replace',
             check=False, timeout=210, stdin=subprocess.DEVNULL,
         )
@@ -2898,8 +2899,8 @@ def pmd(executable: list[str], source: Path, native: Path, files: list[Path]) ->
         if not isinstance(report.get('files'), list) or report.get('processingErrors') or report.get('configurationErrors'):
             raise ScannerEvidenceError('PMD returned incomplete JVM source coverage.')
         for document in report['files']:
-            path = clean_path(snapshot, document['filename'])
-            if path not in expected:
+            path = document['filename'].replace('\\', '/').removeprefix('./')
+            if path not in staged_paths:
                 raise ScannerEvidenceError('PMD reported a file outside the staged JVM sources.')
             for item in document['violations']:
                 rule, line = item['rule'], item['beginline']

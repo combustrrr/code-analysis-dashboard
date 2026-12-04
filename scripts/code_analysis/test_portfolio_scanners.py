@@ -29,6 +29,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     npm_audit,
     pluto,
     polaris,
+    pmd,
     poutine_evidence,
     poutine_workflows,
     pylint,
@@ -43,6 +44,29 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_pmd_accepts_only_reported_paths_in_the_staged_source(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            java = source / 'Example.java'
+            java.touch()
+            native = source / 'native.json'
+            reported = './Example.java'
+
+            def run(command, **_kwargs):
+                output = Path(command[command.index('--report-file') + 1])
+                output.write_text(json.dumps({'files': [{
+                    'filename': reported, 'violations': [{'rule': 'UseEqualsToCompareStrings',
+                                                          'beginline': 3, 'begincolumn': 8, 'priority': 3}],
+                }]}), encoding='utf-8')
+                return subprocess.CompletedProcess(command, 4, '', '')
+
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run', side_effect=run):
+                match, = pmd(['java'], source, native, [java])
+                self.assertEqual(match['file'], 'Example.java')
+                reported = '../Example.java'
+                with self.assertRaisesRegex(ValueError, 'outside the staged JVM sources'):
+                    pmd(['java'], source, native, [java])
+
     def test_pytype_keeps_warning_rows_when_native_exit_is_zero(self):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary)
