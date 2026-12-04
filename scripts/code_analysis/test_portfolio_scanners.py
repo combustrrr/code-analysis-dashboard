@@ -52,7 +52,7 @@ class PortfolioScannerAdapterTests(unittest.TestCase):
 
             def run(command, *, stdout, **_kwargs):
                 json.dump({
-                    'descriptor': {'name': 'grype', 'db': database},
+                    'descriptor': {'name': 'grype', 'db': {'status': {**database, 'valid': True}}},
                     'matches': [{
                         'vulnerability': {'id': 'ADVISORY-TEST', 'severity': 'High'},
                         'artifact': {'name': 'example-package', 'version': '1.0.0',

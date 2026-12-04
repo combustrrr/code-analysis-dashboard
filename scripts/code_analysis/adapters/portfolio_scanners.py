@@ -2783,8 +2783,9 @@ def grype(executable: list[str], source: Path, native: Path) -> list[dict]:
             raise ScannerEvidenceError('Grype exceeded its native evidence byte limit.')
         document = json.loads(raw.read_text(encoding='utf-8'))
         descriptor = document.get('descriptor') or {}
-        database = descriptor.get('db') or {}
-        if descriptor.get('name') != 'grype' or not database.get('built') or not database.get('schemaVersion'):
+        database = (descriptor.get('db') or {}).get('status') or {}
+        if (descriptor.get('name') != 'grype' or database.get('valid') is not True
+                or not database.get('built') or not database.get('schemaVersion')):
             raise ScannerEvidenceError('Grype did not return advisory database provenance.')
         if not isinstance(document.get('matches'), list):
             raise ScannerEvidenceError('Grype did not return a complete match inventory.')

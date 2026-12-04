@@ -42,6 +42,10 @@ OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
 CHANNELS = (*PINS, *NPM_PINS, *OTHER_PINS)
 
 
+class IncompleteFixtureError(RuntimeError):
+    """A scanner returned an explicit, safe reason without completing a fixture."""
+
+
 def canonical(findings: list[dict]) -> list[tuple]:
     """Return stable finding identities without timestamps or process metadata."""
     return sorted((row.get("rule_id"), row.get("file"), row.get("start_line"),
@@ -133,7 +137,7 @@ def execute(channel: str, source: Path, *, grype_cache: str | None = None) -> tu
             raise RuntimeError(f"{channel} evaluation failed: {(stderr or stdout)[-500:]}")
         result = json.loads(output.read_text(encoding="utf-8"))
         if result.get("status") != "COMPLETED":
-            raise RuntimeError(f"{channel} did not complete on its benchmark fixture: {result.get('reason')}")
+            raise IncompleteFixtureError(str(result.get("reason") or "Adapter did not complete."))
         native = root / "native.json"
         if channel == "ext-syft":
             result["components"] = json.loads(native.read_text(encoding="utf-8"))["components"]
@@ -211,11 +215,14 @@ def evaluate(corpus: Path) -> dict:
                 fixture = "held-out"
                 clean, clean_metrics = execute(channel, held_out, **options)
         except (OSError, RuntimeError, StopIteration, ValueError, subprocess.SubprocessError) as error:
-            rows.append({
+            failure = {
                 "channel": channel, "execution_status": "OPERATIONAL_FAILURE", "failed_fixture": fixture,
                 "error_type": type(error).__name__, "credentials": contracts[channel]["credentials"],
                 "promotion_eligible": False,
-            })
+            }
+            if isinstance(error, IncompleteFixtureError):
+                failure["reason"] = str(error)[:300]
+            rows.append(failure)
             continue
         if channel == "ext-syft":
             # Syft catalogs the named root package as well as its dependencies.
@@ -323,7 +330,7 @@ def main() -> None:
         failures = [
             {key: row[key] for key in ("channel", "seeded_detected", "false_positives", "held_out_rules",
                                        "reproducible", "credentials", "promotion_eligible", "execution_status",
-                                       "failed_fixture", "error_type", "missing_rule") if key in row}
+                                       "failed_fixture", "error_type", "reason", "missing_rule") if key in row}
             for row in result["channels"] if not row["promotion_eligible"]
         ]
         print(json.dumps({"failed_scanner_evaluations": failures}, sort_keys=True), file=sys.stderr)
