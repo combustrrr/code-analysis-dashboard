@@ -116,6 +116,8 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
         if process.returncode:
             raise RuntimeError(f"{channel} evaluation failed: {(stderr or stdout)[-500:]}")
         result = json.loads(output.read_text(encoding="utf-8"))
+        if result.get("status") != "COMPLETED":
+            raise RuntimeError(f"{channel} did not complete on its benchmark fixture: {result.get('reason')}")
         native = root / "native.json"
         metrics = {
             "duration_seconds": round(time.perf_counter() - started, 4),
