@@ -288,6 +288,16 @@ the selected revision's Tach policy, calls the local analyzer, and returns
 allows scanner code to depend on its network-access module and checks for a
 reverse dependency. The benchmark covers a prohibited import and a clean project.
 
+## Import Linter
+
+Catalog `2026.12.23` pins Import Linter `2.17` and its Grimp `3.20` parser.
+The adapter reads a declared policy and evaluates built-in contract types
+against a graph of staged Python files. It resolves package roots in the staged
+tree without importing the application or loading custom contract plugins.
+The dashboard's policy checks imports from deployment helpers into scanner
+internals. The benchmark checks the same contract against failing and clean
+projects. Revisions without an Import Linter policy receive `NOT_APPLICABLE`.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

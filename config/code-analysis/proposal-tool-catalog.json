@@ -1,6 +1,6 @@
 {
   "schema_version": "3",
-  "catalog_version": "2026.12.22",
+  "catalog_version": "2026.12.23",
   "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
   "selection_policy": {
     "strategy": "coverage-maximizing",
@@ -374,7 +374,7 @@
     {"tool":"Pyre","source":"https://github.com/facebook/pyre-check","observed_version":"unreviewed","license":"MIT","capabilities":["language:python"],"state":"activation-planned","activation_requirements":"Pin binary and add hermetic type-check configuration."},
     {"tool":"Pysa","source":"https://github.com/facebook/pyre-check","observed_version":"unreviewed","license":"MIT","capabilities":["language:python"],"state":"activation-planned","activation_requirements":"Add reviewed taint models and keep Pysa evidence distinct from Pyre type diagnostics."},
     {"tool":"pip-licenses","source":"https://github.com/raimon49/pip-licenses","observed_version":"v6.0.0","license":"MIT","capabilities":["build:pip"],"state":"activation-planned","activation_requirements":"Resolve project dependencies in an isolated environment so results cannot describe the scanner runner itself."},
-    {"tool":"import-linter","source":"https://github.com/seddonym/import-linter","observed_version":"unreviewed","license":"BSD-2-Clause","capabilities":["language:python"],"state":"activation-planned","activation_requirements":"Define reviewed architecture contracts and an applicability path when no contract exists."},
+    {"tool":"import-linter","channel":"ext-import-linter","source":"https://github.com/seddonym/import-linter","observed_version":"v2.17","license":"BSD-2-Clause","capabilities":["language:python"],"state":"active","activation_evidence":"Pinned Import Linter and Grimp enforce built-in Python architecture contracts over staged paths. Seeded and clean projects exercise a forbidden import."},
     {"tool":"Tach","channel":"ext-tach","source":"https://github.com/gauge-sh/tach","observed_version":"v0.35.3","license":"MIT","capabilities":["language:python"],"state":"active","activation_evidence":"Pinned native analyzer statically checks declared Python boundaries and interfaces on staged sources. Seeded and clean module contracts verify the adapter."},
     {"tool":"CrossHair","source":"https://github.com/pschanely/CrossHair","observed_version":"unreviewed","license":"MIT","capabilities":["runtime:python-tests"],"state":"activation-planned","activation_requirements":"Run bounded symbolic analysis against reviewed targets with time and path limits."},
     {"tool":"Hypothesis","source":"https://github.com/HypothesisWorks/hypothesis","observed_version":"unreviewed","license":"MPL-2.0","capabilities":["runtime:python-tests"],"state":"activation-planned","activation_requirements":"Expose a governed property-test producer rather than treating the library alone as a finding channel."},

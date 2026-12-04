@@ -815,6 +815,18 @@
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"MIT","source":"https://github.com/gauge-sh/tach","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-deptry","ext-dependency-cruiser"],"expected_value":"Check declared Python dependency boundaries and module interfaces without executing project code."}
+    },
+    {
+      "channel": "ext-import-linter",
+      "name": "Import Linter",
+      "class": "reliability",
+      "surface": "python-architecture",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"BSD-2-Clause","source":"https://github.com/seddonym/import-linter","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-tach","ext-deptry"],"expected_value":"Independent built-in Python import-contract validation using a local static Grimp graph."}
     }
   ],
   "launch_endpoint": "https://code-analysis-launcher.icsarthak9.workers.dev"
