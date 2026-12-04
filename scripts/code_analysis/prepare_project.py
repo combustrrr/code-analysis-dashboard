@@ -43,7 +43,6 @@ def main():
     document = validate(json.loads(base64.b64decode(blob['content'])))
     if document['execution_repository']['id'] != execution['id'] or document['tooling_sha'] != actual:
         raise ValueError('Execution repository or approved tooling identity mismatch')
-    target = json.loads(os.environ['TARGET_JSON'])
     project_id = target['project_id']
     template = json.loads((root / 'config/code-analysis/service.json').read_text(encoding='utf-8-sig'))
     config = service_config(document, project_id, template)
@@ -60,6 +59,9 @@ def main():
     configured_profile = {key: value for key, value in config['profile'].items() if key != 'mode'}
     if expected == 'agentic-soc' and configured_profile != template['profile']:
         raise ValueError('Configured commands require a matching reviewed scanner workflow adapter')
+    # The tooling commit can predate its protected registry promotion. Every later
+    # step in this isolated checkout must read the same approved project snapshot.
+    (root / '.github/code-analysis/projects.json').write_text(json.dumps(document), encoding='utf-8')
     (root / 'config/code-analysis/service.json').write_text(json.dumps(config), encoding='utf-8')
 
 
