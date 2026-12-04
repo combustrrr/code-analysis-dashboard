@@ -298,6 +298,14 @@ The dashboard's policy checks imports from deployment helpers into scanner
 internals. The benchmark checks the same contract against failing and clean
 projects. Revisions without an Import Linter policy receive `NOT_APPLICABLE`.
 
+## Poutine
+
+Catalog `2026.12.24` pins Poutine `1.1.6` for hosted Linux x64. It scans a
+temporary repository containing only GitHub Actions workflows and action
+metadata. The local analyzer uses its bundled policies with the update check
+disabled. It records the rule, file, line, and level from native SARIF.
+The fixture detects an explicitly enabled debug variable and tests a clean workflow.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

@@ -27,6 +27,8 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     nosey_parker_locations,
     npm_audit,
     pluto,
+    poutine_evidence,
+    poutine_workflows,
     pylint,
     stage_python_sources,
     tach_config,
@@ -37,6 +39,28 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_poutine_evidence_attributes_workflows_and_omits_native_text(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            workflow = root / '.github' / 'workflows' / 'audit.yml'
+            workflow.parent.mkdir(parents=True)
+            workflow.touch()
+            self.assertEqual(poutine_workflows(root), [workflow])
+            relative = workflow.relative_to(root).as_posix()
+            artifact = {'uri': relative}
+            document = {'runs': [{'results': [{
+                'ruleId': 'debug_enabled', 'level': 'note', 'message': {'text': 'example source detail'},
+                'locations': [{'physicalLocation': {
+                    'artifactLocation': artifact, 'region': {'startLine': 2},
+                }}],
+            }]}]}
+            self.assertEqual(poutine_evidence(document, root, {relative}), [{
+                'file': relative, 'rule': 'debug_enabled', 'line': 2, 'level': 'note',
+            }])
+            artifact['uri'] = 'outside.yml'
+            with self.assertRaisesRegex(ValueError, 'outside the staged workflows'):
+                poutine_evidence(document, root, {relative})
+
     def test_import_linter_resolves_explicit_policies_and_stages_python_only(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

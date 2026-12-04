@@ -38,6 +38,11 @@ NOSEY_PARKER_ASSETS = {
         'noseyparker-v0.24.0-x86_64-unknown-linux-musl.tar.gz',
         '013b06f1f29271150585cb35d2a150929871126f51715744714ad5843179f57c'),
 }
+POUTINE_VERSION = '1.1.6'
+POUTINE_ASSETS = {
+    ('Linux', 'x86_64'): (
+        'poutine_Linux_x86_64.tar.gz', 'abde716599a65608b023a69ed9316e5f083a7bca48612151c2720835883757ea'),
+}
 DOTENV_VERSION = '4.0.0'
 DOTENV_ASSETS = {
     ('Linux', 'x86_64'): (
@@ -196,6 +201,11 @@ def install_conftest(directory: Path) -> Path:
 def install_nosey_parker(directory: Path) -> Path:
     return install_archived_release(directory, 'praetorian-inc/noseyparker', f'v{NOSEY_PARKER_VERSION}',
                                     'noseyparker', NOSEY_PARKER_ASSETS)
+
+
+def install_poutine(directory: Path) -> Path:
+    return install_archived_release(directory, 'boostsecurityio/poutine', f'v{POUTINE_VERSION}',
+                                    'poutine', POUTINE_ASSETS)
 
 
 def install_dotenv_linter(directory: Path) -> Path:
