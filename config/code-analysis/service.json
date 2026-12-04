@@ -841,6 +841,18 @@
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:github-actions"],"license":"Apache-2.0","source":"https://github.com/boostsecurityio/poutine","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["github-actions-security","ext-actionlint"],"expected_value":"Audit staged GitHub Actions workflows and action metadata with Poutine's bundled supply-chain rules in local mode."}
     },
     {
+      "channel": "ext-tflint",
+      "name": "TFLint",
+      "class": "code",
+      "surface": "terraform-language-quality",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 10,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:terraform"],"license":"MPL-2.0","source":"https://github.com/terraform-linters/tflint","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-kics","checkov","trivy"],"expected_value":"Run the bundled Terraform language rules on each staged module without downloading plugins or following module references."}
+    },
+    {
       "channel": "ext-syft",
       "name": "Syft",
       "class": "dependencies",

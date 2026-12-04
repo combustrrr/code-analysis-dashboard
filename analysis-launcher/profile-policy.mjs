@@ -95,7 +95,11 @@ export function detectedCapabilities(paths,profile={}){
     if(/(^|\/)Dockerfile(?:\.[^/]*)?$/.test(path)){add('artifact:dockerfile',path);add('surface:container',path);}
     if(/(^|\/)(?:docker-compose|compose)\.ya?ml$/.test(path))add('surface:container',path);
     if(/^\.github\/workflows\/.*\.ya?ml$/.test(path))add('surface:github-actions',path);
-    if(/\.tf$/.test(path)||/(^|\/)serverless\.ya?ml$/.test(path))add('surface:iac',path);
+    if(/\.tf(?:\.json)?$/i.test(path)){
+      add('artifact:terraform',path);
+      add('surface:iac',path);
+    }
+    if(/(^|\/)serverless\.ya?ml$/.test(path))add('surface:iac',path);
     if(/\.ya?ml$/.test(path))add('surface:yaml',path);
     if(/(^|\/)(?:openapi|swagger)\.(?:json|ya?ml)$/i.test(path))add('api:openapi',path);
     if(/\.(?:graphql|gql)$/.test(path))add('api:graphql',path);

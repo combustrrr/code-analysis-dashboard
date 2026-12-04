@@ -1,0 +1,4 @@
+variable "unused_example" {
+  type    = string
+  default = "example"
+}

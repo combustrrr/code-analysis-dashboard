@@ -28,11 +28,13 @@ from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, FRIZBEE_VERSION,
     GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
     KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION,
-    PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, SYFT_VERSION, TALISMAN_VERSION, VACUUM_VERSION, VALE_VERSION,
+    PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, SYFT_VERSION, TALISMAN_VERSION, TFLINT_VERSION,
+    VACUUM_VERSION, VALE_VERSION,
     install_checkmake, install_conftest,
     install_dotenv_linter,
     install_editorconfig_checker, install_frizbee, install_git_secrets, install_kube_linter, install_kube_score, install_lychee,
-    install_nosey_parker, install_pluto, install_polaris, install_poutine, install_syft, install_talisman, install_vacuum, install_vale,
+    install_nosey_parker, install_pluto, install_polaris, install_poutine, install_syft, install_talisman,
+    install_tflint, install_vacuum, install_vale,
 )
 from scripts.code_analysis.capabilities import DEPENDENCY_NAMES, IGNORED
 
@@ -125,6 +127,8 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 
 
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
+    if channel == 'ext-tflint':
+        return [str(install_tflint(cwd))], TFLINT_VERSION
     if channel == 'ext-syft':
         return [str(install_syft(cwd))], SYFT_VERSION
     if channel == 'ext-frizbee':
@@ -2743,6 +2747,67 @@ def syft(executable: list[str], source: Path, native: Path) -> list[dict]:
     return []
 
 
+def terraform_sources(source: Path) -> list[Path]:
+    return sorted(path for path in source.rglob('*')
+                  if path.name.lower().endswith(('.tf', '.tf.json'))
+                  and path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(source.resolve())
+                  and (IGNORED | {'.terraform'}).isdisjoint(path.relative_to(source).parts))
+
+
+def tflint(executable: list[str], source: Path, native: Path, files: list[Path]) -> list[dict]:
+    relative_files = {path.relative_to(source).as_posix() for path in files}
+    modules = sorted({path.relative_to(source).parent for path in files})
+    if len(files) > 2000 or len(modules) > 100 or sum(path.stat().st_size for path in files) > 25_000_000:
+        raise ScannerInputLimitError('TFLint exceeds its file, module, or byte input limit.')
+    findings = []
+    levels = {'error': 'HIGH', 'warning': 'MEDIUM', 'notice': 'LOW'}
+    with tempfile.TemporaryDirectory(prefix='analysis-tflint-') as directory:
+        root = Path(directory)
+        snapshot = root / 'source'
+        config = root / 'trusted.tflint.hcl'
+        config.write_text('plugin "terraform" {\n  enabled = true\n  preset = "recommended"\n}\n', encoding='utf-8')
+        env = {key: value for key, value in os.environ.items()
+               if not key.upper().startswith(('TF_', 'TFLINT_'))}
+        env['TFLINT_PLUGIN_DIR'] = str(root / 'plugins')
+        for path in files:
+            staged = snapshot / path.relative_to(source)
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, staged)
+        deadline = time.monotonic() + 180
+        for module in modules:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise ScannerEvidenceError('TFLint exceeded its shared module time limit.')
+            work = snapshot / module
+            completed = subprocess.run(
+                [*executable, '--format=json', '--no-color', '--call-module-type=none', '--config', str(config)],
+                cwd=work, env=env, text=True, encoding='utf-8', capture_output=True, check=False,
+                timeout=min(remaining, 30), stdin=subprocess.DEVNULL,
+            )
+            validate_process(completed, {0, 2})
+            if len(completed.stdout.encode('utf-8')) > MAX_NATIVE_BYTES:
+                raise ScannerEvidenceError('TFLint module evidence exceeded its byte limit.')
+            document = json.loads(completed.stdout)
+            if not isinstance(document, dict) or 'issues' not in document or document.get('errors'):
+                raise ScannerEvidenceError('TFLint did not produce complete module evidence.')
+            for issue in document['issues'] or []:
+                rule_info = issue['rule']
+                rule = rule_info['name']
+                location = issue['range']
+                staged_path = work / clean_path(work, location['filename'])
+                path = staged_path.relative_to(snapshot).as_posix()
+                if path not in relative_files or not re.fullmatch(r'terraform_[a-z0-9_]+', rule):
+                    raise ScannerEvidenceError('TFLint returned an unknown rule or source location.')
+                start = location['start']
+                severity = levels.get(rule_info['severity'].lower(), 'UNKNOWN')
+                findings.append(finding(rule, f'TFLint reported {rule}.', severity,
+                                        path, start['line'], native_id=f"{rule}:{start['line']}:{start['column']}"))
+                if len(findings) > MAX_FINDINGS:
+                    raise ScannerEvidenceError('TFLint exceeded its finding limit.')
+    native.write_text(json.dumps(findings, sort_keys=True), encoding='utf-8')
+    return findings
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--request', type=Path, required=True)
@@ -2754,7 +2819,7 @@ def main() -> None:
     kubernetes_scanners = {'ext-conftest': conftest, 'ext-kube-linter': kube_linter, 'ext-kube-score': kube_score,
                            'ext-pluto': pluto, 'ext-polaris': polaris}
     native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-git-secrets', 'ext-nosey-parker',
-                       'ext-poutine', 'ext-vacuum', 'ext-frizbee', 'ext-kics', 'ext-syft',
+                       'ext-poutine', 'ext-vacuum', 'ext-frizbee', 'ext-kics', 'ext-syft', 'ext-tflint',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y', 'ext-talisman',
                        *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
@@ -2763,6 +2828,7 @@ def main() -> None:
     manifests = kubernetes_manifests(args.source) if channel in kubernetes_scanners else []
     workflows = poutine_workflows(args.source) if channel in {'ext-poutine', 'ext-frizbee'} else []
     infrastructure = kics_inputs(args.source) if channel == 'ext-kics' else []
+    terraform = terraform_sources(args.source) if channel == 'ext-tflint' else []
     api_documents = [path for path in openapi_documents(args.source)
                      if not path.is_symlink() and path.resolve().is_relative_to(args.source.resolve())
                      ] if channel == 'ext-vacuum' else []
@@ -2779,6 +2845,8 @@ def main() -> None:
         reason = 'No GitHub Actions workflow or action metadata files were found.'
     elif channel == 'ext-vacuum' and not api_documents:
         reason = 'No OpenAPI or Swagger documents were found in the selected revision.'
+    elif channel == 'ext-tflint' and not terraform:
+        reason = 'No Terraform module sources were found in the selected revision.'
     elif channel == 'ext-kics' and (sys.platform != 'linux' or not infrastructure):
         reason = ('KICS requires a Linux Docker runner.' if sys.platform != 'linux'
                   else 'No supported infrastructure files were found in the selected revision.')
@@ -2831,6 +2899,8 @@ def main() -> None:
             findings = vacuum(executable, args.source, native, api_documents)
         elif channel == 'ext-kics':
             findings = kics(executable, args.source, native, infrastructure)
+        elif channel == 'ext-tflint':
+            findings = tflint(executable, args.source, native, terraform)
         elif contract and config_file is not None:
             findings = contract[0](executable, args.source, native, config_file)
         else:

@@ -21,7 +21,8 @@ from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, FRIZBEE_VERSION,
     GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
     KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION,
-    PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, SYFT_VERSION, TALISMAN_VERSION, VACUUM_VERSION, VALE_VERSION,
+    PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, SYFT_VERSION, TALISMAN_VERSION, TFLINT_VERSION,
+    VACUUM_VERSION, VALE_VERSION,
 )
 from scripts.code_analysis.scanner_catalog import contract_by_channel, identity
 
@@ -35,7 +36,8 @@ OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
               "ext-talisman": TALISMAN_VERSION, "ext-git-secrets": GIT_SECRETS_REVISION,
               "ext-conftest": CONFTEST_VERSION, "ext-nosey-parker": NOSEY_PARKER_VERSION,
               "ext-poutine": POUTINE_VERSION, "ext-vacuum": VACUUM_VERSION,
-              "ext-frizbee": FRIZBEE_VERSION, "ext-kics": KICS_VERSION, "ext-syft": SYFT_VERSION}
+              "ext-frizbee": FRIZBEE_VERSION, "ext-kics": KICS_VERSION, "ext-syft": SYFT_VERSION,
+              "ext-tflint": TFLINT_VERSION}
 CHANNELS = (*PINS, *NPM_PINS, *OTHER_PINS)
 
 
@@ -63,6 +65,9 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
                 lock.rename(lock.with_suffix(""))
         for fixture in isolated_source.rglob("*.yaml.fixture"):
             fixture.rename(fixture.with_suffix(""))
+        if channel == "ext-tflint":
+            for fixture in isolated_source.rglob("*.tf.fixture"):
+                fixture.rename(fixture.with_suffix(""))
         if channel == "ext-kics":
             fixture = isolated_source / "main.tf.fixture"
             fixture.rename(isolated_source / "main.tf")
@@ -216,6 +221,8 @@ def evaluate(corpus: Path) -> dict:
             })
             continue
         first_keys = canonical(first.get("findings", []))
+        if channel == "ext-tflint" and not any(key[0] == "terraform_unused_declarations" for key in first_keys):
+            raise RuntimeError("TFLint missed the seeded unused declaration")
         repeat_keys = canonical(repeated.get("findings", []))
         clean_keys = canonical(clean.get("findings", []))
         for key in first_keys:
