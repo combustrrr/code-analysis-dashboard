@@ -2462,7 +2462,10 @@ def kics(executable: list[str], source: Path, native: Path, manifests: list[Path
             ], cwd=work, text=True, encoding='utf-8', errors='replace', capture_output=True,
                 check=False, timeout=420, stdin=subprocess.DEVNULL)
             if completed.returncode and fixture_diagnostics:
-                diagnostic = (completed.stderr or completed.stdout)[-1000:]
+                diagnostic = '\n'.join(
+                    stream.split('Usage:', 1)[0][:1600].strip()
+                    for stream in (completed.stderr, completed.stdout) if stream.strip()
+                )
                 raise RuntimeError(f'KICS benchmark fixture failed: {diagnostic}')
             validate_process(completed, {0})
         finally:
