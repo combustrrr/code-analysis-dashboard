@@ -312,9 +312,12 @@ The fixture detects an explicitly enabled debug variable and tests a clean workf
 
 The catalog pins Pytype `2024.10.11` for Linux with Python 3.10–3.12.
 The adapter checks up to 1,000 staged Python files individually and gives Pytype
-the staged roots for resolving local stubs. Native invocations are bounded to
-180 seconds per file. The adapter projects native CSV diagnostics
-to JSON with the rule, message, original path, and line. The benchmark checks
+the staged roots for resolving local stubs. Each file gets up to 180 seconds, with
+one retry of up to 300 seconds on timeout and a 20-minute shared scan budget.
+The adapter projects native CSV diagnostics to JSON
+with the rule, message, original path, and line. Incomplete runs retain completed
+diagnostics and identify files that could not be checked in the native artifact.
+The benchmark checks
 that an incompatible return type is reported and that the corrected version is clean.
 
 ## Vacuum
