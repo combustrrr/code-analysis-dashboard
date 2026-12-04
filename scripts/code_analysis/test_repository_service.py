@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import re
@@ -251,6 +252,52 @@ class ConfigurationSnapshotTests(unittest.TestCase):
         with patch.dict('os.environ',{'GITHUB_SHA':revision,'GITHUB_REF':'refs/pull/1/head'}), \
                 self.assertRaises(ValueError):
             trusted_configuration_revision({'default_branch':'main'},{'execution_sha':revision})
+
+    def test_preparation_replaces_pre_promotion_registry_for_source_selection(self):
+        from scripts.code_analysis import prepare_project
+        from scripts.code_analysis.applicability import selection
+        from scripts.code_analysis.projects import service_config, validate
+
+        approved = validate(json.loads(Path('.github/code-analysis/projects.json').read_text(encoding='utf-8')))
+        execution = {**approved['execution_repository'], 'default_branch': 'main'}
+        project = next(row for row in approved['projects'] if row['relationship'] == 'connected')
+        package = Path('config/code-analysis/service.json').read_text(encoding='utf-8')
+        revision = 'e' * 40
+        channel = 'ext-poutine'
+        target = {'execution_sha': revision, 'project_id': project['id'],
+                  'repository': project['source_repository']['full_name']}
+        blob = {'content': base64.b64encode(json.dumps(approved).encode()).decode()}
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            catalog_path = root / '.github/code-analysis/projects.json'
+            catalog_path.parent.mkdir(parents=True)
+            stale = json.loads(json.dumps(approved))
+            for row in stale['projects']:
+                row['enabled_scanners'].remove(channel)
+            catalog_path.write_text(json.dumps(stale), encoding='utf-8')
+            service_path = root / 'config/code-analysis/service.json'
+            service_path.parent.mkdir(parents=True)
+            service_path.write_text(package, encoding='utf-8')
+
+            with patch.object(prepare_project, '__file__', str(root / 'scripts/code_analysis/prepare_project.py')), \
+                    patch.object(prepare_project, 'fetch', side_effect=[execution, blob, project['source_repository']]) as fetch, \
+                    patch.object(prepare_project, 'required_executable', return_value='git'), \
+                    patch.object(prepare_project.subprocess, 'check_output', return_value=approved['tooling_sha']), \
+                    patch.dict(os.environ, {'GITHUB_REPOSITORY': execution['full_name'], 'GITHUB_SHA': revision,
+                                            'GITHUB_REF': 'refs/heads/main', 'TOOLING_SHA': approved['tooling_sha'],
+                                            'TARGET_JSON': json.dumps(target), 'EXPECTED_PROFILE': project['profile']['mode']}):
+                prepare_project.main()
+
+            self.assertIn(f'ref={revision}', fetch.call_args_list[1].args[0])
+            observed = json.loads(catalog_path.read_text(encoding='utf-8'))
+            self.assertEqual(observed, approved)
+            runtime = service_config(observed, project['id'], json.loads(service_path.read_text(encoding='utf-8')))
+            workflow = root / '.source/.github/workflows/check.yml'
+            workflow.parent.mkdir(parents=True)
+            workflow.write_text('name: test\n', encoding='utf-8')
+            jobs, _, _ = selection(runtime, root / '.source', [channel])
+            self.assertIn(channel, jobs)
 
 
 class ExternalServiceBoundaryTests(unittest.TestCase):
