@@ -25,10 +25,10 @@ if not __package__:
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
     KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION,
-    PLUTO_VERSION, POLARIS_VERSION, TALISMAN_VERSION, VALE_VERSION, install_checkmake, install_conftest,
+    PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, TALISMAN_VERSION, VALE_VERSION, install_checkmake, install_conftest,
     install_dotenv_linter,
     install_editorconfig_checker, install_git_secrets, install_kube_linter, install_kube_score, install_lychee,
-    install_nosey_parker, install_pluto, install_polaris, install_talisman, install_vale,
+    install_nosey_parker, install_pluto, install_polaris, install_poutine, install_talisman, install_vale,
 )
 
 PINS = {
@@ -107,6 +107,8 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 
 
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
+    if channel == 'ext-poutine':
+        return [str(install_poutine(cwd))], POUTINE_VERSION
     if channel == 'ext-nosey-parker':
         return [str(install_nosey_parker(cwd))], NOSEY_PARKER_VERSION
     if channel == 'ext-conftest':
@@ -634,6 +636,79 @@ def detect_secrets(executable: list[str], source: Path, native: Path) -> list[di
                                     'HIGH', safe, row.get('line_number'), native_id=row.get('type')))
     native.write_text(json.dumps(sanitized, sort_keys=True), encoding='utf-8')
     return findings
+
+
+def poutine_workflows(source: Path) -> list[Path]:
+    ignored = {'.git', '.venv', 'venv', 'node_modules', '__pycache__', 'build', 'dist', 'vendor'}
+    workflows = source / '.github' / 'workflows'
+    paths = set(workflows.glob('*.y*ml'))
+    for name in ('action.yml', 'action.yaml'):
+        paths.update(source.rglob(name))
+    root = source.resolve()
+    return sorted(path for path in paths
+                  if path.suffix in {'.yaml', '.yml'} and not path.is_symlink() and path.is_file()
+                  and path.resolve().is_relative_to(root)
+                  and ignored.isdisjoint(path.relative_to(source).parts))
+
+
+def poutine_evidence(report: dict, snapshot: Path, allowed: set[str]) -> list[dict]:
+    issues = set()
+    for run in report['runs']:
+        for result in run.get('results') or []:
+            rule = result['ruleId']
+            if not re.fullmatch(r'[a-zA-Z0-9_.-]{1,160}', rule):
+                raise ValueError('Poutine reported an invalid rule identifier')
+            for location in result['locations']:
+                physical = location['physicalLocation']
+                path = clean_sarif_path(snapshot, physical['artifactLocation']['uri'])
+                if path not in allowed:
+                    raise ValueError('Poutine reported a path outside the staged workflows')
+                issues.add((path, rule, physical.get('region', {}).get('startLine') or 0,
+                            result.get('level', 'warning')))
+    return [{'file': file, 'rule': rule, 'line': line, 'level': level}
+            for file, rule, line, level in sorted(issues)]
+
+
+def poutine(executable: list[str], source: Path, native: Path, workflows: list[Path]) -> list[dict]:
+    if len(workflows) > 1000 or sum(path.stat().st_size for path in workflows) > 25_000_000:
+        raise ScannerInputLimitError('Poutine workflow files exceed its bounded input limits')
+    with tempfile.TemporaryDirectory(prefix='analysis-poutine-') as directory:
+        root = Path(directory)
+        snapshot = root / 'repository'
+        snapshot.mkdir()
+        config = root / 'poutine.json'
+        config.write_text('{}\n', encoding='utf-8')
+        allowed = set()
+        for path in workflows:
+            relative = path.relative_to(source)
+            staged = snapshot / relative
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, staged)
+            allowed.add(relative.as_posix())
+        inherited = {'PATH', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR'}
+        env = {key: value for key, value in os.environ.items() if key.upper() in inherited}
+        env.update(HOME=directory, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull,
+                   GIT_NO_REPLACE_OBJECTS='1', GIT_OPTIONAL_LOCKS='0')
+        for args in (['init', '-q', '--template=', '-b', 'main'], ['add', '--', '.'],
+                     ['-c', 'user.name=Scanner', '-c', 'user.email=scanner@example.invalid',
+                      '-c', 'commit.gpgSign=false', 'commit', '-qm', 'Staged workflows']):
+            git = subprocess.run(['git', *args], cwd=snapshot, env=env, capture_output=True, text=True,
+                                 encoding='utf-8', timeout=45, check=False)
+            validate_process(git, {0})
+        completed = subprocess.run(
+            [*executable, '--disable-version-check', '--quiet', '--config', str(config),
+             '--format', 'sarif', '--fail-on-violation', 'analyze_local', str(snapshot)],
+            cwd=root, env=env, capture_output=True, text=True, encoding='utf-8',
+            timeout=180, check=False, stdin=subprocess.DEVNULL,
+        )
+        validate_process(completed, {0, 10})
+        evidence = poutine_evidence(json.loads(completed.stdout), snapshot, allowed)
+    if bool(evidence) != (completed.returncode == 10):
+        raise ValueError('Poutine status does not match its normalized findings')
+    native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
+    severity = {'error': 'HIGH', 'warning': 'MEDIUM', 'note': 'LOW'}
+    return [finding(row['rule'], 'Poutine reported a workflow configuration issue.',
+                    severity.get(row['level'], 'UNKNOWN'), row['file'], row['line']) for row in evidence]
 
 
 def yamllint(executable: list[str], source: Path, native: Path) -> list[dict]:
@@ -2271,12 +2346,14 @@ def main() -> None:
     kubernetes_scanners = {'ext-conftest': conftest, 'ext-kube-linter': kube_linter, 'ext-kube-score': kube_score,
                            'ext-pluto': pluto, 'ext-polaris': polaris}
     native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-git-secrets', 'ext-nosey-parker',
+                       'ext-poutine',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y', 'ext-talisman',
                        *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
         raise ValueError('unsupported scanner portfolio channel')
     target = request['target']
     manifests = kubernetes_manifests(args.source) if channel in kubernetes_scanners else []
+    workflows = poutine_workflows(args.source) if channel == 'ext-poutine' else []
     python_contracts = {'ext-tach': (tach, tach_config, 'Tach'),
                         'ext-import-linter': (import_linter, import_linter_config, 'Import Linter')}
     contract = python_contracts.get(channel)
@@ -2286,6 +2363,8 @@ def main() -> None:
         reason = 'No Kubernetes YAML manifests were found.'
     elif contract and config_file is None:
         reason = f'No {contract[2]} policy was configured for the selected revision.'
+    elif channel == 'ext-poutine' and not workflows:
+        reason = 'No GitHub Actions workflow or action metadata files were found.'
     if reason:
         result = {'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
                   'status': 'NOT_APPLICABLE', 'reason': reason,
@@ -2323,6 +2402,8 @@ def main() -> None:
     try:
         if channel in kubernetes_scanners:
             findings = kubernetes_scanners[channel](executable, args.source, native, manifests)
+        elif channel == 'ext-poutine':
+            findings = poutine(executable, args.source, native, workflows)
         elif contract and config_file is not None:
             findings = contract[0](executable, args.source, native, config_file)
         else:
