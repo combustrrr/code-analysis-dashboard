@@ -67,6 +67,34 @@ class PortfolioScannerAdapterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'outside the staged JVM sources'):
                     pmd(['java'], source, native, [java])
 
+    def test_pytype_retains_completed_diagnostics_and_identifies_an_incomplete_file(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / 'source'
+            source.mkdir()
+            (source / 'missing.py').touch()
+            (source / 'slow.py').touch()
+            native = root / 'native.json'
+            attempts = []
+
+            def run(command, *, timeout, **_kwargs):
+                if Path(command[-1]).name == 'missing.py':
+                    return subprocess.CompletedProcess(command, 1, '', '')
+                attempts.append(timeout)
+                if timeout == 180:
+                    raise subprocess.TimeoutExpired(command, timeout)
+                report = next(arg.split('=', 1)[1] for arg in command if arg.startswith('--output-errors-csv='))
+                Path(report).write_text(f'{command[-1]},1,ignored-type-comment,Test warning,\n', encoding='utf-8')
+                return subprocess.CompletedProcess(command, 0, '', '')
+
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run', side_effect=run):
+                with self.assertRaisesRegex(ValueError, 'could not check 1 of 2'):
+                    pytype(['pytype'], source, native)
+            retained = json.loads(native.read_text(encoding='utf-8'))
+            self.assertEqual(attempts, [180, 300])
+            self.assertEqual(retained['diagnostics'][0]['file'], 'slow.py')
+            self.assertEqual(retained['incomplete_files'], [{'file': 'missing.py', 'reason': 'missing-report'}])
+
     def test_pytype_keeps_warning_rows_when_native_exit_is_zero(self):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary)
