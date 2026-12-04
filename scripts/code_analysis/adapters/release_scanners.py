@@ -18,6 +18,7 @@ CHECKMAKE_ASSETS = {
         'windows.amd64.exe', '6adf4bde2dbfe8001ecf2918abfe02f7a57191568f1d185537eccd9c59625dca'),
 }
 MAX_RELEASE_BYTES = 20_000_000
+MAX_EXECUTABLE_BYTES = 40_000_000
 DOTENV_VERSION = '4.0.0'
 DOTENV_ASSETS = {
     ('Linux', 'x86_64'): (
@@ -32,6 +33,20 @@ EDITORCONFIG_ASSETS = {
     ('Windows', 'x86_64'): (
         'editorconfig-checker-windows-amd64.zip', '857f8f74dfc259d73dac93573e37cf3ce01150787d7b139bf839549cc6b5beb9'),
 }
+VALE_VERSION = '3.29.0'
+VALE_ASSETS = {
+    ('Linux', 'x86_64'): (
+        'vale_3.29.0_Linux_64-bit.tar.gz', '00356ae1bacd1160aa415664f3ed0d34ce9ef5319c61d31123a97366ea1a2f64'),
+    ('Windows', 'x86_64'): (
+        'vale_3.29.0_Windows_64-bit.zip', '5977efcb833248b69c870759c74d368cdaf8845103ac59b986cad1467affc1a0'),
+}
+LYCHEE_VERSION = '0.24.2'
+LYCHEE_ASSETS = {
+    ('Linux', 'x86_64'): (
+        'lychee-x86_64-unknown-linux-gnu.tar.gz', '1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a'),
+    ('Windows', 'x86_64'): (
+        'lychee-x86_64-pc-windows-msvc.zip', '32975d1493ee1a975d6bb41e4fb56fe419cb442ded628bb772ba2e614acfacad'),
+}
 
 
 def release_platform() -> tuple[str, str]:
@@ -39,8 +54,8 @@ def release_platform() -> tuple[str, str]:
     return platform.system(), 'x86_64' if machine == 'amd64' else machine
 
 
-def verified_release(repository: str, version: str, filename: str, checksum: str) -> bytes:
-    url = f'https://github.com/{repository}/releases/download/v{version}/{filename}'
+def verified_release(repository: str, tag: str, filename: str, checksum: str) -> bytes:
+    url = f'https://github.com/{repository}/releases/download/{tag}/{filename}'
     with open_url(url, timeout=30, allowed_hosts={'github.com'}) as response:
         data = response.read(MAX_RELEASE_BYTES + 1)
     if len(data) > MAX_RELEASE_BYTES or hashlib.sha256(data).hexdigest() != checksum:
@@ -49,7 +64,7 @@ def verified_release(repository: str, version: str, filename: str, checksum: str
 
 
 def write_executable(directory: Path, filename: str, data: bytes) -> Path:
-    if not data or len(data) > MAX_RELEASE_BYTES:
+    if not data or len(data) > MAX_EXECUTABLE_BYTES:
         raise ValueError('Scanner executable exceeds the release byte bound')
     executable = directory / filename
     executable.write_bytes(data)
@@ -65,24 +80,24 @@ def install_checkmake(directory: Path) -> Path:
     suffix, checksum = asset
     filename = f'checkmake-v{CHECKMAKE_VERSION}.{suffix}'
     return write_executable(directory, filename, verified_release(
-        'checkmake/checkmake', CHECKMAKE_VERSION, filename, checksum))
+        'checkmake/checkmake', f'v{CHECKMAKE_VERSION}', filename, checksum))
 
 
-def install_archived_release(directory: Path, repository: str, version: str,
+def install_archived_release(directory: Path, repository: str, tag: str,
                              executable: str, assets: dict[tuple[str, str], tuple[str, str]]) -> Path:
     """Read only the executable member from a verified upstream archive."""
     asset = assets.get(release_platform())
     if not asset:
         raise RuntimeError('Scanner release is unavailable for this runner architecture')
     filename, checksum = asset
-    data = verified_release(repository, version, filename, checksum)
+    data = verified_release(repository, tag, filename, checksum)
     if filename.endswith('.zip'):
         binary = executable + '.exe'
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             member, = (entry for entry in archive.infolist() if Path(entry.filename).name == binary
                        and not entry.is_dir())
             with archive.open(member) as stream:
-                return write_executable(directory, binary, stream.read(MAX_RELEASE_BYTES + 1))
+                return write_executable(directory, binary, stream.read(MAX_EXECUTABLE_BYTES + 1))
     binary = executable
     with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as archive:
         member, = (entry for entry in archive if Path(entry.name).name == binary and entry.isfile())
@@ -90,14 +105,23 @@ def install_archived_release(directory: Path, repository: str, version: str,
         if stream is None:
             raise ValueError('Scanner release executable is missing')
         with stream:
-            return write_executable(directory, binary, stream.read(MAX_RELEASE_BYTES + 1))
+            return write_executable(directory, binary, stream.read(MAX_EXECUTABLE_BYTES + 1))
 
 
 def install_dotenv_linter(directory: Path) -> Path:
     return install_archived_release(directory, 'dotenv-linter/dotenv-linter',
-                                    DOTENV_VERSION, 'dotenv-linter', DOTENV_ASSETS)
+                                    f'v{DOTENV_VERSION}', 'dotenv-linter', DOTENV_ASSETS)
 
 
 def install_editorconfig_checker(directory: Path) -> Path:
     return install_archived_release(directory, 'editorconfig-checker/editorconfig-checker',
-                                    EDITORCONFIG_VERSION, 'editorconfig-checker', EDITORCONFIG_ASSETS)
+                                    f'v{EDITORCONFIG_VERSION}', 'editorconfig-checker', EDITORCONFIG_ASSETS)
+
+
+def install_vale(directory: Path) -> Path:
+    return install_archived_release(directory, 'vale-cli/vale', f'v{VALE_VERSION}', 'vale', VALE_ASSETS)
+
+
+def install_lychee(directory: Path) -> Path:
+    return install_archived_release(directory, 'lycheeverse/lychee', f'lychee-v{LYCHEE_VERSION}',
+                                    'lychee', LYCHEE_ASSETS)

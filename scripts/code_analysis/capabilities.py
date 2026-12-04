@@ -86,6 +86,10 @@ def detect_paths(paths: list[str], profile: dict | None = None) -> dict:
             add('artifact:dotenv-template', path)
         if name == '.editorconfig':
             add('artifact:editorconfig', path)
+        if suffix in {'.md', '.markdown'}:
+            add('language:markdown', path)
+        if suffix in {'.md', '.markdown', '.html', '.htm'}:
+            add('artifact:link-document', path)
         if re.fullmatch(r'(openapi|swagger)\.(json|ya?ml)', name, re.IGNORECASE):
             add('api:openapi', path)
         if suffix in {'.graphql', '.gql'}:

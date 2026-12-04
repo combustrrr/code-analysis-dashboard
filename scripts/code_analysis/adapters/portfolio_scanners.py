@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -18,8 +19,8 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from scripts.code_analysis.adapters.release_scanners import (
-    CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, install_checkmake,
-    install_dotenv_linter, install_editorconfig_checker,
+    CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, LYCHEE_VERSION, VALE_VERSION,
+    install_checkmake, install_dotenv_linter, install_editorconfig_checker, install_lychee, install_vale,
 )
 
 PINS = {
@@ -75,6 +76,10 @@ NPM_AUX_PINS = {
 }
 RETIRE_VERSION = '6.1.2'
 MAX_NATIVE_BYTES = 20_000_000
+
+
+class ScannerInputLimitError(ValueError):
+    """An adapter exceeded an input limit with a safe public explanation."""
 MAX_FINDINGS = 50_000
 def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[int]) -> subprocess.CompletedProcess[str]:
     if completed.returncode not in allowed:
@@ -91,6 +96,10 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
         return [str(install_dotenv_linter(cwd))], DOTENV_VERSION
     if channel == 'ext-editorconfig-checker':
         return [str(install_editorconfig_checker(cwd))], EDITORCONFIG_VERSION
+    if channel == 'ext-vale':
+        return [str(install_vale(cwd))], VALE_VERSION
+    if channel == 'ext-lychee':
+        return [str(install_lychee(cwd))], LYCHEE_VERSION
     if channel == 'ext-retirejs':
         executable = shutil.which('npx')
         if not executable:
@@ -1115,6 +1124,128 @@ def editorconfig_checker(executable: list[str], source: Path, native: Path) -> l
     return findings
 
 
+def vale(executable: list[str], source: Path, native: Path) -> list[dict]:
+    ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'venv', 'vendor'}
+    files = sorted(path for path in source.rglob('*')
+                   if path.suffix.lower() in {'.md', '.markdown'}
+                   and not path.is_symlink() and path.is_file()
+                   and ignored.isdisjoint(path.relative_to(source).parts))
+    if len(files) > 1000 or any(path.stat().st_size > 1_000_000 for path in files):
+        raise ScannerInputLimitError('Vale accepts at most 1,000 Markdown files, each up to 1 MB.')
+    if not files:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    config = native.parent / 'vale.ini'
+    config.write_text(
+        'MinAlertLevel = suggestion\n\n[*]\nVale.Repetition = YES\n',
+        encoding='utf-8',
+    )
+    completed = subprocess.run(
+        [*executable, '--config', str(config), '--output', 'JSON', '--no-exit', '--',
+         *['./' + path.relative_to(source).as_posix() for path in files]],
+        cwd=source, text=True, encoding='utf-8', capture_output=True,
+        timeout=120, check=False, shell=False,
+    )
+    validate_process(completed, {0})
+    allowed = {path.relative_to(source).as_posix() for path in files}
+    public = []
+    findings = []
+    for filename, rows in json.loads(completed.stdout).items():
+        file = clean_path(source, filename)
+        if file not in allowed:
+            raise ValueError('Vale reported a file outside its Markdown input list')
+        for item in rows:
+            rule, line, description = item['Check'], item['Line'], item['Message']
+            column = item['Span'][0]
+            public.append({'file': file, 'rule': rule, 'line': line, 'column': column,
+                           'message': description})
+            findings.append(finding(rule, description, 'LOW', file, line,
+                                    native_id=f'{line}:{column}:{rule}'))
+    native.write_text(json.dumps(public, sort_keys=True), encoding='utf-8')
+    return findings
+
+
+def lychee(executable: list[str], source: Path, native: Path) -> list[dict]:
+    with tempfile.TemporaryDirectory(prefix='analysis-lychee-') as folder:
+        return scan_lychee_snapshot(executable, source, native, Path(folder))
+
+
+def scan_lychee_snapshot(executable: list[str], source: Path, native: Path, work: Path) -> list[dict]:
+    snapshot = work / 'source'
+    snapshot.mkdir()
+    config = work / 'lychee.toml'
+    config.write_text('', encoding='utf-8')
+    ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'venv', 'vendor'}
+    suffixes = {'.md', '.markdown', '.html', '.htm'}
+    input_extensions = set()
+    skipped_paths = set()
+    file_count = 0
+    input_bytes = 0
+    for folder, directories, filenames in os.walk(source):
+        original_dir = Path(folder)
+        relative_dir = original_dir.relative_to(source)
+        skipped_dirs = {name for name in directories
+                        if name in ignored or (original_dir / name).is_symlink()}
+        directories[:] = [name for name in directories if name not in skipped_dirs]
+        skipped_paths.update(relative_dir / name for name in skipped_dirs)
+        staged_dir = snapshot / relative_dir
+        staged_dir.mkdir(exist_ok=True)
+        for name in filenames:
+            original = original_dir / name
+            if original.is_symlink() or not original.is_file():
+                skipped_paths.add(relative_dir / name)
+                continue
+            file_count += 1
+            if file_count > 30_000:
+                raise ValueError('Lychee source inventory exceeds the bounded file limit')
+            staged = staged_dir / name
+            if original.suffix.lower() in suffixes:
+                size = original.stat().st_size
+                input_bytes += size
+                if size > 1_000_000 or input_bytes > 40_000_000:
+                    raise ValueError('Lychee input documents exceed the bounded byte limit')
+                shutil.copyfile(original, staged)
+                input_extensions.add(original.suffix[1:])
+            else:
+                # Link checks only need to know whether a non-document target exists.
+                staged.touch()
+    if not input_extensions:
+        native.write_text('{"broken_links": [], "excluded_links": 0}', encoding='utf-8')
+        return []
+    scope = '^' + re.escape(snapshot.as_uri().rstrip('/') + '/')
+    completed = subprocess.run(
+        [*executable, '--config', str(config), '--offline', '--scheme', 'file',
+         '--root-dir', str(snapshot), '--exclude', '.*', '--include', scope,
+         '--extensions', ','.join(sorted(input_extensions)), '--hidden', '--no-ignore',
+         '--format', 'json', '--no-progress', '--', str(snapshot)],
+        cwd=work, text=True, encoding='utf-8', capture_output=True,
+        timeout=120, check=False, shell=False,
+    )
+    validate_process(completed, {0, 2})
+    report = json.loads(completed.stdout)
+    rows = []
+    for filename, errors in report['error_map'].items():
+        file = clean_path(snapshot, filename)
+        for error in errors:
+            target = clean_sarif_path(snapshot, error['url'])
+            line, column = error['span']['line'], error['span']['column']
+            rows.append({'file': file, 'target': target, 'line': line, 'column': column})
+    if len(rows) != report['errors'] or bool(rows) != (completed.returncode == 2):
+        raise ValueError('Lychee status does not match its local-link diagnostics')
+    rows.sort(key=lambda row: (row['file'], row['line'], row['column'], row['target']))
+    retained = []
+    for row in rows:
+        target = Path(row['target'])
+        if skipped_paths.isdisjoint((target, *target.parents)):
+            retained.append(row)
+    excluded = report['excludes'] + len(rows) - len(retained)
+    native.write_text(json.dumps({'broken_links': retained, 'excluded_links': excluded},
+                                 sort_keys=True), encoding='utf-8')
+    return [finding('broken-local-link', f"Local target does not exist: {row['target']}",
+                    'LOW', row['file'], row['line'],
+                    native_id=f"{row['line']}:{row['column']}:{row['target']}") for row in retained]
+
+
 def nu_html_checker(executable: list[str], source: Path, native: Path) -> list[dict]:
     ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'venv', 'vendor'}
     files = sorted(path for path in source.rglob('*')
@@ -1416,7 +1547,8 @@ def main() -> None:
     args = parser.parse_args()
     request = json.loads(args.request.read_text(encoding='utf-8'))
     channel = request.get('channel')
-    native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-editorconfig-checker'}
+    native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter',
+                       'ext-editorconfig-checker', 'ext-vale', 'ext-lychee'}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
         raise ValueError('unsupported scanner portfolio channel')
     target = request['target']
@@ -1439,11 +1571,20 @@ def main() -> None:
         'ext-taplo': taplo, 'ext-gitlint': gitlint, 'ext-nu-html-checker': nu_html_checker,
         'ext-checkmake': checkmake, 'ext-dotenv-linter': dotenv_linter,
         'ext-editorconfig-checker': editorconfig_checker,
+        'ext-vale': vale, 'ext-lychee': lychee,
         'ext-stylelint': stylelint, 'ext-html-validate': html_validate,
         'ext-sqlfluff': sqlfluff, 'ext-lizard': lizard,
         'ext-flawfinder': flawfinder, 'ext-cfn-lint': cfn_lint,
     }
-    findings = retire(executable, args.source, native) if channel == 'ext-retirejs' else functions[channel](executable, args.source, native)
+    scan = retire if channel == 'ext-retirejs' else functions[channel]
+    try:
+        findings = scan(executable, args.source, native)
+    except ScannerInputLimitError as error:
+        result = {'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
+                  'status': 'OPERATIONAL_FAILURE', 'reason': str(error),
+                  'findings': [], 'native_artifacts': []}
+        args.output.write_text(json.dumps(result, sort_keys=True), encoding='utf-8')
+        return
     if len(findings) > MAX_FINDINGS or native.stat().st_size > MAX_NATIVE_BYTES:
         raise ValueError('scanner evidence exceeds the bounded result limit')
     for row in findings:

@@ -50,10 +50,22 @@ export function detectedProfile(paths) {
   };
 }
 
+function compareCodePoints(left, right) {
+  let index = 0;
+  while (index < left.length && index < right.length) {
+    const first = left.codePointAt(index);
+    const second = right.codePointAt(index);
+    if (first !== second) return first - second;
+    index += first > 0xFFFF ? 2 : 1;
+  }
+  return left.length - right.length;
+}
+
 export function detectedCapabilities(paths,profile={}){
   if(!Array.isArray(paths)||paths.length>200000||paths.some(path=>typeof path!=='string'||path.length>4096||path.includes('\0')))throw new Error('Immutable source capability inventory is invalid.');
   const evidence=new Map([['repository',new Set(['.'])]]),add=(name,path)=>{if(!evidence.has(name))evidence.set(name,new Set());if(evidence.get(name).size<100)evidence.get(name).add(path);};
-  for(const path of paths){
+  // Match the checkout detector's first 100 paths in Unicode code-point order.
+  for(const path of [...paths].sort(compareCodePoints)){
     const name=path.split('/').at(-1)||path;
     if(/\.py$/i.test(path)){add('language:python',path);add('language:any-codeql',path);}
     if(/\.(?:[cm]?[jt]sx?)$/i.test(path)){add('language:javascript-typescript',path);add('language:any-codeql',path);}
@@ -63,6 +75,8 @@ export function detectedCapabilities(paths,profile={}){
     if(/(?:^|\/)(?:gnu)?makefile$/i.test(path)||/\.(?:mk|make)$/i.test(path))add('artifact:makefile',path);
     if(/(?:^|\/)\.env\.(?:example|sample|template|dist)$/.test(path))add('artifact:dotenv-template',path);
     if(/(?:^|\/)\.editorconfig$/.test(path))add('artifact:editorconfig',path);
+    if(/\.(?:md|markdown)$/i.test(path))add('language:markdown',path);
+    if(/\.(?:md|markdown|html?)$/i.test(path))add('artifact:link-document',path);
     if(/\.go$/i.test(path)){add('language:go',path);add('language:any-codeql',path);}
     if(/\.rs$/i.test(path)){add('language:rust',path);add('language:any-codeql',path);}
     if(/\.(?:java|kt|kts)$/i.test(path)){add('language:jvm',path);add('language:any-codeql',path);}
@@ -92,6 +106,6 @@ export function detectedCapabilities(paths,profile={}){
   if('atheris' in commands)add('runtime:python-fuzz-target','trusted-project-profile');
   if('schemathesis' in commands||profile.openapi_url)add('api:openapi','trusted-project-profile');
   const dockerCount=[...(evidence.get('artifact:dockerfile')||[])].length;if(profile.mode==='agentic-soc'&&dockerCount>=2)add('artifact:shipping-image','trusted-project-profile');
-  const names=[...evidence.keys()].sort((a,b)=>a.localeCompare(b));
-  return{schema_version:'source-capabilities-v1',capabilities:names,evidence:Object.fromEntries(names.map(name=>[name,[...evidence.get(name)].sort((a,b)=>a.localeCompare(b))])),file_count:paths.length};
+  const names=[...evidence.keys()].sort(compareCodePoints);
+  return{schema_version:'source-capabilities-v1',capabilities:names,evidence:Object.fromEntries(names.map(name=>[name,[...evidence.get(name)].sort(compareCodePoints)])),file_count:paths.length};
 }
