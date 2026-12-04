@@ -27,13 +27,13 @@ if not __package__:
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, FRIZBEE_VERSION,
     GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
-    KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION,
+    KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION, PMD_VERSION,
     PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, SYFT_VERSION, TALISMAN_VERSION, TFLINT_VERSION,
     TFSEC_VERSION, VACUUM_VERSION, VALE_VERSION,
     install_checkmake, install_conftest,
     install_dotenv_linter,
     install_editorconfig_checker, install_frizbee, install_git_secrets, install_kube_linter, install_kube_score, install_lychee,
-    install_nosey_parker, install_pluto, install_polaris, install_poutine, install_syft, install_talisman,
+    install_nosey_parker, install_pluto, install_pmd, install_polaris, install_poutine, install_syft, install_talisman,
     install_tflint, install_tfsec, install_vacuum, install_vale,
 )
 from scripts.code_analysis.capabilities import DEPENDENCY_NAMES, IGNORED
@@ -127,6 +127,12 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 
 
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
+    if channel == 'ext-pmd':
+        java = shutil.which('java')
+        if java is None:
+            raise ScannerEvidenceError('PMD requires Java on the scanner runner.')
+        library = install_pmd(cwd)
+        return [java, '-Xmx768m', '-cp', str(library / '*'), 'net.sourceforge.pmd.cli.PmdCli'], PMD_VERSION
     if channel == 'ext-tfsec':
         return [str(install_tfsec(cwd))], TFSEC_VERSION
     if channel == 'ext-tflint':
@@ -2854,6 +2860,58 @@ def tfsec(executable: list[str], source: Path, native: Path, files: list[Path]) 
     return findings
 
 
+def pmd_sources(source: Path) -> list[Path]:
+    return sorted(path for path in source.rglob('*')
+                  if path.suffix in {'.java', '.kt', '.kts'} and path.is_file() and not path.is_symlink()
+                  and path.resolve().is_relative_to(source.resolve())
+                  and IGNORED.isdisjoint(path.relative_to(source).parts))
+
+
+def pmd(executable: list[str], source: Path, native: Path, files: list[Path]) -> list[dict]:
+    if len(files) > 3500 or sum(path.stat().st_size for path in files) > 55_000_000:
+        raise ScannerInputLimitError('PMD exceeds its JVM source file or byte input limit.')
+    env = {key: value for key, value in os.environ.items()
+           if key.upper() not in {'CLASSPATH', 'JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS', 'JDK_JAVA_OPTIONS'}
+           and not key.upper().startswith('PMD_')}
+    levels = {1: 'HIGH', 2: 'HIGH', 3: 'MEDIUM', 4: 'LOW', 5: 'INFO'}
+    expected = {path.relative_to(source).as_posix() for path in files}
+    findings = []
+    with tempfile.TemporaryDirectory(prefix='analysis-pmd-') as directory:
+        work = Path(directory)
+        snapshot = work / 'source'
+        for path in files:
+            staged = snapshot / path.relative_to(source)
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, staged)
+        rules = ['category/java/errorprone.xml', 'category/java/security.xml', 'category/kotlin/bestpractices.xml']
+        raw = work / 'pmd.json'
+        completed = subprocess.run(
+            [*executable, 'check', '--dir', str(snapshot), '--rulesets', ','.join(rules), '--format', 'json',
+             '--report-file', str(raw), '--no-cache', '--no-progress', '--threads', '2'],
+            cwd=work, env=env, text=True, capture_output=True, encoding='utf-8', errors='replace',
+            check=False, timeout=210, stdin=subprocess.DEVNULL,
+        )
+        validate_process(completed, {0, 4})
+        if not raw.is_file() or raw.stat().st_size > MAX_NATIVE_BYTES:
+            raise ScannerEvidenceError('PMD did not return a bounded diagnostic report.')
+        report = json.loads(raw.read_text(encoding='utf-8'))
+        if not isinstance(report.get('files'), list) or report.get('processingErrors') or report.get('configurationErrors'):
+            raise ScannerEvidenceError('PMD returned incomplete JVM source coverage.')
+        for document in report['files']:
+            path = clean_path(snapshot, document['filename'])
+            if path not in expected:
+                raise ScannerEvidenceError('PMD reported a file outside the staged JVM sources.')
+            for item in document['violations']:
+                rule, line = item['rule'], item['beginline']
+                if not re.fullmatch(r'[A-Za-z][A-Za-z0-9]{0,127}', rule):
+                    raise ScannerEvidenceError('PMD returned an invalid rule identifier.')
+                severity = levels.get(item['priority'], 'UNKNOWN')
+                findings.append(finding(rule, f'PMD reported {rule}.', severity, path, line,
+                                        native_id=f"{rule}:{line}:{item['begincolumn']}"))
+    native.write_text(json.dumps(findings, sort_keys=True), encoding='utf-8')
+    return findings
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--request', type=Path, required=True)
@@ -2867,7 +2925,7 @@ def main() -> None:
     native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-git-secrets', 'ext-nosey-parker',
                        'ext-poutine', 'ext-vacuum', 'ext-frizbee', 'ext-kics', 'ext-syft', 'ext-tflint', 'ext-tfsec',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y', 'ext-talisman',
-                       *kubernetes_scanners}
+                       'ext-pmd', *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
         raise ValueError('unsupported scanner portfolio channel')
     target = request['target']
@@ -2875,6 +2933,7 @@ def main() -> None:
     workflows = poutine_workflows(args.source) if channel in {'ext-poutine', 'ext-frizbee'} else []
     infrastructure = kics_inputs(args.source) if channel == 'ext-kics' else []
     terraform = terraform_sources(args.source) if channel in {'ext-tflint', 'ext-tfsec'} else []
+    jvm_sources = pmd_sources(args.source) if channel == 'ext-pmd' else []
     api_documents = [path for path in openapi_documents(args.source)
                      if not path.is_symlink() and path.resolve().is_relative_to(args.source.resolve())
                      ] if channel == 'ext-vacuum' else []
@@ -2893,6 +2952,8 @@ def main() -> None:
         reason = 'No OpenAPI or Swagger documents were found in the selected revision.'
     elif channel in {'ext-tflint', 'ext-tfsec'} and not terraform:
         reason = 'No Terraform module sources were found in the selected revision.'
+    elif channel == 'ext-pmd' and not jvm_sources:
+        reason = 'No Java or Kotlin sources were found in the selected revision.'
     elif channel == 'ext-kics' and (sys.platform != 'linux' or not infrastructure):
         reason = ('KICS requires a Linux Docker runner.' if sys.platform != 'linux'
                   else 'No supported infrastructure files were found in the selected revision.')
@@ -2949,6 +3010,8 @@ def main() -> None:
             findings = tflint(executable, args.source, native, terraform)
         elif channel == 'ext-tfsec':
             findings = tfsec(executable, args.source, native, terraform)
+        elif channel == 'ext-pmd':
+            findings = pmd(executable, args.source, native, jvm_sources)
         elif contract and config_file is not None:
             findings = contract[0](executable, args.source, native, config_file)
         else:

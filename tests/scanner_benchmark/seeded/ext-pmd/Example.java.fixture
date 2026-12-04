@@ -1,0 +1,5 @@
+public class Example {
+    public boolean matches(String value) {
+        return value == "expected";
+    }
+}

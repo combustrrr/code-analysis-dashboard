@@ -20,7 +20,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, FRIZBEE_VERSION,
     GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
-    KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION,
+    KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION, PMD_VERSION,
     PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, SYFT_VERSION, TALISMAN_VERSION, TFLINT_VERSION,
     TFSEC_VERSION, VACUUM_VERSION, VALE_VERSION,
 )
@@ -37,8 +37,9 @@ OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
               "ext-conftest": CONFTEST_VERSION, "ext-nosey-parker": NOSEY_PARKER_VERSION,
               "ext-poutine": POUTINE_VERSION, "ext-vacuum": VACUUM_VERSION,
               "ext-frizbee": FRIZBEE_VERSION, "ext-kics": KICS_VERSION, "ext-syft": SYFT_VERSION,
-              "ext-tflint": TFLINT_VERSION, "ext-tfsec": TFSEC_VERSION}
+              "ext-tflint": TFLINT_VERSION, "ext-tfsec": TFSEC_VERSION, "ext-pmd": PMD_VERSION}
 CHANNELS = (*PINS, *NPM_PINS, *OTHER_PINS)
+SEEDED_RULES = {"ext-tflint": "terraform_unused_declarations", "ext-pmd": "UseEqualsToCompareStrings"}
 
 
 def canonical(findings: list[dict]) -> list[tuple]:
@@ -67,6 +68,9 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
             fixture.rename(fixture.with_suffix(""))
         if channel in {"ext-tflint", "ext-tfsec"}:
             for fixture in isolated_source.rglob("*.tf.fixture"):
+                fixture.rename(fixture.with_suffix(""))
+        if channel == "ext-pmd":
+            for fixture in isolated_source.rglob("*.fixture"):
                 fixture.rename(fixture.with_suffix(""))
         if channel == "ext-kics":
             fixture = isolated_source / "main.tf.fixture"
@@ -257,8 +261,9 @@ def evaluate(corpus: Path) -> dict:
         }
         row["promotion_eligible"] = (row["recall"] == 1 and row["false_positives"] == 0
                                      and row["reproducible"] and row["credentials"] == "none")
-        if channel == "ext-tflint" and not any(key[0] == "terraform_unused_declarations" for key in first_keys):
-            row.update(missing_rule="terraform_unused_declarations", true_positives=0, false_negatives=1,
+        expected_rule = SEEDED_RULES.get(channel)
+        if expected_rule and not any(key[0] == expected_rule for key in first_keys):
+            row.update(missing_rule=expected_rule, true_positives=0, false_negatives=1,
                        precision=0.0, recall=0.0, promotion_eligible=False)
         rows.append(row)
     for row in rows:

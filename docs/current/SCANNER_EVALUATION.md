@@ -366,6 +366,13 @@ remote module downloads. Its benchmark exercises a bucket missing security
 controls and a clean module. Evidence retains the rule, severity, and original
 source location independently of Trivy findings.
 
+## PMD
+
+PMD `7.30.0` applies bundled Java error-prone and security rules and Kotlin
+best-practice rules to staged source. The benchmark checks an erroneous Java
+string comparison and clean Java and Kotlin files. The adapter retains
+rule priorities and source locations without executing the project's build.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review
