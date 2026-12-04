@@ -343,6 +343,14 @@ CloudFormation files it can identify locally. It retains the query name and ID,
 severity, and original path and line from native JSON. The benchmark exercises
 an S3 bucket without its accompanying controls and a clean Terraform resource.
 
+## Syft
+
+Syft `1.57.2` inventories packages declared in staged manifests and lockfiles.
+The adapter retains component names, versions, ecosystems, catalogers, and
+manifest locations. Its benchmark compares components against a known inventory
+without creating risk findings from package presence. This producer covers source
+manifests. The shipping-image SBOM uses its existing producer.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

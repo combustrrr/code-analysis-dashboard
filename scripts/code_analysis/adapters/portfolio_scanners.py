@@ -28,12 +28,13 @@ from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, FRIZBEE_VERSION,
     GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
     KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION,
-    PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, TALISMAN_VERSION, VACUUM_VERSION, VALE_VERSION,
+    PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, SYFT_VERSION, TALISMAN_VERSION, VACUUM_VERSION, VALE_VERSION,
     install_checkmake, install_conftest,
     install_dotenv_linter,
     install_editorconfig_checker, install_frizbee, install_git_secrets, install_kube_linter, install_kube_score, install_lychee,
-    install_nosey_parker, install_pluto, install_polaris, install_poutine, install_talisman, install_vacuum, install_vale,
+    install_nosey_parker, install_pluto, install_polaris, install_poutine, install_syft, install_talisman, install_vacuum, install_vale,
 )
+from scripts.code_analysis.capabilities import DEPENDENCY_NAMES, IGNORED
 
 PINS = {
     'ext-pip-audit': ('pip-audit==2.10.1', 'pip-audit', '2.10.1'),
@@ -124,6 +125,8 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 
 
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
+    if channel == 'ext-syft':
+        return [str(install_syft(cwd))], SYFT_VERSION
     if channel == 'ext-frizbee':
         return [str(install_frizbee(cwd))], FRIZBEE_VERSION
     if channel == 'ext-kics':
@@ -2650,6 +2653,60 @@ def kics(executable: list[str], source: Path, native: Path, manifests: list[Path
     return evidence
 
 
+def syft(executable: list[str], source: Path, native: Path) -> list[dict]:
+    source = source.resolve()
+    names = DEPENDENCY_NAMES | {'pom.xml', 'build.gradle', 'build.gradle.kts', 'npm-shrinkwrap.json',
+                                'packages.lock.json', 'Package.resolved', 'Podfile.lock', 'pubspec.lock'}
+    manifests = sorted(path for path in source.rglob('*')
+                       if (path.name in names or re.fullmatch(r'requirements[^/]*\.txt', path.name))
+                       and path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(source)
+                       and IGNORED.isdisjoint(path.relative_to(source).parts))
+    if len(manifests) > 2500 or sum(path.stat().st_size for path in manifests) > 50_000_000:
+        raise ScannerInputLimitError('Syft exceeds its 2,500-manifest or 50 MB input limit.')
+    env = {key: value for key, value in os.environ.items() if not key.upper().startswith('SYFT_')}
+    with tempfile.TemporaryDirectory(prefix='analysis-syft-') as directory:
+        work = Path(directory)
+        snapshot = work / 'source'
+        snapshot.mkdir()
+        for path in manifests:
+            staged = snapshot / path.relative_to(source)
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, staged)
+        config = work / 'syft.yaml'
+        config.write_text(json.dumps({
+            'check-for-app-update': False,
+            'golang': {'use-packages-lib': False, 'search-remote-licenses': False,
+                       'search-local-mod-cache-licenses': False, 'search-local-vendor-licenses': False},
+            'java': {'use-network': False, 'use-maven-local-repository': False},
+            'javascript': {'search-remote-licenses': False, 'include-dev-dependencies': True},
+            'python': {'search-remote-licenses': False},
+            'cpp': {'vcpkg-allow-git-clone': False},
+        }), encoding='utf-8')
+        raw = work / 'inventory.json'
+        completed = subprocess.run(
+            [*executable, 'scan', f'dir:{snapshot}', '--config', str(config),
+             '--select-catalogers', 'declared', '--output', f'syft-json={raw}'],
+            cwd=work, env=env, text=True, encoding='utf-8', errors='replace', capture_output=True,
+            check=False, timeout=180, stdin=subprocess.DEVNULL,
+        )
+        validate_process(completed, {0})
+        if not raw.is_file() or raw.stat().st_size > MAX_NATIVE_BYTES:
+            raise ScannerEvidenceError('Syft did not emit a bounded inventory.')
+        document = json.loads(raw.read_text(encoding='utf-8'))
+        if document.get('descriptor', {}).get('name') != 'syft' or not isinstance(document.get('artifacts'), list):
+            raise ScannerEvidenceError('Syft returned an invalid inventory.')
+        selected = {path.relative_to(source).as_posix() for path in manifests}
+        components = []
+        for package in document['artifacts']:
+            paths = {location['path'].replace('\\', '/').lstrip('/')
+                     for location in package.get('locations', [])}
+            components.append({'name': package['name'], 'version': package['version'], 'type': package['type'],
+                               'cataloger': package['foundBy'], 'manifests': sorted(paths & selected)})
+    components.sort(key=lambda row: (row['type'], row['name'], row['version'], row['cataloger'], row['manifests']))
+    native.write_text(json.dumps({'components': components}, sort_keys=True), encoding='utf-8')
+    return []
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--request', type=Path, required=True)
@@ -2661,7 +2718,7 @@ def main() -> None:
     kubernetes_scanners = {'ext-conftest': conftest, 'ext-kube-linter': kube_linter, 'ext-kube-score': kube_score,
                            'ext-pluto': pluto, 'ext-polaris': polaris}
     native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-git-secrets', 'ext-nosey-parker',
-                       'ext-poutine', 'ext-vacuum', 'ext-frizbee', 'ext-kics',
+                       'ext-poutine', 'ext-vacuum', 'ext-frizbee', 'ext-kics', 'ext-syft',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y', 'ext-talisman',
                        *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
@@ -2704,7 +2761,7 @@ def main() -> None:
         'ext-nosey-parker': nosey_parker,
         'ext-yamllint': yamllint, 'ext-actionlint': actionlint,
         'ext-shellcheck': shellcheck,
-        'ext-mypy': mypy, 'ext-pylint': pylint, 'ext-deptry': deptry, 'ext-pytype': pytype,
+        'ext-mypy': mypy, 'ext-pylint': pylint, 'ext-deptry': deptry, 'ext-pytype': pytype, 'ext-syft': syft,
         'ext-basedpyright': basedpyright, 'ext-oxlint': oxlint,
         'ext-biome': biome, 'ext-knip': knip, 'ext-lockfile-lint': lockfile_lint,
         'ext-fawltydeps': fawltydeps, 'ext-picklescan': picklescan,
