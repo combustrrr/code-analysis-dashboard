@@ -11,6 +11,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     biome,
     checkmake,
     clean_sarif_path,
+    dotenv_linter,
     lockfile_lint,
     pylint,
     taplo,
@@ -18,6 +19,23 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_dotenv_linter_drops_native_message_and_limits_input_to_templates(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            (source / '.env.example').touch()
+            (source / '.env').touch()
+            native = source / 'native.json'
+            result = subprocess.CompletedProcess(
+                ['dotenv-linter'], 1, '.env.example:2 DuplicatedKey: example-value\n', '',
+            )
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       return_value=result) as invocation:
+                rows = dotenv_linter(['dotenv-linter'], source, native)
+            self.assertEqual(invocation.call_args.args[0][-1], './.env.example')
+            self.assertNotIn('./.env', invocation.call_args.args[0])
+            self.assertEqual(rows[0]['start_line'], 2)
+            self.assertNotIn('example-value', native.read_text(encoding='utf-8'))
+
     def test_portfolio_adapter_starts_in_isolated_script_mode(self):
         adapter = Path('scripts/code_analysis/adapters/portfolio_scanners.py').resolve()
         with tempfile.TemporaryDirectory() as directory:

@@ -31,8 +31,8 @@ manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surface
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The tooling catalog contains 73 governed channels. Checkmake statically lints
-Makefiles. Nu Html Checker validates
+The tooling catalog contains 74 governed channels. Checkmake statically lints
+Makefiles. dotenv-linter checks dotenv templates. Nu Html Checker validates
 local HTML documents alongside HTMLHint and html-validate. Gitlint checks the commit
 message of the selected revision. Taplo lints TOML syntax and
 duplicate keys without schema downloads. Dependency-cruiser provides an

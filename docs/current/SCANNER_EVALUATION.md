@@ -170,6 +170,10 @@ release binary's SHA-256 before execution. Benchmark runs include the release
 download time. The scanner checks Makefile rules and targets without executing
 recipes. Native JSON retains the rule, message, source file, and line.
 
+The same catalog registers dotenv-linter `4.0.0` for `.env.example`,
+`.env.sample`, `.env.template`, and `.env.dist`. The adapter downloads a
+checksum-verified release and captures only rule names and file locations.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

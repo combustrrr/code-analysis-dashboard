@@ -14,11 +14,12 @@ from pathlib import Path
 import psutil
 
 from scripts.code_analysis.adapters.portfolio_scanners import NPM_AUX_PINS, NPM_PINS, PINS, PIP_AUX_PINS
-from scripts.code_analysis.adapters.release_scanners import CHECKMAKE_VERSION
+from scripts.code_analysis.adapters.release_scanners import CHECKMAKE_VERSION, DOTENV_VERSION
 from scripts.code_analysis.scanner_catalog import contract_by_channel, identity
 
 ROOT = Path(__file__).resolve().parents[2]
-OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION}
+OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
+              "ext-dotenv-linter": DOTENV_VERSION}
 CHANNELS = (*PINS, *NPM_PINS, *OTHER_PINS)
 
 

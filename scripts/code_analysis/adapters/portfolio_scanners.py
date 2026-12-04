@@ -17,7 +17,9 @@ if not __package__:
     # The extension runner uses -I and a separate working directory.
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from scripts.code_analysis.adapters.release_scanners import CHECKMAKE_VERSION, install_checkmake
+from scripts.code_analysis.adapters.release_scanners import (
+    CHECKMAKE_VERSION, DOTENV_VERSION, install_checkmake, install_dotenv_linter,
+)
 
 PINS = {
     'ext-pip-audit': ('pip-audit==2.10.1', 'pip-audit', '2.10.1'),
@@ -84,6 +86,8 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
     if channel == 'ext-checkmake':
         return [str(install_checkmake(cwd))], CHECKMAKE_VERSION
+    if channel == 'ext-dotenv-linter':
+        return [str(install_dotenv_linter(cwd))], DOTENV_VERSION
     if channel == 'ext-retirejs':
         executable = shutil.which('npx')
         if not executable:
@@ -1030,6 +1034,46 @@ def checkmake(executable: list[str], source: Path, native: Path) -> list[dict]:
     return findings
 
 
+def dotenv_linter(executable: list[str], source: Path, native: Path) -> list[dict]:
+    names = {'.env.example', '.env.sample', '.env.template', '.env.dist'}
+    ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'venv', 'vendor'}
+    files = sorted(path for path in source.rglob('*')
+                   if path.name in names and not path.is_symlink() and path.is_file()
+                   and ignored.isdisjoint(path.relative_to(source).parts))
+    if len(files) > 64 or any(path.stat().st_size > 256_000 for path in files):
+        raise ValueError('dotenv-linter source inventory exceeds the bounded input limit')
+    if not files:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    completed = subprocess.run(
+        [*executable, '--plain', '--quiet', 'check', '--',
+         *['./' + path.relative_to(source).as_posix() for path in files]],
+        cwd=source, text=True, encoding='utf-8', capture_output=True,
+        timeout=120, check=False, shell=False,
+    )
+    validate_process(completed, {0, 1})
+    allowed = {path.relative_to(source).as_posix() for path in files}
+    public = []
+    findings = []
+    for diagnostic in completed.stdout.splitlines():
+        if not diagnostic.strip():
+            continue
+        match = re.fullmatch(r'(.+):(\d+) ([A-Za-z][A-Za-z0-9_-]*):.*', diagnostic)
+        if not match:
+            raise RuntimeError('dotenv-linter returned an unexpected diagnostic')
+        path, location, rule = match.groups()
+        file = clean_path(source, path)
+        if file not in allowed:
+            raise ValueError('dotenv-linter diagnostic references a file outside its inputs')
+        public.append({'file': file, 'rule': rule, 'line': int(location)})
+        findings.append(finding(rule, f'dotenv-linter rule {rule}', 'LOW', file, location,
+                                native_id=f'{location}:{rule}'))
+    if bool(completed.returncode) != bool(public):
+        raise RuntimeError('dotenv-linter status does not match the retained diagnostics')
+    native.write_text(json.dumps(public, sort_keys=True), encoding='utf-8')
+    return findings
+
+
 def nu_html_checker(executable: list[str], source: Path, native: Path) -> list[dict]:
     ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'venv', 'vendor'}
     files = sorted(path for path in source.rglob('*')
@@ -1331,7 +1375,7 @@ def main() -> None:
     args = parser.parse_args()
     request = json.loads(args.request.read_text(encoding='utf-8'))
     channel = request.get('channel')
-    if channel not in set(PINS) | set(NPM_PINS) | {'ext-retirejs', 'ext-checkmake'}:
+    if channel not in set(PINS) | set(NPM_PINS) | {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter'}:
         raise ValueError('unsupported scanner portfolio channel')
     target = request['target']
     executable, version = install(channel, args.output.parent)
@@ -1351,7 +1395,7 @@ def main() -> None:
         'ext-depcheck': depcheck, 'ext-madge': madge, 'ext-htmlhint': htmlhint,
         'ext-dependency-cruiser': dependency_cruiser, 'ext-type-coverage': type_coverage,
         'ext-taplo': taplo, 'ext-gitlint': gitlint, 'ext-nu-html-checker': nu_html_checker,
-        'ext-checkmake': checkmake,
+        'ext-checkmake': checkmake, 'ext-dotenv-linter': dotenv_linter,
         'ext-stylelint': stylelint, 'ext-html-validate': html_validate,
         'ext-sqlfluff': sqlfluff, 'ext-lizard': lizard,
         'ext-flawfinder': flawfinder, 'ext-cfn-lint': cfn_lint,
