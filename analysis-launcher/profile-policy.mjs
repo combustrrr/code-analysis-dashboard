@@ -60,6 +60,8 @@ export function detectedCapabilities(paths,profile={}){
     if(/\.tsx?$/i.test(path))add('language:typescript',path);
     if(/\.toml$/i.test(path))add('artifact:toml',path);
     if(/\.html?$/i.test(path))add('artifact:html-document',path);
+    if(/(?:^|\/)(?:gnu)?makefile$/i.test(path)||/\.(?:mk|make)$/i.test(path))add('artifact:makefile',path);
+    if(/(?:^|\/)\.env\.(?:example|sample|template|dist)$/.test(path))add('artifact:dotenv-template',path);
     if(/\.go$/i.test(path)){add('language:go',path);add('language:any-codeql',path);}
     if(/\.rs$/i.test(path)){add('language:rust',path);add('language:any-codeql',path);}
     if(/\.(?:java|kt|kts)$/i.test(path)){add('language:jvm',path);add('language:any-codeql',path);}

@@ -80,6 +80,10 @@ def detect_paths(paths: list[str], profile: dict | None = None) -> dict:
             add('artifact:toml', path)
         if suffix in {'.html', '.htm'}:
             add('artifact:html-document', path)
+        if name.lower() in {'makefile', 'gnumakefile'} or suffix in {'.mk', '.make'}:
+            add('artifact:makefile', path)
+        if name in {'.env.example', '.env.sample', '.env.template', '.env.dist'}:
+            add('artifact:dotenv-template', path)
         if re.fullmatch(r'(openapi|swagger)\.(json|ya?ml)', name, re.IGNORECASE):
             add('api:openapi', path)
         if suffix in {'.graphql', '.gql'}:

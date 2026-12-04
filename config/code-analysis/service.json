@@ -623,6 +623,30 @@
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:html-document"],"license":"MIT","source":"https://github.com/validator/validator","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-html-validate","ext-htmlhint"],"expected_value":"Independent HTML conformance diagnostics from local documents, with source excerpts omitted."}
+    },
+    {
+      "channel": "ext-checkmake",
+      "name": "Checkmake",
+      "class": "reliability",
+      "surface": "makefile-quality",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:makefile"],"license":"MIT","source":"https://github.com/checkmake/checkmake","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":[],"expected_value":"Static Makefile diagnostics using the checksum-verified upstream binary without running recipes."}
+    },
+    {
+      "channel": "ext-dotenv-linter",
+      "name": "dotenv-linter",
+      "class": "reliability",
+      "surface": "dotenv-template-quality",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:dotenv-template"],"license":"MIT","source":"https://github.com/dotenv-linter/dotenv-linter","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":[],"expected_value":"Structural dotenv template findings with rules and locations retained and dotenv keys and values omitted."}
     }
   ],
   "launch_endpoint": "https://code-analysis-launcher.icsarthak9.workers.dev"
