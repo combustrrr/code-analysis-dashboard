@@ -112,6 +112,17 @@ class ScannerUpdateTests(unittest.TestCase):
                             if set(rule.get('matchPackageNames', [])) == {'python', 'node'})
         self.assertFalse(runtime_rule['enabled'])
         self.assertEqual(runtime_rule['matchManagers'], ['github-actions'])
+        semgrep_index, semgrep_rule = next(
+            (index, rule) for index, rule in enumerate(policy['packageRules'])
+            if set(rule.get('matchPackageNames', [])) == {'semgrep', 'click'})
+        group_index = next(index for index, rule in enumerate(policy['packageRules'])
+                           if rule.get('groupName') == 'validated scanner dependencies')
+        self.assertGreater(semgrep_index, group_index)
+        self.assertFalse(semgrep_rule['enabled'])
+        self.assertEqual(semgrep_rule['matchManagers'], ['custom.regex'])
+        self.assertEqual(semgrep_rule['matchDatasources'], ['pypi'])
+        self.assertEqual(semgrep_rule['matchFileNames'],
+                         ['config/code-analysis/workflow-templates/02-security-sast.yml'])
         # Renovate removed requiredStatusChecks; enforce the named gate through
         # branch protection rather than a deprecated configuration key.
         updater = Path('.github/workflows/13-scanner-updates.yml').read_text()

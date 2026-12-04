@@ -114,6 +114,14 @@
       "matchUpdateTypes": ["major", "minor", "patch", "digest", "pin"],
       "groupName": "validated scanner dependencies",
       "automerge": true
+    },
+    {
+      "description": "Update this Semgrep and Click runtime pair together after verifying Semgrep's published Click requirement",
+      "matchManagers": ["custom.regex"],
+      "matchDatasources": ["pypi"],
+      "matchFileNames": ["config/code-analysis/workflow-templates/02-security-sast.yml"],
+      "matchPackageNames": ["semgrep", "click"],
+      "enabled": false
     }
   ],
   "postUpgradeTasks": {
