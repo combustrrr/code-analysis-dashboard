@@ -173,6 +173,8 @@ vendor lane runs and the request cannot publish clean evidence.
 
 Rollout remains two-phase. Main-branch compatibility validates the candidate aggregate,
 then `15-tooling-rollout.yml` opens a protected, pin-only PR that advances both identities.
+The promotion job allows up to 30 minutes for the exact-head checks on that PR,
+including browser acceptance and scanner compatibility.
 Between an executable merge and that pin adoption, new work fails closed rather than
 silently running the new definition under an old tooling label. Already admitted work
 retains its pinned pair. To roll back, revert the executable change and promote the last

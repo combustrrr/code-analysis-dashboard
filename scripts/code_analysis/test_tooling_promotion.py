@@ -68,7 +68,9 @@ class PromotionTests(unittest.TestCase):
         self.assertEqual(workflow['jobs']['promote']['needs'],'validate')
         self.assertIn('scanner_smoke',json.dumps(workflow['jobs']['validate']))
         reconcile=json.dumps(workflow['jobs']['promote'])
-        self.assertIn('seq 1 36',reconcile)
+        self.assertIn('deadline=$((SECONDS + 30 * 60))',reconcile)
+        self.assertIn('while (( SECONDS < deadline ))',reconcile)
+        self.assertGreater(workflow['jobs']['promote']['timeout-minutes'],30)
         self.assertIn('startswith(\\"tooling-rollout/\\")',reconcile)
         self.assertNotIn('workflow_run',json.dumps(workflow.get(True,workflow.get('on'))))
 

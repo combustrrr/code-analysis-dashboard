@@ -33,7 +33,7 @@ jobs:
   promote:
     needs: validate
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -49,14 +49,15 @@ jobs:
           # The first pass creates or inspects the narrowly scoped promotion PR.
           # Keep this one workflow alive for its exact-head compatibility check
           # instead of spawning a second workflow_run reconciliation.
-          for attempt in $(seq 1 36); do
+          deadline=$((SECONDS + 30 * 60))
+          while (( SECONDS < deadline )); do
             python -m scripts.code_analysis.promote_tooling
             open=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 100 \
               --json headRefName --jq '[.[] | select(.headRefName | startswith("tooling-rollout/"))] | length')
             if [[ "$open" == 0 ]]; then
               exit 0
             fi
-            sleep 10
+            sleep 15
           done
-          echo 'The protected tooling rollout did not become mergeable within six minutes.' >&2
+          echo 'The protected tooling rollout did not become mergeable within 30 minutes.' >&2
           exit 1
