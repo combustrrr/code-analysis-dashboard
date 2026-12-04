@@ -20,8 +20,9 @@ if not __package__:
 
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, KUBE_LINTER_VERSION, KUBE_SCORE_VERSION, LYCHEE_VERSION,
-    PLUTO_VERSION, VALE_VERSION, install_checkmake, install_dotenv_linter,
-    install_editorconfig_checker, install_kube_linter, install_kube_score, install_lychee, install_pluto, install_vale,
+    PLUTO_VERSION, POLARIS_VERSION, VALE_VERSION, install_checkmake, install_dotenv_linter,
+    install_editorconfig_checker, install_kube_linter, install_kube_score, install_lychee,
+    install_pluto, install_polaris, install_vale,
 )
 
 PINS = {
@@ -125,6 +126,8 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
         return [str(install_kube_score(cwd))], KUBE_SCORE_VERSION
     if channel == 'ext-pluto':
         return [str(install_pluto(cwd))], PLUTO_VERSION
+    if channel == 'ext-polaris':
+        return [str(install_polaris(cwd))], POLARIS_VERSION
     if channel == 'ext-retirejs':
         executable = shutil.which('npx')
         if not executable:
@@ -1423,15 +1426,52 @@ def kube_score(executable: list[str], source: Path, native: Path, manifests: lis
                     native_id=row['name']) for row in outcomes]
 
 
+def stage_kubernetes_manifests(source: Path, snapshot: Path, manifests: list[Path]) -> None:
+    for path in manifests:
+        staged = snapshot / path.relative_to(source)
+        staged.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, staged)
+
+
+def polaris(executable: list[str], source: Path, native: Path, manifests: list[Path]) -> list[dict]:
+    with tempfile.TemporaryDirectory(prefix='analysis-polaris-') as folder:
+        snapshot = Path(folder)
+        stage_kubernetes_manifests(source, snapshot, manifests)
+        completed = subprocess.run(
+            [*executable, 'audit', '--audit-path', '.', '--format', 'json',
+             '--only-show-failed-tests', '--disallow-exemptions'],
+            cwd=snapshot, text=True, encoding='utf-8', capture_output=True,
+            timeout=120, check=False, shell=False,
+        )
+        validate_process(completed, {0})
+        report = json.loads(completed.stdout)
+        if report['SourceType'] != 'Path' or (snapshot / report['SourceName']).resolve() != snapshot.resolve():
+            raise ValueError('Polaris results must identify the staged manifest directory')
+    evidence = []
+    severities = {'danger': 'HIGH', 'warning': 'MEDIUM'}
+    for resource in report['Results'] or []:
+        name = '{Kind}/{Namespace}/{Name}'.format_map(resource)
+        pod = resource['PodResult'] or {}
+        scopes = [('resource', resource), ('pod', pod)]
+        scopes.extend((f"container/{item['Name']}", item) for item in pod.get('ContainerResults') or [])
+        for scope, result in scopes:
+            for check in (result.get('Results') or {}).values():
+                if check['Success'] is False:
+                    evidence.append({'resource': name, 'scope': scope, 'rule': check['ID'],
+                                     'severity': severities[check['Severity']], 'message': check['Message']})
+    evidence.sort(key=lambda item: (item['resource'], item['scope'], item['rule']))
+    native.write_text(json.dumps({'policy_score': report['Score'], 'findings': evidence},
+                                 sort_keys=True), encoding='utf-8')
+    return [finding(item['rule'], item['message'], item['severity'], '', 0,
+                    native_id=f"{item['resource']}:{item['scope']}") for item in evidence]
+
+
 def pluto(executable: list[str], source: Path, native: Path, manifests: list[Path]) -> list[dict]:
     kubernetes_version = 'v1.35.0'
     allowed = {path.relative_to(source).as_posix() for path in manifests}
     with tempfile.TemporaryDirectory(prefix='analysis-pluto-') as folder:
         snapshot = Path(folder)
-        for path in manifests:
-            staged = snapshot / path.relative_to(source)
-            staged.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, staged)
+        stage_kubernetes_manifests(source, snapshot, manifests)
         completed = subprocess.run(
             [*executable, 'detect-files', '--directory', '.', '--output', 'json',
              '--components', 'k8s', '--target-versions', f'k8s={kubernetes_version}'],
@@ -1818,7 +1858,7 @@ def main() -> None:
     request = json.loads(args.request.read_text(encoding='utf-8'))
     channel = request.get('channel')
     kubernetes_scanners = {'ext-kube-linter': kube_linter, 'ext-kube-score': kube_score,
-                           'ext-pluto': pluto}
+                           'ext-pluto': pluto, 'ext-polaris': polaris}
     native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y',
                        *kubernetes_scanners}

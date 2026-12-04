@@ -743,6 +743,18 @@
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:yaml"],"license":"MIT","source":"https://github.com/zegl/kube-score","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-kube-linter","checkov","trivy"],"expected_value":"Retain kube-score's independent warning and critical grades for Kubernetes YAML resources without cluster access."}
+    },
+    {
+      "channel": "ext-polaris",
+      "name": "Polaris",
+      "class": "infrastructure",
+      "surface": "kubernetes-config-audit",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:yaml"],"license":"Apache-2.0","source":"https://github.com/FairwindsOps/polaris","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-kube-linter","ext-kube-score","checkov","trivy"],"expected_value":"Run Polaris's default Kubernetes manifest audit with whole-source context and independent resource-level evidence."}
     }
   ],
   "launch_endpoint": "https://code-analysis-launcher.icsarthak9.workers.dev"

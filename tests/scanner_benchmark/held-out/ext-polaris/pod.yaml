@@ -1,0 +1,45 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: benchmark-pod
+  namespace: benchmark
+  labels:
+    app.kubernetes.io/instance: benchmark-pod
+spec:
+  automountServiceAccountToken: false
+  priorityClassName: benchmark-priority
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/instance: benchmark-pod
+  containers:
+    - name: fixture
+      image: docker.io/library/busybox:1.37.0
+      imagePullPolicy: Always
+      readinessProbe:
+        tcpSocket:
+          port: 8080
+      livenessProbe:
+        tcpSocket:
+          port: 8080
+      resources:
+        requests:
+          cpu: 100m
+          memory: 64Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
