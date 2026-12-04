@@ -11,7 +11,7 @@ info:
     name: MIT
     url: https://opensource.org/license/mit
 servers:
-  - url: https://api.example.com
+  - url: https://inventory.invalid
 tags:
   - name: items
     description: Inventory items.

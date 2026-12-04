@@ -185,6 +185,7 @@ def evaluate(corpus: Path) -> dict:
             "true_positives": min(1, len(first_keys)),
             "false_negatives": max(0, 1 - len(first_keys)),
             "false_positives": len(clean_keys),
+            "held_out_rules": sorted({str(key[0]) for key in clean_keys}),
             "precision": round(1 / (1 + len(clean_keys)), 4) if first_keys else 0.0,
             "recall": 1.0 if first_keys else 0.0,
             "reproducible": first_keys == repeat_keys,
@@ -249,7 +250,7 @@ def main() -> None:
         raise SystemExit("the dashboard violates its checked-in Python architecture policy")
     if result["summary"]["promotion_eligible"] != result["summary"]["evaluated"]:
         failures = [
-            {key: row[key] for key in ("channel", "seeded_detected", "false_positives",
+            {key: row[key] for key in ("channel", "seeded_detected", "false_positives", "held_out_rules",
                                        "reproducible", "credentials", "promotion_eligible")}
             for row in result["channels"] if not row["promotion_eligible"]
         ]

@@ -10,7 +10,8 @@ let bytes = 0
 
 function insideSource(candidate) {
   const relative = path.relative(root, candidate)
-  return relative && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)
+  return relative && relative !== '..' && !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative) && !relative.toLowerCase().split(path.sep).includes('.git')
 }
 
 const bundle = await $RefParser.bundle(input, {
