@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: benchmark-pod
+  namespace: benchmark
+  labels:
+    app.kubernetes.io/instance: benchmark-pod
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: fixture
+      image: docker.io/library/busybox:1.37.0
+      securityContext:
+        readOnlyRootFilesystem: false

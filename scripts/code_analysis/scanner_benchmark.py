@@ -18,7 +18,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 )
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, KUBE_LINTER_VERSION, KUBE_SCORE_VERSION, LYCHEE_VERSION,
-    PLUTO_VERSION, VALE_VERSION,
+    PLUTO_VERSION, POLARIS_VERSION, VALE_VERSION,
 )
 from scripts.code_analysis.scanner_catalog import contract_by_channel, identity
 
@@ -28,7 +28,7 @@ OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
               "ext-editorconfig-checker": EDITORCONFIG_VERSION, "ext-vale": VALE_VERSION,
               "ext-lychee": LYCHEE_VERSION, "ext-kube-linter": KUBE_LINTER_VERSION,
               "ext-pluto": PLUTO_VERSION, "ext-eslint-jsx-a11y": JSX_A11Y_VERSION,
-              "ext-kube-score": KUBE_SCORE_VERSION}
+              "ext-kube-score": KUBE_SCORE_VERSION, "ext-polaris": POLARIS_VERSION}
 CHANNELS = (*PINS, *NPM_PINS, *OTHER_PINS)
 
 
@@ -50,6 +50,8 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
         if channel == "ext-npm-audit":
             for filename in ("package.json", "package-lock.json"):
                 (isolated_source / f"{filename}.fixture").rename(isolated_source / filename)
+        if channel == "ext-polaris" and (fixture := isolated_source / "pod.yaml.fixture").is_file():
+            fixture.rename(isolated_source / "pod.yaml")
         if channel == "ext-actionlint":
             workflow_root = isolated_source / ".github" / "workflows"
             workflow_root.mkdir(parents=True, exist_ok=True)

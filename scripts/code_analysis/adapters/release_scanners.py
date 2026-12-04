@@ -18,7 +18,7 @@ CHECKMAKE_ASSETS = {
         'windows.amd64.exe', '6adf4bde2dbfe8001ecf2918abfe02f7a57191568f1d185537eccd9c59625dca'),
 }
 MAX_RELEASE_BYTES = 20_000_000
-MAX_EXECUTABLE_BYTES = 55_000_000
+MAX_EXECUTABLE_BYTES = 60_000_000
 DOTENV_VERSION = '4.0.0'
 DOTENV_ASSETS = {
     ('Linux', 'x86_64'): (
@@ -67,6 +67,13 @@ KUBE_SCORE_ASSETS = {
         'kube-score_1.20.0_linux_amd64.tar.gz', 'ff777b4b3f45905b2d22c69e93c57a7a170e61529a79d54e59cb95cca4bc2a55'),
     ('Windows', 'x86_64'): (
         'kube-score_1.20.0_windows_amd64.tar.gz', '21524bac56fc7309bd822af31d52e8c329874adba6135dc68db2a5c55db1a63e'),
+}
+POLARIS_VERSION = '10.2.7'
+POLARIS_ASSETS = {
+    ('Linux', 'x86_64'): (
+        'polaris_10.2.7_linux_amd64.tar.gz', 'ff861fcadb56563dbe7524835384bb4c5813c913ffa3fbe081e4fd1b6037fe81'),
+    ('Windows', 'x86_64'): (
+        'polaris_10.2.7_windows_amd64.tar.gz', '61b05d1c5c3be48f9e73fda52f7beaddb4d23f9f9aa11e877d6ffd281d95700c'),
 }
 
 
@@ -161,3 +168,8 @@ def install_pluto(directory: Path) -> Path:
 def install_kube_score(directory: Path) -> Path:
     return install_archived_release(directory, 'zegl/kube-score', f'v{KUBE_SCORE_VERSION}',
                                     'kube-score', KUBE_SCORE_ASSETS)
+
+
+def install_polaris(directory: Path) -> Path:
+    return install_archived_release(directory, 'FairwindsOps/polaris', f'v{POLARIS_VERSION}',
+                                    'polaris', POLARIS_ASSETS)
