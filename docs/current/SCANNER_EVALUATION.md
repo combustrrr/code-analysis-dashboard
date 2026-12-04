@@ -272,6 +272,14 @@ SHA-256 digest in native evidence. The adapter checks that every staged manifest
 appears in the report before publishing file and resource evidence. The benchmark
 exercises a Pod with privileged mode and a control Pod without it.
 
+## Nosey Parker
+
+Catalog `2026.12.21` pins the Nosey Parker `0.24.0` Linux x64 release and its
+bundled rules by archive SHA-256. The adapter stages the tracked regular files
+using neutral names and runs file scanning only. It restores original paths and
+retains rule ID, line, and column. Native matches, snippets, fingerprints, and
+the datastore stay in the temporary scanner directory.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

@@ -32,6 +32,12 @@ CHECKMAKE_ASSETS = {
 }
 MAX_RELEASE_BYTES = 20_000_000
 MAX_EXECUTABLE_BYTES = 60_000_000
+NOSEY_PARKER_VERSION = '0.24.0'
+NOSEY_PARKER_ASSETS = {
+    ('Linux', 'x86_64'): (
+        'noseyparker-v0.24.0-x86_64-unknown-linux-musl.tar.gz',
+        '013b06f1f29271150585cb35d2a150929871126f51715744714ad5843179f57c'),
+}
 DOTENV_VERSION = '4.0.0'
 DOTENV_ASSETS = {
     ('Linux', 'x86_64'): (
@@ -185,6 +191,11 @@ def install_conftest(directory: Path) -> Path:
     return install_archived_release(directory, 'open-policy-agent/conftest', f'v{CONFTEST_VERSION}',
                                     'conftest', CONFTEST_ASSETS, max_archive_bytes=25_000_000,
                                     max_executable_bytes=80_000_000)
+
+
+def install_nosey_parker(directory: Path) -> Path:
+    return install_archived_release(directory, 'praetorian-inc/noseyparker', f'v{NOSEY_PARKER_VERSION}',
+                                    'noseyparker', NOSEY_PARKER_ASSETS)
 
 
 def install_dotenv_linter(directory: Path) -> Path:

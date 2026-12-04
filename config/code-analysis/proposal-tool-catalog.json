@@ -1,6 +1,6 @@
 {
   "schema_version": "3",
-  "catalog_version": "2026.12.20",
+  "catalog_version": "2026.12.21",
   "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
   "selection_policy": {
     "strategy": "coverage-maximizing",
@@ -363,7 +363,7 @@
     {"tool":"slsa-verifier","source":"https://github.com/slsa-framework/slsa-verifier","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["artifact:provenance"],"state":"capability-gated","activation_requirements":"Run whenever a source or binary artifact includes SLSA provenance."},
     {"tool":"cosign verify","source":"https://github.com/sigstore/cosign","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["artifact:signed-container"],"state":"capability-gated","activation_requirements":"Run keyless verification whenever a shipping image or signed blob is present."},
 
-    {"tool":"Nosey Parker","source":"https://github.com/praetorian-inc/noseyparker","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["repository"],"state":"activation-planned","activation_requirements":"Pin binary and rules, redact matches, and benchmark independent secret patterns."},
+    {"tool":"Nosey Parker","channel":"ext-nosey-parker","source":"https://github.com/praetorian-inc/noseyparker","observed_version":"v0.24.0","license":"Apache-2.0","capabilities":["repository"],"state":"active","activation_evidence":"Checksum-pinned Linux release and its built-in default rules evaluate a bounded snapshot of tracked files. Published evidence contains only rule and original path, line, and column."},
     {"tool":"Whispers","source":"https://github.com/Skyscanner/whispers","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["repository"],"state":"activation-planned","activation_requirements":"Add structured-configuration secret fixtures and redacted evidence."},
     {"tool":"git-secrets","channel":"ext-git-secrets","source":"https://github.com/awslabs/git-secrets","observed_version":"7d6b970cbd3c216353cb22b383b70c150140662e","license":"Apache-2.0","capabilities":["repository"],"state":"active","activation_evidence":"Checksum-pinned script and built-in AWS patterns scan a temporary Git index populated from the selected revision without hooks or external credential providers. A seeded Git fixture verifies ignored matches are redacted."},
     {"tool":"Talisman","channel":"ext-talisman","source":"https://github.com/thoughtworks/talisman","observed_version":"v1.37.0","license":"MIT","capabilities":["repository"],"state":"active","activation_evidence":"Checksum-pinned non-hook scan of the selected Git revision, file-level redacted evidence, and seeded and clean Git fixtures."},
