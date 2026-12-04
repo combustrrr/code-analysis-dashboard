@@ -5,15 +5,15 @@
     "full_name": "combustrrr/code-analysis-dashboard",
     "private": false
   },
-  "tooling_sha": "fc0d26598b56019c4418b31964c08a7c3c5721d8",
+  "tooling_sha": "3981cffef5ea67a9a7cb81a3a6af4cd7611a8821",
   "workflow_definition": {
     "schema_version": "workflow-definition-v1",
-    "sha": "fc0d26598b56019c4418b31964c08a7c3c5721d8",
-    "digest": "30dc199c2b85be7526182f35e15098afa9eb029513d905b5a12e008c6c19d194",
+    "sha": "3981cffef5ea67a9a7cb81a3a6af4cd7611a8821",
+    "digest": "93f9f4f45f8a1df7468b324f50b36aeeafaa92d5592091aea6833678f6fabc4a",
     "workflows": {
       ".github/workflows/code-analysis-coordinator.yml": "6b428e8b839d293d6df56b760af38c3df1a7fd70f34572eba9d4a406568882e0",
-      ".github/workflows/reusable-source.yml": "4dfdc7429f3fa46206f0b79d35878bd2f3cbe46e7715353b88ae40ebedd6afe2",
-      ".github/workflows/reusable-source-full.yml": "59660326b48c8a7e389946153445f79977d7f9c5e7f28e56a2bbca3f0a41140f",
+      ".github/workflows/reusable-source.yml": "157ff2a77aeff7699a3745bc4103c8aaa80a7848c7039ef1dd310fc6d0bf1f80",
+      ".github/workflows/reusable-source-full.yml": "11ed7cab2381ad5e870b6d4af9e8233bd79adf13feedc8c6e6a18ffef63cd958",
       ".github/workflows/reusable-vendor.yml": "1aaaa02f61edce27565e796034ebd57202d80f63b24bbb0ef7e6e5e4acb57a71"
     }
   },
@@ -149,6 +149,7 @@
         "ext-picklescan",
         "ext-pip-audit",
         "ext-pluto",
+        "ext-polaris",
         "ext-pylint",
         "ext-retirejs",
         "ext-secretlint",
@@ -388,6 +389,7 @@
         "ext-picklescan",
         "ext-pip-audit",
         "ext-pluto",
+        "ext-polaris",
         "ext-pylint",
         "ext-retirejs",
         "ext-secretlint",
@@ -427,9 +429,9 @@
   ],
   "scanner_catalog": {
     "schema_version": "scanner-catalog-identity-v1",
-    "version": "2026.12.16",
-    "digest": "9bf3f058d1563c7a73e3aa60b813222c690bced944097a0d920df6fe874fd26b",
-    "channel_count": 82,
+    "version": "2026.12.17",
+    "digest": "b831077ce063de06c3aa117b9beb5d437f88d379803ca6ef200539a99f1b73be",
+    "channel_count": 83,
     "baseline_channels": [
       "checkov",
       "ext-detect-secrets",
@@ -492,6 +494,7 @@
       "ext-picklescan",
       "ext-pip-audit",
       "ext-pluto",
+      "ext-polaris",
       "ext-pylint",
       "ext-retirejs",
       "ext-secretlint",
