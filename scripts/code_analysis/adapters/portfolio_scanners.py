@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
@@ -50,6 +51,7 @@ PINS = {
     'ext-flawfinder': ('flawfinder==2.0.20', 'flawfinder', '2.0.20'),
     'ext-cfn-lint': ('cfn-lint==1.61.0', 'cfn-lint', '1.61.0'),
     'ext-gitlint': ('gitlint-core==0.19.1', 'gitlint', '0.19.1'),
+    'ext-tach': ('tach==0.35.3', 'tach', '0.35.3'),
 }
 PIP_AUX_PINS = {
     'ext-flake8-bugbear': ('flake8-bugbear==26.11.22',),
@@ -416,6 +418,80 @@ def nosey_parker(executable: list[str], source: Path, native: Path) -> list[dict
     native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
     return [finding(item['rule'], 'Nosey Parker matched a built-in secret pattern.',
                     'MEDIUM', item['file'], item['line'], native_id=str(item['column'])) for item in evidence]
+
+
+def tach_config(source: Path) -> Path | None:
+    for name in ('tach.toml', 'pyproject.toml'):
+        path = source / name
+        if path.is_symlink() or not path.is_file():
+            continue
+        if path.stat().st_size > 500_000:
+            raise ScannerInputLimitError('Tach configuration exceeds its input limit')
+        if name == 'tach.toml' or 'tach' in tomllib.loads(path.read_text(encoding='utf-8')).get('tool', {}):
+            return path
+    return None
+
+
+def tach_diagnostics(report: list[dict], snapshot: Path) -> list[dict]:
+    evidence = []
+    for diagnostic in report:
+        scope, result = next(iter(diagnostic.items()))
+        category, detail = next(iter(result['details'].items()))
+        rule, context = next(iter(detail.items())) if isinstance(detail, dict) else (detail, {})
+        if category == 'Configuration' and result['severity'] == 'Error':
+            raise ValueError(f'Tach could not evaluate the configured policy ({rule})')
+        file = clean_path(snapshot, result['file_path']) if scope == 'Located' else ''
+        if file and not (snapshot / file).is_file():
+            raise ValueError('Tach reported a diagnostic outside its staged files')
+        evidence.append({'file': file, 'line': result.get('line_number', 0), 'rule': rule,
+                         'severity': 'MEDIUM' if result['severity'] == 'Error' else 'LOW',
+                         'details': context})
+    return evidence
+
+
+def tach(_executable: list[str], source: Path, native: Path, config_file: Path) -> list[dict]:
+    from tach import extension  # pyright: ignore[reportMissingImports]
+    from tach.errors import TachCircularDependencyError, TachVisibilityError  # pyright: ignore[reportMissingImports]
+
+    ignored = {'.git', '.venv', 'venv', 'node_modules', '__pycache__', 'build', 'dist'}
+    with tempfile.TemporaryDirectory(prefix='analysis-tach-') as directory:
+        snapshot = Path(directory)
+        staged_config = snapshot / config_file.name
+        shutil.copyfile(config_file, staged_config)
+        selected = sorted(path for path in source.rglob('*')
+                          if (path.suffix in {'.py', '.pyi'} or path.name == 'tach.domain.toml')
+                          and not path.is_symlink() and path.is_file()
+                          and ignored.isdisjoint(path.relative_to(source).parts))
+        if len(selected) > 15_000 or sum(path.stat().st_size for path in selected) > 150_000_000:
+            raise ScannerInputLimitError('Tach source files exceed its bounded evaluation limits')
+        for path in selected:
+            destination = snapshot / path.relative_to(source)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, destination)
+        if config_file.name == 'tach.toml':
+            config, _ = extension.parse_project_config(staged_config)
+        else:
+            config = extension.parse_project_config_from_pyproject(staged_config)
+        if any(not (snapshot / root).resolve().is_relative_to(snapshot.resolve())
+               for root in config.source_roots):
+            raise ValueError('Tach source roots must stay inside the selected checkout')
+        config.respect_gitignore = False
+        try:
+            diagnostics = extension.check(project_root=snapshot, project_config=config,
+                                          dependencies=True, interfaces=True)
+            report = json.loads(extension.serialize_diagnostics_json(diagnostics, pretty_print=False))
+            evidence = tach_diagnostics(report, snapshot)
+        except TachCircularDependencyError as error:
+            evidence = [{'file': '', 'line': 0, 'rule': 'CircularDependency',
+                         'severity': 'MEDIUM', 'details': error.dependencies}]
+        except TachVisibilityError as error:
+            evidence = [{'file': '', 'line': 0, 'rule': 'VisibilityError',
+                         'severity': 'MEDIUM', 'details': error.visibility_errors}]
+    evidence.sort(key=lambda item: (item['file'], item['line'], item['rule'], json.dumps(item['details'], sort_keys=True)))
+    native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
+    return [finding(item['rule'], f"Tach reported a Python architecture issue ({item['rule']}).",
+                    item['severity'], item['file'], item['line'],
+                    native_id=json.dumps(item['details'], sort_keys=True)) for item in evidence]
 
 
 def pip_audit(executable: list[str], source: Path, native: Path) -> list[dict]:
@@ -2107,9 +2183,15 @@ def main() -> None:
         raise ValueError('unsupported scanner portfolio channel')
     target = request['target']
     manifests = kubernetes_manifests(args.source) if channel in kubernetes_scanners else []
+    config_file = tach_config(args.source) if channel == 'ext-tach' else None
+    reason = None
     if channel in kubernetes_scanners and not manifests:
+        reason = 'No Kubernetes YAML manifests were found.'
+    elif channel == 'ext-tach' and config_file is None:
+        reason = 'No Tach policy was configured for the selected revision.'
+    if reason:
         result = {'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
-                  'status': 'NOT_APPLICABLE', 'reason': 'No Kubernetes YAML manifests were found.',
+                  'status': 'NOT_APPLICABLE', 'reason': reason,
                   'findings': [], 'native_artifacts': []}
         args.output.write_text(json.dumps(result, sort_keys=True), encoding='utf-8')
         return
@@ -2144,6 +2226,8 @@ def main() -> None:
     try:
         if channel in kubernetes_scanners:
             findings = kubernetes_scanners[channel](executable, args.source, native, manifests)
+        elif channel == 'ext-tach' and config_file is not None:
+            findings = tach(executable, args.source, native, config_file)
         else:
             scan = retire if channel == 'ext-retirejs' else functions[channel]
             findings = scan(executable, args.source, native)
