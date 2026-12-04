@@ -31,7 +31,9 @@ manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surface
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The tooling catalog contains 90 governed channels. Poutine checks GitHub Actions
+The tooling catalog contains 91 governed channels. Pytype checks Python types
+alongside Pyright, basedpyright, and mypy on hosted Linux with Python 3.10–3.12.
+Poutine checks GitHub Actions
 workflow configuration alongside actionlint and the existing workflow security checks.
 Tach and Import Linter check
 declared Python import boundaries. Each uses the revision's own policy.

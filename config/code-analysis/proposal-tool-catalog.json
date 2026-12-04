@@ -1,6 +1,6 @@
 {
   "schema_version": "3",
-  "catalog_version": "2026.12.24",
+  "catalog_version": "2026.12.25",
   "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
   "selection_policy": {
     "strategy": "coverage-maximizing",
@@ -370,7 +370,7 @@
     {"tool":"Credential Digger","source":"https://github.com/SAP/credential-digger","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["repository"],"state":"activation-planned","activation_requirements":"Use local deterministic rules without remote model credentials and retain redacted findings."},
     {"tool":"ggshield","source":"https://github.com/GitGuardian/ggshield","observed_version":"unreviewed","license":"MIT","capabilities":["repository"],"state":"setup-required","activation_requirements":"Separate credentialless local coverage from optional provider-backed verification and quota status."},
 
-    {"tool":"pytype","source":"https://github.com/google/pytype","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["language:python"],"state":"activation-planned","activation_requirements":"Verify supported Python runtime and add independent type-error corpus."},
+    {"tool":"pytype","channel":"ext-pytype","source":"https://github.com/google/pytype","observed_version":"2024.10.11","license":"Apache-2.0","capabilities":["language:python"],"state":"active","activation_evidence":"Pinned Pytype analyzes a bounded Python snapshot on Linux with Python 3.10 through 3.12. Seeded and clean fixtures exercise native type diagnostics. The upstream project is read-only."},
     {"tool":"Pyre","source":"https://github.com/facebook/pyre-check","observed_version":"unreviewed","license":"MIT","capabilities":["language:python"],"state":"activation-planned","activation_requirements":"Pin binary and add hermetic type-check configuration."},
     {"tool":"Pysa","source":"https://github.com/facebook/pyre-check","observed_version":"unreviewed","license":"MIT","capabilities":["language:python"],"state":"activation-planned","activation_requirements":"Add reviewed taint models and keep Pysa evidence distinct from Pyre type diagnostics."},
     {"tool":"pip-licenses","source":"https://github.com/raimon49/pip-licenses","observed_version":"v6.0.0","license":"MIT","capabilities":["build:pip"],"state":"activation-planned","activation_requirements":"Resolve project dependencies in an isolated environment so results cannot describe the scanner runner itself."},

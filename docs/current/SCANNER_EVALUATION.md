@@ -308,6 +308,14 @@ metadata. The local analyzer uses its bundled policies with the update check
 disabled. It records the rule, file, line, and level from native SARIF.
 The fixture detects an explicitly enabled debug variable and tests a clean workflow.
 
+## Pytype
+
+The catalog pins Pytype `2024.10.11` for Linux with Python 3.10–3.12.
+The adapter checks up to 600 staged Python files individually and resolves local
+imports against the staged source and stubs. It projects native CSV diagnostics
+to JSON with the rule, message, original path, and line. The benchmark checks
+that an incompatible return type is reported and that the corrected version is clean.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

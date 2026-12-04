@@ -14,6 +14,7 @@ import sys
 import tempfile
 import time
 import tomllib
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -55,6 +56,7 @@ PINS = {
     'ext-gitlint': ('gitlint-core==0.19.1', 'gitlint', '0.19.1'),
     'ext-tach': ('tach==0.35.3', 'tach', '0.35.3'),
     'ext-import-linter': ('import-linter==2.17', 'lint-imports', '2.17'),
+    'ext-pytype': ('pytype==2024.10.11', 'pytype-single', '2024.10.11'),
 }
 PIP_AUX_PINS = {
     'ext-flake8-bugbear': ('flake8-bugbear==26.11.22',),
@@ -192,6 +194,8 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
                'ext-gitlint': 'gitlint.cli'}
     if channel == 'ext-cfn-lint':
         command = [sys.executable, str(Path(__file__).with_name('cfn_lint_entrypoint.py'))]
+    elif channel == 'ext-pytype':
+        command = [sys.executable, '-I', '-m', 'pytype.main']
     else:
         command = [sys.executable, '-m', modules[channel]] if channel in modules else [executable]
     return command, version
@@ -811,6 +815,53 @@ def retire(executable: list[str], source: Path, native: Path) -> list[dict]:
                 findings.append(finding(rule, message,
                                         severity, safe, 1, native_id=f'{component_name}@{component_version}:{rule}'))
     return findings
+
+
+def pytype(executable: list[str], source: Path, native: Path) -> list[dict]:
+    version = f'{sys.version_info.major}.{sys.version_info.minor}'
+    env = {key: value for key, value in os.environ.items()
+           if not key.upper().startswith(('PYTHON', 'TYPESHED_HOME'))}
+    with tempfile.TemporaryDirectory(prefix='analysis-pytype-') as directory:
+        work = Path(directory)
+        snapshot = work / 'source'
+        snapshot.mkdir()
+        stage_python_sources(source, snapshot)
+        files = sorted(snapshot.rglob('*.py'))
+        if len(files) > 600:
+            raise ScannerInputLimitError('Pytype exceeds its 600-file input limit')
+        roots = [candidate for candidate in (snapshot, snapshot / 'src', snapshot / 'backend')
+                 if candidate.is_dir()]
+        pythonpath = os.pathsep.join(map(str, roots))
+
+        def analyze_file(indexed: tuple[int, Path]) -> list[dict]:
+            index, file = indexed
+            report = work / f'file-{index}.csv'
+            completed = subprocess.run(
+                [*executable, '--check', '--color=never', '--python-version', version,
+                 '--pythonpath', pythonpath, '--output-errors-csv', str(report), str(file)],
+                cwd=work, env=env, capture_output=True, text=True, encoding='utf-8',
+                errors='replace', check=False, timeout=90, stdin=subprocess.DEVNULL,
+            )
+            validate_process(completed, {0, 1})
+            if not report.is_file() or report.stat().st_size > MAX_NATIVE_BYTES:
+                raise ValueError('Pytype did not return a bounded diagnostic report')
+            rows = []
+            with report.open(encoding='utf-8', newline='') as stream:
+                for name, line, rule, message, _details in csv.reader(stream):
+                    if (snapshot / name).resolve() != file:
+                        raise ValueError('Pytype reported a diagnostic for a different source file')
+                    rows.append({'file': file.relative_to(snapshot).as_posix(), 'line': int(line),
+                                 'rule': rule, 'message': message})
+            if bool(rows) != (completed.returncode == 1):
+                raise ValueError('Pytype status does not match its diagnostic report')
+            return rows
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            evidence = [item for rows in pool.map(analyze_file, enumerate(files)) for item in rows]
+    evidence.sort(key=lambda item: (item['file'], item['line'], item['rule'], item['message']))
+    native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
+    return [finding(item['rule'], item['message'], 'MEDIUM', item['file'], item['line'])
+            for item in evidence]
 
 
 def mypy(executable: list[str], source: Path, native: Path) -> list[dict]:
@@ -2365,6 +2416,8 @@ def main() -> None:
         reason = f'No {contract[2]} policy was configured for the selected revision.'
     elif channel == 'ext-poutine' and not workflows:
         reason = 'No GitHub Actions workflow or action metadata files were found.'
+    elif channel == 'ext-pytype' and (sys.platform != 'linux' or sys.version_info[:2] not in {(3, 10), (3, 11), (3, 12)}):
+        reason = 'Pytype requires the supported Linux Python 3.10–3.12 runtime.'
     if reason:
         result = {'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
                   'status': 'NOT_APPLICABLE', 'reason': reason,
@@ -2379,7 +2432,7 @@ def main() -> None:
         'ext-nosey-parker': nosey_parker,
         'ext-yamllint': yamllint, 'ext-actionlint': actionlint,
         'ext-shellcheck': shellcheck,
-        'ext-mypy': mypy, 'ext-pylint': pylint, 'ext-deptry': deptry,
+        'ext-mypy': mypy, 'ext-pylint': pylint, 'ext-deptry': deptry, 'ext-pytype': pytype,
         'ext-basedpyright': basedpyright, 'ext-oxlint': oxlint,
         'ext-biome': biome, 'ext-knip': knip, 'ext-lockfile-lint': lockfile_lint,
         'ext-fawltydeps': fawltydeps, 'ext-picklescan': picklescan,
