@@ -12,6 +12,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     checkmake,
     clean_sarif_path,
     dotenv_linter,
+    editorconfig_checker,
     lockfile_lint,
     pylint,
     taplo,
@@ -19,6 +20,21 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_editorconfig_checker_normalizes_code_climate_without_fixing_sources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            (source / '.editorconfig').touch()
+            (source / 'example.txt').touch()
+            row = {'check_name': 'editorconfig-checker', 'description': 'Wrong indentation',
+                   'location': {'path': 'example.txt', 'lines': {'begin': 3, 'end': 3}}}
+            result = subprocess.CompletedProcess(['editorconfig-checker'], 1, json.dumps([row]), '')
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       return_value=result) as invocation:
+                findings = editorconfig_checker(['editorconfig-checker'], source, source / 'native.json')
+            self.assertNotIn('-fix', invocation.call_args.args[0])
+            self.assertEqual([(item['file'], item['start_line']) for item in findings],
+                             [('example.txt', 3)])
+
     def test_dotenv_linter_drops_native_message_and_limits_input_to_templates(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory)

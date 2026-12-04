@@ -174,6 +174,14 @@ The same catalog registers dotenv-linter `4.0.0` for `.env.example`,
 `.env.sample`, `.env.template`, and `.env.dist`. The adapter downloads a
 checksum-verified release and captures only rule names and file locations.
 
+## EditorConfig Checker
+
+Catalog `2026.12.11` registers EditorConfig Checker `4.0.2`. The runner verifies
+the upstream release SHA-256, reads repository EditorConfig policies, and
+normalizes Code Climate JSON into source locations and formatting descriptions.
+It does not fix source files. The seeded and held-out fixtures differ in their
+indentation.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

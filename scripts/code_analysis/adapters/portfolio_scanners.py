@@ -18,7 +18,8 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from scripts.code_analysis.adapters.release_scanners import (
-    CHECKMAKE_VERSION, DOTENV_VERSION, install_checkmake, install_dotenv_linter,
+    CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, install_checkmake,
+    install_dotenv_linter, install_editorconfig_checker,
 )
 
 PINS = {
@@ -88,6 +89,8 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
         return [str(install_checkmake(cwd))], CHECKMAKE_VERSION
     if channel == 'ext-dotenv-linter':
         return [str(install_dotenv_linter(cwd))], DOTENV_VERSION
+    if channel == 'ext-editorconfig-checker':
+        return [str(install_editorconfig_checker(cwd))], EDITORCONFIG_VERSION
     if channel == 'ext-retirejs':
         executable = shutil.which('npx')
         if not executable:
@@ -1074,6 +1077,44 @@ def dotenv_linter(executable: list[str], source: Path, native: Path) -> list[dic
     return findings
 
 
+def editorconfig_checker(executable: list[str], source: Path, native: Path) -> list[dict]:
+    ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'venv', 'vendor'}
+    files = sorted(path for path in source.rglob('*') if not path.is_symlink()
+                   and path.is_file() and ignored.isdisjoint(path.relative_to(source).parts))
+    if not any(path.name == '.editorconfig' for path in files):
+        native.write_text('[]', encoding='utf-8')
+        return []
+    if len(files) > 5000 or any(path.stat().st_size > 10_000_000 for path in files):
+        raise ValueError('EditorConfig checker source inventory exceeds the bounded input limit')
+    config = native.parent / 'editorconfig-checker.json'
+    config.write_text('{}', encoding='utf-8')
+    completed = subprocess.run(
+        [*executable, '-config', str(config), '-format', 'codeclimate', '-no-color', '--',
+         *['./' + path.relative_to(source).as_posix() for path in files]],
+        cwd=source, text=True, encoding='utf-8', capture_output=True,
+        timeout=120, check=False, shell=False,
+    )
+    validate_process(completed, {0, 1})
+    violations = json.loads(completed.stdout or '[]')
+    if bool(completed.returncode) != bool(violations):
+        raise RuntimeError('EditorConfig checker status does not match its diagnostics')
+    allowed = {path.relative_to(source).as_posix() for path in files}
+    public = []
+    findings = []
+    for item in violations:
+        location = item['location']
+        file = clean_path(source, location['path'])
+        if file not in allowed:
+            raise ValueError('EditorConfig checker reported a file outside its input list')
+        line = location['lines']['begin']
+        rule = item['check_name']
+        message = item['description']
+        public.append({'file': file, 'line': line, 'rule': rule, 'message': message})
+        findings.append(finding(rule, message, 'LOW', file, line, native_id=f'{line}:{message}'))
+    native.write_text(json.dumps(public, sort_keys=True), encoding='utf-8')
+    return findings
+
+
 def nu_html_checker(executable: list[str], source: Path, native: Path) -> list[dict]:
     ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'venv', 'vendor'}
     files = sorted(path for path in source.rglob('*')
@@ -1375,7 +1416,8 @@ def main() -> None:
     args = parser.parse_args()
     request = json.loads(args.request.read_text(encoding='utf-8'))
     channel = request.get('channel')
-    if channel not in set(PINS) | set(NPM_PINS) | {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter'}:
+    native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-editorconfig-checker'}
+    if channel not in set(PINS) | set(NPM_PINS) | native_channels:
         raise ValueError('unsupported scanner portfolio channel')
     target = request['target']
     executable, version = install(channel, args.output.parent)
@@ -1396,6 +1438,7 @@ def main() -> None:
         'ext-dependency-cruiser': dependency_cruiser, 'ext-type-coverage': type_coverage,
         'ext-taplo': taplo, 'ext-gitlint': gitlint, 'ext-nu-html-checker': nu_html_checker,
         'ext-checkmake': checkmake, 'ext-dotenv-linter': dotenv_linter,
+        'ext-editorconfig-checker': editorconfig_checker,
         'ext-stylelint': stylelint, 'ext-html-validate': html_validate,
         'ext-sqlfluff': sqlfluff, 'ext-lizard': lizard,
         'ext-flawfinder': flawfinder, 'ext-cfn-lint': cfn_lint,
