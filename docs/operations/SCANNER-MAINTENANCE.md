@@ -149,6 +149,10 @@ Stable major, minor, patch, digest, and pin updates can
 auto-merge only after that required check and every other branch protection passes.
 The grouped PR makes the exact scanner stack the unit that is tested and promoted.
 Add a scanner's real compatibility test before registering its pin for automatic merge.
+Update the Semgrep and Click pins in the standalone SAST workflow template together.
+Check Semgrep's published Click requirement, resolve the candidate pair in an isolated
+Python 3.11 environment, and update the matching service test. Renovate leaves this pair
+to maintainers and continues updating Click where the service pins it separately.
 Passing tests reduces upgrade risk; it cannot guarantee that arbitrary future
 scanner versions or source projects will never break.
 
