@@ -89,6 +89,8 @@ NPM_AUX_PINS = {
 }
 RETIRE_VERSION = '6.1.2'
 JSX_A11Y_VERSION = '6.10.2'
+KICS_VERSION = '2.2.2'
+KICS_IMAGE = 'docker.io/checkmarx/kics@sha256:36858e851d1e7b651df140a9c8961f8b33d49c7b3ae707e2543fe54758439fff'
 OPENAPI_REF_PARSER = '@apidevtools/json-schema-ref-parser@16.1.1'
 ESLINT_A11Y_PACKAGES = ('eslint@9.39.5', f'eslint-plugin-jsx-a11y@{JSX_A11Y_VERSION}',
                        '@typescript-eslint/parser@8.74.0', 'typescript@6.0.3')
@@ -109,6 +111,11 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 
 
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
+    if channel == 'ext-kics':
+        docker = shutil.which('docker')
+        if not docker:
+            raise RuntimeError('KICS requires Docker on the Linux runner')
+        return [docker], KICS_VERSION
     if channel == 'ext-vacuum':
         return [str(install_vacuum(cwd))], VACUUM_VERSION
     if channel == 'ext-poutine':
@@ -2399,6 +2406,89 @@ def cfn_lint(executable: list[str], source: Path, native: Path) -> list[dict]:
     return findings
 
 
+def kics_inputs(source: Path) -> list[Path]:
+    ignored = {'.git', '.terraform', '.venv', 'node_modules', 'vendor', 'dist', 'build'}
+    manifests = set(kubernetes_manifests(source))
+    for path in source.rglob('*'):
+        if (path.is_symlink() or not path.is_file()
+                or not ignored.isdisjoint(path.relative_to(source).parts)):
+            continue
+        name = path.name.lower()
+        if (name == 'dockerfile' or name.startswith('dockerfile.')
+                or path.suffix in {'.tf', '.tfvars'}
+                or name in {'serverless.yml', 'serverless.yaml', 'compose.yml', 'compose.yaml',
+                            'docker-compose.yml', 'docker-compose.yaml'}):
+            manifests.add(path)
+            continue
+        if path.suffix in {'.yaml', '.yml', '.json'} and path.stat().st_size <= 1_000_000:
+            content = path.read_text(encoding='utf-8', errors='replace')
+            if 'AWSTemplateFormatVersion' in content or ('Resources' in content and 'AWS::' in content):
+                manifests.add(path)
+    return sorted(manifests)
+
+
+def kics(executable: list[str], source: Path, native: Path, manifests: list[Path]) -> list[dict]:
+    if len(manifests) > 3000 or sum(path.stat().st_size for path in manifests) > 50_000_000:
+        raise ScannerInputLimitError('KICS exceeds its 3,000-file or 50 MB input limit')
+    with tempfile.TemporaryDirectory(prefix='analysis-kics-') as directory:
+        work = Path(directory)
+        snapshot = work / 'source'
+        output = work / 'reports'
+        output.mkdir()
+        originals = set()
+        for path in manifests:
+            relative = path.relative_to(source)
+            staged = snapshot / relative
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, staged)
+            originals.add(relative.as_posix())
+        if os.environ.get('PORTFOLIO_SCANNER_SKIP_INSTALL') != '1':
+            pull = subprocess.run([*executable, 'pull', KICS_IMAGE], cwd=work, text=True,
+                                  capture_output=True, check=False, timeout=300)
+            validate_process(pull, {0})
+        cidfile = work / 'container.id'
+        try:
+            completed = subprocess.run([
+                *executable, 'run', '--rm', '--pull=never', '--cidfile', str(cidfile),
+                '--network=none', '--read-only', '--tmpfs', '/tmp:rw,noexec,nosuid,size=64m',
+                '--user', f'{os.getuid()}:{os.getgid()}', '--cap-drop=ALL',
+                '--security-opt=no-new-privileges', '--pids-limit=128', '--cpus=2', '--memory=3g',
+                '--env', 'HOME=/tmp', '--mount', f'type=bind,src={snapshot},dst=/scan,readonly',
+                '--mount', f'type=bind,src={output},dst=/reports', KICS_IMAGE,
+                'scan', '--path=/scan', '--output-path=/reports', '--report-formats=json',
+                '--disable-full-descriptions', '--no-progress', '--no-color',
+                '--ignore-on-exit=results', '--parallel=2', '--timeout=30',
+            ], cwd=work, text=True, encoding='utf-8', errors='replace', capture_output=True,
+                check=False, timeout=420, stdin=subprocess.DEVNULL)
+            validate_process(completed, {0})
+        finally:
+            if cidfile.is_file():
+                container_id = cidfile.read_text(encoding='ascii').strip()
+                if re.fullmatch(r'[a-f0-9]{64}', container_id):
+                    subprocess.run([*executable, 'rm', '-f', container_id], cwd=work,
+                                   capture_output=True, check=False, timeout=30)
+        raw = output / 'results.json'
+        if not raw.is_file() or raw.stat().st_size > MAX_NATIVE_BYTES:
+            raise ValueError('KICS did not return a bounded JSON report')
+        report = json.loads(raw.read_text(encoding='utf-8'))
+        if (report['files_failed_to_scan'] or report['queries_failed_to_execute']
+                or not report['files_parsed'] or not report['queries_total']):
+            raise ValueError('KICS reported incomplete scanner execution')
+        evidence = []
+        levels = {'CRITICAL': 'CRITICAL', 'HIGH': 'HIGH', 'MEDIUM': 'MEDIUM',
+                  'LOW': 'LOW', 'INFO': 'INFO', 'TRACE': 'INFO'}
+        for query in report['queries'] or []:
+            for row in query['files']:
+                relative = row['file_name'].removeprefix('/scan/').removeprefix('./')
+                if relative not in originals:
+                    raise ValueError('KICS reported a path outside the staged input')
+                evidence.append(finding(query['query_id'], query['query_name'],
+                                        levels[query['severity']], relative, row['line']))
+    evidence.sort(key=lambda row: (row['file'], row['start_line'], row['rule_id'], row['message']))
+    native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
+    return evidence
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--request', type=Path, required=True)
@@ -2410,7 +2500,7 @@ def main() -> None:
     kubernetes_scanners = {'ext-conftest': conftest, 'ext-kube-linter': kube_linter, 'ext-kube-score': kube_score,
                            'ext-pluto': pluto, 'ext-polaris': polaris}
     native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-git-secrets', 'ext-nosey-parker',
-                       'ext-poutine', 'ext-vacuum',
+                       'ext-poutine', 'ext-vacuum', 'ext-kics',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y', 'ext-talisman',
                        *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
@@ -2418,6 +2508,7 @@ def main() -> None:
     target = request['target']
     manifests = kubernetes_manifests(args.source) if channel in kubernetes_scanners else []
     workflows = poutine_workflows(args.source) if channel == 'ext-poutine' else []
+    infrastructure = kics_inputs(args.source) if channel == 'ext-kics' else []
     api_documents = [path for path in openapi_documents(args.source)
                      if not path.is_symlink() and path.resolve().is_relative_to(args.source.resolve())
                      ] if channel == 'ext-vacuum' else []
@@ -2434,6 +2525,9 @@ def main() -> None:
         reason = 'No GitHub Actions workflow or action metadata files were found.'
     elif channel == 'ext-vacuum' and not api_documents:
         reason = 'No OpenAPI or Swagger documents were found in the selected revision.'
+    elif channel == 'ext-kics' and (sys.platform != 'linux' or not infrastructure):
+        reason = ('KICS requires a Linux Docker runner.' if sys.platform != 'linux'
+                  else 'No supported infrastructure files were found in the selected revision.')
     if reason:
         result = {'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
                   'status': 'NOT_APPLICABLE', 'reason': reason,
@@ -2475,6 +2569,8 @@ def main() -> None:
             findings = poutine(executable, args.source, native, workflows)
         elif channel == 'ext-vacuum':
             findings = vacuum(executable, args.source, native, api_documents)
+        elif channel == 'ext-kics':
+            findings = kics(executable, args.source, native, infrastructure)
         elif contract and config_file is not None:
             findings = contract[0](executable, args.source, native, config_file)
         else:

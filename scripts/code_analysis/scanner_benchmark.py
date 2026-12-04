@@ -14,7 +14,8 @@ from pathlib import Path
 import psutil
 
 from scripts.code_analysis.adapters.portfolio_scanners import (
-    JSX_A11Y_VERSION, NPM_AUX_PINS, NPM_PINS, PINS, PIP_AUX_PINS, import_linter, tach,
+    JSX_A11Y_VERSION, KICS_IMAGE, KICS_VERSION, NPM_AUX_PINS, NPM_PINS, PINS, PIP_AUX_PINS,
+    import_linter, tach,
 )
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
@@ -32,7 +33,7 @@ OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
               "ext-kube-score": KUBE_SCORE_VERSION, "ext-polaris": POLARIS_VERSION,
               "ext-talisman": TALISMAN_VERSION, "ext-git-secrets": GIT_SECRETS_REVISION,
               "ext-conftest": CONFTEST_VERSION, "ext-nosey-parker": NOSEY_PARKER_VERSION,
-              "ext-poutine": POUTINE_VERSION, "ext-vacuum": VACUUM_VERSION}
+              "ext-poutine": POUTINE_VERSION, "ext-vacuum": VACUUM_VERSION, "ext-kics": KICS_VERSION}
 CHANNELS = (*PINS, *NPM_PINS, *OTHER_PINS)
 
 
@@ -56,6 +57,9 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
                 (isolated_source / f"{filename}.fixture").rename(isolated_source / filename)
         if channel in {"ext-polaris", "ext-conftest"} and (fixture := isolated_source / "pod.yaml.fixture").is_file():
             fixture.rename(isolated_source / "pod.yaml")
+        if channel == "ext-kics":
+            fixture = isolated_source / "main.tf.fixture"
+            fixture.rename(isolated_source / "main.tf")
         if channel in {"ext-actionlint", "ext-poutine"}:
             workflow_root = isolated_source / ".github" / "workflows"
             workflow_root.mkdir(parents=True, exist_ok=True)
@@ -126,6 +130,7 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
 
 
 def install() -> None:
+    subprocess.run(["docker", "pull", KICS_IMAGE], cwd=ROOT, check=True, timeout=300)
     packages = [value[0] for value in PINS.values()]
     packages.extend(package for values in PIP_AUX_PINS.values() for package in values)
     subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check",
