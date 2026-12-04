@@ -13,6 +13,8 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     clean_sarif_path,
     dotenv_linter,
     editorconfig_checker,
+    kube_linter,
+    kubernetes_manifests,
     lockfile_lint,
     main,
     pylint,
@@ -39,6 +41,25 @@ class PortfolioScannerAdapterTests(unittest.TestCase):
             evidence = json.loads(result.read_text(encoding='utf-8'))
             self.assertEqual(evidence['status'], 'OPERATIONAL_FAILURE')
             self.assertIn('up to 1 MB', evidence['reason'])
+
+    def test_kube_linter_reports_file_scope_and_skips_unrelated_yaml(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / 'pod.yaml'
+            manifest.write_text('apiVersion: v1\nkind: Pod\n', encoding='utf-8')
+            (root / 'settings.yaml').write_text('kind: local-config\n', encoding='utf-8')
+            files = kubernetes_manifests(root)
+            self.assertEqual(files, [manifest])
+            result = {'ruleId': 'no-read-only-root-fs', 'message': {'text': 'Mutable root FS'},
+                      'locations': [{'physicalLocation': {'artifactLocation': {'uri': 'pod.yaml'},
+                                                          'region': {'startLine': 1}}}]}
+            completed = subprocess.CompletedProcess(['kube-linter'], 1,
+                                                    json.dumps({'runs': [{'results': [result]}]}), '')
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       return_value=completed):
+                findings = kube_linter(['kube-linter'], root, root / 'native.json', files)
+            self.assertEqual(findings[0]['file'], 'pod.yaml')
+            self.assertEqual(findings[0]['start_line'], 0)
 
     def test_vale_normalizes_native_json_with_managed_markdown_rules(self):
         with tempfile.TemporaryDirectory() as directory:

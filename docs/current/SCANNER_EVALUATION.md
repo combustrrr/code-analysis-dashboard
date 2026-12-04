@@ -196,6 +196,14 @@ directory structure. Evidence records broken local targets and the number of
 excluded links. This channel checks file existence. External URLs and fragments
 are outside its current coverage.
 
+## KubeLinter
+
+Catalog `2026.12.13` registers the checksum-verified KubeLinter `0.8.3` release.
+Analysis runs its default rules on local YAML manifests with no cluster access.
+It records file-level findings because upstream SARIF assigns a fixed line.
+YAML repositories without Kubernetes manifests produce a not-applicable result.
+Helm rendering and JSON manifests are outside this channel's current coverage.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

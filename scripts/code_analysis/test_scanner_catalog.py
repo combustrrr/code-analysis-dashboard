@@ -19,21 +19,21 @@ class ScannerCatalogTests(unittest.TestCase):
         channels = {row['channel'] for row in catalog['channels']}
         projects = json.loads(Path('.github/code-analysis/projects.json').read_text())
         accepted = set(projects['projects'][0]['enabled_scanners'])
-        additions = {'ext-vale', 'ext-lychee'}
-        self.assertEqual(len(channels), 77)
+        additions = {'ext-kube-linter'}
+        self.assertEqual(len(channels), 78)
         if projects.get('scanner_catalog') != identity():
-            self.assertEqual(len(accepted), 75)
+            self.assertEqual(len(accepted), 77)
             self.assertEqual(channels - accepted, additions)
         else:
-            self.assertEqual(len(accepted), 77)
+            self.assertEqual(len(accepted), 78)
             self.assertEqual(accepted, channels)
             self.assertEqual(projects['scanner_catalog'], identity())
-        self.assertEqual(identity()['channel_count'], 77)
+        self.assertEqual(identity()['channel_count'], 78)
         self.assertFalse(catalog['selection_policy']['repository_name_rules'])
 
     def test_every_channel_has_complete_governance_and_immutable_selection_contract(self):
         contracts = contract_by_channel()
-        self.assertEqual(len(contracts), 77)
+        self.assertEqual(len(contracts), 78)
         for channel, contract in contracts.items():
             with self.subTest(channel=channel):
                 self.assertIn(contract['layer'], {'baseline', 'extension'})
@@ -121,7 +121,8 @@ class ScannerCatalogTests(unittest.TestCase):
                          'ext-flawfinder', 'ext-cfn-lint', 'ext-dependency-cruiser',
                          'ext-type-coverage', 'ext-taplo', 'ext-gitlint',
                          'ext-nu-html-checker', 'ext-checkmake', 'ext-dotenv-linter',
-                         'ext-editorconfig-checker', 'ext-vale', 'ext-lychee'} <= active_channels)
+                         'ext-editorconfig-checker', 'ext-vale', 'ext-lychee',
+                         'ext-kube-linter'} <= active_channels)
 
 
 if __name__ == '__main__':
