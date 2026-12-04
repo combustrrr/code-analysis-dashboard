@@ -76,6 +76,10 @@ NPM_AUX_PINS = {
 }
 RETIRE_VERSION = '6.1.2'
 MAX_NATIVE_BYTES = 20_000_000
+
+
+class ScannerInputLimitError(ValueError):
+    """An adapter exceeded an input limit with a safe public explanation."""
 MAX_FINDINGS = 50_000
 def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[int]) -> subprocess.CompletedProcess[str]:
     if completed.returncode not in allowed:
@@ -1127,7 +1131,7 @@ def vale(executable: list[str], source: Path, native: Path) -> list[dict]:
                    and not path.is_symlink() and path.is_file()
                    and ignored.isdisjoint(path.relative_to(source).parts))
     if len(files) > 1000 or any(path.stat().st_size > 1_000_000 for path in files):
-        raise ValueError('Vale Markdown inventory exceeds the bounded input limit')
+        raise ScannerInputLimitError('Vale accepts at most 1,000 Markdown files, each up to 1 MB.')
     if not files:
         native.write_text('[]', encoding='utf-8')
         return []
@@ -1173,17 +1177,23 @@ def scan_lychee_snapshot(executable: list[str], source: Path, native: Path, work
     config.write_text('', encoding='utf-8')
     ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'venv', 'vendor'}
     suffixes = {'.md', '.markdown', '.html', '.htm'}
+    input_extensions = set()
+    skipped_paths = set()
     file_count = 0
     input_bytes = 0
     for folder, directories, filenames in os.walk(source):
         original_dir = Path(folder)
-        directories[:] = [name for name in directories
-                          if name not in ignored and not (original_dir / name).is_symlink()]
-        staged_dir = snapshot / original_dir.relative_to(source)
+        relative_dir = original_dir.relative_to(source)
+        skipped_dirs = {name for name in directories
+                        if name in ignored or (original_dir / name).is_symlink()}
+        directories[:] = [name for name in directories if name not in skipped_dirs]
+        skipped_paths.update(relative_dir / name for name in skipped_dirs)
+        staged_dir = snapshot / relative_dir
         staged_dir.mkdir(exist_ok=True)
         for name in filenames:
             original = original_dir / name
             if original.is_symlink() or not original.is_file():
+                skipped_paths.add(relative_dir / name)
                 continue
             file_count += 1
             if file_count > 30_000:
@@ -1195,14 +1205,18 @@ def scan_lychee_snapshot(executable: list[str], source: Path, native: Path, work
                 if size > 1_000_000 or input_bytes > 40_000_000:
                     raise ValueError('Lychee input documents exceed the bounded byte limit')
                 shutil.copyfile(original, staged)
+                input_extensions.add(original.suffix[1:])
             else:
                 # Link checks only need to know whether a non-document target exists.
                 staged.touch()
+    if not input_extensions:
+        native.write_text('{"broken_links": [], "excluded_links": 0}', encoding='utf-8')
+        return []
     scope = '^' + re.escape(snapshot.as_uri().rstrip('/') + '/')
     completed = subprocess.run(
         [*executable, '--config', str(config), '--offline', '--scheme', 'file',
          '--root-dir', str(snapshot), '--exclude', '.*', '--include', scope,
-         '--extensions', 'md,markdown,html,htm', '--hidden', '--no-ignore',
+         '--extensions', ','.join(sorted(input_extensions)), '--hidden', '--no-ignore',
          '--format', 'json', '--no-progress', '--', str(snapshot)],
         cwd=work, text=True, encoding='utf-8', capture_output=True,
         timeout=120, check=False, shell=False,
@@ -1219,11 +1233,17 @@ def scan_lychee_snapshot(executable: list[str], source: Path, native: Path, work
     if len(rows) != report['errors'] or bool(rows) != (completed.returncode == 2):
         raise ValueError('Lychee status does not match its local-link diagnostics')
     rows.sort(key=lambda row: (row['file'], row['line'], row['column'], row['target']))
-    native.write_text(json.dumps({'broken_links': rows, 'excluded_links': report['excludes']},
+    retained = []
+    for row in rows:
+        target = Path(row['target'])
+        if skipped_paths.isdisjoint((target, *target.parents)):
+            retained.append(row)
+    excluded = report['excludes'] + len(rows) - len(retained)
+    native.write_text(json.dumps({'broken_links': retained, 'excluded_links': excluded},
                                  sort_keys=True), encoding='utf-8')
     return [finding('broken-local-link', f"Local target does not exist: {row['target']}",
                     'LOW', row['file'], row['line'],
-                    native_id=f"{row['line']}:{row['column']}:{row['target']}") for row in rows]
+                    native_id=f"{row['line']}:{row['column']}:{row['target']}") for row in retained]
 
 
 def nu_html_checker(executable: list[str], source: Path, native: Path) -> list[dict]:
@@ -1556,7 +1576,15 @@ def main() -> None:
         'ext-sqlfluff': sqlfluff, 'ext-lizard': lizard,
         'ext-flawfinder': flawfinder, 'ext-cfn-lint': cfn_lint,
     }
-    findings = retire(executable, args.source, native) if channel == 'ext-retirejs' else functions[channel](executable, args.source, native)
+    scan = retire if channel == 'ext-retirejs' else functions[channel]
+    try:
+        findings = scan(executable, args.source, native)
+    except ScannerInputLimitError as error:
+        result = {'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
+                  'status': 'OPERATIONAL_FAILURE', 'reason': str(error),
+                  'findings': [], 'native_artifacts': []}
+        args.output.write_text(json.dumps(result, sort_keys=True), encoding='utf-8')
+        return
     if len(findings) > MAX_FINDINGS or native.stat().st_size > MAX_NATIVE_BYTES:
         raise ValueError('scanner evidence exceeds the bounded result limit')
     for row in findings:

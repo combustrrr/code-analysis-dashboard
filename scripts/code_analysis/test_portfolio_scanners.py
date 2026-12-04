@@ -14,6 +14,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     dotenv_linter,
     editorconfig_checker,
     lockfile_lint,
+    main,
     pylint,
     taplo,
     vale,
@@ -21,6 +22,24 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_vale_input_limit_produces_a_safe_operational_reason(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'example.md').write_bytes(b'x' * 1_000_001)
+            request, result = root / 'request.json', root / 'result.json'
+            request.write_text(json.dumps({'channel': 'ext-vale', 'target': {
+                'source_repository': 'example/sample', 'head_sha': 'a' * 40,
+            }}), encoding='utf-8')
+            args = ['portfolio_scanners', '--request', str(request), '--output', str(result),
+                    '--source', str(root)]
+            with patch.object(sys, 'argv', args), patch(
+                'scripts.code_analysis.adapters.portfolio_scanners.install', return_value=(['vale'], '3.29.0')
+            ):
+                main()
+            evidence = json.loads(result.read_text(encoding='utf-8'))
+            self.assertEqual(evidence['status'], 'OPERATIONAL_FAILURE')
+            self.assertIn('up to 1 MB', evidence['reason'])
+
     def test_vale_normalizes_native_json_with_managed_markdown_rules(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory)

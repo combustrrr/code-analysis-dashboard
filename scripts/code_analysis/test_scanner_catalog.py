@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.code_analysis.capabilities import detect
+from scripts.code_analysis.capabilities import detect, detect_paths
 from scripts.code_analysis.scanner_benchmark import canonical
 from scripts.code_analysis.scanner_catalog import (
     contract_by_channel,
@@ -76,6 +76,17 @@ class ScannerCatalogTests(unittest.TestCase):
             self.assertIn('artifact:dotenv-template', first['capabilities'])
             self.assertIn('artifact:editorconfig', first['capabilities'])
             self.assertEqual(first['evidence'], second['evidence'])
+
+    def test_launcher_and_checkout_keep_the_same_capped_markdown_paths(self):
+        paths = [f'{index:03d}.md' for index in range(95)]
+        paths += ['Z.md', 'a.md', 'a.MARKDOWN', '\u00e9.md', '\ue000.md', '\U00010000.md']
+        paths.reverse()
+        script = ("import('./analysis-launcher/profile-policy.mjs').then(m => "
+                  "console.log(JSON.stringify(m.detectedCapabilities(JSON.parse(process.argv[1])))))")
+        launcher = json.loads(subprocess.check_output(['node', '-e', script, json.dumps(paths)], encoding='utf-8'))
+        checkout = detect_paths(paths)
+        for capability in ('language:markdown', 'artifact:link-document'):
+            self.assertEqual(launcher['evidence'][capability], checkout['evidence'][capability])
 
     def test_wave_six_capabilities_are_source_evidenced(self):
         with tempfile.TemporaryDirectory() as directory:
