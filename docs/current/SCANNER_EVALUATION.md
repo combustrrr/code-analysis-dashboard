@@ -369,6 +369,14 @@ remote module downloads. Its benchmark exercises a bucket missing security
 controls and a clean module. Evidence retains the rule, severity, and original
 source location independently of Trivy findings.
 
+## Grype
+
+Grype `0.122.1` matches components from the staged Syft source SBOM against
+Anchore's public advisory database. The adapter retains the database schema and
+build time, along with advisory IDs, manifest locations, and severity. The
+seeded and held-out evaluations share one temporary database cache so repeat
+runs use the same advisory data. This producer covers source manifests.
+
 ## PMD
 
 PMD `7.30.0` applies bundled Java error-prone and security rules and Kotlin

@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import nullcontext
 from pathlib import Path
 
 import psutil
@@ -19,7 +20,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 )
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, FRIZBEE_VERSION,
-    GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
+    GIT_SECRETS_REVISION, GRYPE_VERSION, KUBE_LINTER_VERSION,
     KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION, PMD_VERSION,
     PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, SYFT_VERSION, TALISMAN_VERSION, TFLINT_VERSION,
     TFSEC_VERSION, VACUUM_VERSION, VALE_VERSION,
@@ -37,9 +38,13 @@ OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
               "ext-conftest": CONFTEST_VERSION, "ext-nosey-parker": NOSEY_PARKER_VERSION,
               "ext-poutine": POUTINE_VERSION, "ext-vacuum": VACUUM_VERSION,
               "ext-frizbee": FRIZBEE_VERSION, "ext-kics": KICS_VERSION, "ext-syft": SYFT_VERSION,
-              "ext-tflint": TFLINT_VERSION, "ext-tfsec": TFSEC_VERSION, "ext-pmd": PMD_VERSION}
+              "ext-tflint": TFLINT_VERSION, "ext-tfsec": TFSEC_VERSION, "ext-grype": GRYPE_VERSION, "ext-pmd": PMD_VERSION}
 CHANNELS = (*PINS, *NPM_PINS, *OTHER_PINS)
 SEEDED_RULES = {"ext-tflint": "terraform_unused_declarations", "ext-pmd": "UseEqualsToCompareStrings"}
+
+
+class IncompleteFixtureError(RuntimeError):
+    """A scanner returned an explicit, safe reason without completing a fixture."""
 
 
 def canonical(findings: list[dict]) -> list[tuple]:
@@ -48,7 +53,7 @@ def canonical(findings: list[dict]) -> list[tuple]:
                    row.get("native_result_id"), row.get("message")) for row in findings)
 
 
-def execute(channel: str, source: Path) -> tuple[dict, dict]:
+def execute(channel: str, source: Path, *, grype_cache: str | None = None) -> tuple[dict, dict]:
     """Execute one already-installed adapter and retain bounded resource metrics."""
     with tempfile.TemporaryDirectory(prefix="scanner-evaluation-") as directory:
         root = Path(directory)
@@ -60,7 +65,7 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
         if channel == "ext-npm-audit":
             for filename in ("package.json", "package-lock.json"):
                 (isolated_source / f"{filename}.fixture").rename(isolated_source / filename)
-        if channel in {"ext-lockfile-lint", "ext-syft"}:
+        if channel in {"ext-lockfile-lint", "ext-syft", "ext-grype"}:
             lock = isolated_source / "package-lock.json.fixture"
             if channel == "ext-lockfile-lint" or lock.is_file():
                 lock.rename(lock.with_suffix(""))
@@ -113,6 +118,8 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
             "source_repository": "offline/evaluation", "head_sha": "a" * 40,
         }}), encoding="utf-8")
         env = {**os.environ, "PORTFOLIO_SCANNER_SKIP_INSTALL": "1"}
+        if grype_cache is not None:
+            env["SCANNER_BENCHMARK_GRYPE_CACHE"] = grype_cache
         started = time.perf_counter()
         process = subprocess.Popen([
             sys.executable, "-m", "scripts.code_analysis.adapters.portfolio_scanners",
@@ -134,7 +141,7 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
             raise RuntimeError(f"{channel} evaluation failed: {(stderr or stdout)[-500:]}")
         result = json.loads(output.read_text(encoding="utf-8"))
         if result.get("status") != "COMPLETED":
-            raise RuntimeError(f"{channel} did not complete on its benchmark fixture: {result.get('reason')}")
+            raise IncompleteFixtureError(str(result.get("reason") or "Adapter did not complete."))
         native = root / "native.json"
         if channel == "ext-syft":
             result["components"] = json.loads(native.read_text(encoding="utf-8"))["components"]
@@ -203,17 +210,23 @@ def evaluate(corpus: Path) -> dict:
         held_out = corpus / "held-out" / channel
         fixture = "seeded"
         try:
-            first, first_metrics = execute(channel, seeded)
-            fixture = "seeded-repeat"
-            repeated, repeated_metrics = execute(channel, seeded)
-            fixture = "held-out"
-            clean, clean_metrics = execute(channel, held_out)
+            with (tempfile.TemporaryDirectory(prefix="grype-evaluation-") if channel == "ext-grype"
+                  else nullcontext()) as grype_cache:
+                options = {"grype_cache": grype_cache} if grype_cache else {}
+                first, first_metrics = execute(channel, seeded, **options)
+                fixture = "seeded-repeat"
+                repeated, repeated_metrics = execute(channel, seeded, **options)
+                fixture = "held-out"
+                clean, clean_metrics = execute(channel, held_out, **options)
         except (OSError, RuntimeError, StopIteration, ValueError, subprocess.SubprocessError) as error:
-            rows.append({
+            failure = {
                 "channel": channel, "execution_status": "OPERATIONAL_FAILURE", "failed_fixture": fixture,
                 "error_type": type(error).__name__, "credentials": contracts[channel]["credentials"],
                 "promotion_eligible": False,
-            })
+            }
+            if isinstance(error, IncompleteFixtureError):
+                failure["reason"] = str(error)[:300]
+            rows.append(failure)
             continue
         if channel == "ext-syft":
             # Syft catalogs the named root package as well as its dependencies.
@@ -322,7 +335,7 @@ def main() -> None:
         failures = [
             {key: row[key] for key in ("channel", "seeded_detected", "false_positives", "held_out_rules",
                                        "reproducible", "credentials", "promotion_eligible", "execution_status",
-                                       "failed_fixture", "error_type", "missing_rule") if key in row}
+                                       "failed_fixture", "error_type", "reason", "missing_rule") if key in row}
             for row in result["channels"] if not row["promotion_eligible"]
         ]
         print(json.dumps({"failed_scanner_evaluations": failures}, sort_keys=True), file=sys.stderr)

@@ -31,9 +31,10 @@ manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surface
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The tooling catalog contains 98 governed channels. PMD statically checks
-detected Java and Kotlin sources. The standalone tfsec engine
-checks Terraform security policies alongside Trivy, Checkov, and KICS. TFLint runs its bundled
+The tooling catalog contains 99 governed channels. PMD checks Java and Kotlin source.
+Grype matches source SBOM
+components against its public advisory database. Standalone tfsec checks
+Terraform security policies alongside Trivy, Checkov, and KICS. TFLint runs its bundled
 language rules for detected Terraform modules. Syft inventories declared
 source dependencies. Frizbee inventories mutable
 GitHub Actions and Docker action references alongside the workflow security checks.

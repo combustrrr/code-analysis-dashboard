@@ -26,13 +26,14 @@ if not __package__:
 
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, FRIZBEE_VERSION,
-    GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
+    GIT_SECRETS_REVISION, GRYPE_VERSION, KUBE_LINTER_VERSION,
     KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION, PMD_VERSION,
     PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, SYFT_VERSION, TALISMAN_VERSION, TFLINT_VERSION,
     TFSEC_VERSION, VACUUM_VERSION, VALE_VERSION,
     install_checkmake, install_conftest,
     install_dotenv_linter,
-    install_editorconfig_checker, install_frizbee, install_git_secrets, install_kube_linter, install_kube_score, install_lychee,
+    install_editorconfig_checker, install_frizbee, install_git_secrets, install_grype, install_kube_linter,
+    install_kube_score, install_lychee,
     install_nosey_parker, install_pluto, install_pmd, install_polaris, install_poutine, install_syft, install_talisman,
     install_tflint, install_tfsec, install_vacuum, install_vale,
 )
@@ -125,12 +126,14 @@ class ScannerPartialEvidenceError(ScannerEvidenceError):
 def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[int]) -> subprocess.CompletedProcess[str]:
     if completed.returncode not in allowed:
         raise ScannerProcessError(f'exited with status {completed.returncode}')
-    if len(completed.stdout.encode()) + len(completed.stderr.encode()) > MAX_NATIVE_BYTES:
+    if len((completed.stdout or '').encode()) + len((completed.stderr or '').encode()) > MAX_NATIVE_BYTES:
         raise ValueError('scanner output exceeds the bounded native evidence limit')
     return completed
 
 
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
+    if channel == 'ext-grype':
+        return [str(install_grype(cwd)), str(install_syft(cwd))], GRYPE_VERSION
     if channel == 'ext-pmd':
         java = shutil.which('java')
         if java is None:
@@ -2739,7 +2742,7 @@ def kics(executable: list[str], source: Path, native: Path, manifests: list[Path
     return evidence
 
 
-def syft(executable: list[str], source: Path, native: Path) -> list[dict]:
+def syft_inventory(executable: list[str], source: Path, work: Path) -> tuple[Path, set[str]]:
     source = source.resolve()
     names = DEPENDENCY_NAMES | {'pom.xml', 'build.gradle', 'build.gradle.kts', 'npm-shrinkwrap.json',
                                 'packages.lock.json', 'Package.resolved', 'Podfile.lock', 'pubspec.lock'}
@@ -2750,38 +2753,41 @@ def syft(executable: list[str], source: Path, native: Path) -> list[dict]:
     if len(manifests) > 2500 or sum(path.stat().st_size for path in manifests) > 50_000_000:
         raise ScannerInputLimitError('Syft exceeds its 2,500-manifest or 50 MB input limit.')
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith('SYFT_')}
+    snapshot = work / 'source'
+    snapshot.mkdir()
+    for path in manifests:
+        staged = snapshot / path.relative_to(source)
+        staged.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, staged)
+    config = work / 'syft.yaml'
+    config.write_text(json.dumps({
+        'check-for-app-update': False,
+        'golang': {'use-packages-lib': False, 'search-remote-licenses': False,
+                   'search-local-mod-cache-licenses': False, 'search-local-vendor-licenses': False},
+        'java': {'use-network': False, 'use-maven-local-repository': False},
+        'javascript': {'search-remote-licenses': False, 'include-dev-dependencies': True},
+        'python': {'search-remote-licenses': False},
+        'cpp': {'vcpkg-allow-git-clone': False},
+    }), encoding='utf-8')
+    raw = work / 'inventory.json'
+    completed = subprocess.run(
+        [*executable, 'scan', f'dir:{snapshot}', '--config', str(config),
+         '--select-catalogers', 'declared', '--output', f'syft-json={raw}'],
+        cwd=work, env=env, text=True, encoding='utf-8', errors='replace', capture_output=True,
+        check=False, timeout=180, stdin=subprocess.DEVNULL,
+    )
+    validate_process(completed, {0})
+    if not raw.is_file() or raw.stat().st_size > MAX_NATIVE_BYTES:
+        raise ScannerEvidenceError('Syft did not emit a bounded inventory.')
+    return raw, {path.relative_to(source).as_posix() for path in manifests}
+
+
+def syft(executable: list[str], source: Path, native: Path) -> list[dict]:
     with tempfile.TemporaryDirectory(prefix='analysis-syft-') as directory:
-        work = Path(directory)
-        snapshot = work / 'source'
-        snapshot.mkdir()
-        for path in manifests:
-            staged = snapshot / path.relative_to(source)
-            staged.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, staged)
-        config = work / 'syft.yaml'
-        config.write_text(json.dumps({
-            'check-for-app-update': False,
-            'golang': {'use-packages-lib': False, 'search-remote-licenses': False,
-                       'search-local-mod-cache-licenses': False, 'search-local-vendor-licenses': False},
-            'java': {'use-network': False, 'use-maven-local-repository': False},
-            'javascript': {'search-remote-licenses': False, 'include-dev-dependencies': True},
-            'python': {'search-remote-licenses': False},
-            'cpp': {'vcpkg-allow-git-clone': False},
-        }), encoding='utf-8')
-        raw = work / 'inventory.json'
-        completed = subprocess.run(
-            [*executable, 'scan', f'dir:{snapshot}', '--config', str(config),
-             '--select-catalogers', 'declared', '--output', f'syft-json={raw}'],
-            cwd=work, env=env, text=True, encoding='utf-8', errors='replace', capture_output=True,
-            check=False, timeout=180, stdin=subprocess.DEVNULL,
-        )
-        validate_process(completed, {0})
-        if not raw.is_file() or raw.stat().st_size > MAX_NATIVE_BYTES:
-            raise ScannerEvidenceError('Syft did not emit a bounded inventory.')
+        raw, selected = syft_inventory(executable, source, Path(directory))
         document = json.loads(raw.read_text(encoding='utf-8'))
         if document.get('descriptor', {}).get('name') != 'syft' or not isinstance(document.get('artifacts'), list):
             raise ScannerEvidenceError('Syft returned an invalid inventory.')
-        selected = {path.relative_to(source).as_posix() for path in manifests}
         components = []
         for package in document['artifacts']:
             paths = {location['path'].replace('\\', '/').lstrip('/')
@@ -2791,6 +2797,67 @@ def syft(executable: list[str], source: Path, native: Path) -> list[dict]:
     components.sort(key=lambda row: (row['type'], row['name'], row['version'], row['cataloger'], row['manifests']))
     native.write_text(json.dumps({'components': components}, sort_keys=True), encoding='utf-8')
     return []
+
+
+def grype(executable: list[str], source: Path, native: Path) -> list[dict]:
+    grype_bin, syft_bin = executable
+    env = {key: value for key, value in os.environ.items() if not key.upper().startswith('GRYPE_')}
+    benchmark_cache = os.environ.get('SCANNER_BENCHMARK_GRYPE_CACHE')
+    findings = []
+    with tempfile.TemporaryDirectory(prefix='analysis-grype-') as directory:
+        work = Path(directory)
+        inventory, selected = syft_inventory([syft_bin], source, work)
+        config = work / 'grype.yaml'
+        config.write_text(json.dumps({
+            'check-for-app-update': False, 'external-sources': {'enable': False},
+            'db': {'cache-dir': str(benchmark_cache or work / 'database'),
+                   'validate-by-hash-on-start': True, 'validate-age': True, 'require-update-check': True,
+                   'update-available-timeout': '30s', 'update-download-timeout': '180s'},
+        }), encoding='utf-8')
+        raw = work / 'grype-native.json'
+        with raw.open('w', encoding='utf-8') as stream:
+            completed = subprocess.run(
+                [grype_bin, f'sbom:{inventory}', '--config', str(config), '--output', 'json'],
+                cwd=work, env=env, stdout=stream, stderr=subprocess.PIPE, text=True, encoding='utf-8',
+                errors='replace', check=False, timeout=260, stdin=subprocess.DEVNULL,
+            )
+        validate_process(completed, {0})
+        if raw.stat().st_size > MAX_NATIVE_BYTES:
+            raise ScannerEvidenceError('Grype exceeded its native evidence byte limit.')
+        document = json.loads(raw.read_text(encoding='utf-8'))
+        descriptor = document.get('descriptor') or {}
+        database = (descriptor.get('db') or {}).get('status') or {}
+        if (descriptor.get('name') != 'grype' or database.get('valid') is not True
+                or not database.get('built') or not database.get('schemaVersion')):
+            raise ScannerEvidenceError('Grype did not return advisory database provenance.')
+        if not isinstance(document.get('matches'), list):
+            raise ScannerEvidenceError('Grype did not return a complete match inventory.')
+        for match in document['matches']:
+            advisory, package = match['vulnerability'], match['artifact']
+            rule = advisory['id']
+            name = package['name']
+            if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._:-]{0,127}', rule):
+                raise ScannerEvidenceError('Grype returned an invalid advisory identifier.')
+            if not re.fullmatch(r'[A-Za-z0-9@][A-Za-z0-9@._+/-]{0,299}', name):
+                name = 'dependency'
+            version = package['version']
+            if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.!+~_-]{0,127}', version):
+                version = ''
+            paths = {location[key].replace('\\', '/').lstrip('/')
+                     for location in package.get('locations', []) for key in ('path', 'accessPath')
+                     if isinstance(location.get(key), str)}
+            severity = advisory['severity'].upper()
+            if severity not in {'CRITICAL', 'HIGH', 'MEDIUM', 'LOW'}:
+                severity = 'UNKNOWN'
+            if not paths.intersection(selected):
+                raise ScannerEvidenceError('Grype returned a package with no staged manifest location.')
+            for path in sorted(paths & selected):
+                findings.append(finding(rule, f'Grype matched {rule} to {name} {version}'.rstrip(),
+                                        severity, path, 1, native_id=f'{rule}:{name}:{version}'))
+    native.write_text(json.dumps({
+        'database': {key: database[key] for key in ('built', 'schemaVersion')}, 'matches': findings,
+    }, sort_keys=True), encoding='utf-8')
+    return findings
 
 
 def terraform_sources(source: Path) -> list[Path]:
@@ -2962,6 +3029,7 @@ def main() -> None:
                            'ext-pluto': pluto, 'ext-polaris': polaris}
     native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-git-secrets', 'ext-nosey-parker',
                        'ext-poutine', 'ext-vacuum', 'ext-frizbee', 'ext-kics', 'ext-syft', 'ext-tflint', 'ext-tfsec',
+                       'ext-grype',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y', 'ext-talisman',
                        'ext-pmd', *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
@@ -3011,6 +3079,7 @@ def main() -> None:
         'ext-yamllint': yamllint, 'ext-actionlint': actionlint,
         'ext-shellcheck': shellcheck,
         'ext-mypy': mypy, 'ext-pylint': pylint, 'ext-deptry': deptry, 'ext-pytype': pytype, 'ext-syft': syft,
+        'ext-grype': grype,
         'ext-basedpyright': basedpyright, 'ext-oxlint': oxlint,
         'ext-biome': biome, 'ext-knip': knip, 'ext-lockfile-lint': lockfile_lint,
         'ext-fawltydeps': fawltydeps, 'ext-picklescan': picklescan,
