@@ -38,6 +38,9 @@ GitHub Actions and Docker action references alongside the workflow security chec
 KICS runs its bundled policies
 against staged infrastructure files alongside Checkov and Trivy. Pytype checks Python types
 alongside Pyright, basedpyright, and mypy on hosted Linux with Python 3.10–3.12.
+The mypy source producer checks repository Python and tests. The scanner benchmark
+executes its own standalone fixture projects separately so their duplicate module
+names do not prevent mypy from checking application code.
 Vacuum checks OpenAPI and Swagger
 documents alongside Spectral. Poutine checks GitHub Actions
 workflow configuration alongside actionlint and the existing workflow security checks.
