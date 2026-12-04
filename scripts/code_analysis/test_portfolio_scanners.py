@@ -19,6 +19,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     conftest,
     dotenv_linter,
     editorconfig_checker,
+    import_linter_config,
     kube_linter,
     kubernetes_manifests,
     lockfile_lint,
@@ -27,6 +28,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     npm_audit,
     pluto,
     pylint,
+    stage_python_sources,
     tach_config,
     tach_diagnostics,
     taplo,
@@ -35,6 +37,28 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_import_linter_resolves_explicit_policies_and_stages_python_only(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, snapshot = root / 'source', root / 'snapshot'
+            source.mkdir()
+            pyproject = source / 'pyproject.toml'
+            pyproject.write_text('[project]\nname = "fixture"\n', encoding='utf-8')
+            self.assertIsNone(import_linter_config(source))
+            pyproject.write_text('[tool.importlinter]\nroot_packages = ["sample"]\n', encoding='utf-8')
+            self.assertEqual(import_linter_config(source), pyproject)
+            legacy = source / 'setup.cfg'
+            legacy.write_text('[importlinter]\nroot_package = sample\n', encoding='utf-8')
+            self.assertEqual(import_linter_config(source), legacy)
+            standalone = source / '.importlinter'
+            standalone.write_text('[importlinter]\nroot_package = sample\n', encoding='utf-8')
+            self.assertEqual(import_linter_config(source), standalone)
+            (source / 'sample.py').write_text('VALUE = 1\n', encoding='utf-8')
+            (source / '.venv').mkdir()
+            (source / '.venv' / 'excluded.py').touch()
+            stage_python_sources(source, snapshot)
+            self.assertEqual([path.name for path in snapshot.iterdir()], ['sample.py'])
+
     def test_tach_uses_explicit_policies_and_attributes_native_diagnostics(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory)

@@ -1,0 +1,8 @@
+[importlinter]
+root_package = scripts
+
+[importlinter:contract:deployment-scanner-boundary]
+name = Deployment helpers do not import scanner internals
+type = forbidden
+source_modules = scripts.deployment
+forbidden_modules = scripts.code_analysis
