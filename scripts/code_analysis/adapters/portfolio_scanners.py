@@ -20,9 +20,9 @@ if not __package__:
 
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, KUBE_LINTER_VERSION, KUBE_SCORE_VERSION, LYCHEE_VERSION,
-    PLUTO_VERSION, POLARIS_VERSION, VALE_VERSION, install_checkmake, install_dotenv_linter,
+    PLUTO_VERSION, POLARIS_VERSION, TALISMAN_VERSION, VALE_VERSION, install_checkmake, install_dotenv_linter,
     install_editorconfig_checker, install_kube_linter, install_kube_score, install_lychee,
-    install_pluto, install_polaris, install_vale,
+    install_pluto, install_polaris, install_talisman, install_vale,
 )
 
 PINS = {
@@ -98,6 +98,8 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 
 
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
+    if channel == 'ext-talisman':
+        return [str(install_talisman(cwd))], TALISMAN_VERSION
     if channel == 'ext-eslint-jsx-a11y':
         npm, node = shutil.which('npm'), shutil.which('node')
         if not npm or not node:
@@ -212,6 +214,59 @@ def finding(rule: object, message: object, severity: str, file: str, line: objec
     if native_id:
         result['native_result_id'] = str(native_id)[:300]
     return result
+
+
+def talisman(executable: list[str], source: Path, native: Path) -> list[dict]:
+    git = shutil.which('git')
+    if git is None:
+        raise RuntimeError('Talisman requires Git')
+    env = {key: value for key, value in os.environ.items()
+           if not key.upper().startswith(('GIT_', 'TALISMAN_'))}
+    env.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull,
+               GIT_NO_REPLACE_OBJECTS='1', GIT_OPTIONAL_LOCKS='0')
+    tree = subprocess.run([git, 'ls-tree', '-r', '-z', '--name-only', 'HEAD'], cwd=source,
+                          env=env, capture_output=True, text=True, encoding='utf-8',
+                          check=False, shell=False, timeout=30)
+    validate_process(tree, {0})
+    candidates = set(tree.stdout.rstrip('\0').split('\0')) - {''}
+    git_dir = subprocess.run([git, 'rev-parse', '--absolute-git-dir'], cwd=source, env=env,
+                             capture_output=True, text=True, encoding='utf-8', check=False,
+                             shell=False, timeout=30)
+    validate_process(git_dir, {0})
+    with tempfile.TemporaryDirectory(prefix='analysis-talisman-') as directory:
+        scratch = Path(directory)
+        env.update(GIT_DIR=git_dir.stdout.strip(), GIT_WORK_TREE=directory)
+        completed = subprocess.run([*executable, '--scan', '--ignoreHistory', '--reportDirectory', 'reports'],
+                                   cwd=scratch, env=env, stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   check=False, shell=False, timeout=180)
+        if completed.returncode not in {0, 1}:
+            raise RuntimeError('Talisman scanner did not complete')
+        raw = scratch / 'reports' / 'talisman_reports' / 'data' / 'report.json'
+        if raw.stat().st_size > MAX_NATIVE_BYTES:
+            raise ScannerInputLimitError('Talisman report exceeds the evidence size limit')
+        document = json.loads(raw.read_text(encoding='utf-8'))
+    classes = {'filecontent': 'potential-secret', 'filename': 'sensitive-filename',
+               'filesize': 'file-size', 'warnings': 'warning'}
+    severities = {'high': 'HIGH', 'medium': 'MEDIUM', 'low': 'LOW'}
+    observed = set()
+    has_failures = False
+    for row in document['results'] or []:
+        file = clean_path(source, row['filename'])
+        if file not in candidates:
+            raise ValueError('Talisman finding did not come from the selected Git tree')
+        failures = row['failure_list'] or []
+        has_failures |= bool(failures)
+        for item in [*failures, *(row['warning_list'] or [])]:
+            rule = classes.get(item.get('type'), 'check')
+            observed.add((file, f'talisman-{rule}', severities.get(item.get('severity'), 'UNKNOWN')))
+    if has_failures != (completed.returncode == 1):
+        raise ValueError('Talisman exit code disagrees with the native report')
+    evidence = [{'file': file, 'rule': rule, 'severity': severity}
+                for file, rule, severity in sorted(observed)]
+    native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
+    return [finding(item['rule'], 'Talisman reported a finding for this file.',
+                    item['severity'], item['file'], 0) for item in evidence]
 
 
 def pip_audit(executable: list[str], source: Path, native: Path) -> list[dict]:
@@ -1860,7 +1915,7 @@ def main() -> None:
     kubernetes_scanners = {'ext-kube-linter': kube_linter, 'ext-kube-score': kube_score,
                            'ext-pluto': pluto, 'ext-polaris': polaris}
     native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter',
-                       'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y',
+                       'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y', 'ext-talisman',
                        *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
         raise ValueError('unsupported scanner portfolio channel')
@@ -1875,7 +1930,7 @@ def main() -> None:
     executable, version = install(channel, args.output.parent)
     native = args.output.parent / 'native.json'
     functions = {
-        'ext-pip-audit': pip_audit, 'ext-detect-secrets': detect_secrets,
+        'ext-pip-audit': pip_audit, 'ext-detect-secrets': detect_secrets, 'ext-talisman': talisman,
         'ext-yamllint': yamllint, 'ext-actionlint': actionlint,
         'ext-shellcheck': shellcheck,
         'ext-mypy': mypy, 'ext-pylint': pylint, 'ext-deptry': deptry,

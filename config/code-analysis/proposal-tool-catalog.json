@@ -1,6 +1,6 @@
 {
   "schema_version": "3",
-  "catalog_version": "2026.12.17",
+  "catalog_version": "2026.12.18",
   "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
   "selection_policy": {
     "strategy": "coverage-maximizing",
@@ -366,7 +366,7 @@
     {"tool":"Nosey Parker","source":"https://github.com/praetorian-inc/noseyparker","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["repository"],"state":"activation-planned","activation_requirements":"Pin binary and rules, redact matches, and benchmark independent secret patterns."},
     {"tool":"Whispers","source":"https://github.com/Skyscanner/whispers","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["repository"],"state":"activation-planned","activation_requirements":"Add structured-configuration secret fixtures and redacted evidence."},
     {"tool":"git-secrets","source":"https://github.com/awslabs/git-secrets","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["repository"],"state":"activation-planned","activation_requirements":"Pin patterns and scan the immutable checkout without installing git hooks."},
-    {"tool":"Talisman","source":"https://github.com/thoughtworks/talisman","observed_version":"unreviewed","license":"MIT","capabilities":["repository"],"state":"activation-planned","activation_requirements":"Use non-hook scan mode, redact matches, and retain checksum/config evidence."},
+    {"tool":"Talisman","channel":"ext-talisman","source":"https://github.com/thoughtworks/talisman","observed_version":"v1.37.0","license":"MIT","capabilities":["repository"],"state":"active","activation_evidence":"Checksum-pinned non-hook scan of the selected Git revision, file-level redacted evidence, and seeded and clean Git fixtures."},
     {"tool":"Credential Digger","source":"https://github.com/SAP/credential-digger","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["repository"],"state":"activation-planned","activation_requirements":"Use local deterministic rules without remote model credentials and retain redacted findings."},
     {"tool":"ggshield","source":"https://github.com/GitGuardian/ggshield","observed_version":"unreviewed","license":"MIT","capabilities":["repository"],"state":"setup-required","activation_requirements":"Separate credentialless local coverage from optional provider-backed verification and quota status."},
 

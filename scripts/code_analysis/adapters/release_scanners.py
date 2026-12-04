@@ -69,6 +69,13 @@ KUBE_SCORE_ASSETS = {
         'kube-score_1.20.0_windows_amd64.tar.gz', '21524bac56fc7309bd822af31d52e8c329874adba6135dc68db2a5c55db1a63e'),
 }
 POLARIS_VERSION = '10.2.7'
+TALISMAN_VERSION = '1.37.0'
+TALISMAN_ASSETS = {
+    ('Linux', 'x86_64'): (
+        'talisman_linux_amd64', '8e0ae8bb7b160bf10c4fa1448beb04a32a35e63505b3dddff74a092bccaaa7e4'),
+    ('Windows', 'x86_64'): (
+        'talisman_windows_amd64.exe', '64b4f61fadd254f0bf32b5411e678564a8f201bd61a811105e286495df644be1'),
+}
 POLARIS_ASSETS = {
     ('Linux', 'x86_64'): (
         'polaris_10.2.7_linux_amd64.tar.gz', 'ff861fcadb56563dbe7524835384bb4c5813c913ffa3fbe081e4fd1b6037fe81'),
@@ -173,3 +180,12 @@ def install_kube_score(directory: Path) -> Path:
 def install_polaris(directory: Path) -> Path:
     return install_archived_release(directory, 'FairwindsOps/polaris', f'v{POLARIS_VERSION}',
                                     'polaris', POLARIS_ASSETS)
+
+
+def install_talisman(directory: Path) -> Path:
+    asset = TALISMAN_ASSETS.get(release_platform())
+    if not asset:
+        raise RuntimeError('Talisman release is unavailable for this runner architecture')
+    filename, digest = asset
+    return write_executable(directory, filename, verified_release(
+        'thoughtworks/talisman', f'v{TALISMAN_VERSION}', filename, digest))
