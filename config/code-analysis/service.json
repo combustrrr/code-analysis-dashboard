@@ -841,6 +841,18 @@
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:github-actions"],"license":"Apache-2.0","source":"https://github.com/boostsecurityio/poutine","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["github-actions-security","ext-actionlint"],"expected_value":"Audit staged GitHub Actions workflows and action metadata with Poutine's bundled supply-chain rules in local mode."}
     },
     {
+      "channel": "ext-grype",
+      "name": "Grype",
+      "class": "dependencies",
+      "surface": "source-dependency-advisories",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 15,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:dependency-manifest"],"license":"Apache-2.0","source":"https://github.com/anchore/grype","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["osv","trivy","snyk","ext-syft"],"expected_value":"Match staged source SBOM components against Grype's advisory database and retain database provenance and manifest locations."}
+    },
+    {
       "channel": "ext-tfsec",
       "name": "tfsec",
       "class": "security",
