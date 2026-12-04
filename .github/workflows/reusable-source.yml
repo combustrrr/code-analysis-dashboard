@@ -2972,6 +2972,52 @@ jobs:
           .extension-output/ext-git-secrets-native/'
         retention-days: 7
         if-no-files-found: error
+  ext-conftest:
+    name: Conftest
+    needs:
+    - identity
+    if: ${{ contains(fromJSON(needs.identity.outputs.jobs), 'ext-conftest') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        ref: ${{ inputs.tooling_sha }}
+        persist-credentials: false
+        repository: combustrrr/code-analysis-dashboard
+    - name: Load reviewed execution project configuration
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TOOLING_SHA: ${{ inputs.tooling_sha }}
+        TARGET_JSON: ${{ inputs.target }}
+        EXPECTED_PROFILE: code-analysis-dashboard
+      run: python -I "$GITHUB_WORKSPACE/./scripts/code_analysis/prepare_project.py"
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.11'
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        repository: ${{ fromJSON(inputs.target).source_repository }}
+        ref: ${{ fromJSON(inputs.target).head_sha }}
+        path: .source
+        persist-credentials: false
+    - name: Run trusted scanner adapter
+      env:
+        TARGET_JSON: ${{ inputs.target }}
+        TOOLING_SHA: ${{ inputs.tooling_sha }}
+        IS_REUSABLE_ANALYSIS: 'true'
+      run: python -m scripts.code_analysis.extension_runner ext-conftest
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: ext-conftest
+        path: '.extension-output/ext-conftest.channel-evidence
+
+          .extension-output/ext-conftest-native/'
+        retention-days: 7
+        if-no-files-found: error
   community-github-actions-security:
     name: GitHub Actions security (zizmor)
     needs:
@@ -3608,6 +3654,7 @@ jobs:
     - ext-polaris
     - ext-talisman
     - ext-git-secrets
+    - ext-conftest
     - community-github-actions-security
     - community-owasp-js
     - community-owasp-iac-secrets
