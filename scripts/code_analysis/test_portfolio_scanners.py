@@ -32,6 +32,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     poutine_evidence,
     poutine_workflows,
     pylint,
+    pytype,
     stage_python_sources,
     tach_config,
     tach_diagnostics,
@@ -42,6 +43,22 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_pytype_keeps_warning_rows_when_native_exit_is_zero(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            (source / 'example.py').touch()
+            native = source / 'native.json'
+
+            def run(command, **_kwargs):
+                report = next(arg.split('=', 1)[1] for arg in command if arg.startswith('--output-errors-csv='))
+                Path(report).write_text(f'{command[-1]},1,ignored-type-comment,Test warning,\n', encoding='utf-8')
+                return subprocess.CompletedProcess(command, 0, '', '')
+
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run', side_effect=run):
+                findings = pytype(['pytype'], source, native)
+            self.assertEqual(findings[0]['file'], 'example.py')
+            self.assertEqual(findings[0]['severity'], 'LOW')
+
     def test_actionlint_keeps_colons_in_the_message_and_discards_snippets(self):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary)
