@@ -853,6 +853,18 @@
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:dependency-manifest"],"license":"Apache-2.0","source":"https://github.com/anchore/grype","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["osv","trivy","snyk","ext-syft"],"expected_value":"Match staged source SBOM components against Grype's advisory database and retain database provenance and manifest locations."}
     },
     {
+      "channel": "ext-tfsec",
+      "name": "tfsec",
+      "class": "security",
+      "surface": "terraform-security-policy",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 10,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:terraform"],"license":"MIT","source":"https://github.com/aquasecurity/tfsec","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["trivy","checkov","ext-kics"],"expected_value":"Retain independently attributed Terraform security findings from the standalone tfsec engine alongside Trivy."}
+    },
+    {
       "channel": "ext-tflint",
       "name": "TFLint",
       "class": "code",

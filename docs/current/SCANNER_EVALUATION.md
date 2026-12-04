@@ -359,6 +359,13 @@ unused variable in a nested module and a clean nested module. The producer retai
 rule, severity, and source location. Separate cloud-provider plugins require pinned
 rulesets and their own fixtures.
 
+## tfsec
+
+Standalone tfsec `1.28.14` runs bundled policies on staged Terraform without
+remote module downloads. Its benchmark exercises a bucket missing security
+controls and a clean module. Evidence retains the rule, severity, and original
+source location independently of Trivy findings.
+
 ## Grype
 
 Grype `0.122.1` matches components from the staged Syft source SBOM against

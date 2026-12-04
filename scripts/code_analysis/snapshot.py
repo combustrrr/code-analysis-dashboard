@@ -88,7 +88,7 @@ def build_analysis_channels(catalog: dict, artifacts: Path | None,
             "artifact_files": list(gate.get("artifact_files", [])) if gate else None,
             "status_artifact": status_artifact,
             "evidence_source": configured.get("evidence_source", "DETERMINISTIC"),
-            "scanner_version": native.get("scanner_version"),
+            "scanner_version": native.get("scanner_version") or (gate or {}).get("scanner_version"),
             "test_exit_code": native.get("test_exit_code"),
             "coverage_exit_code": native.get("coverage_exit_code"),
         })
