@@ -18,6 +18,7 @@ CHECKMAKE_ASSETS = {
         'windows.amd64.exe', '6adf4bde2dbfe8001ecf2918abfe02f7a57191568f1d185537eccd9c59625dca'),
 }
 MAX_RELEASE_BYTES = 20_000_000
+MAX_EXECUTABLE_BYTES = 40_000_000
 DOTENV_VERSION = '4.0.0'
 DOTENV_ASSETS = {
     ('Linux', 'x86_64'): (
@@ -31,6 +32,13 @@ EDITORCONFIG_ASSETS = {
         'editorconfig-checker-linux-amd64.tar.gz', '44efaef3ed14c6ab52eb87481d78e5e5c204796dccf26e2f4598a61ba17f8003'),
     ('Windows', 'x86_64'): (
         'editorconfig-checker-windows-amd64.zip', '857f8f74dfc259d73dac93573e37cf3ce01150787d7b139bf839549cc6b5beb9'),
+}
+VALE_VERSION = '3.29.0'
+VALE_ASSETS = {
+    ('Linux', 'x86_64'): (
+        'vale_3.29.0_Linux_64-bit.tar.gz', '00356ae1bacd1160aa415664f3ed0d34ce9ef5319c61d31123a97366ea1a2f64'),
+    ('Windows', 'x86_64'): (
+        'vale_3.29.0_Windows_64-bit.zip', '5977efcb833248b69c870759c74d368cdaf8845103ac59b986cad1467affc1a0'),
 }
 
 
@@ -49,7 +57,7 @@ def verified_release(repository: str, version: str, filename: str, checksum: str
 
 
 def write_executable(directory: Path, filename: str, data: bytes) -> Path:
-    if not data or len(data) > MAX_RELEASE_BYTES:
+    if not data or len(data) > MAX_EXECUTABLE_BYTES:
         raise ValueError('Scanner executable exceeds the release byte bound')
     executable = directory / filename
     executable.write_bytes(data)
@@ -82,7 +90,7 @@ def install_archived_release(directory: Path, repository: str, version: str,
             member, = (entry for entry in archive.infolist() if Path(entry.filename).name == binary
                        and not entry.is_dir())
             with archive.open(member) as stream:
-                return write_executable(directory, binary, stream.read(MAX_RELEASE_BYTES + 1))
+                return write_executable(directory, binary, stream.read(MAX_EXECUTABLE_BYTES + 1))
     binary = executable
     with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as archive:
         member, = (entry for entry in archive if Path(entry.name).name == binary and entry.isfile())
@@ -90,7 +98,7 @@ def install_archived_release(directory: Path, repository: str, version: str,
         if stream is None:
             raise ValueError('Scanner release executable is missing')
         with stream:
-            return write_executable(directory, binary, stream.read(MAX_RELEASE_BYTES + 1))
+            return write_executable(directory, binary, stream.read(MAX_EXECUTABLE_BYTES + 1))
 
 
 def install_dotenv_linter(directory: Path) -> Path:
@@ -101,3 +109,7 @@ def install_dotenv_linter(directory: Path) -> Path:
 def install_editorconfig_checker(directory: Path) -> Path:
     return install_archived_release(directory, 'editorconfig-checker/editorconfig-checker',
                                     EDITORCONFIG_VERSION, 'editorconfig-checker', EDITORCONFIG_ASSETS)
+
+
+def install_vale(directory: Path) -> Path:
+    return install_archived_release(directory, 'vale-cli/vale', VALE_VERSION, 'vale', VALE_ASSETS)

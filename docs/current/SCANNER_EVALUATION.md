@@ -182,6 +182,12 @@ normalizes Code Climate JSON into source locations and formatting descriptions.
 It does not fix source files. The seeded and held-out fixtures differ in their
 indentation.
 
+## Vale
+
+Catalog `2026.12.12` registers the checksum-verified Vale `3.29.0` release.
+The runner uses its built-in repetition rule for Markdown. It uses a trusted
+configuration and does not download style packages during analysis.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

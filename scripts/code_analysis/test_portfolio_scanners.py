@@ -16,10 +16,29 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     lockfile_lint,
     pylint,
     taplo,
+    vale,
 )
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_vale_normalizes_native_json_with_managed_markdown_rules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            (source / 'example.md').touch()
+            (source / 'ignored.txt').touch()
+            native = source / 'native.json'
+            alert = {'Check': 'Vale.Repetition', 'Line': 2, 'Span': [6, 8],
+                     'Message': 'Repeated word'}
+            result = subprocess.CompletedProcess(['vale'], 0, json.dumps({'example.md': [alert]}), '')
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       return_value=result) as invocation:
+                findings = vale(['vale'], source, native)
+            self.assertEqual(invocation.call_args.args[0][-2:], ['--', './example.md'])
+            self.assertIn('Vale.Repetition = YES', (source / 'vale.ini').read_text(encoding='utf-8'))
+            self.assertEqual([(item['rule_id'], item['file'], item['start_line']) for item in findings],
+                             [('Vale.Repetition', 'example.md', 2)])
+            self.assertEqual(json.loads(native.read_text(encoding='utf-8'))[0]['column'], 6)
+
     def test_editorconfig_checker_normalizes_code_climate_without_fixing_sources(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory)

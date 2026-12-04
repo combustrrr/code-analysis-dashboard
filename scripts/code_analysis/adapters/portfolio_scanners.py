@@ -19,7 +19,7 @@ if not __package__:
 
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, install_checkmake,
-    install_dotenv_linter, install_editorconfig_checker,
+    VALE_VERSION, install_dotenv_linter, install_editorconfig_checker, install_vale,
 )
 
 PINS = {
@@ -91,6 +91,8 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
         return [str(install_dotenv_linter(cwd))], DOTENV_VERSION
     if channel == 'ext-editorconfig-checker':
         return [str(install_editorconfig_checker(cwd))], EDITORCONFIG_VERSION
+    if channel == 'ext-vale':
+        return [str(install_vale(cwd))], VALE_VERSION
     if channel == 'ext-retirejs':
         executable = shutil.which('npx')
         if not executable:
@@ -1115,6 +1117,47 @@ def editorconfig_checker(executable: list[str], source: Path, native: Path) -> l
     return findings
 
 
+def vale(executable: list[str], source: Path, native: Path) -> list[dict]:
+    ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'venv', 'vendor'}
+    files = sorted(path for path in source.rglob('*')
+                   if path.suffix.lower() in {'.md', '.markdown'}
+                   and not path.is_symlink() and path.is_file()
+                   and ignored.isdisjoint(path.relative_to(source).parts))
+    if len(files) > 1000 or any(path.stat().st_size > 1_000_000 for path in files):
+        raise ValueError('Vale Markdown inventory exceeds the bounded input limit')
+    if not files:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    config = native.parent / 'vale.ini'
+    config.write_text(
+        'MinAlertLevel = suggestion\n\n[*]\nVale.Repetition = YES\n',
+        encoding='utf-8',
+    )
+    completed = subprocess.run(
+        [*executable, '--config', str(config), '--output', 'JSON', '--no-exit', '--',
+         *['./' + path.relative_to(source).as_posix() for path in files]],
+        cwd=source, text=True, encoding='utf-8', capture_output=True,
+        timeout=120, check=False, shell=False,
+    )
+    validate_process(completed, {0})
+    allowed = {path.relative_to(source).as_posix() for path in files}
+    public = []
+    findings = []
+    for filename, rows in json.loads(completed.stdout).items():
+        file = clean_path(source, filename)
+        if file not in allowed:
+            raise ValueError('Vale reported a file outside its Markdown input list')
+        for item in rows:
+            rule, line, description = item['Check'], item['Line'], item['Message']
+            column = item['Span'][0]
+            public.append({'file': file, 'rule': rule, 'line': line, 'column': column,
+                           'message': description})
+            findings.append(finding(rule, description, 'LOW', file, line,
+                                    native_id=f'{line}:{column}:{rule}'))
+    native.write_text(json.dumps(public, sort_keys=True), encoding='utf-8')
+    return findings
+
+
 def nu_html_checker(executable: list[str], source: Path, native: Path) -> list[dict]:
     ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'venv', 'vendor'}
     files = sorted(path for path in source.rglob('*')
@@ -1416,7 +1459,8 @@ def main() -> None:
     args = parser.parse_args()
     request = json.loads(args.request.read_text(encoding='utf-8'))
     channel = request.get('channel')
-    native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-editorconfig-checker'}
+    native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter',
+                       'ext-editorconfig-checker', 'ext-vale'}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
         raise ValueError('unsupported scanner portfolio channel')
     target = request['target']
@@ -1439,6 +1483,7 @@ def main() -> None:
         'ext-taplo': taplo, 'ext-gitlint': gitlint, 'ext-nu-html-checker': nu_html_checker,
         'ext-checkmake': checkmake, 'ext-dotenv-linter': dotenv_linter,
         'ext-editorconfig-checker': editorconfig_checker,
+        'ext-vale': vale,
         'ext-stylelint': stylelint, 'ext-html-validate': html_validate,
         'ext-sqlfluff': sqlfluff, 'ext-lizard': lizard,
         'ext-flawfinder': flawfinder, 'ext-cfn-lint': cfn_lint,
