@@ -264,6 +264,14 @@ It writes file, line, and rule evidence. The seeded fixture pairs a harmless
 account-shaped value with a repository `.gitallowed` that would suppress it in a
 regular checkout. The clean fixture checks the zero-finding path.
 
+## Conftest
+
+Catalog `2026.12.20` pins Conftest `0.71.1` by release checksum. It evaluates
+staged Kubernetes manifests against the committed Rego policy and records its
+SHA-256 digest in native evidence. The adapter checks that every staged manifest
+appears in the report before publishing file and resource evidence. The benchmark
+exercises a Pod with privileged mode and a control Pod without it.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review
