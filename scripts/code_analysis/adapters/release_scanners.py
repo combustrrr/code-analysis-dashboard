@@ -25,6 +25,13 @@ DOTENV_ASSETS = {
     ('Windows', 'x86_64'): (
         'dotenv-linter-win-x64.zip', '771214659b86d2de5c8c5214e6d59484ceb0de8a87037d488ce37d6ca6f6cc1a'),
 }
+EDITORCONFIG_VERSION = '4.0.2'
+EDITORCONFIG_ASSETS = {
+    ('Linux', 'x86_64'): (
+        'editorconfig-checker-linux-amd64.tar.gz', '44efaef3ed14c6ab52eb87481d78e5e5c204796dccf26e2f4598a61ba17f8003'),
+    ('Windows', 'x86_64'): (
+        'editorconfig-checker-windows-amd64.zip', '857f8f74dfc259d73dac93573e37cf3ce01150787d7b139bf839549cc6b5beb9'),
+}
 
 
 def release_platform() -> tuple[str, str]:
@@ -61,25 +68,36 @@ def install_checkmake(directory: Path) -> Path:
         'checkmake/checkmake', CHECKMAKE_VERSION, filename, checksum))
 
 
-def install_dotenv_linter(directory: Path) -> Path:
-    """Read only the executable member from the verified upstream archive."""
-    asset = DOTENV_ASSETS.get(release_platform())
+def install_archived_release(directory: Path, repository: str, version: str,
+                             executable: str, assets: dict[tuple[str, str], tuple[str, str]]) -> Path:
+    """Read only the executable member from a verified upstream archive."""
+    asset = assets.get(release_platform())
     if not asset:
-        raise RuntimeError('dotenv-linter release is unavailable for this runner architecture')
+        raise RuntimeError('Scanner release is unavailable for this runner architecture')
     filename, checksum = asset
-    data = verified_release('dotenv-linter/dotenv-linter', DOTENV_VERSION, filename, checksum)
+    data = verified_release(repository, version, filename, checksum)
     if filename.endswith('.zip'):
-        binary = 'dotenv-linter.exe'
+        binary = executable + '.exe'
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             member, = (entry for entry in archive.infolist() if Path(entry.filename).name == binary
                        and not entry.is_dir())
             with archive.open(member) as stream:
                 return write_executable(directory, binary, stream.read(MAX_RELEASE_BYTES + 1))
-    binary = 'dotenv-linter'
+    binary = executable
     with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as archive:
         member, = (entry for entry in archive if Path(entry.name).name == binary and entry.isfile())
         stream = archive.extractfile(member)
         if stream is None:
-            raise ValueError('dotenv-linter release executable is missing')
+            raise ValueError('Scanner release executable is missing')
         with stream:
             return write_executable(directory, binary, stream.read(MAX_RELEASE_BYTES + 1))
+
+
+def install_dotenv_linter(directory: Path) -> Path:
+    return install_archived_release(directory, 'dotenv-linter/dotenv-linter',
+                                    DOTENV_VERSION, 'dotenv-linter', DOTENV_ASSETS)
+
+
+def install_editorconfig_checker(directory: Path) -> Path:
+    return install_archived_release(directory, 'editorconfig-checker/editorconfig-checker',
+                                    EDITORCONFIG_VERSION, 'editorconfig-checker', EDITORCONFIG_ASSETS)
