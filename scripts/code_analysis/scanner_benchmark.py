@@ -55,6 +55,8 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
         if channel == "ext-npm-audit":
             for filename in ("package.json", "package-lock.json"):
                 (isolated_source / f"{filename}.fixture").rename(isolated_source / filename)
+        if channel == "ext-lockfile-lint":
+            (isolated_source / "package-lock.json.fixture").rename(isolated_source / "package-lock.json")
         if channel in {"ext-polaris", "ext-conftest"} and (fixture := isolated_source / "pod.yaml.fixture").is_file():
             fixture.rename(isolated_source / "pod.yaml")
         if channel == "ext-kics":

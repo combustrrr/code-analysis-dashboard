@@ -1,6 +1,7 @@
 import copy
 import json
 import unittest
+from unittest.mock import patch
 
 from scripts.code_analysis import threat_report
 from scripts.code_analysis.threat_report import (
@@ -88,6 +89,19 @@ class ThreatReportTests(unittest.TestCase):
         self.assertTrue(report['findings_truncated'])
         self.assertEqual(report['metrics']['findings_total'], 100)
         self.assertLess(report['metrics']['findings_retained'], 100)
+
+    def test_finding_count_limit_keeps_highest_priority_and_corresponding_evidence(self):
+        snapshot = copy.deepcopy(self.snapshot)
+        snapshot['canonical_findings'].reverse()
+        with patch.object(threat_report, 'MAX_FINDINGS', 1):
+            report = enrich(snapshot, self.identity, self.report)
+        self.assertEqual(report['metrics']['findings_total'], 2)
+        self.assertEqual(report['metrics']['findings_retained'], 1)
+        self.assertEqual(report['metrics']['findings_by_severity'], {'UNKNOWN': 1, 'HIGH': 1})
+        self.assertTrue(report['findings_truncated'])
+        self.assertEqual(report['findings'][0]['finding_id'], 'f1')
+        self.assertEqual(report['scanner_evidence'][0]['finding_id'], 'f1')
+        self.assertEqual(len(snapshot['canonical_findings']), 2)
 
 
 if __name__ == '__main__':

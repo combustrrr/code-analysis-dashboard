@@ -98,17 +98,6 @@ def _severity(value: Any) -> str:
     return normalized if normalized in SEVERITIES else "UNKNOWN"
 
 
-def _sources(finding: dict[str, Any], observations: list[dict[str, Any]]) -> list[str]:
-    sources = set()
-    if str(finding.get("evidence_source", "")).upper() == "AI_ADVISORY":
-        sources.add("ai_advisory")
-    if str(finding.get("evidence_source", "")).upper() != "AI_ADVISORY":
-        sources.add("scanner")
-    if not sources:
-        sources.add("scanner")
-    return sorted(sources)
-
-
 def _match(finding: dict[str, Any], category: str, catalog: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     rules = catalog["rules"]
     rule_id = _text(finding.get("rule_id") or finding.get("concept"), 300)
@@ -126,25 +115,42 @@ def _identity_digest(target_sha: str, schema: str, catalog_version: str, generat
 
 def enrich(snapshot: dict[str, Any], identity: dict[str, Any], report: dict[str, Any], *, catalog: dict[str, Any] | None = None) -> dict[str, Any]:
     catalog = catalog or load_catalog()
-    findings = [*snapshot.get("canonical_findings", []), *snapshot.get("ai_advisories", [])]
-    if len(findings) > MAX_FINDINGS:
-        raise ValueError("threat report finding limit exceeded")
+    ranks = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4, "UNKNOWN": 5}
+    prioritized = []
+    categories: Counter[str] = Counter()
+    severities: Counter[str] = Counter()
+    matched: Counter[str] = Counter()
+    advisories_total = 0
+    for collection in ("canonical_findings", "ai_advisories"):
+        for finding in snapshot.get(collection, []):
+            advisory = collection == "ai_advisories" or str(finding.get("evidence_source", "")).upper() == "AI_ADVISORY"
+            category = _category(finding, advisory=advisory)
+            severity = _severity(finding.get("severity"))
+            match, guidance = _match(finding, category, catalog)
+            categories[category] += 1
+            severities[severity] += 1
+            advisories_total += advisory
+            matched["fallback" if match.endswith("fallback") else "catalog"] += 1
+            key = (ranks[severity], category, _text(finding.get("file"), 1_000),
+                   int(finding.get("start_line") or 0), _text(finding.get("concept") or finding.get("rule_id"), 300),
+                   _text(finding.get("stable_id"), 200))
+            prioritized.append((key, finding, severity, advisory, match, guidance))
+    prioritized.sort(key=lambda entry: entry[0])
+    full_count = len(prioritized)
     observations = {row["observation_id"]: row for row in snapshot.get("observations", [])}
     schema = "threat-report-v1"
     generator = f"threat-report-v1:{report.get('tooling_sha') or 'unknown'}"
     enriched = []
-    matched = Counter()
-    for finding in findings:
-        advisory = finding in snapshot.get("ai_advisories", []) or finding.get("evidence_source") == "AI_ADVISORY"
-        category = _category(finding, advisory=advisory)
-        match, guidance = _match(finding, category, catalog)
-        matched["fallback" if match.endswith("fallback") else "catalog"] += 1
+    scanner_evidence = []
+    detail_bytes = 0
+    for key, finding, severity, advisory, match, guidance in prioritized[:MAX_FINDINGS]:
+        _, category, file, line, rule, finding_id = key
         message = _text(finding.get("message") or finding.get("description"))
         row = {
-            "finding_id": _text(finding.get("stable_id"), 200),
+            "finding_id": finding_id,
             "category": category,
-            "severity": _severity(finding.get("severity")),
-            "evidence_sources": _sources(finding, list(observations.values())),
+            "severity": severity,
+            "evidence_sources": ["ai_advisory" if advisory else "scanner"],
             "guidance_source": "fallback" if match.endswith("fallback") else "catalog",
             "guidance_match": match,
             "title": _text(guidance["title"]),
@@ -153,9 +159,9 @@ def enrich(snapshot: dict[str, Any], identity: dict[str, Any], report: dict[str,
             "remediation_steps": [_text(x) for x in guidance["remediation_steps"][:MAX_REMEDIATION]],
             "references": sorted({_text(x, 500) for x in guidance.get("references", [])})[:MAX_REFERENCES],
             "message": message,
-            "file": _text(finding.get("file"), 1_000),
-            "line": int(finding.get("start_line") or 0),
-            "rule": _text(finding.get("concept") or finding.get("rule_id"), 300),
+            "file": file,
+            "line": line,
+            "rule": rule,
             "scanners": sorted({_text(x, 200) for x in finding.get("supporting_scanner_families", [])}),
             "observation_ids": sorted({_text(x, 300) for x in finding.get("observation_ids", [])}),
             "evidence_provenance": [{
@@ -168,9 +174,13 @@ def enrich(snapshot: dict[str, Any], identity: dict[str, Any], report: dict[str,
             } for observation in (observations.get(observation_id) for observation_id in finding.get("observation_ids", [])) if observation],
             "uncertainty_notice": category not in {"dependency", "security"} or advisory,
         }
+        evidence = {"finding_id": finding.get("stable_id"), "scanner": finding.get("supporting_scanner_families", []),
+                    "observation_ids": finding.get("observation_ids", []), "message": message}
+        detail_bytes += len(json.dumps((row, evidence), ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        if detail_bytes > MAX_OUTPUT_BYTES:
+            break
         enriched.append(row)
-    ranks = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4, "UNKNOWN": 5}
-    enriched.sort(key=lambda row: (ranks[row["severity"]], row["category"], row["file"], row["line"], row["rule"], row["finding_id"]))
+        scanner_evidence.append(evidence)
     channel_matrix = [normalize_channel(channel) for channel in snapshot.get("analysis_channels", report.get("channels", []))]
     counts = Counter(row["normalized_status"] for row in channel_matrix)
     incomplete = list(report.get("incomplete_channels", []))
@@ -218,31 +228,28 @@ def enrich(snapshot: dict[str, Any], identity: dict[str, Any], report: dict[str,
             "Current Kavach coverage may be limited by Sonar branch entitlement, repository posture permissions, vendor failures, and unavailable credentials.",
             "DAST and mobile coverage are not verified by this release.",
         ] + (["One or more analysis channels are incomplete or unavailable."] if incomplete else []),
-        "metrics": {"findings_total": len(enriched), "findings_by_category": dict(Counter(r["category"] for r in enriched)), "findings_by_severity": dict(Counter(r["severity"] for r in enriched)), "advisories_total": sum("ai_advisory" in r["evidence_sources"] for r in enriched), "guidance_matched": matched["catalog"], "guidance_fallback": matched["fallback"]},
+        "metrics": {"findings_total": full_count, "findings_by_category": dict(categories),
+                    "findings_by_severity": dict(severities), "advisories_total": advisories_total,
+                    "guidance_matched": matched["catalog"], "guidance_fallback": matched["fallback"]},
         "findings": enriched,
-        "scanner_evidence": [
-            {"finding_id": row.get("stable_id"), "scanner": row.get("supporting_scanner_families", []),
-             "observation_ids": row.get("observation_ids", []), "message": _text(row.get("message") or row.get("description"))}
-            for row in findings
-        ],
+        "scanner_evidence": scanner_evidence,
     }
     serialized = json.dumps(result, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    if len(serialized) > MAX_OUTPUT_BYTES:
-        # Preserve the complete normalized evidence in the producer artifact,
-        # but keep the client-facing threat report publishable for repositories
-        # with very large finding volumes.  The retained prefix is stable
-        # because canonical findings are deterministically ordered upstream.
-        full_count = len(enriched)
-        low, high, retained = 0, full_count, 0
+    if len(serialized) > MAX_OUTPUT_BYTES or len(enriched) < full_count:
+        low, high, retained = 0, len(enriched), -1
         while low <= high:
             middle = (low + high) // 2
             candidate = dict(result)
             candidate['findings'] = enriched[:middle]
-            candidate['scanner_evidence'] = result['scanner_evidence'][:middle]
+            candidate['scanner_evidence'] = scanner_evidence[:middle]
             candidate['limitations'] = list(result['limitations']) + [
                 f'Finding details are truncated to {middle} of {full_count}; complete normalized evidence remains in the producer artifact.'
             ]
             candidate['findings_truncated'] = middle < full_count
+            if middle < full_count:
+                candidate['coverage'] = {**result['coverage'], 'positioning_statement':
+                    'Counts cover the completed analysis channels for the exact commit. '
+                    'The report includes the highest-priority finding details within its size limits.'}
             candidate['metrics'] = {**result['metrics'], 'findings_total': full_count, 'findings_retained': middle}
             encoded = json.dumps(candidate, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
             if len(encoded) <= MAX_OUTPUT_BYTES:
@@ -250,7 +257,7 @@ def enrich(snapshot: dict[str, Any], identity: dict[str, Any], report: dict[str,
                 low = middle + 1
             else:
                 high = middle - 1
-        if retained == 0 and len(serialized) > MAX_OUTPUT_BYTES:
+        if retained < 0:
             raise ValueError("threat report metadata output limit exceeded")
     return result
 

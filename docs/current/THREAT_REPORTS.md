@@ -17,6 +17,10 @@ Reports are generated during publication from the existing normalized canonical
 findings. The report layer does not rediscover or deduplicate findings. Guidance is
 advisory and does not generate or apply patches.
 
+For large analyses, the Threat Report keeps complete counts and includes the
+highest-priority finding details that fit its item and byte limits. It displays
+the retained count, and the paginated Findings view retains the full evidence.
+
 Completed producer runs are collected only when the exact run/attempt handoff
 artifact is present and usable. Missing or expired handoffs are reported with the
 expected artifact identity and re-queued through the bounded recovery path instead

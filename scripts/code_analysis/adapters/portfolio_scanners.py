@@ -15,6 +15,7 @@ import sys
 import tempfile
 import time
 import tomllib
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -57,6 +58,7 @@ PINS = {
     'ext-gitlint': ('gitlint-core==0.19.1', 'gitlint', '0.19.1'),
     'ext-tach': ('tach==0.35.3', 'tach', '0.35.3'),
     'ext-import-linter': ('import-linter==2.17', 'lint-imports', '2.17'),
+    'ext-pytype': ('pytype==2024.10.11', 'pytype-single', '2024.10.11'),
 }
 PIP_AUX_PINS = {
     'ext-flake8-bugbear': ('flake8-bugbear==26.11.22',),
@@ -168,6 +170,15 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
     if channel == 'ext-pluto':
         return [str(install_pluto(cwd))], PLUTO_VERSION
     if channel == 'ext-polaris':
+        if os.environ.get('PORTFOLIO_SCANNER_SKIP_INSTALL') != '1':
+            requirements = Path(__file__).resolve().parents[3] / '.ci' / 'requirements.txt'
+            dependency = next(line for line in requirements.read_text(encoding='utf-8').splitlines()
+                              if line.startswith('PyYAML=='))
+            completed = subprocess.run(
+                [sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', dependency],
+                cwd=cwd, text=True, capture_output=True, timeout=300, check=False,
+            )
+            validate_process(completed, {0})
         return [str(install_polaris(cwd))], POLARIS_VERSION
     if channel == 'ext-retirejs':
         executable = shutil.which('npx')
@@ -209,6 +220,8 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
                'ext-gitlint': 'gitlint.cli'}
     if channel == 'ext-cfn-lint':
         command = [sys.executable, str(Path(__file__).with_name('cfn_lint_entrypoint.py'))]
+    elif channel == 'ext-pytype':
+        command = [sys.executable, '-I', '-m', 'pytype.main']
     else:
         command = [sys.executable, '-m', modules[channel]] if channel in modules else [executable]
     return command, version
@@ -751,28 +764,36 @@ def yamllint(executable: list[str], source: Path, native: Path) -> list[dict]:
 
 def actionlint(executable: list[str], source: Path, native: Path) -> list[dict]:
     workflow_root = source / '.github' / 'workflows'
-    workflows = sorted(path for path in workflow_root.glob('*.y*ml') if path.is_file()) if workflow_root.exists() else []
+    workflows = sorted(path.relative_to(source).as_posix() for path in workflow_root.iterdir()
+                       if path.suffix in {'.yaml', '.yml'} and path.is_file()
+                       and not path.is_symlink() and path.resolve().is_relative_to(source.resolve())
+                       ) if workflow_root.is_dir() else []
     if not workflows:
-        native.write_text('', encoding='utf-8')
+        native.write_text('[]', encoding='utf-8')
         return []
+    if len(workflows) > 1000:
+        raise ScannerInputLimitError('actionlint exceeds its 1,000-workflow input limit')
     completed = subprocess.run(
-        [*executable, '-oneline', *map(str, workflows[:1000])], cwd=source,
+        [*executable, '-format', '{{json .}}', *workflows], cwd=source,
         text=True, capture_output=True, timeout=600, check=False, shell=False,
         env={**os.environ, 'NO_COLOR': '1'},
     )
     validate_process(completed, {0, 1})
-    native.write_text(completed.stdout, encoding='utf-8')
+    diagnostics = json.loads(completed.stdout) if completed.stdout.strip() else []
+    diagnostics = diagnostics or []
+    candidates = set(workflows)
     findings = []
-    for line in completed.stdout.splitlines():
-        content, rule_separator, rule = line.rpartition(' [')
-        location, message_separator, message = content.rpartition(': ')
-        parts = location.rsplit(':', 2)
-        if (rule_separator and message_separator and rule.endswith(']') and len(parts) == 3
-                and parts[1].isdigit() and parts[2].isdigit()):
-            rule = rule[:-1]
-            severity = 'HIGH' if 'untrusted' in message.lower() or rule == 'expression' else 'MEDIUM'
-            findings.append(finding(rule, message, severity, clean_path(source, parts[0]),
-                                    parts[1], native_id=f'{parts[1]}:{parts[2]}:{rule}'))
+    for row in diagnostics:
+        file = clean_path(source, row['filepath'])
+        if file not in candidates:
+            raise ValueError('actionlint reported a path outside the selected workflows')
+        rule, message = row['kind'], row['message']
+        severity = 'HIGH' if 'untrusted' in message.lower() or rule == 'expression' else 'MEDIUM'
+        findings.append(finding(rule, message, severity, file, row['line'],
+                                native_id=f"{row['line']}:{row['column']}:{rule}"))
+    if bool(findings) != (completed.returncode == 1):
+        raise ValueError('actionlint status does not match its diagnostic report')
+    native.write_text(json.dumps(findings, sort_keys=True), encoding='utf-8')
     return findings
 
 
@@ -828,6 +849,54 @@ def retire(executable: list[str], source: Path, native: Path) -> list[dict]:
                 findings.append(finding(rule, message,
                                         severity, safe, 1, native_id=f'{component_name}@{component_version}:{rule}'))
     return findings
+
+
+def pytype(executable: list[str], source: Path, native: Path) -> list[dict]:
+    version = f'{sys.version_info.major}.{sys.version_info.minor}'
+    env = {key: value for key, value in os.environ.items()
+           if not key.upper().startswith(('PYTHON', 'TYPESHED_HOME'))}
+    with tempfile.TemporaryDirectory(prefix='analysis-pytype-') as directory:
+        work = Path(directory)
+        snapshot = work / 'source'
+        snapshot.mkdir()
+        stage_python_sources(source, snapshot)
+        files = sorted(snapshot.rglob('*.py'))
+        if len(files) > 1000:
+            raise ScannerInputLimitError('Pytype exceeds its 1,000-file input limit')
+        roots = [candidate for candidate in (snapshot, snapshot / 'src', snapshot / 'backend')
+                 if candidate.is_dir()]
+        pythonpath = os.pathsep.join(map(str, roots))
+
+        def analyze_file(indexed: tuple[int, Path]) -> list[dict]:
+            index, file = indexed
+            report = work / f'file-{index}.csv'
+            # Pytype merges adjacent arguments that do not start with a dash.
+            completed = subprocess.run(
+                [*executable, '--check', '--color=never', f'--python_version={version}',
+                 f'--pythonpath={pythonpath}', f'--output-errors-csv={report}', str(file)],
+                cwd=work, env=env, capture_output=True, text=True, encoding='utf-8',
+                errors='replace', check=False, timeout=90, stdin=subprocess.DEVNULL,
+            )
+            validate_process(completed, {0, 1})
+            if not report.is_file() or report.stat().st_size > MAX_NATIVE_BYTES:
+                raise ValueError('Pytype did not return a bounded diagnostic report')
+            rows = []
+            with report.open(encoding='utf-8', newline='') as stream:
+                for name, line, rule, message, _details in csv.reader(stream):
+                    if (snapshot / name).resolve() != file:
+                        raise ValueError('Pytype reported a diagnostic for a different source file')
+                    rows.append({'file': file.relative_to(snapshot).as_posix(), 'line': int(line),
+                                 'rule': rule, 'message': message})
+            if bool(rows) != (completed.returncode == 1):
+                raise ValueError('Pytype status does not match its diagnostic report')
+            return rows
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            evidence = [item for rows in pool.map(analyze_file, enumerate(files)) for item in rows]
+    evidence.sort(key=lambda item: (item['file'], item['line'], item['rule'], item['message']))
+    native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
+    return [finding(item['rule'], item['message'], 'MEDIUM', item['file'], item['line'])
+            for item in evidence]
 
 
 def mypy(executable: list[str], source: Path, native: Path) -> list[dict]:
@@ -1997,6 +2066,16 @@ def conftest(executable: list[str], source: Path, native: Path, manifests: list[
 
 
 def polaris(executable: list[str], source: Path, native: Path, manifests: list[Path]) -> list[dict]:
+    import yaml
+
+    locations: dict[tuple[str, str, str], set[str]] = {}
+    for manifest in manifests:
+        for resource in yaml.load_all(manifest.read_text(encoding='utf-8-sig'), Loader=yaml.BaseLoader):
+            if isinstance(resource, dict) and isinstance(resource.get('metadata'), dict):
+                metadata = resource['metadata']
+                locator = (resource.get('kind', ''), metadata.get('namespace', ''), metadata.get('name', ''))
+                if all(isinstance(value, str) for value in locator):
+                    locations.setdefault(locator, set()).add(manifest.relative_to(source).as_posix())
     with tempfile.TemporaryDirectory(prefix='analysis-polaris-') as folder:
         snapshot = Path(folder)
         stage_kubernetes_manifests(source, snapshot, manifests)
@@ -2013,19 +2092,23 @@ def polaris(executable: list[str], source: Path, native: Path, manifests: list[P
     evidence = []
     severities = {'danger': 'HIGH', 'warning': 'MEDIUM'}
     for resource in report['Results'] or []:
-        name = '{Kind}/{Namespace}/{Name}'.format_map(resource)
+        locator = (resource['Kind'], resource['Namespace'], resource['Name'])
+        name = '/'.join(locator)
         pod = resource['PodResult'] or {}
         scopes = [('resource', resource), ('pod', pod)]
         scopes.extend((f"container/{item['Name']}", item) for item in pod.get('ContainerResults') or [])
         for scope, result in scopes:
             for check in (result.get('Results') or {}).values():
                 if check['Success'] is False:
-                    evidence.append({'resource': name, 'scope': scope, 'rule': check['ID'],
+                    paths = locations.get(locator, set())
+                    if len(paths) != 1:
+                        raise ValueError('Polaris finding does not identify a unique staged manifest')
+                    evidence.append({'file': next(iter(paths)), 'resource': name, 'scope': scope, 'rule': check['ID'],
                                      'severity': severities[check['Severity']], 'message': check['Message']})
     evidence.sort(key=lambda item: (item['resource'], item['scope'], item['rule']))
     native.write_text(json.dumps({'policy_score': report['Score'], 'findings': evidence},
                                  sort_keys=True), encoding='utf-8')
-    return [finding(item['rule'], item['message'], item['severity'], '', 0,
+    return [finding(item['rule'], item['message'], item['severity'], item['file'], 0,
                     native_id=f"{item['resource']}:{item['scope']}") for item in evidence]
 
 
@@ -2539,6 +2622,8 @@ def main() -> None:
     elif channel == 'ext-kics' and (sys.platform != 'linux' or not infrastructure):
         reason = ('KICS requires a Linux Docker runner.' if sys.platform != 'linux'
                   else 'No supported infrastructure files were found in the selected revision.')
+    elif channel == 'ext-pytype' and (sys.platform != 'linux' or not (3, 10) <= sys.version_info[:2] <= (3, 12)):
+        reason = 'Pytype requires the supported Linux Python 3.10–3.12 runtime.'
     if reason:
         result = {'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
                   'status': 'NOT_APPLICABLE', 'reason': reason,
@@ -2553,7 +2638,7 @@ def main() -> None:
         'ext-nosey-parker': nosey_parker,
         'ext-yamllint': yamllint, 'ext-actionlint': actionlint,
         'ext-shellcheck': shellcheck,
-        'ext-mypy': mypy, 'ext-pylint': pylint, 'ext-deptry': deptry,
+        'ext-mypy': mypy, 'ext-pylint': pylint, 'ext-deptry': deptry, 'ext-pytype': pytype,
         'ext-basedpyright': basedpyright, 'ext-oxlint': oxlint,
         'ext-biome': biome, 'ext-knip': knip, 'ext-lockfile-lint': lockfile_lint,
         'ext-fawltydeps': fawltydeps, 'ext-picklescan': picklescan,
