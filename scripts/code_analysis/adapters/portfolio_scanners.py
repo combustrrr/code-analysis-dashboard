@@ -101,9 +101,10 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
         if not npm or not node:
             raise RuntimeError('Node.js and npm are required for the JSX accessibility adapter')
         completed = subprocess.run(
-            [npm, 'install', '--prefix', str(cwd), '--no-save', '--no-package-lock',
-             '--ignore-scripts', '--no-audit', '--no-fund', *ESLINT_A11Y_PACKAGES],
-            cwd=cwd, text=True, encoding='utf-8', capture_output=True, timeout=300, check=False,
+            [npm, 'install', '--prefix', '.', '--no-save', '--no-package-lock',
+             '--ignore-scripts', '--no-audit', '--no-fund', '--', *ESLINT_A11Y_PACKAGES],
+            cwd=cwd, text=True, encoding='utf-8', capture_output=True, timeout=300,
+            check=False, shell=False,
         )
         validate_process(completed, {0})
         return [node, str(cwd / 'node_modules' / 'eslint' / 'bin' / 'eslint.js')], JSX_A11Y_VERSION
