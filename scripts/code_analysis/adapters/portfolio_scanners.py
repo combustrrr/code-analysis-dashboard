@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import configparser
 import csv
 import hashlib
 import json
@@ -13,6 +14,7 @@ import sys
 import tempfile
 import time
 import tomllib
+from copy import deepcopy
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
@@ -52,10 +54,12 @@ PINS = {
     'ext-cfn-lint': ('cfn-lint==1.61.0', 'cfn-lint', '1.61.0'),
     'ext-gitlint': ('gitlint-core==0.19.1', 'gitlint', '0.19.1'),
     'ext-tach': ('tach==0.35.3', 'tach', '0.35.3'),
+    'ext-import-linter': ('import-linter==2.17', 'lint-imports', '2.17'),
 }
 PIP_AUX_PINS = {
     'ext-flake8-bugbear': ('flake8-bugbear==26.11.22',),
     'ext-dlint': ('flake8==7.5.0',),
+    'ext-import-linter': ('grimp==3.20',),
 }
 NPM_PINS = {
     'ext-oxlint': ('oxlint', '1.96.0'),
@@ -432,6 +436,107 @@ def tach_config(source: Path) -> Path | None:
     return None
 
 
+def import_linter_config(source: Path) -> Path | None:
+    for name in ('.importlinter', 'setup.cfg', 'pyproject.toml'):
+        path = source / name
+        if path.is_symlink() or not path.is_file():
+            continue
+        if path.stat().st_size > 500_000:
+            raise ScannerInputLimitError('Import Linter configuration exceeds its input limit')
+        if name == '.importlinter':
+            return path
+        content = path.read_text(encoding='utf-8')
+        if name == 'setup.cfg':
+            config = configparser.ConfigParser(interpolation=None)
+            config.read_string(content)
+            if config.has_section('importlinter'):
+                return path
+        elif 'importlinter' in tomllib.loads(content).get('tool', {}):
+            return path
+    return None
+
+
+def stage_python_sources(source: Path, snapshot: Path, *, config_names: tuple[str, ...] = ()) -> None:
+    ignored = {'.git', '.venv', 'venv', 'node_modules', '__pycache__', 'build', 'dist'}
+    selected = sorted(path for path in source.rglob('*')
+                      if (path.suffix in {'.py', '.pyi'} or path.name in config_names)
+                      and not path.is_symlink() and path.is_file()
+                      and ignored.isdisjoint(path.relative_to(source).parts))
+    if len(selected) > 15_000 or sum(path.stat().st_size for path in selected) > 150_000_000:
+        raise ScannerInputLimitError('Python source files exceed the bounded architecture evaluation limits')
+    for path in selected:
+        destination = snapshot / path.relative_to(source)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, destination)
+
+
+def import_linter(_executable: list[str], source: Path, native: Path, config_file: Path) -> list[dict]:
+    import grimp  # pyright: ignore[reportMissingImports]
+    from grimp.application.config import settings as grimp_settings  # pyright: ignore[reportMissingImports]
+    from importlinter import configuration  # pyright: ignore[reportMissingImports]
+    from importlinter.application.use_cases import read_user_options  # pyright: ignore[reportMissingImports]
+    from importlinter.contracts.acyclic_siblings import AcyclicSiblingsContract  # pyright: ignore[reportMissingImports]
+    from importlinter.contracts.forbidden import ForbiddenContract  # pyright: ignore[reportMissingImports]
+    from importlinter.contracts.independence import IndependenceContract  # pyright: ignore[reportMissingImports]
+    from importlinter.contracts.layers import LayersContract  # pyright: ignore[reportMissingImports]
+    from importlinter.contracts.private_modules import PrivateModulesContract  # pyright: ignore[reportMissingImports]
+    from importlinter.contracts.protected import ProtectedContract  # pyright: ignore[reportMissingImports]
+
+    configuration.configure()
+    options = read_user_options(str(config_file))
+    session = options.session_options
+    contracts = options.contracts_options
+    builtin = {'acyclic_siblings': AcyclicSiblingsContract, 'forbidden': ForbiddenContract,
+               'independence': IndependenceContract, 'layers': LayersContract,
+               'private_modules': PrivateModulesContract, 'protected': ProtectedContract}
+    if 'contract_types' in session or any(item.get('type') not in builtin for item in contracts):
+        raise ValueError('Import Linter source policies must use built-in contract types')
+    if not contracts or len(contracts) > 100:
+        raise ValueError('Import Linter requires between one and 100 built-in contracts')
+    roots = session['root_packages']
+    if isinstance(roots, str):
+        roots = [roots]
+        session['root_packages'] = roots
+    if not roots or any(not re.fullmatch(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*', root) for root in roots):
+        raise ValueError('Import Linter requires valid dotted root package names')
+
+    with tempfile.TemporaryDirectory(prefix='analysis-import-linter-') as directory:
+        snapshot = Path(directory)
+        stage_python_sources(source, snapshot)
+
+        class StagedPackageFinder:
+            def determine_package_directories(self, package_name: str, file_system: object) -> set[str]:
+                relative = Path(*package_name.split('.'))
+                candidates = (snapshot / relative, snapshot / 'src' / relative)
+                found = {str(path) for path in candidates if path.is_dir()}
+                if len(found) != 1:
+                    raise ValueError('Import Linter could not resolve one staged directory for a root package')
+                return found
+
+        original_finder = grimp_settings.PACKAGE_FINDER
+        grimp_settings.configure(PACKAGE_FINDER=StagedPackageFinder())
+        try:
+            graph = grimp.build_graph(
+                *roots, cache_dir=None,
+                include_external_packages=str(session.get('include_external_packages', '')).lower() == 'true',
+                exclude_type_checking_imports=str(session.get('exclude_type_checking_imports', '')).lower() == 'true',
+            )
+        finally:
+            grimp_settings.configure(PACKAGE_FINDER=original_finder)
+    evidence = []
+    for item in contracts:
+        contract = builtin[item['type']](name=item['name'], session_options=session, contract_options=item)
+        result = contract.check(deepcopy(graph), verbose=False)
+        evidence.append({'id': str(item.get('id') or contract.name)[:160], 'type': item['type'],
+                         'name': str(contract.name)[:500], 'kept': result.kept})
+    evidence.sort(key=lambda row: (row['id'], row['type'], row['name']))
+    native.write_text(json.dumps({'contracts': evidence, 'module_count': len(graph.modules)}, sort_keys=True),
+                      encoding='utf-8')
+    config = config_file.relative_to(source).as_posix()
+    return [finding('import-contract', f"Import Linter contract failed: {item['name']}",
+                    'MEDIUM', config, 0, native_id=item['id']) for item in evidence if not item['kept']]
+
+
 def tach_diagnostics(report: list[dict], snapshot: Path) -> list[dict]:
     evidence = []
     for diagnostic in report:
@@ -453,21 +558,11 @@ def tach(_executable: list[str], source: Path, native: Path, config_file: Path) 
     from tach import extension  # pyright: ignore[reportMissingImports]
     from tach.errors import TachCircularDependencyError, TachVisibilityError  # pyright: ignore[reportMissingImports]
 
-    ignored = {'.git', '.venv', 'venv', 'node_modules', '__pycache__', 'build', 'dist'}
     with tempfile.TemporaryDirectory(prefix='analysis-tach-') as directory:
         snapshot = Path(directory)
         staged_config = snapshot / config_file.name
         shutil.copyfile(config_file, staged_config)
-        selected = sorted(path for path in source.rglob('*')
-                          if (path.suffix in {'.py', '.pyi'} or path.name == 'tach.domain.toml')
-                          and not path.is_symlink() and path.is_file()
-                          and ignored.isdisjoint(path.relative_to(source).parts))
-        if len(selected) > 15_000 or sum(path.stat().st_size for path in selected) > 150_000_000:
-            raise ScannerInputLimitError('Tach source files exceed its bounded evaluation limits')
-        for path in selected:
-            destination = snapshot / path.relative_to(source)
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, destination)
+        stage_python_sources(source, snapshot, config_names=('tach.domain.toml',))
         if config_file.name == 'tach.toml':
             config, _ = extension.parse_project_config(staged_config)
         else:
@@ -2182,12 +2277,15 @@ def main() -> None:
         raise ValueError('unsupported scanner portfolio channel')
     target = request['target']
     manifests = kubernetes_manifests(args.source) if channel in kubernetes_scanners else []
-    config_file = tach_config(args.source) if channel == 'ext-tach' else None
+    python_contracts = {'ext-tach': (tach, tach_config, 'Tach'),
+                        'ext-import-linter': (import_linter, import_linter_config, 'Import Linter')}
+    contract = python_contracts.get(channel)
+    config_file = contract[1](args.source) if contract else None
     reason = None
     if channel in kubernetes_scanners and not manifests:
         reason = 'No Kubernetes YAML manifests were found.'
-    elif channel == 'ext-tach' and config_file is None:
-        reason = 'No Tach policy was configured for the selected revision.'
+    elif contract and config_file is None:
+        reason = f'No {contract[2]} policy was configured for the selected revision.'
     if reason:
         result = {'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
                   'status': 'NOT_APPLICABLE', 'reason': reason,
@@ -2225,8 +2323,8 @@ def main() -> None:
     try:
         if channel in kubernetes_scanners:
             findings = kubernetes_scanners[channel](executable, args.source, native, manifests)
-        elif channel == 'ext-tach' and config_file is not None:
-            findings = tach(executable, args.source, native, config_file)
+        elif contract and config_file is not None:
+            findings = contract[0](executable, args.source, native, config_file)
         else:
             scan = retire if channel == 'ext-retirejs' else functions[channel]
             findings = scan(executable, args.source, native)
