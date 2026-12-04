@@ -40,6 +40,13 @@ VALE_ASSETS = {
     ('Windows', 'x86_64'): (
         'vale_3.29.0_Windows_64-bit.zip', '5977efcb833248b69c870759c74d368cdaf8845103ac59b986cad1467affc1a0'),
 }
+LYCHEE_VERSION = '0.24.2'
+LYCHEE_ASSETS = {
+    ('Linux', 'x86_64'): (
+        'lychee-x86_64-unknown-linux-gnu.tar.gz', '1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a'),
+    ('Windows', 'x86_64'): (
+        'lychee-x86_64-pc-windows-msvc.zip', '32975d1493ee1a975d6bb41e4fb56fe419cb442ded628bb772ba2e614acfacad'),
+}
 
 
 def release_platform() -> tuple[str, str]:
@@ -47,8 +54,8 @@ def release_platform() -> tuple[str, str]:
     return platform.system(), 'x86_64' if machine == 'amd64' else machine
 
 
-def verified_release(repository: str, version: str, filename: str, checksum: str) -> bytes:
-    url = f'https://github.com/{repository}/releases/download/v{version}/{filename}'
+def verified_release(repository: str, tag: str, filename: str, checksum: str) -> bytes:
+    url = f'https://github.com/{repository}/releases/download/{tag}/{filename}'
     with open_url(url, timeout=30, allowed_hosts={'github.com'}) as response:
         data = response.read(MAX_RELEASE_BYTES + 1)
     if len(data) > MAX_RELEASE_BYTES or hashlib.sha256(data).hexdigest() != checksum:
@@ -73,17 +80,17 @@ def install_checkmake(directory: Path) -> Path:
     suffix, checksum = asset
     filename = f'checkmake-v{CHECKMAKE_VERSION}.{suffix}'
     return write_executable(directory, filename, verified_release(
-        'checkmake/checkmake', CHECKMAKE_VERSION, filename, checksum))
+        'checkmake/checkmake', f'v{CHECKMAKE_VERSION}', filename, checksum))
 
 
-def install_archived_release(directory: Path, repository: str, version: str,
+def install_archived_release(directory: Path, repository: str, tag: str,
                              executable: str, assets: dict[tuple[str, str], tuple[str, str]]) -> Path:
     """Read only the executable member from a verified upstream archive."""
     asset = assets.get(release_platform())
     if not asset:
         raise RuntimeError('Scanner release is unavailable for this runner architecture')
     filename, checksum = asset
-    data = verified_release(repository, version, filename, checksum)
+    data = verified_release(repository, tag, filename, checksum)
     if filename.endswith('.zip'):
         binary = executable + '.exe'
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
@@ -103,13 +110,18 @@ def install_archived_release(directory: Path, repository: str, version: str,
 
 def install_dotenv_linter(directory: Path) -> Path:
     return install_archived_release(directory, 'dotenv-linter/dotenv-linter',
-                                    DOTENV_VERSION, 'dotenv-linter', DOTENV_ASSETS)
+                                    f'v{DOTENV_VERSION}', 'dotenv-linter', DOTENV_ASSETS)
 
 
 def install_editorconfig_checker(directory: Path) -> Path:
     return install_archived_release(directory, 'editorconfig-checker/editorconfig-checker',
-                                    EDITORCONFIG_VERSION, 'editorconfig-checker', EDITORCONFIG_ASSETS)
+                                    f'v{EDITORCONFIG_VERSION}', 'editorconfig-checker', EDITORCONFIG_ASSETS)
 
 
 def install_vale(directory: Path) -> Path:
-    return install_archived_release(directory, 'vale-cli/vale', VALE_VERSION, 'vale', VALE_ASSETS)
+    return install_archived_release(directory, 'vale-cli/vale', f'v{VALE_VERSION}', 'vale', VALE_ASSETS)
+
+
+def install_lychee(directory: Path) -> Path:
+    return install_archived_release(directory, 'lycheeverse/lychee', f'lychee-v{LYCHEE_VERSION}',
+                                    'lychee', LYCHEE_ASSETS)

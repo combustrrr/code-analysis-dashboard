@@ -64,6 +64,7 @@ export function detectedCapabilities(paths,profile={}){
     if(/(?:^|\/)\.env\.(?:example|sample|template|dist)$/.test(path))add('artifact:dotenv-template',path);
     if(/(?:^|\/)\.editorconfig$/.test(path))add('artifact:editorconfig',path);
     if(/\.(?:md|markdown)$/i.test(path))add('language:markdown',path);
+    if(/\.(?:md|markdown|html?)$/i.test(path))add('artifact:link-document',path);
     if(/\.go$/i.test(path)){add('language:go',path);add('language:any-codeql',path);}
     if(/\.rs$/i.test(path)){add('language:rust',path);add('language:any-codeql',path);}
     if(/\.(?:java|kt|kts)$/i.test(path)){add('language:jvm',path);add('language:any-codeql',path);}

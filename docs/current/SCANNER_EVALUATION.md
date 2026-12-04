@@ -188,6 +188,14 @@ Catalog `2026.12.12` registers the checksum-verified Vale `3.29.0` release.
 The runner uses its built-in repetition rule for Markdown. It uses a trusted
 configuration and does not download style packages during analysis.
 
+## Lychee
+
+Catalog `2026.12.12` also registers the checksum-verified Lychee `0.24.2` release.
+The runner checks Markdown and HTML links against an isolated copy of the source
+directory structure. Evidence records broken local targets and the number of
+excluded links. This channel checks file existence. External URLs and fragments
+are outside its current coverage.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

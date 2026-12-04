@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -18,8 +19,8 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from scripts.code_analysis.adapters.release_scanners import (
-    CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, install_checkmake,
-    VALE_VERSION, install_dotenv_linter, install_editorconfig_checker, install_vale,
+    CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, LYCHEE_VERSION, VALE_VERSION,
+    install_checkmake, install_dotenv_linter, install_editorconfig_checker, install_lychee, install_vale,
 )
 
 PINS = {
@@ -93,6 +94,8 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
         return [str(install_editorconfig_checker(cwd))], EDITORCONFIG_VERSION
     if channel == 'ext-vale':
         return [str(install_vale(cwd))], VALE_VERSION
+    if channel == 'ext-lychee':
+        return [str(install_lychee(cwd))], LYCHEE_VERSION
     if channel == 'ext-retirejs':
         executable = shutil.which('npx')
         if not executable:
@@ -1158,6 +1161,71 @@ def vale(executable: list[str], source: Path, native: Path) -> list[dict]:
     return findings
 
 
+def lychee(executable: list[str], source: Path, native: Path) -> list[dict]:
+    with tempfile.TemporaryDirectory(prefix='analysis-lychee-') as folder:
+        return scan_lychee_snapshot(executable, source, native, Path(folder))
+
+
+def scan_lychee_snapshot(executable: list[str], source: Path, native: Path, work: Path) -> list[dict]:
+    snapshot = work / 'source'
+    snapshot.mkdir()
+    config = work / 'lychee.toml'
+    config.write_text('', encoding='utf-8')
+    ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'venv', 'vendor'}
+    suffixes = {'.md', '.markdown', '.html', '.htm'}
+    file_count = 0
+    input_bytes = 0
+    for folder, directories, filenames in os.walk(source):
+        original_dir = Path(folder)
+        directories[:] = [name for name in directories
+                          if name not in ignored and not (original_dir / name).is_symlink()]
+        staged_dir = snapshot / original_dir.relative_to(source)
+        staged_dir.mkdir(exist_ok=True)
+        for name in filenames:
+            original = original_dir / name
+            if original.is_symlink() or not original.is_file():
+                continue
+            file_count += 1
+            if file_count > 30_000:
+                raise ValueError('Lychee source inventory exceeds the bounded file limit')
+            staged = staged_dir / name
+            if original.suffix.lower() in suffixes:
+                size = original.stat().st_size
+                input_bytes += size
+                if size > 1_000_000 or input_bytes > 40_000_000:
+                    raise ValueError('Lychee input documents exceed the bounded byte limit')
+                shutil.copyfile(original, staged)
+            else:
+                # Link checks only need to know whether a non-document target exists.
+                staged.touch()
+    scope = '^' + re.escape(snapshot.as_uri().rstrip('/') + '/')
+    completed = subprocess.run(
+        [*executable, '--config', str(config), '--offline', '--scheme', 'file',
+         '--root-dir', str(snapshot), '--exclude', '.*', '--include', scope,
+         '--extensions', 'md,markdown,html,htm', '--hidden', '--no-ignore',
+         '--format', 'json', '--no-progress', '--', str(snapshot)],
+        cwd=work, text=True, encoding='utf-8', capture_output=True,
+        timeout=120, check=False, shell=False,
+    )
+    validate_process(completed, {0, 2})
+    report = json.loads(completed.stdout)
+    rows = []
+    for filename, errors in report['error_map'].items():
+        file = clean_path(snapshot, filename)
+        for error in errors:
+            target = clean_sarif_path(snapshot, error['url'])
+            line, column = error['span']['line'], error['span']['column']
+            rows.append({'file': file, 'target': target, 'line': line, 'column': column})
+    if len(rows) != report['errors'] or bool(rows) != (completed.returncode == 2):
+        raise ValueError('Lychee status does not match its local-link diagnostics')
+    rows.sort(key=lambda row: (row['file'], row['line'], row['column'], row['target']))
+    native.write_text(json.dumps({'broken_links': rows, 'excluded_links': report['excludes']},
+                                 sort_keys=True), encoding='utf-8')
+    return [finding('broken-local-link', f"Local target does not exist: {row['target']}",
+                    'LOW', row['file'], row['line'],
+                    native_id=f"{row['line']}:{row['column']}:{row['target']}") for row in rows]
+
+
 def nu_html_checker(executable: list[str], source: Path, native: Path) -> list[dict]:
     ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'venv', 'vendor'}
     files = sorted(path for path in source.rglob('*')
@@ -1460,7 +1528,7 @@ def main() -> None:
     request = json.loads(args.request.read_text(encoding='utf-8'))
     channel = request.get('channel')
     native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter',
-                       'ext-editorconfig-checker', 'ext-vale'}
+                       'ext-editorconfig-checker', 'ext-vale', 'ext-lychee'}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
         raise ValueError('unsupported scanner portfolio channel')
     target = request['target']
@@ -1483,7 +1551,7 @@ def main() -> None:
         'ext-taplo': taplo, 'ext-gitlint': gitlint, 'ext-nu-html-checker': nu_html_checker,
         'ext-checkmake': checkmake, 'ext-dotenv-linter': dotenv_linter,
         'ext-editorconfig-checker': editorconfig_checker,
-        'ext-vale': vale,
+        'ext-vale': vale, 'ext-lychee': lychee,
         'ext-stylelint': stylelint, 'ext-html-validate': html_validate,
         'ext-sqlfluff': sqlfluff, 'ext-lizard': lizard,
         'ext-flawfinder': flawfinder, 'ext-cfn-lint': cfn_lint,

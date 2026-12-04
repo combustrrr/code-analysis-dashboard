@@ -31,8 +31,9 @@ manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surface
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The tooling catalog contains 76 governed channels. Vale checks repeated words
-in Markdown with the built-in repetition rule. EditorConfig Checker
+The tooling catalog contains 77 governed channels. Vale checks repeated words
+in Markdown with the built-in repetition rule. Lychee finds broken local links
+in Markdown and HTML. EditorConfig Checker
 validates formatting when an EditorConfig policy is present. Checkmake statically lints
 Makefiles. dotenv-linter checks dotenv templates. Nu Html Checker validates
 local HTML documents alongside HTMLHint and html-validate. Gitlint checks the commit
