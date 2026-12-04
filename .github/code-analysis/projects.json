@@ -5,11 +5,11 @@
     "full_name": "combustrrr/code-analysis-dashboard",
     "private": false
   },
-  "tooling_sha": "fbaab1696b29dfce73273f29ab0c66062bced333",
+  "tooling_sha": "fbf72b4fe740f5813afbe8a983a9e8580037c708",
   "workflow_definition": {
     "schema_version": "workflow-definition-v1",
-    "sha": "fbaab1696b29dfce73273f29ab0c66062bced333",
-    "digest": "3bbc92aa88374c0cec185d03ccaba3b7a22e009c64badeb4de58bc37d3f50f83",
+    "sha": "fbf72b4fe740f5813afbe8a983a9e8580037c708",
+    "digest": "124a081188976fce0fba2ac11fac877717d4a087a52fbcc35204b6b1bae31c46",
     "workflows": {
       ".github/workflows/code-analysis-coordinator.yml": "6b428e8b839d293d6df56b760af38c3df1a7fd70f34572eba9d4a406568882e0",
       ".github/workflows/reusable-source.yml": "18938ceaf984fec9e8dc9c2b345887a74c609ee78c8a6631c2c6dd81d61968cb",
