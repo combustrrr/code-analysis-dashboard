@@ -201,7 +201,8 @@ def evaluate(corpus: Path) -> dict:
         repeated, repeated_metrics = execute(channel, seeded)
         clean, clean_metrics = execute(channel, held_out)
         if channel == "ext-syft":
-            expected = {("npm", "left-pad", "1.3.0")}
+            # Syft catalogs the named root package as well as its dependencies.
+            expected = {("npm", "syft-seeded", "1.0.0"), ("npm", "left-pad", "1.3.0")}
             measured = {tuple(item[key] for key in ("type", "name", "version")) for item in first["components"]}
             true_positives = len(measured & expected)
             false_positives = len(measured - expected) + len(clean["components"])
