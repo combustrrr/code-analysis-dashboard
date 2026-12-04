@@ -106,9 +106,13 @@ class ScannerInputLimitError(ValueError):
     """An adapter exceeded an input limit with a safe public explanation."""
 
 
+class ScannerProcessError(RuntimeError):
+    """A native command returned an unexpected exit status."""
+
+
 def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[int]) -> subprocess.CompletedProcess[str]:
     if completed.returncode not in allowed:
-        raise RuntimeError(f'scanner execution failed with exit status {completed.returncode}')
+        raise ScannerProcessError(f'exited with status {completed.returncode}')
     if len(completed.stdout.encode()) + len(completed.stderr.encode()) > MAX_NATIVE_BYTES:
         raise ValueError('scanner output exceeds the bounded native evidence limit')
     return completed
@@ -2630,7 +2634,6 @@ def main() -> None:
                   'findings': [], 'native_artifacts': []}
         args.output.write_text(json.dumps(result, sort_keys=True), encoding='utf-8')
         return
-    executable, version = install(channel, args.output.parent)
     native = args.output.parent / 'native.json'
     functions = {
         'ext-pip-audit': pip_audit, 'ext-detect-secrets': detect_secrets, 'ext-talisman': talisman,
@@ -2658,7 +2661,10 @@ def main() -> None:
         'ext-sqlfluff': sqlfluff, 'ext-lizard': lizard,
         'ext-flawfinder': flawfinder, 'ext-cfn-lint': cfn_lint,
     }
+    stage = 'Scanner installation'
     try:
+        executable, version = install(channel, args.output.parent)
+        stage = 'Scanner execution'
         if channel in kubernetes_scanners:
             findings = kubernetes_scanners[channel](executable, args.source, native, manifests)
         elif channel == 'ext-poutine':
@@ -2672,9 +2678,20 @@ def main() -> None:
         else:
             scan = retire if channel == 'ext-retirejs' else functions[channel]
             findings = scan(executable, args.source, native)
-    except ScannerInputLimitError as error:
+    except (ScannerInputLimitError, ScannerProcessError, subprocess.TimeoutExpired,
+            json.JSONDecodeError, OSError) as error:
+        if isinstance(error, ScannerInputLimitError):
+            reason = str(error)
+        elif isinstance(error, ScannerProcessError):
+            reason = f'{stage} {error}.'
+        elif isinstance(error, subprocess.TimeoutExpired):
+            reason = f'{stage} exceeded its time limit.'
+        elif isinstance(error, json.JSONDecodeError):
+            reason = f'{stage} returned malformed JSON evidence.'
+        else:
+            reason = f'{stage} could not open a required file or launch a required command.'
         result = {'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
-                  'status': 'OPERATIONAL_FAILURE', 'reason': str(error),
+                  'status': 'OPERATIONAL_FAILURE', 'reason': reason,
                   'findings': [], 'native_artifacts': []}
         args.output.write_text(json.dumps(result, sort_keys=True), encoding='utf-8')
         return
