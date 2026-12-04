@@ -1,17 +1,21 @@
 """Download checksum-pinned scanner binaries into the isolated job directory."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import io
+import json
 import platform
 import tarfile
 import zipfile
 from pathlib import Path
+from urllib.error import URLError
 
 from scripts.code_analysis.network_access import open_url
 
 CHECKMAKE_VERSION = '0.3.2'
 GIT_SECRETS_REVISION = '7d6b970cbd3c216353cb22b383b70c150140662e'
+GIT_SECRETS_BLOB = 'e46ba8ce963d71debc669043dc8662e286f66362'
 GIT_SECRETS_DIGEST = '775e3f0d2f2f8e4b5922115f1235f7369805de76f4efc69cb674bcba5590d0fa'
 CHECKMAKE_ASSETS = {
     ('Linux', 'x86_64'): (
@@ -123,8 +127,17 @@ def install_checkmake(directory: Path) -> Path:
 def install_git_secrets(directory: Path) -> Path:
     host = 'raw.githubusercontent.com'
     url = f'https://{host}/awslabs/git-secrets/{GIT_SECRETS_REVISION}/git-secrets'
-    with open_url(url, timeout=30, allowed_hosts={host}) as response:
-        data = response.read(48_001)
+    try:
+        with open_url(url, timeout=12, allowed_hosts={host}) as response:
+            data = response.read(48_001)
+    except (URLError, TimeoutError, ConnectionError):
+        api_host = 'api.github.com'
+        blob_url = f'https://{api_host}/repos/awslabs/git-secrets/git/blobs/{GIT_SECRETS_BLOB}'
+        with open_url(blob_url, timeout=12, allowed_hosts={api_host}) as response:
+            blob = json.loads(response.read(70_001))
+        if blob.get('sha') != GIT_SECRETS_BLOB or blob.get('encoding') != 'base64':
+            raise ValueError('git-secrets GitHub blob identity differs from the pinned script')
+        data = base64.b64decode(''.join(blob['content'].split()), validate=True)
     if len(data) > 48_000 or hashlib.sha256(data).hexdigest() != GIT_SECRETS_DIGEST:
         raise ValueError('git-secrets script checksum or size validation failed')
     return write_executable(directory, 'git-secrets', data)
