@@ -5,15 +5,15 @@
     "full_name": "combustrrr/code-analysis-dashboard",
     "private": false
   },
-  "tooling_sha": "41d2c261fded9b75af96a0b6b9a2847792001ecd",
+  "tooling_sha": "978542ad948a08a45b608da09a401341857ac9de",
   "workflow_definition": {
     "schema_version": "workflow-definition-v1",
-    "sha": "41d2c261fded9b75af96a0b6b9a2847792001ecd",
-    "digest": "224782cbe528442475f6c77448262db0994ba445eeb6fa5483a8b0dbe594b8e6",
+    "sha": "978542ad948a08a45b608da09a401341857ac9de",
+    "digest": "96293fcb573cc526b6ecb4d7ea5393e6d011d81d5db44306cf06598d641896b9",
     "workflows": {
       ".github/workflows/code-analysis-coordinator.yml": "6b428e8b839d293d6df56b760af38c3df1a7fd70f34572eba9d4a406568882e0",
-      ".github/workflows/reusable-source.yml": "4b55261cf64e08e4440f306e5591daa000d00c48b5c6fdf113373167e75f0279",
-      ".github/workflows/reusable-source-full.yml": "f036208f7353a45e558b82576a042091b267074fac96f2127a821776e7b93e98",
+      ".github/workflows/reusable-source.yml": "6c7ad66f2d741960f6bad4c896cc7d436502352ce7222c4e462757ffbdb7eb88",
+      ".github/workflows/reusable-source-full.yml": "bab0f06f48db1ff3628b17e0292aba80a9b5bccc5cb760aee38486f82c282f02",
       ".github/workflows/reusable-vendor.yml": "1aaaa02f61edce27565e796034ebd57202d80f63b24bbb0ef7e6e5e4acb57a71"
     }
   },
@@ -120,6 +120,7 @@
         "ext-dodgy",
         "ext-dotenv-linter",
         "ext-editorconfig-checker",
+        "ext-eslint-jsx-a11y",
         "ext-fawltydeps",
         "ext-fickling",
         "ext-flake8-bugbear",
@@ -356,6 +357,7 @@
         "ext-dodgy",
         "ext-dotenv-linter",
         "ext-editorconfig-checker",
+        "ext-eslint-jsx-a11y",
         "ext-fawltydeps",
         "ext-fickling",
         "ext-flake8-bugbear",
@@ -421,9 +423,9 @@
   ],
   "scanner_catalog": {
     "schema_version": "scanner-catalog-identity-v1",
-    "version": "2026.12.13",
-    "digest": "99da89eb49ba72ee9e67fdefbc594b1c7856384d8170b40fdb2a517e95d45c9c",
-    "channel_count": 79,
+    "version": "2026.12.14",
+    "digest": "e32e78dbd5f7e8ecfcb7c80efdf5f13aa78dda6de1f6a5bd540ffaa9d115cb6a",
+    "channel_count": 80,
     "baseline_channels": [
       "checkov",
       "ext-detect-secrets",
@@ -458,6 +460,7 @@
       "ext-dodgy",
       "ext-dotenv-linter",
       "ext-editorconfig-checker",
+      "ext-eslint-jsx-a11y",
       "ext-fawltydeps",
       "ext-fickling",
       "ext-flake8-bugbear",
