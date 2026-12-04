@@ -69,6 +69,7 @@ NPM_PINS = {
     'ext-stylelint': ('stylelint', '18.2.0'),
     'ext-html-validate': ('html-validate', '11.25.0'),
     'ext-nu-html-checker': ('vnu-jar', '26.11.28'),
+    'ext-npm-audit': ('npm', '11.17.0'),
 }
 NPM_AUX_PINS = {
     'ext-markdownlint': (('markdownlint-cli2-formatter-json', '0.0.10'),),
@@ -502,6 +503,79 @@ def knip(executable: list[str], source: Path, native: Path) -> list[dict]:
             findings.append(finding(f'knip-{issue_type}', f'Unused or unresolved {issue_type}: {name}',
                                     'LOW', clean_path(source, path), row.get('line'),
                                     native_id=f'{issue_type}:{name}'))
+    return findings
+
+
+def npm_audit(executable: list[str], source: Path, native: Path) -> list[dict]:
+    ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'venv', 'vendor'}
+    locks = {}
+    for lock in sorted(source.rglob('*.json')):
+        if (lock.name not in {'package-lock.json', 'npm-shrinkwrap.json'} or lock.is_symlink()
+                or not lock.is_file() or not ignored.isdisjoint(lock.relative_to(source).parts)):
+            continue
+        if lock.parent not in locks or lock.name == 'npm-shrinkwrap.json':
+            locks[lock.parent] = lock
+    if len(locks) > 100:
+        raise ScannerInputLimitError('npm audit supports up to 100 npm lockfiles per revision.')
+    evidence = []
+    findings = []
+    levels = {'info': 'INFO', 'low': 'LOW', 'moderate': 'MEDIUM', 'high': 'HIGH', 'critical': 'CRITICAL'}
+    with tempfile.TemporaryDirectory(prefix='analysis-npm-audit-') as folder:
+        work = Path(folder)
+        user_config, global_config = work / 'npm-user.conf', work / 'npm-global.conf'
+        user_config.touch()
+        global_config.touch()
+        environment = {key: value for key, value in os.environ.items()
+                       if not key.lower().startswith('npm_config_')
+                       and key.upper() not in {'NPM_TOKEN', 'NODE_AUTH_TOKEN'}}
+        environment.update(NPM_CONFIG_USERCONFIG=str(user_config),
+                           NPM_CONFIG_GLOBALCONFIG=str(global_config),
+                           NPM_CONFIG_REGISTRY='https://registry.npmjs.org/',
+                           NPM_CONFIG_IGNORE_SCRIPTS='true')
+        for index, lock in enumerate(locks.values()):
+            manifest = lock.parent / 'package.json'
+            if manifest.is_symlink() or not manifest.is_file():
+                raise ValueError('npm audit requires a regular package manifest beside its lockfile')
+            if lock.stat().st_size > 10_000_000 or manifest.stat().st_size > 1_000_000:
+                raise ScannerInputLimitError('npm audit manifest or lockfile exceeds the input size limit.')
+            staged = work / str(index)
+            staged.mkdir()
+            shutil.copyfile(manifest, staged / manifest.name)
+            shutil.copyfile(lock, staged / lock.name)
+            completed = subprocess.run(
+                [*executable, 'audit', '--json', '--package-lock-only', '--audit-level', 'info'],
+                cwd=staged, env=environment, text=True, encoding='utf-8', capture_output=True,
+                timeout=90, check=False, shell=False,
+            )
+            validate_process(completed, {0, 1})
+            report = json.loads(completed.stdout)
+            if report.get('auditReportVersion') != 2 or 'error' in report:
+                raise ValueError('npm audit did not return a complete vulnerability report')
+            vulnerabilities = report['vulnerabilities']
+            if len(vulnerabilities) != report['metadata']['vulnerabilities']['total']:
+                raise ValueError('npm audit vulnerability totals do not match its reports')
+            if bool(vulnerabilities) != (completed.returncode == 1):
+                raise ValueError('npm audit status does not match its vulnerability results')
+            file = lock.relative_to(source).as_posix()
+            for package, issue in sorted(vulnerabilities.items()):
+                severity = levels[issue['severity']]
+                advisories = sorted(({'id': entry['source'], 'title': entry['title'],
+                                      'severity': levels[entry['severity']]}
+                                     for entry in issue['via'] if isinstance(entry, dict)),
+                                    key=lambda advisory: str(advisory['id']))
+                dependencies = sorted(entry for entry in issue['via'] if isinstance(entry, str))
+                evidence.append({'file': file, 'package': package, 'severity': severity,
+                                 'range': issue['range'], 'advisories': advisories,
+                                 'affected_dependencies': dependencies})
+                for advisory in advisories:
+                    rule = f"npm-advisory:{advisory['id']}"
+                    findings.append(finding(rule, f"{package}: {advisory['title']}", advisory['severity'],
+                                            file, 0, native_id=package))
+                if not advisories:
+                    description = f"{package} depends on affected npm packages: {', '.join(dependencies)}."
+                    findings.append(finding('npm-meta-vulnerability', description, severity, file,
+                                            0, native_id=package))
+    native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
     return findings
 
 
@@ -1743,6 +1817,7 @@ def main() -> None:
         'ext-editorconfig-checker': editorconfig_checker,
         'ext-vale': vale, 'ext-lychee': lychee,
         'ext-eslint-jsx-a11y': eslint_jsx_a11y,
+        'ext-npm-audit': npm_audit,
         'ext-stylelint': stylelint, 'ext-html-validate': html_validate,
         'ext-sqlfluff': sqlfluff, 'ext-lizard': lizard,
         'ext-flawfinder': flawfinder, 'ext-cfn-lint': cfn_lint,

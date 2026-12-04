@@ -17,6 +17,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     kubernetes_manifests,
     lockfile_lint,
     main,
+    npm_audit,
     pluto,
     pylint,
     taplo,
@@ -25,6 +26,27 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_npm_audit_uses_shrinkwrap_precedence_in_a_credentialless_workspace(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for filename in ('package.json', 'package-lock.json', 'npm-shrinkwrap.json', '.npmrc'):
+                (root / filename).touch()
+            report = {'auditReportVersion': 2, 'vulnerabilities': {},
+                      'metadata': {'vulnerabilities': {'total': 0}}}
+
+            def scanner_result(command, *, cwd, env, **options):
+                self.assertEqual({path.name for path in cwd.iterdir()}, {'package.json', 'npm-shrinkwrap.json'})
+                self.assertNotIn('NODE_AUTH_TOKEN', env)
+                self.assertNotIn('NPM_CONFIG_OMIT', env)
+                self.assertEqual(env['NPM_CONFIG_REGISTRY'], 'https://registry.npmjs.org/')
+                self.assertEqual(env['NPM_CONFIG_IGNORE_SCRIPTS'], 'true')
+                return subprocess.CompletedProcess(command, 0, json.dumps(report), '')
+
+            with patch.dict('os.environ', NODE_AUTH_TOKEN='test-placeholder', NPM_CONFIG_OMIT='dev'), patch(
+                'scripts.code_analysis.adapters.portfolio_scanners.subprocess.run', side_effect=scanner_result
+            ):
+                self.assertEqual(npm_audit(['npm'], root, root / 'native.json'), [])
+
     def test_vale_input_limit_produces_a_safe_operational_reason(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

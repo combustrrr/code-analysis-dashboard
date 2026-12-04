@@ -1,0 +1,6 @@
+{
+  "name": "audit-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {"semver": "7.7.4"}
+}

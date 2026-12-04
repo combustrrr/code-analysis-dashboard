@@ -218,6 +218,16 @@ ESLint `9.39.5` runtime, isolated from the regular application lint jobs. The la
 uses the plugin's recommended rule set and a pinned TypeScript parser. Evidence
 retains each rule ID and source location alongside independent browser checks.
 
+## npm audit
+
+Catalog `2026.12.15` runs npm audit `11.17.0` for npm package lockfiles and
+shrinkwrap files. The adapter stages the lockfile and matching package manifest,
+disables lifecycle scripts, and uses the public npm registry without npm
+credentials. The registry receives dependency metadata. Evidence retains the
+package, advisory ID or transitive dependency, severity, and source lockfile.
+The benchmark uses live advisories and measures the seeded and clean results
+against the registry available to the runner.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

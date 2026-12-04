@@ -1,6 +1,6 @@
 {
   "schema_version": "3",
-  "catalog_version": "2026.12.14",
+  "catalog_version": "2026.12.15",
   "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
   "selection_policy": {
     "strategy": "coverage-maximizing",
@@ -357,7 +357,7 @@
 
     {"tool":"Legitify","source":"https://github.com/Legit-Labs/legitify","observed_version":"unreviewed","license":"unreviewed","capabilities":["surface:github-configuration"],"state":"setup-required","activation_requirements":"Add read-only GitHub App or fine-grained token isolation and organization/repository posture fixtures."},
     {"tool":"Packj","source":"https://github.com/ossillate-inc/packj","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["artifact:dependency-manifest"],"state":"activation-planned","activation_requirements":"Pin package-analysis data sources and add benign/malicious package fixtures."},
-    {"tool":"npm audit","source":"https://github.com/npm/cli","observed_version":"unreviewed","license":"Artistic-2.0","capabilities":["build:npm"],"state":"activation-planned","activation_requirements":"Normalize lockfile audit JSON while preserving registry and offline-cache limitations."},
+    {"tool":"npm audit","channel":"ext-npm-audit","source":"https://github.com/npm/cli","observed_version":"v11.17.0","license":"Artistic-2.0","capabilities":["artifact:npm-lockfile"],"state":"active","activation_evidence":"Pinned npm advisory source for staged lockfiles with vulnerability and clean fixtures, disabled lifecycle scripts, and independent file-level findings."},
     {"tool":"auditjs","source":"https://github.com/IBM/auditjs","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["build:npm"],"state":"activation-planned","activation_requirements":"Verify maintenance status, pinning, and advisory-source behavior."},
     {"tool":"deps.dev API","source":"https://deps.dev/","observed_version":"service","license":"Google API terms","capabilities":["artifact:dependency-manifest"],"state":"setup-required","activation_requirements":"Add bounded read-only API enrichment with cache, quota, and explicit unavailability evidence."},
     {"tool":"slsa-verifier","source":"https://github.com/slsa-framework/slsa-verifier","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["artifact:provenance"],"state":"capability-gated","activation_requirements":"Run whenever a source or binary artifact includes SLSA provenance."},
