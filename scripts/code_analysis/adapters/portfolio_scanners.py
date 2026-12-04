@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import os
 import re
@@ -19,9 +20,10 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from scripts.code_analysis.adapters.release_scanners import (
-    CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
+    CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
     KUBE_SCORE_VERSION, LYCHEE_VERSION,
-    PLUTO_VERSION, POLARIS_VERSION, TALISMAN_VERSION, VALE_VERSION, install_checkmake, install_dotenv_linter,
+    PLUTO_VERSION, POLARIS_VERSION, TALISMAN_VERSION, VALE_VERSION, install_checkmake, install_conftest,
+    install_dotenv_linter,
     install_editorconfig_checker, install_git_secrets, install_kube_linter, install_kube_score, install_lychee,
     install_pluto, install_polaris, install_talisman, install_vale,
 )
@@ -99,6 +101,8 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 
 
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
+    if channel == 'ext-conftest':
+        return [str(install_conftest(cwd))], CONFTEST_VERSION
     if channel == 'ext-git-secrets':
         git = shutil.which('git')
         bash = (Path(git).parent.parent / 'bin' / 'bash.exe' if os.name == 'nt' and git
@@ -1560,6 +1564,43 @@ def stage_kubernetes_manifests(source: Path, snapshot: Path, manifests: list[Pat
         shutil.copyfile(path, staged)
 
 
+def conftest(executable: list[str], source: Path, native: Path, manifests: list[Path]) -> list[dict]:
+    policy = Path(__file__).resolve().parents[1] / 'policies' / 'conftest-kubernetes.rego'
+    policy_bytes = policy.read_text(encoding='utf-8').encode('utf-8')
+    with tempfile.TemporaryDirectory(prefix='analysis-conftest-') as directory:
+        root = Path(directory)
+        snapshot = root / 'manifests'
+        stage_kubernetes_manifests(source, snapshot, manifests)
+        staged_policy = root / 'kubernetes.rego'
+        staged_policy.write_bytes(policy_bytes)
+        completed = subprocess.run(
+            [*executable, 'test', '--parser', 'yaml', '--policy', staged_policy.name,
+             '--namespace', 'code_analysis.kubernetes', '--output', 'json', snapshot.name],
+            cwd=root, capture_output=True, text=True, encoding='utf-8', timeout=120, check=False,
+            env={key: value for key, value in os.environ.items() if not key.upper().startswith('CONFTEST_')},
+        )
+        validate_process(completed, {0, 1})
+        rows = []
+        seen = set()
+        candidates = {path.relative_to(source).as_posix() for path in manifests}
+        for result in json.loads(completed.stdout):
+            file = (root / result['filename']).resolve().relative_to(snapshot.resolve()).as_posix()
+            if file not in candidates or result.get('exceptions') or result.get('warnings'):
+                raise ValueError('Conftest returned unexpected policy evidence')
+            seen.add(file)
+            for failure in result.get('failures') or []:
+                metadata = failure['metadata']
+                rows.append({'file': file, 'rule': metadata['rule'], 'message': failure['msg'],
+                             'resource': metadata['resource'][:256], 'scope': metadata['scope'][:256]})
+    if seen != candidates or bool(rows) != (completed.returncode == 1):
+        raise ValueError('Conftest results do not account for the selected manifests')
+    rows.sort(key=lambda row: (row['file'], row['resource'], row['scope'], row['rule']))
+    native.write_text(json.dumps({'policy_sha256': hashlib.sha256(policy_bytes).hexdigest(), 'findings': rows},
+                                 sort_keys=True), encoding='utf-8')
+    return [finding(row['rule'], row['message'], 'HIGH', row['file'], 0,
+                    native_id=f"{row['resource']}:{row['scope']}") for row in rows]
+
+
 def polaris(executable: list[str], source: Path, native: Path, manifests: list[Path]) -> list[dict]:
     with tempfile.TemporaryDirectory(prefix='analysis-polaris-') as folder:
         snapshot = Path(folder)
@@ -1984,7 +2025,7 @@ def main() -> None:
     args = parser.parse_args()
     request = json.loads(args.request.read_text(encoding='utf-8'))
     channel = request.get('channel')
-    kubernetes_scanners = {'ext-kube-linter': kube_linter, 'ext-kube-score': kube_score,
+    kubernetes_scanners = {'ext-conftest': conftest, 'ext-kube-linter': kube_linter, 'ext-kube-score': kube_score,
                            'ext-pluto': pluto, 'ext-polaris': polaris}
     native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-git-secrets',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y', 'ext-talisman',
