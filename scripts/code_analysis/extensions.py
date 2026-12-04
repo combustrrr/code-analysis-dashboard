@@ -104,6 +104,10 @@ def ingest(config: dict, artifacts: Path, identity: dict, run_id: str) -> tuple[
                 raise ValueError('Non-complete status requires an explanation')
             if not isinstance(envelope.get('reason', ''), str):
                 raise TypeError('Invalid scanner explanation')
+            version = envelope.get('scanner_version')
+            if version is not None and (not isinstance(version, str) or not 1 <= len(version) <= 128
+                                        or not version.isprintable()):
+                raise ValueError('Invalid scanner version')
             pending = []
             for finding in envelope['findings']:
                 if not isinstance(finding, dict):
@@ -133,6 +137,8 @@ def ingest(config: dict, artifacts: Path, identity: dict, run_id: str) -> tuple[
                 raise ValueError('Invalid native artifact inventory')
             status = {'status': envelope['status'], 'reason': str(envelope.get('reason', '')),
                       'artifact_files': native}
+            if version is not None:
+                status['scanner_version'] = version
         except (ValueError, KeyError, TypeError, OSError, RecursionError):
             status = {'status': 'INVALID_EVIDENCE', 'reason': 'Missing, malformed or mixed-revision adapter evidence'}
         statuses[channel] = status
