@@ -12,6 +12,9 @@ def scanner_jobs():
                {'uses':PYTHON,'with':{'python-version':'3.11'}},
                {'name':'Install pinned scanner dependencies','run':'python -m pip install -r .ci/requirements.txt' + (' coverage==7.17.5 pytest==9.2.0' if job=='test-coverage' else ' atheris==2.3.0' if job=='atheris-state-machine' else '')},
                {'uses':CHECKOUT,'with':{'repository':'${{ fromJSON(inputs.target).source_repository }}','ref':'${{ fromJSON(inputs.target).head_sha }}','path':'.source','persist-credentials':False}}]
+        if job == 'test-coverage':
+            # The dashboard's reviewed tests verify a workflow definition at an earlier approved SHA.
+            steps[-1]['with']['fetch-depth'] = 0
         for channel in channels:
             steps.append({'name':'Run reviewed '+channel+' adapter','run':f'python -I scripts/code_analysis/trusted_entry.py portable_runner {channel} --source .source --output portable-output/{channel}'})
         steps.append({'uses':UPLOAD,'if':'always()','with':{'name':'portable-'+job,'path':'portable-output/','retention-days':7,'if-no-files-found':'error'}})
