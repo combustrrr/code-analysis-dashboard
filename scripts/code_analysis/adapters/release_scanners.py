@@ -41,6 +41,13 @@ NOSEY_PARKER_ASSETS = {
 POUTINE_VERSION = '1.1.6'
 FRIZBEE_VERSION = '0.1.12'
 SYFT_VERSION = '1.57.2'
+GRYPE_VERSION = '0.122.1'
+GRYPE_ASSETS = {
+    ('Linux', 'x86_64'): ('grype_0.122.1_linux_amd64.tar.gz',
+                          'f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538'),
+    ('Windows', 'x86_64'): ('grype_0.122.1_windows_amd64.zip',
+                            '24e19d6378782d2da343b80c632e342bcdd3bd1bf44e415a0ff81cf85ce1043a'),
+}
 TFLINT_VERSION = '0.66.0'
 TFLINT_ASSETS = {
     ('Linux', 'x86_64'): ('tflint_linux_amd64.zip',
@@ -243,6 +250,11 @@ def install_frizbee(directory: Path) -> Path:
 
 def install_syft(directory: Path) -> Path:
     return install_archived_release(directory, 'anchore/syft', f'v{SYFT_VERSION}', 'syft', SYFT_ASSETS,
+                                    max_archive_bytes=40_000_000, max_executable_bytes=120_000_000)
+
+
+def install_grype(directory: Path) -> Path:
+    return install_archived_release(directory, 'anchore/grype', f'v{GRYPE_VERSION}', 'grype', GRYPE_ASSETS,
                                     max_archive_bytes=40_000_000, max_executable_bytes=120_000_000)
 
 

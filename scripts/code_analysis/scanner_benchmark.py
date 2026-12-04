@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import nullcontext
 from pathlib import Path
 
 import psutil
@@ -19,7 +20,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 )
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, FRIZBEE_VERSION,
-    GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
+    GIT_SECRETS_REVISION, GRYPE_VERSION, KUBE_LINTER_VERSION,
     KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION,
     PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, SYFT_VERSION, TALISMAN_VERSION, TFLINT_VERSION,
     VACUUM_VERSION, VALE_VERSION,
@@ -37,7 +38,7 @@ OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
               "ext-conftest": CONFTEST_VERSION, "ext-nosey-parker": NOSEY_PARKER_VERSION,
               "ext-poutine": POUTINE_VERSION, "ext-vacuum": VACUUM_VERSION,
               "ext-frizbee": FRIZBEE_VERSION, "ext-kics": KICS_VERSION, "ext-syft": SYFT_VERSION,
-              "ext-tflint": TFLINT_VERSION}
+              "ext-tflint": TFLINT_VERSION, "ext-grype": GRYPE_VERSION}
 CHANNELS = (*PINS, *NPM_PINS, *OTHER_PINS)
 
 
@@ -47,7 +48,7 @@ def canonical(findings: list[dict]) -> list[tuple]:
                    row.get("native_result_id"), row.get("message")) for row in findings)
 
 
-def execute(channel: str, source: Path) -> tuple[dict, dict]:
+def execute(channel: str, source: Path, *, grype_cache: str | None = None) -> tuple[dict, dict]:
     """Execute one already-installed adapter and retain bounded resource metrics."""
     with tempfile.TemporaryDirectory(prefix="scanner-evaluation-") as directory:
         root = Path(directory)
@@ -59,7 +60,7 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
         if channel == "ext-npm-audit":
             for filename in ("package.json", "package-lock.json"):
                 (isolated_source / f"{filename}.fixture").rename(isolated_source / filename)
-        if channel in {"ext-lockfile-lint", "ext-syft"}:
+        if channel in {"ext-lockfile-lint", "ext-syft", "ext-grype"}:
             lock = isolated_source / "package-lock.json.fixture"
             if channel == "ext-lockfile-lint" or lock.is_file():
                 lock.rename(lock.with_suffix(""))
@@ -109,6 +110,8 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
             "source_repository": "offline/evaluation", "head_sha": "a" * 40,
         }}), encoding="utf-8")
         env = {**os.environ, "PORTFOLIO_SCANNER_SKIP_INSTALL": "1"}
+        if grype_cache is not None:
+            env["SCANNER_BENCHMARK_GRYPE_CACHE"] = grype_cache
         started = time.perf_counter()
         process = subprocess.Popen([
             sys.executable, "-m", "scripts.code_analysis.adapters.portfolio_scanners",
@@ -197,9 +200,12 @@ def evaluate(corpus: Path) -> dict:
     for channel in CHANNELS:
         seeded = corpus / "seeded" / channel
         held_out = corpus / "held-out" / channel
-        first, first_metrics = execute(channel, seeded)
-        repeated, repeated_metrics = execute(channel, seeded)
-        clean, clean_metrics = execute(channel, held_out)
+        with (tempfile.TemporaryDirectory(prefix="grype-evaluation-") if channel == "ext-grype"
+              else nullcontext()) as grype_cache:
+            options = {"grype_cache": grype_cache} if grype_cache else {}
+            first, first_metrics = execute(channel, seeded, **options)
+            repeated, repeated_metrics = execute(channel, seeded, **options)
+            clean, clean_metrics = execute(channel, held_out, **options)
         if channel == "ext-syft":
             # Syft catalogs the named root package as well as its dependencies.
             expected = {("npm", "syft-seeded", "1.0.0"), ("npm", "left-pad", "1.3.0")}

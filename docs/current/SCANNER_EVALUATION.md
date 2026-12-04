@@ -359,6 +359,14 @@ unused variable in a nested module and a clean nested module. The producer retai
 rule, severity, and source location. Separate cloud-provider plugins require pinned
 rulesets and their own fixtures.
 
+## Grype
+
+Grype `0.122.1` matches components from the staged Syft source SBOM against
+Anchore's public advisory database. The adapter retains the database schema and
+build time, along with advisory IDs, manifest locations, and severity. The
+seeded and held-out evaluations share one temporary database cache so repeat
+runs use the same advisory data. This producer covers source manifests.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

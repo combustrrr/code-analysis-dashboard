@@ -31,7 +31,8 @@ manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surface
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The tooling catalog contains 96 governed channels. TFLint runs its bundled
+The tooling catalog contains 97 governed channels. Grype matches source SBOM
+components against its public advisory database. TFLint runs its bundled
 language rules for detected Terraform modules. Syft inventories declared
 source dependencies. Frizbee inventories mutable
 GitHub Actions and Docker action references alongside the workflow security checks.
