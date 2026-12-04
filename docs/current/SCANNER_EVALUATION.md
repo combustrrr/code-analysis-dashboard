@@ -264,6 +264,50 @@ It writes file, line, and rule evidence. The seeded fixture pairs a harmless
 account-shaped value with a repository `.gitallowed` that would suppress it in a
 regular checkout. The clean fixture checks the zero-finding path.
 
+## Conftest
+
+Catalog `2026.12.20` pins Conftest `0.71.1` by release checksum. It evaluates
+staged Kubernetes manifests against the committed Rego policy and records its
+SHA-256 digest in native evidence. The adapter checks that every staged manifest
+appears in the report before publishing file and resource evidence. The benchmark
+exercises a Pod with privileged mode and a control Pod without it.
+
+## Nosey Parker
+
+Catalog `2026.12.21` pins the Nosey Parker `0.24.0` Linux x64 release and its
+bundled rules by archive SHA-256. The adapter stages the tracked regular files
+using neutral names and runs file scanning only. It restores original paths and
+retains rule ID, line, and column. Native matches, snippets, fingerprints, and
+the datastore stay in the temporary scanner directory.
+
+## Tach
+
+Catalog `2026.12.22` pins Tach `0.35.3`. The adapter stages Python files and
+the selected revision's Tach policy, calls the local analyzer, and returns
+`NOT_APPLICABLE` when the revision has no policy. The dashboard's policy
+allows scanner code to depend on its network-access module and checks for a
+reverse dependency. The benchmark covers a prohibited import and a clean project.
+
+## Import Linter
+
+Catalog `2026.12.23` pins Import Linter `2.17` and its Grimp `3.20` parser.
+The adapter reads a declared policy and evaluates built-in contract types
+against a graph of staged Python files. It resolves package roots in the staged
+tree without importing the application or loading custom contract plugins.
+The dashboard's policy checks imports from deployment helpers into scanner
+internals. The benchmark checks the same contract against failing and clean
+projects. Revisions without an Import Linter policy receive `NOT_APPLICABLE`.
+Hosted compatibility also evaluates the dashboard's checked-in Tach and Import
+Linter policies on the repository itself and records both results.
+
+## Poutine
+
+Catalog `2026.12.24` pins Poutine `1.1.6` for hosted Linux x64. It scans a
+temporary repository containing only GitHub Actions workflows and action
+metadata. The local analyzer uses its bundled policies with the update check
+disabled. It records the rule, file, line, and level from native SARIF.
+The fixture detects an explicitly enabled debug variable and tests a clean workflow.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

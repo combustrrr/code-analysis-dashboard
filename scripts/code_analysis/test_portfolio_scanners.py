@@ -16,21 +16,142 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     biome,
     checkmake,
     clean_sarif_path,
+    conftest,
     dotenv_linter,
     editorconfig_checker,
+    import_linter_config,
     kube_linter,
     kubernetes_manifests,
     lockfile_lint,
     main,
+    nosey_parker_locations,
     npm_audit,
     pluto,
+    poutine_evidence,
+    poutine_workflows,
     pylint,
+    stage_python_sources,
+    tach_config,
+    tach_diagnostics,
     taplo,
     vale,
 )
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_poutine_evidence_attributes_workflows_and_omits_native_text(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            workflow = root / '.github' / 'workflows' / 'audit.yml'
+            workflow.parent.mkdir(parents=True)
+            workflow.touch()
+            self.assertEqual(poutine_workflows(root), [workflow])
+            relative = workflow.relative_to(root).as_posix()
+            artifact = {'uri': relative}
+            document = {'runs': [{'results': [{
+                'ruleId': 'debug_enabled', 'level': 'note', 'message': {'text': 'example source detail'},
+                'locations': [{'physicalLocation': {
+                    'artifactLocation': artifact, 'region': {'startLine': 2},
+                }}],
+            }]}]}
+            self.assertEqual(poutine_evidence(document, root, {relative}), [{
+                'file': relative, 'rule': 'debug_enabled', 'line': 2, 'level': 'note',
+            }])
+            artifact['uri'] = 'outside.yml'
+            with self.assertRaisesRegex(ValueError, 'outside the staged workflows'):
+                poutine_evidence(document, root, {relative})
+
+    def test_import_linter_resolves_explicit_policies_and_stages_python_only(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, snapshot = root / 'source', root / 'snapshot'
+            source.mkdir()
+            pyproject = source / 'pyproject.toml'
+            pyproject.write_text('[project]\nname = "fixture"\n', encoding='utf-8')
+            self.assertIsNone(import_linter_config(source))
+            pyproject.write_text('[tool.importlinter]\nroot_packages = ["sample"]\n', encoding='utf-8')
+            self.assertEqual(import_linter_config(source), pyproject)
+            legacy = source / 'setup.cfg'
+            legacy.write_text('[importlinter]\nroot_package = sample\n', encoding='utf-8')
+            self.assertEqual(import_linter_config(source), legacy)
+            standalone = source / '.importlinter'
+            standalone.write_text('[importlinter]\nroot_package = sample\n', encoding='utf-8')
+            self.assertEqual(import_linter_config(source), standalone)
+            (source / 'sample.py').write_text('VALUE = 1\n', encoding='utf-8')
+            (source / '.venv').mkdir()
+            (source / '.venv' / 'excluded.py').touch()
+            stage_python_sources(source, snapshot)
+            self.assertEqual([path.name for path in snapshot.iterdir()], ['sample.py'])
+
+    def test_tach_uses_explicit_policies_and_attributes_native_diagnostics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            self.assertIsNone(tach_config(source))
+            pyproject = source / 'pyproject.toml'
+            pyproject.write_text('[tool.tach]\nsource_roots = ["."]\n', encoding='utf-8')
+            self.assertEqual(tach_config(source), pyproject)
+            config = source / 'tach.toml'
+            config.write_text('source_roots = ["."]\n', encoding='utf-8')
+            self.assertEqual(tach_config(source), config)
+            module = source / 'sample.py'
+            module.touch()
+            report = [{'Located': {'file_path': str(module), 'line_number': 1, 'severity': 'Error',
+                                   'details': {'Code': {'InvalidDependency': {'dependency': 'restricted'}}}}}]
+            self.assertEqual(tach_diagnostics(report, source), [{
+                'file': 'sample.py', 'line': 1, 'rule': 'InvalidDependency',
+                'severity': 'MEDIUM', 'details': {'dependency': 'restricted'},
+            }])
+            with self.assertRaisesRegex(ValueError, 'could not evaluate'):
+                tach_diagnostics([{'Global': {'severity': 'Error', 'details': {
+                    'Configuration': {'ModuleNotFound': {'file_mod_path': 'missing'}},
+                }}}], source)
+
+    def test_nosey_parker_retains_locations_and_discards_content_identifiers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            snapshot = (Path(directory) / 'inputs').resolve()
+            snapshot.mkdir()
+            provenance = [{'kind': 'file', 'path': 'inputs/000001.txt'}]
+            report = [{'rule_text_id': 'np.pem.1', 'finding_id': 'content-identifier', 'matches': [{
+                'location': {'source_span': {'start': {'line': 2, 'column': 3}}},
+                'provenance': provenance, 'snippet': 'sample content',
+                'groups': ['capture'], 'structural_id': 'match-identifier',
+            }]}]
+            paths = {'000001.txt': 'app/example.txt'}
+            self.assertEqual(nosey_parker_locations(report, snapshot, paths), [{
+                'file': 'app/example.txt', 'rule': 'np.pem.1', 'line': 2, 'column': 3,
+            }])
+            provenance[0]['path'] = 'outside/000001.txt'
+            with self.assertRaisesRegex(ValueError, 'outside the staged files'):
+                nosey_parker_locations(report, snapshot, paths)
+
+    def test_conftest_report_identifies_the_policy_and_all_staged_manifests(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / 'pod.yaml'
+            manifest.write_text('apiVersion: v1\nkind: Pod\n', encoding='utf-8')
+            native = root / 'native.json'
+            rows = [{'filename': 'manifests/pod.yaml', 'failures': [{
+                'msg': 'Container explicitly requests privileged mode.',
+                'metadata': {'rule': 'privileged-container', 'resource': 'Pod/default/demo',
+                             'scope': 'containers/worker'},
+            }]}]
+
+            def scanner_result(command, *, cwd, **kwargs):
+                self.assertEqual((cwd / 'manifests' / 'pod.yaml').read_bytes(), manifest.read_bytes())
+                self.assertIn('--policy', command)
+                self.assertTrue((cwd / 'kubernetes.rego').is_file())
+                return subprocess.CompletedProcess(command, 1, json.dumps(rows), '')
+
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       side_effect=scanner_result):
+                findings = conftest(['conftest'], root, native, [manifest])
+                self.assertEqual([item['rule_id'] for item in findings], ['privileged-container'])
+                evidence = json.loads(native.read_text(encoding='utf-8'))
+                self.assertRegex(evidence['policy_sha256'], r'^[0-9a-f]{64}$')
+                rows.clear()
+                with self.assertRaisesRegex(ValueError, 'do not account'):
+                    conftest(['conftest'], root, native, [manifest])
+
     def test_git_secrets_download_uses_the_pinned_blob_when_raw_host_is_unavailable(self):
         script = b'#!/usr/bin/env bash\n'
         blob = json.dumps({'sha': release_scanners.GIT_SECRETS_BLOB, 'encoding': 'base64',

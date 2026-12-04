@@ -1,0 +1,8 @@
+[importlinter]
+root_package = sample
+
+[importlinter:contract:reader-boundary]
+name = Readers do not import writers
+type = forbidden
+source_modules = sample.reader
+forbidden_modules = sample.writer

@@ -14,6 +14,13 @@ from urllib.error import URLError
 from scripts.code_analysis.network_access import open_url
 
 CHECKMAKE_VERSION = '0.3.2'
+CONFTEST_VERSION = '0.71.1'
+CONFTEST_ASSETS = {
+    ('Linux', 'x86_64'): (
+        'conftest_0.71.1_Linux_x86_64.tar.gz', 'c3f6b2a753bd56e377a1e51a95ae3e057f926f2e9139f7d5b5dfbbaf810f7985'),
+    ('Windows', 'x86_64'): (
+        'conftest_0.71.1_Windows_x86_64.zip', '34d623334b5e7ed4465bf62a4cb3b092684859cd3d224bbd390925a0852b922a'),
+}
 GIT_SECRETS_REVISION = '7d6b970cbd3c216353cb22b383b70c150140662e'
 GIT_SECRETS_BLOB = 'e46ba8ce963d71debc669043dc8662e286f66362'
 GIT_SECRETS_DIGEST = '775e3f0d2f2f8e4b5922115f1235f7369805de76f4efc69cb674bcba5590d0fa'
@@ -25,6 +32,17 @@ CHECKMAKE_ASSETS = {
 }
 MAX_RELEASE_BYTES = 20_000_000
 MAX_EXECUTABLE_BYTES = 60_000_000
+NOSEY_PARKER_VERSION = '0.24.0'
+NOSEY_PARKER_ASSETS = {
+    ('Linux', 'x86_64'): (
+        'noseyparker-v0.24.0-x86_64-unknown-linux-musl.tar.gz',
+        '013b06f1f29271150585cb35d2a150929871126f51715744714ad5843179f57c'),
+}
+POUTINE_VERSION = '1.1.6'
+POUTINE_ASSETS = {
+    ('Linux', 'x86_64'): (
+        'poutine_Linux_x86_64.tar.gz', 'abde716599a65608b023a69ed9316e5f083a7bca48612151c2720835883757ea'),
+}
 DOTENV_VERSION = '4.0.0'
 DOTENV_ASSETS = {
     ('Linux', 'x86_64'): (
@@ -95,17 +113,19 @@ def release_platform() -> tuple[str, str]:
     return platform.system(), 'x86_64' if machine == 'amd64' else machine
 
 
-def verified_release(repository: str, tag: str, filename: str, checksum: str) -> bytes:
+def verified_release(repository: str, tag: str, filename: str, checksum: str, *,
+                     max_bytes: int = MAX_RELEASE_BYTES) -> bytes:
     url = f'https://github.com/{repository}/releases/download/{tag}/{filename}'
     with open_url(url, timeout=30, allowed_hosts={'github.com'}) as response:
-        data = response.read(MAX_RELEASE_BYTES + 1)
-    if len(data) > MAX_RELEASE_BYTES or hashlib.sha256(data).hexdigest() != checksum:
+        data = response.read(max_bytes + 1)
+    if len(data) > max_bytes or hashlib.sha256(data).hexdigest() != checksum:
         raise ValueError('Scanner release checksum or size validation failed')
     return data
 
 
-def write_executable(directory: Path, filename: str, data: bytes) -> Path:
-    if not data or len(data) > MAX_EXECUTABLE_BYTES:
+def write_executable(directory: Path, filename: str, data: bytes, *,
+                     max_bytes: int = MAX_EXECUTABLE_BYTES) -> Path:
+    if not data or len(data) > max_bytes:
         raise ValueError('Scanner executable exceeds the release byte bound')
     executable = directory / filename
     executable.write_bytes(data)
@@ -144,28 +164,48 @@ def install_git_secrets(directory: Path) -> Path:
 
 
 def install_archived_release(directory: Path, repository: str, tag: str,
-                             executable: str, assets: dict[tuple[str, str], tuple[str, str]]) -> Path:
+                             executable: str, assets: dict[tuple[str, str], tuple[str, str]], *,
+                             max_archive_bytes: int = MAX_RELEASE_BYTES,
+                             max_executable_bytes: int = MAX_EXECUTABLE_BYTES) -> Path:
     """Read only the executable member from a verified upstream archive."""
     runner = release_platform()
     asset = assets.get(runner)
     if not asset:
         raise RuntimeError('Scanner release is unavailable for this runner architecture')
     filename, checksum = asset
-    data = verified_release(repository, tag, filename, checksum)
+    data = verified_release(repository, tag, filename, checksum, max_bytes=max_archive_bytes)
     binary = executable + '.exe' if runner[0] == 'Windows' else executable
     if filename.endswith('.zip'):
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             member, = (entry for entry in archive.infolist() if Path(entry.filename).name == binary
                        and not entry.is_dir())
             with archive.open(member) as stream:
-                return write_executable(directory, binary, stream.read(MAX_EXECUTABLE_BYTES + 1))
+                return write_executable(directory, binary, stream.read(max_executable_bytes + 1),
+                                        max_bytes=max_executable_bytes)
     with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as archive:
         member, = (entry for entry in archive if Path(entry.name).name == binary and entry.isfile())
         stream = archive.extractfile(member)
         if stream is None:
             raise ValueError('Scanner release executable is missing')
         with stream:
-            return write_executable(directory, binary, stream.read(MAX_EXECUTABLE_BYTES + 1))
+            return write_executable(directory, binary, stream.read(max_executable_bytes + 1),
+                                    max_bytes=max_executable_bytes)
+
+
+def install_conftest(directory: Path) -> Path:
+    return install_archived_release(directory, 'open-policy-agent/conftest', f'v{CONFTEST_VERSION}',
+                                    'conftest', CONFTEST_ASSETS, max_archive_bytes=25_000_000,
+                                    max_executable_bytes=80_000_000)
+
+
+def install_nosey_parker(directory: Path) -> Path:
+    return install_archived_release(directory, 'praetorian-inc/noseyparker', f'v{NOSEY_PARKER_VERSION}',
+                                    'noseyparker', NOSEY_PARKER_ASSETS)
+
+
+def install_poutine(directory: Path) -> Path:
+    return install_archived_release(directory, 'boostsecurityio/poutine', f'v{POUTINE_VERSION}',
+                                    'poutine', POUTINE_ASSETS)
 
 
 def install_dotenv_linter(directory: Path) -> Path:

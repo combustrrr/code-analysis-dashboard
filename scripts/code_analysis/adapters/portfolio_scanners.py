@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import argparse
+import configparser
 import csv
+import hashlib
 import json
 import os
 import re
@@ -11,6 +13,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
+from copy import deepcopy
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
@@ -19,11 +23,12 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from scripts.code_analysis.adapters.release_scanners import (
-    CHECKMAKE_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
-    KUBE_SCORE_VERSION, LYCHEE_VERSION,
-    PLUTO_VERSION, POLARIS_VERSION, TALISMAN_VERSION, VALE_VERSION, install_checkmake, install_dotenv_linter,
+    CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
+    KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION,
+    PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, TALISMAN_VERSION, VALE_VERSION, install_checkmake, install_conftest,
+    install_dotenv_linter,
     install_editorconfig_checker, install_git_secrets, install_kube_linter, install_kube_score, install_lychee,
-    install_pluto, install_polaris, install_talisman, install_vale,
+    install_nosey_parker, install_pluto, install_polaris, install_poutine, install_talisman, install_vale,
 )
 
 PINS = {
@@ -48,10 +53,13 @@ PINS = {
     'ext-flawfinder': ('flawfinder==2.0.20', 'flawfinder', '2.0.20'),
     'ext-cfn-lint': ('cfn-lint==1.61.0', 'cfn-lint', '1.61.0'),
     'ext-gitlint': ('gitlint-core==0.19.1', 'gitlint', '0.19.1'),
+    'ext-tach': ('tach==0.35.3', 'tach', '0.35.3'),
+    'ext-import-linter': ('import-linter==2.17', 'lint-imports', '2.17'),
 }
 PIP_AUX_PINS = {
     'ext-flake8-bugbear': ('flake8-bugbear==26.11.22',),
     'ext-dlint': ('flake8==7.5.0',),
+    'ext-import-linter': ('grimp==3.20',),
 }
 NPM_PINS = {
     'ext-oxlint': ('oxlint', '1.96.0'),
@@ -99,6 +107,12 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 
 
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
+    if channel == 'ext-poutine':
+        return [str(install_poutine(cwd))], POUTINE_VERSION
+    if channel == 'ext-nosey-parker':
+        return [str(install_nosey_parker(cwd))], NOSEY_PARKER_VERSION
+    if channel == 'ext-conftest':
+        return [str(install_conftest(cwd))], CONFTEST_VERSION
     if channel == 'ext-git-secrets':
         git = shutil.which('git')
         bash = (Path(git).parent.parent / 'bin' / 'bash.exe' if os.name == 'nt' and git
@@ -341,6 +355,241 @@ def git_secrets(executable: list[str], source: Path, native: Path) -> list[dict]
                     'MEDIUM', item['file'], item['line']) for item in evidence]
 
 
+def nosey_parker_locations(report: list[dict], snapshot: Path, paths: dict[str, str]) -> list[dict]:
+    observed = set()
+    for group in report:
+        rule = group['rule_text_id']
+        if not re.fullmatch(r'[a-zA-Z0-9_.-]{1,128}', rule):
+            raise ValueError('Nosey Parker reported an invalid rule identifier')
+        for match in group['matches']:
+            start = match['location']['source_span']['start']
+            for provenance in match['provenance']:
+                if provenance['kind'] != 'file':
+                    raise ValueError('Nosey Parker reported non-file provenance for a staged file scan')
+                path = (snapshot.parent / provenance['path']).resolve()
+                if path.parent != snapshot or path.name not in paths:
+                    raise ValueError('Nosey Parker reported a location outside the staged files')
+                observed.add((paths[path.name], rule, start['line'], start['column']))
+    return [{'file': file, 'rule': rule, 'line': line, 'column': column}
+            for file, rule, line, column in sorted(observed)]
+
+
+def nosey_parker(executable: list[str], source: Path, native: Path) -> list[dict]:
+    env = {key: value for key, value in os.environ.items()
+           if not key.upper().startswith(('GIT_', 'NP_', 'NOSEYPARKER_', 'GH_', 'GITHUB_TOKEN'))}
+    env.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull, GIT_NO_REPLACE_OBJECTS='1')
+    inventory = subprocess.run(['git', 'ls-tree', '-r', '-z', 'HEAD'], cwd=source, env=env,
+                               capture_output=True, check=False, timeout=45)
+    if inventory.returncode:
+        raise RuntimeError('Nosey Parker could not enumerate the selected Git tree')
+    if len(inventory.stdout) > MAX_NATIVE_BYTES:
+        raise ScannerInputLimitError('Nosey Parker Git file inventory exceeds its size limit')
+    source_root = source.resolve()
+    with tempfile.TemporaryDirectory(prefix='analysis-nosey-parker-') as directory:
+        work = Path(directory)
+        snapshot = (work / 'inputs').resolve()
+        snapshot.mkdir()
+        paths = {}
+        total_bytes = 0
+        for entry in inventory.stdout.rstrip(b'\0').split(b'\0'):
+            if not entry.startswith((b'100644 blob ', b'100755 blob ')):
+                continue
+            root_path = entry.split(b'\t', 1)[1].decode('utf-8')
+            file = source_root / root_path
+            if file.is_symlink() or not file.resolve().is_relative_to(source_root) or not file.is_file():
+                raise ValueError('Nosey Parker could not stage a tracked regular file')
+            size = file.stat().st_size
+            total_bytes += size
+            if size > 32_000_000 or total_bytes > 300_000_000 or len(paths) >= 25_000:
+                raise ScannerInputLimitError('Nosey Parker checkout exceeds its bounded scan input limits')
+            name = f'{len(paths) + 1:06d}.txt'
+            shutil.copyfile(file, snapshot / name)
+            paths[name] = root_path
+        commands = [
+            ['scan', '--datastore', 'scan.np', '--git-history', 'none', '--ruleset', 'default',
+             '--copy-blobs', 'none', '--snippet-length', '0', '--max-file-size', '32', snapshot.name],
+            ['report', '--datastore', 'scan.np', '--format', 'json', '--max-matches', '0',
+             '--max-provenance', '0', '--suppress-redundant', 'false', '--output', 'report.json'],
+        ]
+        for arguments in commands:
+            completed = subprocess.run([*executable, *arguments], cwd=work, env=env, check=False,
+                                       timeout=180, stdin=subprocess.DEVNULL,
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if completed.returncode:
+                raise RuntimeError(f'Nosey Parker {arguments[0]} did not complete')
+        raw = work / 'report.json'
+        if raw.stat().st_size > MAX_NATIVE_BYTES:
+            raise ScannerInputLimitError('Nosey Parker native output exceeds its evidence size limit')
+        evidence = nosey_parker_locations(json.loads(raw.read_text(encoding='utf-8')), snapshot, paths)
+    native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
+    return [finding(item['rule'], 'Nosey Parker matched a built-in secret pattern.',
+                    'MEDIUM', item['file'], item['line'], native_id=str(item['column'])) for item in evidence]
+
+
+def tach_config(source: Path) -> Path | None:
+    for name in ('tach.toml', 'pyproject.toml'):
+        path = source / name
+        if path.is_symlink() or not path.is_file():
+            continue
+        if path.stat().st_size > 500_000:
+            raise ScannerInputLimitError('Tach configuration exceeds its input limit')
+        if name == 'tach.toml' or 'tach' in tomllib.loads(path.read_text(encoding='utf-8')).get('tool', {}):
+            return path
+    return None
+
+
+def import_linter_config(source: Path) -> Path | None:
+    for name in ('.importlinter', 'setup.cfg', 'pyproject.toml'):
+        path = source / name
+        if path.is_symlink() or not path.is_file():
+            continue
+        if path.stat().st_size > 500_000:
+            raise ScannerInputLimitError('Import Linter configuration exceeds its input limit')
+        if name == '.importlinter':
+            return path
+        content = path.read_text(encoding='utf-8')
+        if name == 'setup.cfg':
+            config = configparser.ConfigParser(interpolation=None)
+            config.read_string(content)
+            if config.has_section('importlinter'):
+                return path
+        elif 'importlinter' in tomllib.loads(content).get('tool', {}):
+            return path
+    return None
+
+
+def stage_python_sources(source: Path, snapshot: Path, *, config_names: tuple[str, ...] = ()) -> None:
+    ignored = {'.git', '.venv', 'venv', 'node_modules', '__pycache__', 'build', 'dist'}
+    selected = sorted(path for path in source.rglob('*')
+                      if (path.suffix in {'.py', '.pyi'} or path.name in config_names)
+                      and not path.is_symlink() and path.is_file()
+                      and ignored.isdisjoint(path.relative_to(source).parts))
+    if len(selected) > 15_000 or sum(path.stat().st_size for path in selected) > 150_000_000:
+        raise ScannerInputLimitError('Python source files exceed the bounded architecture evaluation limits')
+    for path in selected:
+        destination = snapshot / path.relative_to(source)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, destination)
+
+
+def import_linter(_executable: list[str], source: Path, native: Path, config_file: Path) -> list[dict]:
+    import grimp  # pyright: ignore[reportMissingImports]
+    from grimp.application.config import settings as grimp_settings  # pyright: ignore[reportMissingImports]
+    from importlinter import configuration  # pyright: ignore[reportMissingImports]
+    from importlinter.application.use_cases import read_user_options  # pyright: ignore[reportMissingImports]
+    from importlinter.contracts.acyclic_siblings import AcyclicSiblingsContract  # pyright: ignore[reportMissingImports]
+    from importlinter.contracts.forbidden import ForbiddenContract  # pyright: ignore[reportMissingImports]
+    from importlinter.contracts.independence import IndependenceContract  # pyright: ignore[reportMissingImports]
+    from importlinter.contracts.layers import LayersContract  # pyright: ignore[reportMissingImports]
+    from importlinter.contracts.private_modules import PrivateModulesContract  # pyright: ignore[reportMissingImports]
+    from importlinter.contracts.protected import ProtectedContract  # pyright: ignore[reportMissingImports]
+
+    configuration.configure()
+    options = read_user_options(str(config_file))
+    session = options.session_options
+    contracts = options.contracts_options
+    builtin = {'acyclic_siblings': AcyclicSiblingsContract, 'forbidden': ForbiddenContract,
+               'independence': IndependenceContract, 'layers': LayersContract,
+               'private_modules': PrivateModulesContract, 'protected': ProtectedContract}
+    if 'contract_types' in session or any(item.get('type') not in builtin for item in contracts):
+        raise ValueError('Import Linter source policies must use built-in contract types')
+    if not contracts or len(contracts) > 100:
+        raise ValueError('Import Linter requires between one and 100 built-in contracts')
+    roots = session['root_packages']
+    if isinstance(roots, str):
+        roots = [roots]
+        session['root_packages'] = roots
+    if not roots or any(not re.fullmatch(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*', root) for root in roots):
+        raise ValueError('Import Linter requires valid dotted root package names')
+
+    with tempfile.TemporaryDirectory(prefix='analysis-import-linter-') as directory:
+        snapshot = Path(directory)
+        stage_python_sources(source, snapshot)
+
+        class StagedPackageFinder:
+            def determine_package_directories(self, package_name: str, file_system: object) -> set[str]:
+                relative = Path(*package_name.split('.'))
+                candidates = (snapshot / relative, snapshot / 'src' / relative)
+                found = {str(path) for path in candidates if path.is_dir()}
+                if len(found) != 1:
+                    raise ValueError('Import Linter could not resolve one staged directory for a root package')
+                return found
+
+        original_finder = grimp_settings.PACKAGE_FINDER
+        grimp_settings.configure(PACKAGE_FINDER=StagedPackageFinder())
+        try:
+            graph = grimp.build_graph(
+                *roots, cache_dir=None,
+                include_external_packages=str(session.get('include_external_packages', '')).lower() == 'true',
+                exclude_type_checking_imports=str(session.get('exclude_type_checking_imports', '')).lower() == 'true',
+            )
+        finally:
+            grimp_settings.configure(PACKAGE_FINDER=original_finder)
+    evidence = []
+    for item in contracts:
+        contract = builtin[item['type']](name=item['name'], session_options=session, contract_options=item)
+        result = contract.check(deepcopy(graph), verbose=False)
+        evidence.append({'id': str(item.get('id') or contract.name)[:160], 'type': item['type'],
+                         'name': str(contract.name)[:500], 'kept': result.kept})
+    evidence.sort(key=lambda row: (row['id'], row['type'], row['name']))
+    native.write_text(json.dumps({'contracts': evidence, 'module_count': len(graph.modules)}, sort_keys=True),
+                      encoding='utf-8')
+    config = config_file.relative_to(source).as_posix()
+    return [finding('import-contract', f"Import Linter contract failed: {item['name']}",
+                    'MEDIUM', config, 0, native_id=item['id']) for item in evidence if not item['kept']]
+
+
+def tach_diagnostics(report: list[dict], snapshot: Path) -> list[dict]:
+    evidence = []
+    for diagnostic in report:
+        scope, result = next(iter(diagnostic.items()))
+        category, detail = next(iter(result['details'].items()))
+        rule, context = next(iter(detail.items())) if isinstance(detail, dict) else (detail, {})
+        if category == 'Configuration' and result['severity'] == 'Error':
+            raise ValueError(f'Tach could not evaluate the configured policy ({rule})')
+        file = clean_path(snapshot, result['file_path']) if scope == 'Located' else ''
+        if file and not (snapshot / file).is_file():
+            raise ValueError('Tach reported a diagnostic outside its staged files')
+        evidence.append({'file': file, 'line': result.get('line_number', 0), 'rule': rule,
+                         'severity': 'MEDIUM' if result['severity'] == 'Error' else 'LOW',
+                         'details': context})
+    return evidence
+
+
+def tach(_executable: list[str], source: Path, native: Path, config_file: Path) -> list[dict]:
+    from tach import extension  # pyright: ignore[reportMissingImports]
+    from tach.errors import TachCircularDependencyError, TachVisibilityError  # pyright: ignore[reportMissingImports]
+
+    with tempfile.TemporaryDirectory(prefix='analysis-tach-') as directory:
+        snapshot = Path(directory)
+        staged_config = snapshot / config_file.name
+        shutil.copyfile(config_file, staged_config)
+        stage_python_sources(source, snapshot, config_names=('tach.domain.toml',))
+        if config_file.name == 'tach.toml':
+            config, _ = extension.parse_project_config(staged_config)
+        else:
+            config = extension.parse_project_config_from_pyproject(staged_config)
+        if any(not (snapshot / root).resolve().is_relative_to(snapshot.resolve())
+               for root in config.source_roots):
+            raise ValueError('Tach source roots must stay inside the selected checkout')
+        try:
+            diagnostics = extension.check(project_root=snapshot, project_config=config,
+                                          dependencies=True, interfaces=True)
+            report = json.loads(extension.serialize_diagnostics_json(diagnostics, pretty_print=False))
+            evidence = tach_diagnostics(report, snapshot)
+        except TachCircularDependencyError as error:
+            evidence = [{'file': '', 'line': 0, 'rule': 'CircularDependency',
+                         'severity': 'MEDIUM', 'details': error.dependencies}]
+        except TachVisibilityError as error:
+            evidence = [{'file': '', 'line': 0, 'rule': 'VisibilityError',
+                         'severity': 'MEDIUM', 'details': error.visibility_errors}]
+    evidence.sort(key=lambda item: (item['file'], item['line'], item['rule'], json.dumps(item['details'], sort_keys=True)))
+    native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
+    return [finding(item['rule'], f"Tach reported a Python architecture issue ({item['rule']}).",
+                    item['severity'], item['file'], item['line'],
+                    native_id=json.dumps(item['details'], sort_keys=True)) for item in evidence]
+
+
 def pip_audit(executable: list[str], source: Path, native: Path) -> list[dict]:
     manifests = sorted(path for path in source.rglob('requirements*.txt')
                        if not any(part in {'.git', '.venv', 'venv', 'node_modules'} for part in path.parts))
@@ -387,6 +636,79 @@ def detect_secrets(executable: list[str], source: Path, native: Path) -> list[di
                                     'HIGH', safe, row.get('line_number'), native_id=row.get('type')))
     native.write_text(json.dumps(sanitized, sort_keys=True), encoding='utf-8')
     return findings
+
+
+def poutine_workflows(source: Path) -> list[Path]:
+    ignored = {'.git', '.venv', 'venv', 'node_modules', '__pycache__', 'build', 'dist', 'vendor'}
+    workflows = source / '.github' / 'workflows'
+    paths = set(workflows.glob('*.y*ml'))
+    for name in ('action.yml', 'action.yaml'):
+        paths.update(source.rglob(name))
+    root = source.resolve()
+    return sorted(path for path in paths
+                  if path.suffix in {'.yaml', '.yml'} and not path.is_symlink() and path.is_file()
+                  and path.resolve().is_relative_to(root)
+                  and ignored.isdisjoint(path.relative_to(source).parts))
+
+
+def poutine_evidence(report: dict, snapshot: Path, allowed: set[str]) -> list[dict]:
+    issues = set()
+    for run in report['runs']:
+        for result in run.get('results') or []:
+            rule = result['ruleId']
+            if not re.fullmatch(r'[a-zA-Z0-9_.-]{1,160}', rule):
+                raise ValueError('Poutine reported an invalid rule identifier')
+            for location in result['locations']:
+                physical = location['physicalLocation']
+                path = clean_sarif_path(snapshot, physical['artifactLocation']['uri'])
+                if path not in allowed:
+                    raise ValueError('Poutine reported a path outside the staged workflows')
+                issues.add((path, rule, physical.get('region', {}).get('startLine') or 0,
+                            result.get('level', 'warning')))
+    return [{'file': file, 'rule': rule, 'line': line, 'level': level}
+            for file, rule, line, level in sorted(issues)]
+
+
+def poutine(executable: list[str], source: Path, native: Path, workflows: list[Path]) -> list[dict]:
+    if len(workflows) > 1000 or sum(path.stat().st_size for path in workflows) > 25_000_000:
+        raise ScannerInputLimitError('Poutine workflow files exceed its bounded input limits')
+    with tempfile.TemporaryDirectory(prefix='analysis-poutine-') as directory:
+        root = Path(directory)
+        snapshot = root / 'repository'
+        snapshot.mkdir()
+        config = root / 'poutine.json'
+        config.write_text('{}\n', encoding='utf-8')
+        allowed = set()
+        for path in workflows:
+            relative = path.relative_to(source)
+            staged = snapshot / relative
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, staged)
+            allowed.add(relative.as_posix())
+        inherited = {'PATH', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR'}
+        env = {key: value for key, value in os.environ.items() if key.upper() in inherited}
+        env.update(HOME=directory, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull,
+                   GIT_NO_REPLACE_OBJECTS='1', GIT_OPTIONAL_LOCKS='0')
+        for args in (['init', '-q', '--template=', '-b', 'main'], ['add', '--', '.'],
+                     ['-c', 'user.name=Scanner', '-c', 'user.email=scanner@example.invalid',
+                      '-c', 'commit.gpgSign=false', 'commit', '-qm', 'Staged workflows']):
+            git = subprocess.run(['git', *args], cwd=snapshot, env=env, capture_output=True, text=True,
+                                 encoding='utf-8', timeout=45, check=False)
+            validate_process(git, {0})
+        completed = subprocess.run(
+            [*executable, '--disable-version-check', '--quiet', '--config', str(config),
+             '--format', 'sarif', '--fail-on-violation', 'analyze_local', str(snapshot)],
+            cwd=root, env=env, capture_output=True, text=True, encoding='utf-8',
+            timeout=180, check=False, stdin=subprocess.DEVNULL,
+        )
+        validate_process(completed, {0, 10})
+        evidence = poutine_evidence(json.loads(completed.stdout), snapshot, allowed)
+    if bool(evidence) != (completed.returncode == 10):
+        raise ValueError('Poutine status does not match its normalized findings')
+    native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
+    severity = {'error': 'HIGH', 'warning': 'MEDIUM', 'note': 'LOW'}
+    return [finding(row['rule'], 'Poutine reported a workflow configuration issue.',
+                    severity.get(row['level'], 'UNKNOWN'), row['file'], row['line']) for row in evidence]
 
 
 def yamllint(executable: list[str], source: Path, native: Path) -> list[dict]:
@@ -1560,6 +1882,43 @@ def stage_kubernetes_manifests(source: Path, snapshot: Path, manifests: list[Pat
         shutil.copyfile(path, staged)
 
 
+def conftest(executable: list[str], source: Path, native: Path, manifests: list[Path]) -> list[dict]:
+    policy = Path(__file__).resolve().parents[1] / 'policies' / 'conftest-kubernetes.rego'
+    policy_bytes = policy.read_text(encoding='utf-8').encode('utf-8')
+    with tempfile.TemporaryDirectory(prefix='analysis-conftest-') as directory:
+        root = Path(directory)
+        snapshot = root / 'manifests'
+        stage_kubernetes_manifests(source, snapshot, manifests)
+        staged_policy = root / 'kubernetes.rego'
+        staged_policy.write_bytes(policy_bytes)
+        completed = subprocess.run(
+            [*executable, 'test', '--parser', 'yaml', '--policy', staged_policy.name,
+             '--namespace', 'code_analysis.kubernetes', '--output', 'json', snapshot.name],
+            cwd=root, capture_output=True, text=True, encoding='utf-8', timeout=120, check=False,
+            env={key: value for key, value in os.environ.items() if not key.upper().startswith('CONFTEST_')},
+        )
+        validate_process(completed, {0, 1})
+        rows = []
+        seen = set()
+        candidates = {path.relative_to(source).as_posix() for path in manifests}
+        for result in json.loads(completed.stdout):
+            file = (root / result['filename']).resolve().relative_to(snapshot.resolve()).as_posix()
+            if file not in candidates or result.get('exceptions') or result.get('warnings'):
+                raise ValueError('Conftest returned unexpected policy evidence')
+            seen.add(file)
+            for failure in result.get('failures') or []:
+                metadata = failure['metadata']
+                rows.append({'file': file, 'rule': metadata['rule'], 'message': failure['msg'],
+                             'resource': metadata['resource'][:256], 'scope': metadata['scope'][:256]})
+    if seen != candidates or bool(rows) != (completed.returncode == 1):
+        raise ValueError('Conftest results do not account for the selected manifests')
+    rows.sort(key=lambda row: (row['file'], row['resource'], row['scope'], row['rule']))
+    native.write_text(json.dumps({'policy_sha256': hashlib.sha256(policy_bytes).hexdigest(), 'findings': rows},
+                                 sort_keys=True), encoding='utf-8')
+    return [finding(row['rule'], row['message'], 'HIGH', row['file'], 0,
+                    native_id=f"{row['resource']}:{row['scope']}") for row in rows]
+
+
 def polaris(executable: list[str], source: Path, native: Path, manifests: list[Path]) -> list[dict]:
     with tempfile.TemporaryDirectory(prefix='analysis-polaris-') as folder:
         snapshot = Path(folder)
@@ -1984,18 +2343,31 @@ def main() -> None:
     args = parser.parse_args()
     request = json.loads(args.request.read_text(encoding='utf-8'))
     channel = request.get('channel')
-    kubernetes_scanners = {'ext-kube-linter': kube_linter, 'ext-kube-score': kube_score,
+    kubernetes_scanners = {'ext-conftest': conftest, 'ext-kube-linter': kube_linter, 'ext-kube-score': kube_score,
                            'ext-pluto': pluto, 'ext-polaris': polaris}
-    native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-git-secrets',
+    native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-git-secrets', 'ext-nosey-parker',
+                       'ext-poutine',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y', 'ext-talisman',
                        *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
         raise ValueError('unsupported scanner portfolio channel')
     target = request['target']
     manifests = kubernetes_manifests(args.source) if channel in kubernetes_scanners else []
+    workflows = poutine_workflows(args.source) if channel == 'ext-poutine' else []
+    python_contracts = {'ext-tach': (tach, tach_config, 'Tach'),
+                        'ext-import-linter': (import_linter, import_linter_config, 'Import Linter')}
+    contract = python_contracts.get(channel)
+    config_file = contract[1](args.source) if contract else None
+    reason = None
     if channel in kubernetes_scanners and not manifests:
+        reason = 'No Kubernetes YAML manifests were found.'
+    elif contract and config_file is None:
+        reason = f'No {contract[2]} policy was configured for the selected revision.'
+    elif channel == 'ext-poutine' and not workflows:
+        reason = 'No GitHub Actions workflow or action metadata files were found.'
+    if reason:
         result = {'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
-                  'status': 'NOT_APPLICABLE', 'reason': 'No Kubernetes YAML manifests were found.',
+                  'status': 'NOT_APPLICABLE', 'reason': reason,
                   'findings': [], 'native_artifacts': []}
         args.output.write_text(json.dumps(result, sort_keys=True), encoding='utf-8')
         return
@@ -2004,6 +2376,7 @@ def main() -> None:
     functions = {
         'ext-pip-audit': pip_audit, 'ext-detect-secrets': detect_secrets, 'ext-talisman': talisman,
         'ext-git-secrets': git_secrets,
+        'ext-nosey-parker': nosey_parker,
         'ext-yamllint': yamllint, 'ext-actionlint': actionlint,
         'ext-shellcheck': shellcheck,
         'ext-mypy': mypy, 'ext-pylint': pylint, 'ext-deptry': deptry,
@@ -2029,6 +2402,10 @@ def main() -> None:
     try:
         if channel in kubernetes_scanners:
             findings = kubernetes_scanners[channel](executable, args.source, native, manifests)
+        elif channel == 'ext-poutine':
+            findings = poutine(executable, args.source, native, workflows)
+        elif contract and config_file is not None:
+            findings = contract[0](executable, args.source, native, config_file)
         else:
             scan = retire if channel == 'ext-retirejs' else functions[channel]
             findings = scan(executable, args.source, native)

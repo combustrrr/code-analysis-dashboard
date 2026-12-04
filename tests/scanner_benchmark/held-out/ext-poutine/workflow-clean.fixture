@@ -1,0 +1,10 @@
+name: Fixture
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ready

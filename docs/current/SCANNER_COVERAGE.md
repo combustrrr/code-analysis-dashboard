@@ -24,19 +24,25 @@ remain visible with their reason but cannot be selected. The four browser/fronte
 (`ext-axe-accessibility`, `ext-frontend-build`, `ext-frontend-tests`, and
 `ext-lighthouse-ui`) are registered launch channels, not hidden implementation details.
 
-Catalog version `2026.12.19` provides two layers. The common baseline runs for every
+Catalog version `2026.12.24` provides two layers. The common baseline runs for every
 immutable revision. Every extension whose required capabilities are proved by the
 immutable source tree is also selected; capability detection covers language, package
 manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surfaces.
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The tooling catalog contains 85 governed channels. Talisman and git-secrets check
+The tooling catalog contains 90 governed channels. Poutine checks GitHub Actions
+workflow configuration alongside actionlint and the existing workflow security checks.
+Tach and Import Linter check
+declared Python import boundaries. Each uses the revision's own policy.
+Talisman, git-secrets, and Nosey Parker check
 the selected Git revision alongside Gitleaks, detect-secrets, and Secretlint.
-git-secrets runs the built-in AWS patterns and retains locations without matched
-values. npm audit checks npm lockfiles
+git-secrets runs the built-in AWS patterns. Nosey Parker applies its own bundled
+rules in the hosted Linux workflow. Both retain locations without matched values.
+npm audit checks npm lockfiles
 against the public registry alongside OSV, Trivy, and Snyk. KubeLinter,
-kube-score, and Polaris check local Kubernetes YAML alongside Checkov and Trivy.
+kube-score, Polaris, and Conftest check local Kubernetes YAML alongside Checkov and Trivy.
+Conftest checks privileged containers and host IPC or PID access with reviewed Rego rules.
 Pluto adds Kubernetes API
 deprecation and removal checks. Vale checks repeated words in
 Markdown with the built-in repetition rule. Lychee finds broken local links
