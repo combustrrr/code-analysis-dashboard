@@ -5,15 +5,15 @@
     "full_name": "combustrrr/code-analysis-dashboard",
     "private": false
   },
-  "tooling_sha": "2f0fbcf8c52025793ae7bdc934290a8fdf812047",
+  "tooling_sha": "8b8d022bc80fb797ab1f53c5f51d23f09b5938ea",
   "workflow_definition": {
     "schema_version": "workflow-definition-v1",
-    "sha": "2f0fbcf8c52025793ae7bdc934290a8fdf812047",
-    "digest": "708d145a5e912f18d6fe88720851b17b393efff6014d2574335f4d83d0088f4f",
+    "sha": "8b8d022bc80fb797ab1f53c5f51d23f09b5938ea",
+    "digest": "7a1fcf2f3b6053ffa2e37e971054769031ccb0d966ee1ddcd1324256fede4a22",
     "workflows": {
       ".github/workflows/code-analysis-coordinator.yml": "6b428e8b839d293d6df56b760af38c3df1a7fd70f34572eba9d4a406568882e0",
-      ".github/workflows/reusable-source.yml": "3bc0cf57edb8d2a22ada7a25274606201a58fab303c401890e7dc4f5c9bdebf5",
-      ".github/workflows/reusable-source-full.yml": "96d1806ead9f6c13e66f6b151fa94d82460ea57ffa50bf03bb16ce0c97730c2f",
+      ".github/workflows/reusable-source.yml": "3e616ff145fc82b47e2cd809e0a6222ba2a6f93c79ef2c9aa593e2f66d80e050",
+      ".github/workflows/reusable-source-full.yml": "480a161b8192853fad6ed6198b56f2ba3faafb3d2bdeec9e51233e9c4e361769",
       ".github/workflows/reusable-vendor.yml": "1aaaa02f61edce27565e796034ebd57202d80f63b24bbb0ef7e6e5e4acb57a71"
     }
   },
@@ -126,6 +126,7 @@
         "ext-fickling",
         "ext-flake8-bugbear",
         "ext-flawfinder",
+        "ext-frizbee",
         "ext-frontend-build",
         "ext-frontend-tests",
         "ext-git-secrets",
@@ -376,6 +377,7 @@
         "ext-fickling",
         "ext-flake8-bugbear",
         "ext-flawfinder",
+        "ext-frizbee",
         "ext-frontend-build",
         "ext-frontend-tests",
         "ext-git-secrets",
@@ -449,9 +451,9 @@
   ],
   "scanner_catalog": {
     "schema_version": "scanner-catalog-identity-v1",
-    "version": "2026.12.27",
-    "digest": "afd31b6e33939a306fe6754d7a4dc265b01e5c1e41828649bef164e933861fab",
-    "channel_count": 93,
+    "version": "2026.12.28",
+    "digest": "3a4272f020565753abf1ac9da714153efccea52b259de132d644261f8de4c8d4",
+    "channel_count": 94,
     "baseline_channels": [
       "checkov",
       "ext-detect-secrets",
@@ -492,6 +494,7 @@
       "ext-fickling",
       "ext-flake8-bugbear",
       "ext-flawfinder",
+      "ext-frizbee",
       "ext-frontend-build",
       "ext-frontend-tests",
       "ext-git-secrets",
