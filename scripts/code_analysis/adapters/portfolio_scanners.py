@@ -886,7 +886,7 @@ def pytype(executable: list[str], source: Path, native: Path) -> list[dict]:
                 [*executable, '--check', '--color=never', f'--python_version={version}',
                  f'--pythonpath={pythonpath}', f'--output-errors-csv={report}', str(file)],
                 cwd=work, env=env, capture_output=True, text=True, encoding='utf-8',
-                errors='replace', check=False, timeout=90, stdin=subprocess.DEVNULL,
+                errors='replace', check=False, timeout=180, stdin=subprocess.DEVNULL,
             )
             validate_process(completed, {0, 1})
             if not report.is_file() or report.stat().st_size > MAX_NATIVE_BYTES:
