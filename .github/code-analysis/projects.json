@@ -5,15 +5,15 @@
     "full_name": "combustrrr/code-analysis-dashboard",
     "private": false
   },
-  "tooling_sha": "74091d7128a7c33cbadb903de14c75e5b083e6c6",
+  "tooling_sha": "398721265aa3d0e8413f19b95206864c976e10c9",
   "workflow_definition": {
     "schema_version": "workflow-definition-v1",
-    "sha": "74091d7128a7c33cbadb903de14c75e5b083e6c6",
-    "digest": "a289c6b3a3435a4cc32e270024f06a5dc9b5d53f0510e7f1e6ffd2c3fedb7f90",
+    "sha": "398721265aa3d0e8413f19b95206864c976e10c9",
+    "digest": "f78bcfe4e043c1788730f6cd2e1f3cff4343ad76fe850220e41716e9e8b91c4e",
     "workflows": {
       ".github/workflows/code-analysis-coordinator.yml": "6b428e8b839d293d6df56b760af38c3df1a7fd70f34572eba9d4a406568882e0",
-      ".github/workflows/reusable-source.yml": "1ce625280f78b62527dd87b782e6ba6c71ea29254a1358cdd99527d0c82ab9fd",
-      ".github/workflows/reusable-source-full.yml": "d5bc1980dfe13631ff9740747202e7b8a6947d3ad05611aece501a0a86658ec0",
+      ".github/workflows/reusable-source.yml": "3f27ceba4a0117a6cb2426666964792199dc708a6b8ee1e82736c18fe0c89c75",
+      ".github/workflows/reusable-source-full.yml": "15851d07983f43149579faa10cf0faeb43c9ffbfdbf0f5f9cfa4e1200a79f9ae",
       ".github/workflows/reusable-vendor.yml": "1aaaa02f61edce27565e796034ebd57202d80f63b24bbb0ef7e6e5e4acb57a71"
     }
   },
@@ -166,6 +166,7 @@
         "ext-talisman",
         "ext-taplo",
         "ext-type-coverage",
+        "ext-vacuum",
         "ext-vale",
         "ext-yamllint",
         "github-actions-security",
@@ -413,6 +414,7 @@
         "ext-talisman",
         "ext-taplo",
         "ext-type-coverage",
+        "ext-vacuum",
         "ext-vale",
         "ext-yamllint",
         "github-actions-security",
@@ -443,9 +445,9 @@
   ],
   "scanner_catalog": {
     "schema_version": "scanner-catalog-identity-v1",
-    "version": "2026.12.24",
-    "digest": "6883e9adc03b231a518c64f86719c49220ece512e1700d194f753b33e7c8b01a",
-    "channel_count": 90,
+    "version": "2026.12.25",
+    "digest": "e05d8043f6218faa387163b4bf31c3694bb7e216a870d9686b58b0456f01da69",
+    "channel_count": 91,
     "baseline_channels": [
       "checkov",
       "ext-detect-secrets",
@@ -525,6 +527,7 @@
       "ext-talisman",
       "ext-taplo",
       "ext-type-coverage",
+      "ext-vacuum",
       "ext-vale",
       "github-actions-security",
       "hadolint",
