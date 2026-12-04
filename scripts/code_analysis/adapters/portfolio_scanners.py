@@ -475,7 +475,6 @@ def tach(_executable: list[str], source: Path, native: Path, config_file: Path) 
         if any(not (snapshot / root).resolve().is_relative_to(snapshot.resolve())
                for root in config.source_roots):
             raise ValueError('Tach source roots must stay inside the selected checkout')
-        config.respect_gitignore = False
         try:
             diagnostics = extension.check(project_root=snapshot, project_config=config,
                                           dependencies=True, interfaces=True)
