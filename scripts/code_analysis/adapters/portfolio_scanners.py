@@ -110,6 +110,10 @@ class ScannerProcessError(RuntimeError):
     """A native command returned an unexpected exit status."""
 
 
+class ScannerEvidenceError(ValueError):
+    """A native output check failed with a fixed public explanation."""
+
+
 def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[int]) -> subprocess.CompletedProcess[str]:
     if completed.returncode not in allowed:
         raise ScannerProcessError(f'exited with status {completed.returncode}')
@@ -883,23 +887,27 @@ def pytype(executable: list[str], source: Path, native: Path) -> list[dict]:
             )
             validate_process(completed, {0, 1})
             if not report.is_file() or report.stat().st_size > MAX_NATIVE_BYTES:
-                raise ValueError('Pytype did not return a bounded diagnostic report')
+                raise ScannerEvidenceError('Pytype did not return a bounded diagnostic report.')
             rows = []
             with report.open(encoding='utf-8', newline='') as stream:
                 for name, line, rule, message, _details in csv.reader(stream):
-                    if (snapshot / name).resolve() != file:
-                        raise ValueError('Pytype reported a diagnostic for a different source file')
-                    rows.append({'file': file.relative_to(snapshot).as_posix(), 'line': int(line),
-                                 'rule': rule, 'message': message})
-            if bool(rows) != (completed.returncode == 1):
-                raise ValueError('Pytype status does not match its diagnostic report')
+                    location = (snapshot / name).resolve()
+                    if (not location.is_relative_to(snapshot) or not location.is_file()
+                            or location.suffix not in {'.py', '.pyi'}):
+                        raise ScannerEvidenceError('Pytype reported a diagnostic outside the staged Python sources.')
+                    rows.append({'file': location.relative_to(snapshot).as_posix(), 'line': int(line or 0),
+                                 'rule': rule, 'message': message,
+                                 'severity': 'LOW' if completed.returncode == 0 else 'MEDIUM'})
+            # The CLI emits warning rows with exit status zero.
+            if completed.returncode == 1 and not rows:
+                raise ScannerEvidenceError('Pytype returned an error status without diagnostics.')
             return rows
 
         with ThreadPoolExecutor(max_workers=4) as pool:
             evidence = [item for rows in pool.map(analyze_file, enumerate(files)) for item in rows]
     evidence.sort(key=lambda item: (item['file'], item['line'], item['rule'], item['message']))
     native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
-    return [finding(item['rule'], item['message'], 'MEDIUM', item['file'], item['line'])
+    return [finding(item['rule'], item['message'], item['severity'], item['file'], item['line'])
             for item in evidence]
 
 
@@ -2678,9 +2686,9 @@ def main() -> None:
         else:
             scan = retire if channel == 'ext-retirejs' else functions[channel]
             findings = scan(executable, args.source, native)
-    except (ScannerInputLimitError, ScannerProcessError, subprocess.TimeoutExpired,
+    except (ScannerInputLimitError, ScannerEvidenceError, ScannerProcessError, subprocess.TimeoutExpired,
             json.JSONDecodeError, OSError) as error:
-        if isinstance(error, ScannerInputLimitError):
+        if isinstance(error, (ScannerInputLimitError, ScannerEvidenceError)):
             reason = str(error)
         elif isinstance(error, ScannerProcessError):
             reason = f'{stage} {error}.'
