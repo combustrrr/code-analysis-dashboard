@@ -5,15 +5,15 @@
     "full_name": "combustrrr/code-analysis-dashboard",
     "private": false
   },
-  "tooling_sha": "398721265aa3d0e8413f19b95206864c976e10c9",
+  "tooling_sha": "c8dde595e5d16ea6cecd6aae2b3b278fb9fa3eaf",
   "workflow_definition": {
     "schema_version": "workflow-definition-v1",
-    "sha": "398721265aa3d0e8413f19b95206864c976e10c9",
-    "digest": "f78bcfe4e043c1788730f6cd2e1f3cff4343ad76fe850220e41716e9e8b91c4e",
+    "sha": "c8dde595e5d16ea6cecd6aae2b3b278fb9fa3eaf",
+    "digest": "76487d652e9a7eee4f9c8e2309b0e383fb5e23757c85afd71e23b0e2e9e04d13",
     "workflows": {
       ".github/workflows/code-analysis-coordinator.yml": "6b428e8b839d293d6df56b760af38c3df1a7fd70f34572eba9d4a406568882e0",
-      ".github/workflows/reusable-source.yml": "3f27ceba4a0117a6cb2426666964792199dc708a6b8ee1e82736c18fe0c89c75",
-      ".github/workflows/reusable-source-full.yml": "15851d07983f43149579faa10cf0faeb43c9ffbfdbf0f5f9cfa4e1200a79f9ae",
+      ".github/workflows/reusable-source.yml": "7982c54d35f5e843cde7cc52a1c03fc823a3d532c6241cf99a4008141b6910d6",
+      ".github/workflows/reusable-source-full.yml": "32acd04eb29d79c9f503ebb87151d5fd636466e8636d046972e27edaa25b021f",
       ".github/workflows/reusable-vendor.yml": "1aaaa02f61edce27565e796034ebd57202d80f63b24bbb0ef7e6e5e4acb57a71"
     }
   },
@@ -156,6 +156,7 @@
         "ext-polaris",
         "ext-poutine",
         "ext-pylint",
+        "ext-pytype",
         "ext-retirejs",
         "ext-secretlint",
         "ext-shellcheck",
@@ -404,6 +405,7 @@
         "ext-polaris",
         "ext-poutine",
         "ext-pylint",
+        "ext-pytype",
         "ext-retirejs",
         "ext-secretlint",
         "ext-shellcheck",
@@ -445,9 +447,9 @@
   ],
   "scanner_catalog": {
     "schema_version": "scanner-catalog-identity-v1",
-    "version": "2026.12.25",
-    "digest": "e05d8043f6218faa387163b4bf31c3694bb7e216a870d9686b58b0456f01da69",
-    "channel_count": 91,
+    "version": "2026.12.26",
+    "digest": "f6670b9ef9c07efeef3a2359f3285f977a03c589eff2e515c2ff4cd553f02b70",
+    "channel_count": 92,
     "baseline_channels": [
       "checkov",
       "ext-detect-secrets",
@@ -517,6 +519,7 @@
       "ext-polaris",
       "ext-poutine",
       "ext-pylint",
+      "ext-pytype",
       "ext-retirejs",
       "ext-secretlint",
       "ext-shellcheck",
