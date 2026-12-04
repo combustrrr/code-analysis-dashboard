@@ -5,15 +5,15 @@
     "full_name": "combustrrr/code-analysis-dashboard",
     "private": false
   },
-  "tooling_sha": "f9a59368ad01c43defb3b1a03ca902b29ba297ac",
+  "tooling_sha": "2f0fbcf8c52025793ae7bdc934290a8fdf812047",
   "workflow_definition": {
     "schema_version": "workflow-definition-v1",
-    "sha": "f9a59368ad01c43defb3b1a03ca902b29ba297ac",
-    "digest": "520ecb35fae8e091f53232b28c085ca1feed53fdfe16d243bea5cb52fba9ca0b",
+    "sha": "2f0fbcf8c52025793ae7bdc934290a8fdf812047",
+    "digest": "708d145a5e912f18d6fe88720851b17b393efff6014d2574335f4d83d0088f4f",
     "workflows": {
       ".github/workflows/code-analysis-coordinator.yml": "6b428e8b839d293d6df56b760af38c3df1a7fd70f34572eba9d4a406568882e0",
-      ".github/workflows/reusable-source.yml": "50b434f45320e02d443795ee557ab7eef42be981ead96d39ff79e581ba443455",
-      ".github/workflows/reusable-source-full.yml": "32acd04eb29d79c9f503ebb87151d5fd636466e8636d046972e27edaa25b021f",
+      ".github/workflows/reusable-source.yml": "3bc0cf57edb8d2a22ada7a25274606201a58fab303c401890e7dc4f5c9bdebf5",
+      ".github/workflows/reusable-source-full.yml": "96d1806ead9f6c13e66f6b151fa94d82460ea57ffa50bf03bb16ce0c97730c2f",
       ".github/workflows/reusable-vendor.yml": "1aaaa02f61edce27565e796034ebd57202d80f63b24bbb0ef7e6e5e4acb57a71"
     }
   },
@@ -136,6 +136,7 @@
         "ext-import-linter",
         "ext-interrogate",
         "ext-jscpd",
+        "ext-kics",
         "ext-knip",
         "ext-kube-linter",
         "ext-kube-score",
@@ -385,6 +386,7 @@
         "ext-import-linter",
         "ext-interrogate",
         "ext-jscpd",
+        "ext-kics",
         "ext-knip",
         "ext-kube-linter",
         "ext-kube-score",
@@ -447,9 +449,9 @@
   ],
   "scanner_catalog": {
     "schema_version": "scanner-catalog-identity-v1",
-    "version": "2026.12.26",
-    "digest": "9394e13d21344facaa7dddb343952d90d0e7c5de940ddcf8f858a2fd89818415",
-    "channel_count": 92,
+    "version": "2026.12.27",
+    "digest": "afd31b6e33939a306fe6754d7a4dc265b01e5c1e41828649bef164e933861fab",
+    "channel_count": 93,
     "baseline_channels": [
       "checkov",
       "ext-detect-secrets",
@@ -499,6 +501,7 @@
       "ext-import-linter",
       "ext-interrogate",
       "ext-jscpd",
+      "ext-kics",
       "ext-knip",
       "ext-kube-linter",
       "ext-kube-score",
