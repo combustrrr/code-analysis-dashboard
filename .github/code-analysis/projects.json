@@ -5,14 +5,14 @@
     "full_name": "combustrrr/code-analysis-dashboard",
     "private": false
   },
-  "tooling_sha": "c8dde595e5d16ea6cecd6aae2b3b278fb9fa3eaf",
+  "tooling_sha": "f9a59368ad01c43defb3b1a03ca902b29ba297ac",
   "workflow_definition": {
     "schema_version": "workflow-definition-v1",
-    "sha": "c8dde595e5d16ea6cecd6aae2b3b278fb9fa3eaf",
-    "digest": "76487d652e9a7eee4f9c8e2309b0e383fb5e23757c85afd71e23b0e2e9e04d13",
+    "sha": "f9a59368ad01c43defb3b1a03ca902b29ba297ac",
+    "digest": "520ecb35fae8e091f53232b28c085ca1feed53fdfe16d243bea5cb52fba9ca0b",
     "workflows": {
       ".github/workflows/code-analysis-coordinator.yml": "6b428e8b839d293d6df56b760af38c3df1a7fd70f34572eba9d4a406568882e0",
-      ".github/workflows/reusable-source.yml": "7982c54d35f5e843cde7cc52a1c03fc823a3d532c6241cf99a4008141b6910d6",
+      ".github/workflows/reusable-source.yml": "50b434f45320e02d443795ee557ab7eef42be981ead96d39ff79e581ba443455",
       ".github/workflows/reusable-source-full.yml": "32acd04eb29d79c9f503ebb87151d5fd636466e8636d046972e27edaa25b021f",
       ".github/workflows/reusable-vendor.yml": "1aaaa02f61edce27565e796034ebd57202d80f63b24bbb0ef7e6e5e4acb57a71"
     }
@@ -448,7 +448,7 @@
   "scanner_catalog": {
     "schema_version": "scanner-catalog-identity-v1",
     "version": "2026.12.26",
-    "digest": "f6670b9ef9c07efeef3a2359f3285f977a03c589eff2e515c2ff4cd553f02b70",
+    "digest": "9394e13d21344facaa7dddb343952d90d0e7c5de940ddcf8f858a2fd89818415",
     "channel_count": 92,
     "baseline_channels": [
       "checkov",
