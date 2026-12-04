@@ -227,6 +227,7 @@ credentials. The registry receives dependency metadata. Evidence retains the
 package, advisory ID or transitive dependency, severity, and source lockfile.
 The benchmark uses live advisories and measures the seeded and clean results
 against the registry available to the runner.
+The benchmark materializes its manifest fixtures inside its temporary source workspace.
 
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
