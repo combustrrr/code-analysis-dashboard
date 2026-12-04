@@ -836,9 +836,10 @@ def pytype(executable: list[str], source: Path, native: Path) -> list[dict]:
         def analyze_file(indexed: tuple[int, Path]) -> list[dict]:
             index, file = indexed
             report = work / f'file-{index}.csv'
+            # Pytype merges adjacent arguments that do not start with a dash.
             completed = subprocess.run(
-                [*executable, '--check', '--color=never', '-V', version,
-                 '--pythonpath', pythonpath, '--output-errors-csv', str(report), str(file)],
+                [*executable, '--check', '--color=never', f'--python_version={version}',
+                 f'--pythonpath={pythonpath}', f'--output-errors-csv={report}', str(file)],
                 cwd=work, env=env, capture_output=True, text=True, encoding='utf-8',
                 errors='replace', check=False, timeout=90, stdin=subprocess.DEVNULL,
             )
