@@ -848,8 +848,8 @@ def pytype(executable: list[str], source: Path, native: Path) -> list[dict]:
         snapshot.mkdir()
         stage_python_sources(source, snapshot)
         files = sorted(snapshot.rglob('*.py'))
-        if len(files) > 600:
-            raise ScannerInputLimitError('Pytype exceeds its 600-file input limit')
+        if len(files) > 1000:
+            raise ScannerInputLimitError('Pytype exceeds its 1,000-file input limit')
         roots = [candidate for candidate in (snapshot, snapshot / 'src', snapshot / 'backend')
                  if candidate.is_dir()]
         pythonpath = os.pathsep.join(map(str, roots))
