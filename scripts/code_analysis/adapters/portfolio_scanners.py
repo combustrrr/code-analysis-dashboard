@@ -886,7 +886,7 @@ def pytype(executable: list[str], source: Path, native: Path) -> list[dict]:
                 [*executable, '--check', '--color=never', f'--python_version={version}',
                  f'--pythonpath={pythonpath}', f'--output-errors-csv={report}', str(file)],
                 cwd=work, env=env, capture_output=True, text=True, encoding='utf-8',
-                errors='replace', check=False, timeout=90, stdin=subprocess.DEVNULL,
+                errors='replace', check=False, timeout=180, stdin=subprocess.DEVNULL,
             )
             validate_process(completed, {0, 1})
             if not report.is_file() or report.stat().st_size > MAX_NATIVE_BYTES:
@@ -916,7 +916,8 @@ def pytype(executable: list[str], source: Path, native: Path) -> list[dict]:
 
 def mypy(executable: list[str], source: Path, native: Path) -> list[dict]:
     completed = subprocess.run(
-        [*executable, '--output=json', '--show-error-codes', '.'], cwd=source,
+        [*executable, '--namespace-packages', '--explicit-package-bases',
+         '--output=json', '--show-error-codes', '.'], cwd=source,
         text=True, capture_output=True, timeout=600, check=False, shell=False,
         env={**os.environ, 'NO_COLOR': '1'},
     )
@@ -2330,25 +2331,44 @@ def stylelint(executable: list[str], source: Path, native: Path) -> list[dict]:
 
 
 def html_validate(executable: list[str], source: Path, native: Path) -> list[dict]:
-    files = sorted(path for path in source.rglob('*') if path.is_file()
+    source = source.resolve()
+    files = sorted(path for path in source.rglob('*') if path.is_file() and not path.is_symlink()
                    and path.suffix.lower() in {'.html', '.htm', '.xhtml'}
-                   and not any(part in {'.git', 'node_modules', 'dist', 'build'} for part in path.parts))
-    if len(files) > 5000:
-        raise ValueError('html-validate source inventory exceeds the bounded file limit')
+                   and path.resolve().is_relative_to(source)
+                   and not any(part in {'.git', 'node_modules', 'dist', 'build'}
+                               for part in path.relative_to(source).parts))
+    if len(files) > 5000 or sum(path.stat().st_size for path in files) > 50_000_000:
+        raise ScannerInputLimitError('html-validate exceeds its 5,000-file or 50 MB input limit.')
     if not files:
         native.write_text('[]', encoding='utf-8')
         return []
-    completed = subprocess.run(
-        [*executable, '--formatter', 'json', *map(str, files)], cwd=source,
-        text=True, capture_output=True, timeout=600, check=False, shell=False,
-        env={**os.environ, 'NO_COLOR': '1'},
-    )
-    validate_process(completed, {0, 1})
-    document = json.loads(completed.stdout or '[]')
+    selected = {path.relative_to(source).as_posix() for path in files}
+    with tempfile.TemporaryDirectory(prefix='analysis-html-validate-') as directory:
+        work = Path(directory)
+        snapshot = work / 'source'
+        for path in files:
+            staged = snapshot / path.relative_to(source)
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, staged)
+        config = work / 'config.json'
+        config.write_text(json.dumps({'root': True, 'extends': ['html-validate:recommended']}), encoding='utf-8')
+        raw = work / 'native.json'
+        completed = subprocess.run(
+            [*executable, '--config', str(config), '--formatter', f'json={raw}',
+             *(str(snapshot / name) for name in sorted(selected))], cwd=snapshot,
+            text=True, encoding='utf-8', errors='replace', capture_output=True, timeout=600,
+            check=False, shell=False, env={**os.environ, 'NO_COLOR': '1'},
+        )
+        validate_process(completed, {0, 1})
+        if not raw.is_file() or raw.stat().st_size > MAX_NATIVE_BYTES:
+            raise ScannerEvidenceError('html-validate did not emit a bounded JSON report file.')
+        document = json.loads(raw.read_text(encoding='utf-8'))
     public = []
     findings = []
     for result in document:
-        safe = clean_path(source, result.get('filePath', ''))
+        safe = clean_path(snapshot, result.get('filePath', ''))
+        if safe not in selected:
+            raise ScannerEvidenceError('html-validate reported a location outside the staged HTML files.')
         messages = []
         for row in result.get('messages') or []:
             item = {key: row.get(key) for key in ('ruleId', 'severity', 'message', 'line',
