@@ -39,6 +39,13 @@ NOSEY_PARKER_ASSETS = {
         '013b06f1f29271150585cb35d2a150929871126f51715744714ad5843179f57c'),
 }
 POUTINE_VERSION = '1.1.6'
+FRIZBEE_VERSION = '0.1.12'
+FRIZBEE_ASSETS = {
+    ('Linux', 'x86_64'): ('frizbee_0.1.12_linux_amd64.tar.gz',
+                          'feb47270e00843f96caf7b8790a51990eeef70199bc16fd0d3b1718d0f0994e6'),
+    ('Windows', 'x86_64'): ('frizbee_0.1.12_windows_amd64.zip',
+                            '31725a30acaf660429a42d562e5269bc1fbe04be0c1a2aaf75e2e606f5ac1b98'),
+}
 POUTINE_ASSETS = {
     ('Linux', 'x86_64'): (
         'poutine_Linux_x86_64.tar.gz', 'abde716599a65608b023a69ed9316e5f083a7bca48612151c2720835883757ea'),
@@ -213,6 +220,11 @@ def install_nosey_parker(directory: Path) -> Path:
 def install_poutine(directory: Path) -> Path:
     return install_archived_release(directory, 'boostsecurityio/poutine', f'v{POUTINE_VERSION}',
                                     'poutine', POUTINE_ASSETS)
+
+
+def install_frizbee(directory: Path) -> Path:
+    return install_archived_release(directory, 'stacklok/frizbee', f'v{FRIZBEE_VERSION}',
+                                    'frizbee', FRIZBEE_ASSETS)
 
 
 def install_vacuum(directory: Path) -> Path:

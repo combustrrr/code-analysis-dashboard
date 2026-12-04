@@ -24,12 +24,13 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from scripts.code_analysis.adapters.release_scanners import (
-    CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
+    CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, FRIZBEE_VERSION,
+    GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
     KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION,
     PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, TALISMAN_VERSION, VACUUM_VERSION, VALE_VERSION,
     install_checkmake, install_conftest,
     install_dotenv_linter,
-    install_editorconfig_checker, install_git_secrets, install_kube_linter, install_kube_score, install_lychee,
+    install_editorconfig_checker, install_frizbee, install_git_secrets, install_kube_linter, install_kube_score, install_lychee,
     install_nosey_parker, install_pluto, install_polaris, install_poutine, install_talisman, install_vacuum, install_vale,
 )
 
@@ -111,6 +112,8 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 
 
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
+    if channel == 'ext-frizbee':
+        return [str(install_frizbee(cwd))], FRIZBEE_VERSION
     if channel == 'ext-vacuum':
         return [str(install_vacuum(cwd))], VACUUM_VERSION
     if channel == 'ext-poutine':
@@ -2482,6 +2485,38 @@ def cfn_lint(executable: list[str], source: Path, native: Path) -> list[dict]:
     return findings
 
 
+def frizbee(executable: list[str], source: Path, native: Path, workflows: list[Path]) -> list[dict]:
+    if len(workflows) > 250 or sum(path.stat().st_size for path in workflows) > 10_000_000:
+        raise ScannerInputLimitError('Frizbee exceeds its 250-workflow or 10 MB input limit')
+    patterns = {'action': r'[0-9a-fA-F]{40}', 'container': r'sha256:[0-9a-fA-F]{64}'}
+    env = {key: value for key, value in os.environ.items()
+           if key.upper() not in {'GH_TOKEN', 'GITHUB_TOKEN'}}
+    evidence = []
+    with tempfile.TemporaryDirectory(prefix='analysis-frizbee-') as directory:
+        work = Path(directory)
+        for index, workflow in enumerate(workflows):
+            staged = work / f'workflow-{index}.yml'
+            shutil.copyfile(workflow, staged)
+            completed = subprocess.run(
+                [*executable, 'actions', 'list', '--output=json', staged.name], cwd=work, env=env,
+                text=True, encoding='utf-8', capture_output=True, timeout=15, check=False,
+                stdin=subprocess.DEVNULL,
+            )
+            validate_process(completed, {0})
+            rows = json.loads(completed.stdout) or []
+            file = workflow.relative_to(source).as_posix()
+            for row in rows:
+                kind, name, ref = row['type'], row['name'], row['ref']
+                evidence.append({'file': file, 'kind': kind, 'name': name, 'ref': ref,
+                                 'immutable': bool(re.fullmatch(patterns[kind], ref))})
+    evidence.sort(key=lambda row: (row['file'], row['kind'], row['name'], row['ref']))
+    native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
+    return [finding(f"frizbee-mutable-{row['kind']}",
+                    f"Workflow uses a mutable {row['kind']} reference: {row['name']}@{row['ref']}.",
+                    'MEDIUM', row['file'], 0, native_id=f"{row['name']}@{row['ref']}")
+            for row in evidence if not row['immutable']]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--request', type=Path, required=True)
@@ -2493,14 +2528,14 @@ def main() -> None:
     kubernetes_scanners = {'ext-conftest': conftest, 'ext-kube-linter': kube_linter, 'ext-kube-score': kube_score,
                            'ext-pluto': pluto, 'ext-polaris': polaris}
     native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-git-secrets', 'ext-nosey-parker',
-                       'ext-poutine', 'ext-vacuum',
+                       'ext-poutine', 'ext-vacuum', 'ext-frizbee',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y', 'ext-talisman',
                        *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
         raise ValueError('unsupported scanner portfolio channel')
     target = request['target']
     manifests = kubernetes_manifests(args.source) if channel in kubernetes_scanners else []
-    workflows = poutine_workflows(args.source) if channel == 'ext-poutine' else []
+    workflows = poutine_workflows(args.source) if channel in {'ext-poutine', 'ext-frizbee'} else []
     api_documents = [path for path in openapi_documents(args.source)
                      if not path.is_symlink() and path.resolve().is_relative_to(args.source.resolve())
                      ] if channel == 'ext-vacuum' else []
@@ -2513,7 +2548,7 @@ def main() -> None:
         reason = 'No Kubernetes YAML manifests were found.'
     elif contract and config_file is None:
         reason = f'No {contract[2]} policy was configured for the selected revision.'
-    elif channel == 'ext-poutine' and not workflows:
+    elif channel in {'ext-poutine', 'ext-frizbee'} and not workflows:
         reason = 'No GitHub Actions workflow or action metadata files were found.'
     elif channel == 'ext-vacuum' and not api_documents:
         reason = 'No OpenAPI or Swagger documents were found in the selected revision.'
@@ -2558,6 +2593,8 @@ def main() -> None:
             findings = kubernetes_scanners[channel](executable, args.source, native, manifests)
         elif channel == 'ext-poutine':
             findings = poutine(executable, args.source, native, workflows)
+        elif channel == 'ext-frizbee':
+            findings = frizbee(executable, args.source, native, workflows)
         elif channel == 'ext-vacuum':
             findings = vacuum(executable, args.source, native, api_documents)
         elif contract and config_file is not None:

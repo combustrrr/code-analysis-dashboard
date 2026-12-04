@@ -17,7 +17,8 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     JSX_A11Y_VERSION, NPM_AUX_PINS, NPM_PINS, PINS, PIP_AUX_PINS, import_linter, tach,
 )
 from scripts.code_analysis.adapters.release_scanners import (
-    CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
+    CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, FRIZBEE_VERSION,
+    GIT_SECRETS_REVISION, KUBE_LINTER_VERSION,
     KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION,
     PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, TALISMAN_VERSION, VACUUM_VERSION, VALE_VERSION,
 )
@@ -32,7 +33,7 @@ OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
               "ext-kube-score": KUBE_SCORE_VERSION, "ext-polaris": POLARIS_VERSION,
               "ext-talisman": TALISMAN_VERSION, "ext-git-secrets": GIT_SECRETS_REVISION,
               "ext-conftest": CONFTEST_VERSION, "ext-nosey-parker": NOSEY_PARKER_VERSION,
-              "ext-poutine": POUTINE_VERSION, "ext-vacuum": VACUUM_VERSION}
+              "ext-poutine": POUTINE_VERSION, "ext-vacuum": VACUUM_VERSION, "ext-frizbee": FRIZBEE_VERSION}
 CHANNELS = (*PINS, *NPM_PINS, *OTHER_PINS)
 
 
@@ -58,7 +59,7 @@ def execute(channel: str, source: Path) -> tuple[dict, dict]:
             (isolated_source / "package-lock.json.fixture").rename(isolated_source / "package-lock.json")
         if channel in {"ext-polaris", "ext-conftest"} and (fixture := isolated_source / "pod.yaml.fixture").is_file():
             fixture.rename(isolated_source / "pod.yaml")
-        if channel in {"ext-actionlint", "ext-poutine"}:
+        if channel in {"ext-actionlint", "ext-poutine", "ext-frizbee"}:
             workflow_root = isolated_source / ".github" / "workflows"
             workflow_root.mkdir(parents=True, exist_ok=True)
             fixture = next(isolated_source.glob("workflow-*.fixture"))

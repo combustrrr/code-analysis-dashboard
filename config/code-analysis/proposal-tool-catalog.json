@@ -1,6 +1,6 @@
 {
   "schema_version": "3",
-  "catalog_version": "2026.12.26",
+  "catalog_version": "2026.12.27",
   "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
   "selection_policy": {
     "strategy": "coverage-maximizing",
@@ -330,7 +330,7 @@
     {"tool":"Flounder","source":"https://github.com/adshao/flounder","observed_version":"unreviewed","license":"unreviewed","capabilities":["review:execution-grounded"],"state":"setup-required","activation_requirements":"Requires a no-credential sandbox and explicit authorization boundary."},
     {"tool":"poutine","channel":"ext-poutine","source":"https://github.com/boostsecurityio/poutine","observed_version":"v1.1.6","license":"Apache-2.0","capabilities":["surface:github-actions"],"state":"active","activation_evidence":"Checksum-pinned executable analyzes staged GitHub Actions workflows and action metadata locally with bundled policies and no update check. Seeded and clean fixtures verify workflow evidence."},
     {"tool":"octoscan","source":"https://github.com/synacktiv/octoscan","observed_version":"unreviewed","license":"GPL-3.0-only","capabilities":["surface:github-actions"],"state":"activation-planned","activation_requirements":"Review maintained release pins and benchmark workflow-injection data-flow findings."},
-    {"tool":"Frizbee","source":"https://github.com/stacklok/frizbee","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["surface:github-actions"],"state":"activation-planned","activation_requirements":"Define non-mutating audit mode and evidence for unpinned action and image references."},
+    {"tool":"Frizbee","channel":"ext-frizbee","source":"https://github.com/stacklok/frizbee","observed_version":"v0.1.12","license":"Apache-2.0","capabilities":["surface:github-actions"],"state":"active","activation_evidence":"Checksum-pinned read-only JSON inventory evaluates workflow action references and Docker action image references. Seeded and clean fixtures exercise mutable and immutable forms."},
     {"tool":"GuardDog","source":"https://github.com/DataDog/guarddog","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["artifact:dependency-manifest"],"state":"activation-planned","activation_requirements":"Build benign and malicious package corpora and retain its fail-closed package sandbox."},
     {"tool":"secretlint","channel":"ext-secretlint","source":"https://github.com/secretlint/secretlint","observed_version":"v14.1.0","license":"MIT","capabilities":["repository"],"state":"active","activation_evidence":"Pinned recommended rules, redacted JSON evidence, and seeded/clean benchmark corpus."},
     {"tool":"FawltyDeps","channel":"ext-fawltydeps","source":"https://github.com/tweag/FawltyDeps","observed_version":"v0.20.0","license":"MPL-2.0","capabilities":["build:pip"],"state":"active","activation_evidence":"Pinned JSON adapter and seeded/clean undeclared-import benchmark corpus."},

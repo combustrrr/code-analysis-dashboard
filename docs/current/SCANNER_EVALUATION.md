@@ -325,6 +325,14 @@ reference lookup. It retains original line numbers for self-contained specs.
 Findings on bundled specs use the entry file and JSON path. A reference that
 cannot be safely resolved produces an operational failure.
 
+## Frizbee
+
+The catalog pins the Frizbee `0.1.12` release by archive checksum. The adapter
+runs Frizbee's read-only JSON inventory on staged workflows and action metadata.
+It reports references that use an action tag or branch or a Docker action image
+without a digest. The inventory runs without resolving any references over the network.
+Seeded fixtures use mutable references, and held-out fixtures use immutable forms.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review
