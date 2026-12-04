@@ -65,6 +65,8 @@ def run(channel: str) -> None:
         if value.get('source_repository') != target['source_repository'] or value.get('source_sha') != target['head_sha']:
             raise ValueError('Adapter source attribution mismatch')
         envelope.update({k: value[k] for k in ('status', 'reason', 'findings')})
+        if 'scanner_version' in value:
+            envelope['scanner_version'] = value['scanner_version']
         native = value.get('native_artifacts', [])
         if (not isinstance(native, list) or len(native) > 20
                 or any(not isinstance(path, str) for path in native)):

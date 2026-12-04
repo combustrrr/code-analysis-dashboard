@@ -926,6 +926,7 @@ def pytype(executable: list[str], source: Path, native: Path) -> list[dict]:
 def mypy(executable: list[str], source: Path, native: Path) -> list[dict]:
     completed = subprocess.run(
         [*executable, '--namespace-packages', '--explicit-package-bases',
+         '--exclude', r'^tests/scanner_benchmark/',
          '--output=json', '--show-error-codes', '.'], cwd=source,
         text=True, capture_output=True, timeout=600, check=False, shell=False,
         env={**os.environ, 'NO_COLOR': '1'},
@@ -2977,7 +2978,7 @@ def main() -> None:
     result = {
         'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
         'status': 'COMPLETED', 'reason': 'Pinned credentialless scanner completed; sanitized native evidence retained.',
-        'findings': findings, 'native_artifacts': ['native.json'],
+        'findings': findings, 'native_artifacts': ['native.json'], 'scanner_version': version,
     }
     args.output.write_text(json.dumps(result, sort_keys=True), encoding='utf-8')
 

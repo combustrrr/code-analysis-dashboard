@@ -3,7 +3,9 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import call, patch
 
+from scripts.code_analysis import scanner_benchmark
 from scripts.code_analysis.capabilities import detect, detect_paths
 from scripts.code_analysis.scanner_benchmark import canonical
 from scripts.code_analysis.scanner_catalog import (
@@ -14,6 +16,40 @@ from scripts.code_analysis.scanner_catalog import (
 
 
 class ScannerCatalogTests(unittest.TestCase):
+    def test_benchmark_continues_after_one_producer_fails(self):
+        corpus = Path("test-corpus")
+        working = {"findings": [{"rule_id": "fixture", "file": "input.py", "start_line": 1}]}
+        with patch.object(scanner_benchmark, "CHANNELS", ("ext-pylint", "ext-mypy")), patch.object(
+            scanner_benchmark, "execute",
+            side_effect=[StopIteration(), (working, {}), (working, {}), ({"findings": []}, {})],
+        ) as execute:
+            evaluation = scanner_benchmark.evaluate(corpus)
+
+        self.assertEqual(execute.call_args_list, [
+            call("ext-pylint", corpus / "seeded" / "ext-pylint"), call("ext-mypy", corpus / "seeded" / "ext-mypy"),
+            call("ext-mypy", corpus / "seeded" / "ext-mypy"), call("ext-mypy", corpus / "held-out" / "ext-mypy"),
+        ])
+        failed, passed = evaluation["channels"]
+        self.assertEqual(failed["execution_status"], "OPERATIONAL_FAILURE")
+        self.assertEqual(failed["failed_fixture"], "seeded")
+        self.assertFalse(failed["promotion_eligible"])
+        self.assertTrue(passed["promotion_eligible"])
+
+    def test_benchmark_preserves_tflint_measurements_when_expected_rule_is_absent(self):
+        other = {"findings": [{"rule_id": "terraform_required_version", "file": "main.tf", "start_line": 1}]}
+        with patch.object(scanner_benchmark, "CHANNELS", ("ext-tflint",)), patch.object(
+            scanner_benchmark, "execute",
+            side_effect=[(other, {"native_bytes": 40}), (other, {"native_bytes": 40}),
+                         ({"findings": []}, {"native_bytes": 2})],
+        ):
+            evaluation = scanner_benchmark.evaluate(Path("test-corpus"))
+
+        row, = evaluation["channels"]
+        self.assertFalse(row["promotion_eligible"])
+        self.assertEqual(row["missing_rule"], "terraform_unused_declarations")
+        self.assertEqual(row["seeded_detected"], 1)
+        self.assertEqual([run["native_bytes"] for run in row["runs"]], [40, 40, 2])
+
     def test_catalog_preserves_existing_channels_and_adds_measured_adapters(self):
         catalog = effective()
         channels = {row['channel'] for row in catalog['channels']}

@@ -39,6 +39,9 @@ GitHub Actions and Docker action references alongside the workflow security chec
 KICS runs its bundled policies
 against staged infrastructure files alongside Checkov and Trivy. Pytype checks Python types
 alongside Pyright, basedpyright, and mypy on hosted Linux with Python 3.10–3.12.
+The mypy source producer checks repository Python and tests. The scanner benchmark
+executes its own standalone fixture projects separately so their duplicate module
+names do not prevent mypy from checking application code.
 Vacuum checks OpenAPI and Swagger
 documents alongside Spectral. Poutine checks GitHub Actions
 workflow configuration alongside actionlint and the existing workflow security checks.
@@ -94,6 +97,10 @@ requires complete seeded recall, zero held-out findings, identical repeat findin
 and no credentials. The harness also records duration, child CPU, peak RSS, native and
 normalized artifact sizes, license, network policy, and cost. See
 [the measured evaluation](SCANNER_EVALUATION.md).
+
+The benchmark records a fixture execution failure against its scanner and continues
+with the remaining scanners. It retains the evaluation artifact and fails promotion
+when any required evaluation is incomplete.
 
 The `ext-github-security-advisories` lane inventories published repository
 security advisories through GitHub's public, read-only REST endpoint. It uses no
