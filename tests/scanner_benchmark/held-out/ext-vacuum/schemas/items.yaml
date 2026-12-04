@@ -1,3 +1,5 @@
 type: array
+example: [gear]
 items:
   type: string
+  example: gear

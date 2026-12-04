@@ -28,7 +28,10 @@ paths:
             application/json:
               schema:
                 type: array
+                example: [gear]
                 items:
                   type: string
+                  example: gear
+              example: [gear]
         '400':
           description: The request is invalid.

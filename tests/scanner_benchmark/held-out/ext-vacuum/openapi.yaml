@@ -29,5 +29,6 @@ paths:
             application/json:
               schema:
                 $ref: './schemas/items.yaml'
+              example: [gear]
         '400':
           description: The request is invalid.
