@@ -1042,27 +1042,63 @@ def biome(executable: list[str], source: Path, native: Path) -> list[dict]:
 
 
 def knip(executable: list[str], source: Path, native: Path) -> list[dict]:
-    completed = subprocess.run(
-        [*executable, '--reporter', 'json', '--include', 'files,exports',
-         '--no-exit-code'], cwd=source, text=True,
-        capture_output=True, timeout=600, check=False, shell=False,
-        env={**os.environ, 'NO_COLOR': '1', 'CI': '1'},
-    )
-    validate_process(completed, {0})
-    document = json.loads(completed.stdout or '{}')
-    native.write_text(json.dumps(document, sort_keys=True), encoding='utf-8')
-    findings = []
-    for issue_type, rows in document.items():
-        if not isinstance(rows, list):
-            continue
-        for row in rows:
-            row = row if isinstance(row, dict) else {'name': row}
-            path = row.get('file') or row.get('path') or 'package.json'
-            name = row.get('name') or row.get('symbol') or str(row)
-            findings.append(finding(f'knip-{issue_type}', f'Unused or unresolved {issue_type}: {name}',
-                                    'LOW', clean_path(source, path), row.get('line'),
-                                    native_id=f'{issue_type}:{name}'))
-    return findings
+    source = source.resolve()
+    ignored = {'.git', 'node_modules', 'dist', 'build', 'vendor'}
+    suffixes = {'.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '.mts', '.cts', '.html'}
+    selected = sorted(path for path in source.rglob('*') if path.is_file() and not path.is_symlink()
+                      and path.resolve().is_relative_to(source)
+                      and ignored.isdisjoint(path.relative_to(source).parts)
+                      and (path.name == 'package.json' or
+                           (path.suffix in suffixes and 'config' not in path.stem.split('.'))))
+    manifests = [path for path in selected if path.name == 'package.json']
+    if not manifests:
+        native.write_text('[]', encoding='utf-8')
+        return []
+    if (len(selected) > 10_000 or len(manifests) > 50
+            or sum(path.stat().st_size for path in selected) > 50_000_000):
+        raise ScannerInputLimitError('Knip exceeds its file, package, or snapshot size limit.')
+    roots = [source] if source / 'package.json' in manifests else sorted({path.parent for path in manifests})
+    package_fields = {'name', 'type', 'main', 'module', 'exports', 'bin', 'workspaces', 'private'}
+    original_paths = {path.relative_to(source).as_posix() for path in selected}
+    findings = {}
+    with tempfile.TemporaryDirectory(prefix='analysis-knip-') as directory:
+        work = Path(directory)
+        snapshot = work / 'source'
+        config = work / 'knip.json'
+        config.write_text(json.dumps({'entry': ['index.{js,jsx,ts,tsx,mjs,cjs}',
+                                               'src/{index,main}.{js,jsx,ts,tsx,mjs,cjs}']}), encoding='utf-8')
+        for path in selected:
+            staged = snapshot / path.relative_to(source)
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            if path.name == 'package.json':
+                package = json.loads(path.read_text(encoding='utf-8-sig'))
+                staged.write_text(json.dumps({key: value for key, value in package.items()
+                                              if key in package_fields}), encoding='utf-8')
+            else:
+                shutil.copyfile(path, staged)
+        for root in roots:
+            package_root = snapshot / root.relative_to(source)
+            completed = subprocess.run(
+                [*executable, '--config', str(config), '--reporter', 'json', '--include', 'files,exports',
+                 '--no-exit-code'], cwd=package_root, text=True, encoding='utf-8',
+                capture_output=True, timeout=90, check=False, shell=False,
+                env={**os.environ, 'NO_COLOR': '1', 'CI': '1'},
+            )
+            validate_process(completed, {0})
+            document = json.loads(completed.stdout)
+            for issue in document['issues']:
+                relative = clean_path(snapshot, str(package_root / issue['file']))
+                if relative not in original_paths:
+                    raise ScannerEvidenceError('Knip reported a file outside the staged package source.')
+                for kind in ('files', 'exports'):
+                    for row in issue.get(kind, []):
+                        name, line = row['name'], row.get('line')
+                        key = (relative, kind, name, int(line or 0))
+                        findings[key] = finding(f'knip-{kind}', f'Unused {kind}: {name}',
+                                                'LOW', relative, line, native_id=f'{kind}:{name}')
+    evidence = [findings[key] for key in sorted(findings)]
+    native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
+    return evidence
 
 
 def npm_audit(executable: list[str], source: Path, native: Path) -> list[dict]:
