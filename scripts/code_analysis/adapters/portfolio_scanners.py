@@ -134,21 +134,7 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
     if channel == 'ext-scancode':
-        benchmark_cache = os.environ.get('SCANNER_BENCHMARK_SCANCODE_CACHE')
-        env = Path(benchmark_cache or cwd) / 'scancode-runtime'
-        python = env / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
-        ready = env / SCANCODE_VERSION
-        if not benchmark_cache or not ready.is_file():
-            subprocess.run([sys.executable, '-I', '-m', 'venv', str(env)],
-                           cwd=cwd, capture_output=True, check=True, timeout=90)
-            subprocess.run([str(python), '-I', '-m', 'pip', '--isolated', 'install',
-                            '--index-url', 'https://pypi.org/simple', '--disable-pip-version-check',
-                            '--no-input', '--only-binary=:all:',
-                            f'scancode-toolkit=={SCANCODE_VERSION}', f'licensedcode-data=={SCANCODE_VERSION}',
-                            f'licensedcode-index=={SCANCODE_VERSION}'],
-                           cwd=cwd, capture_output=True, check=True, timeout=180)
-            ready.touch()
-        return [str(python), '-I', '-c', 'from scancode.cli import scancode; scancode()'], SCANCODE_VERSION
+        return [sys.executable], SCANCODE_VERSION
     if channel == 'ext-grype':
         return [str(install_grype(cwd)), str(install_syft(cwd))], GRYPE_VERSION
     if channel == 'ext-pmd':
@@ -3050,6 +3036,20 @@ def scancode(executable: list[str], source: Path, native: Path) -> list[dict]:
     staged_paths = {path.as_posix() for path in files}
     with tempfile.TemporaryDirectory(prefix='analysis-scancode-') as directory:
         work = Path(directory)
+        benchmark_cache = os.environ.get('SCANNER_BENCHMARK_SCANCODE_CACHE')
+        runtime = Path(benchmark_cache or work) / 'scancode-runtime'
+        python = runtime / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+        ready = runtime / SCANCODE_VERSION
+        if not benchmark_cache or not ready.is_file():
+            subprocess.run([*executable, '-I', '-m', 'venv', str(runtime)],
+                           cwd=work, capture_output=True, check=True, timeout=90)
+            subprocess.run([str(python), '-I', '-m', 'pip', '--isolated', 'install',
+                            '--index-url', 'https://pypi.org/simple', '--disable-pip-version-check',
+                            '--no-input', '--only-binary=:all:',
+                            f'scancode-toolkit=={SCANCODE_VERSION}', f'licensedcode-data=={SCANCODE_VERSION}',
+                            f'licensedcode-index=={SCANCODE_VERSION}'],
+                           cwd=work, capture_output=True, check=True, timeout=180)
+            ready.touch()
         snapshot = work / 'source'
         snapshot.mkdir()
         for path in sorted(files):
@@ -3058,7 +3058,8 @@ def scancode(executable: list[str], source: Path, native: Path) -> list[dict]:
             shutil.copyfile(source / path, staged)
         raw = work / 'inventory.json'
         completed = subprocess.run(
-            [*executable, '--license', '--package', '--strip-root', '--processes', '2', '--timeout', '20',
+            [str(python), '-I', '-c', 'from scancode.cli import scancode; scancode()',
+             '--license', '--package', '--strip-root', '--processes', '2', '--timeout', '20',
              '--json-compact', str(raw), str(snapshot)],
             cwd=work, text=True, capture_output=True, encoding='utf-8', errors='replace',
             check=False, timeout=420, stdin=subprocess.DEVNULL,
