@@ -130,6 +130,47 @@ canonical-scope duplicate enforcement are tracked in
   Commit statuses read/write; metadata, checks, Administration, and **Dependabot alerts:
   read** access. Grant it only for this repository.
 
+## Bring-your-own-key AI reviewers
+
+Each enabled AI reviewer gets its own restricted provider inference key and protected
+GitHub Environment. Name the key after the reviewer and execution environment so
+provider usage can be attributed and the key can be revoked independently. Enter
+the key value directly in the named GitHub Environment secret. Keep keys out of
+the repository secret store, Actions variables, the Worker, PRs, logs, and chat.
+
+The initial PR-Agent environment is `byok-pr-agent`. It allows only `main` and
+uses the optional manifest name `PR_AGENT_OPENAI_API_KEY`. The environment can stay
+empty during credentialless validation. Provision this key only after the reviewed
+PR-Agent job is ready for live verification and the operator approves a budget.
+Launch the native reviewer with an immutable bounded diff through
+[PR-Agent plain-diff mode](https://docs.pr-agent.ai/usage-guide/plain_diff_mode/).
+Give that job the one reviewer key. Source-executing, publication, and sibling
+review jobs receive separate authority.
+
+Before enabling a reviewer, verify these controls.
+
+1. Set a provider-enforced limit on the dedicated inference key or its dedicated
+   project. Confirm the provider distinguishes a hard limit from a usage alert.
+   OpenAI supports monthly per-key hard limits where available. See
+   [OpenAI project and API-key controls](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform).
+2. Approval covers an exact provider, model, and reviewed input scope. The job
+   must enforce its own request count, input and output limits, timeout, and
+   concurrency. Quota exhaustion, an unknown model, or missing credentials must
+   stop provider calls and produce an explicit status.
+3. The reviewer reads a bounded exact-revision diff as untrusted text. It gets no
+   source execution, shell or MCP tools, PR write credential, or publication token.
+   Retain sanitized advisory findings and report metadata. Exclude raw prompts,
+   source excerpts, and provider credentials from durable and public artifacts.
+4. Record usage by reviewer, model, exact source revision, and run attempt.
+   Preserve provider-reported input and output tokens and billed cost when
+   available. Label estimated cost and unavailable cost explicitly. Reconcile the
+   account or project against provider usage by key before enabling recurring runs.
+
+The standard secret-name audit verifies optional AI Environment separation without
+reading secret values. Revoke the provider key first if misuse is suspected, then
+remove or rotate that reviewer's Environment secret and reconcile its provider usage.
+Other reviewers can keep their own keys and budgets.
+
 ## No-secret logging policy
 
 - Never log secret values, raw tokens, or OAuth callback parameters.
