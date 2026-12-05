@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - scripts/code_analysis/pr_agent_canary.py
-      - .github/workflows/16-byok-review-compatibility.yml
+      - .github/workflows/byok-review-compatibility.yml
   workflow_dispatch:
 permissions:
   contents: read

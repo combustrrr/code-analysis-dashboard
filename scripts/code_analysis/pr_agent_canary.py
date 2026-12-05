@@ -14,6 +14,8 @@ from scripts.code_analysis.network_access import open_url
 
 MODEL = "gpt-4.1-mini-2025-04-14"
 TOKEN = "synthetic-pr-agent-canary"
+# PR-Agent 0.51.0 applies this floor even when the setting is smaller.
+OUTPUT_TOKEN_LIMIT = 4096
 DIFF = """diff --git a/arithmetic.py b/arithmetic.py
 --- a/arithmetic.py
 +++ b/arithmetic.py
@@ -81,7 +83,7 @@ class MockProvider(BaseHTTPRequestHandler):
             "streaming": bool(request.get("stream")),
             "fixture_present": isinstance(messages, list) and "return left - right" in json.dumps(messages),
         }
-        if (not checks["model_matches"] or tokens != 256 or checks["tools_present"]
+        if (not checks["model_matches"] or tokens != OUTPUT_TOKEN_LIMIT or checks["tools_present"]
                 or checks["streaming"] or not checks["fixture_present"]):
             self.rejected.append({**envelope, **checks})
             self.send_error(403)
@@ -147,7 +149,7 @@ def main() -> int:
                     "CONFIG__MODEL": MODEL,
                     "CONFIG__FALLBACK_MODELS": "@json []",
                     "CONFIG__MAX_MODEL_TOKENS": "8192",
-                    "CONFIG__MAX_OUTPUT_TOKENS": "256",
+                    "CONFIG__MAX_OUTPUT_TOKENS": str(OUTPUT_TOKEN_LIMIT),
                     "CONFIG__NUM_RETRIES": "0",
                     "CONFIG__AI_TIMEOUT": "20",
                     "CONFIG__RETRY_SAME_MODEL_ON_TIMEOUT": "false",
@@ -193,7 +195,7 @@ def main() -> int:
             raise ValueError("PR-Agent did not preserve the seeded advisory and synthetic usage")
         options.output.write_text(json.dumps({
             "tool": "PR-Agent", "scanner_version": "0.51.0", "mode": "synthetic-loopback-canary",
-            "model": MODEL, "provider_calls": MockProvider.requests, "output_token_limit": 256,
+            "model": MODEL, "provider_calls": MockProvider.requests, "output_token_limit": OUTPUT_TOKEN_LIMIT,
             "usage": usage, "billed_cost": None,
             "advisories": [{"file": "arithmetic.py", "start_line": 2}],
         }, indent=2) + "\n", encoding="utf-8")
