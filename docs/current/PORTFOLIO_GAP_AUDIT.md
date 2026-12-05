@@ -1,216 +1,224 @@
 # Portfolio Gap Audit
 
-Catalog version: `2026.12.37`
+Catalog version: `2026.12.38`
 
-- Tools: 205
-- Implemented: 104
+This audit covers the 158 tools in the extended proposal portfolio. Deployed built-in and extension
+aliases remain in `tool-attributions.json`, but are excluded from these proposal counts.
+
+- Tools: 158
+- Implemented: 57
 - Partially Wired: 0
 - Pending: 101
 
-| Tool | Kind | Channel | Implementation | Operational state | Gap |
-| --- | --- | --- | --- | --- | --- |
-| Aider | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Use read-only diff/review mode, BYOK isolation, and exact prompt/model evidence. |
-| CAI | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Require explicit authorization, sandboxing, BYOK isolation, and sanitized proof evidence. |
-| claude-code-action | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Pin action and isolate provider credentials from all source-executing steps. |
-| claude-code-security-review | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Pin a reviewed action revision and isolate the provider key from any source-executing step. |
-| Cline headless | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Verify headless support and prohibit source execution outside a disposable sandbox. |
-| CodeRabbit | `ai_agent` | `coderabbit-ai-advisory` | **Implemented** | `ACTIVE` | None |
-| Continue CLI | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Verify supported headless mode and isolate provider credentials. |
-| EnIGMA | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Verify security-task fit and enforce the same sandbox boundary as SWE-agent. |
-| Flounder | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Requires a no-credential sandbox and explicit authorization boundary. |
-| garak | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Requires a bounded authorized endpoint, model-cost budget, and probabilistic evidence contract. |
-| Gemini CLI | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Define headless read-only review mode, BYOK controls, model identity, and bounded token cost. |
-| GitHub Copilot CLI | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Verify non-interactive read-only mode and repository entitlement. |
-| GitHub Copilot code review | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Enable repository review and retain exact-head advisory evidence. |
-| Kodus | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Verify license, deployment mode, BYOK isolation, and exact-head review export. |
-| Open Code Review | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Requires model governance, repeatability, cost, and private-source controls. |
-| OpenAI Codex CLI | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Define read-only headless review, model identity, prompt hash, and cost bounds. |
-| OpenHands | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Run only in a no-credential disposable sandbox with bounded model and execution budgets. |
-| promptfoo | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Pin prompts/providers and run bounded red-team cases against an authorized endpoint. |
-| promptmap | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Require explicit endpoint authorization, bounded prompts, and cost limits. |
-| PyRIT | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Require an authorized endpoint, model-cost budget, and probabilistic evidence contract. |
-| Qodo PR-Agent | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Define BYOK isolation, exact model and prompt identity, cost bounds, and prompt-injection controls. |
-| Qwen Code | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Define read-only headless review, provider isolation, and bounded cost. |
-| RepoAudit | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Verify upstream identity, license, model controls, and evidence schema. |
-| Shannon | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Requires license review, explicit authorization, BYOK isolation, and offensive-execution containment. |
-| Strix | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Requires explicit authorization, a no-credential sandbox, loopback-only egress, and proof-of-concept sanitization. |
-| SWE-agent | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Use a no-write/no-network review harness or an isolated disposable sandbox. |
-| Vigil | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Verify maintenance/license and isolate model/provider credentials. |
-| VulnAgent | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Requires offline corpus validation and probabilistic-evidence separation. |
-| xvulnhuntr | `ai_agent` | `none` | **Pending** | `SETUP_REQUIRED` | Verify upstream, model controls, and non-executing review boundary. |
-| CrewAI | `ai_orchestrator` | `none` | **Pending** | `SETUP_REQUIRED` | Benchmark a telemetry-disabled Flow against Goose with fixed prompts, schemas, budgets, and no source-execution tools. |
-| Goose | `ai_orchestrator` | `none` | **Pending** | `SETUP_REQUIRED` | Benchmark a headless recipe with BYOK isolation, fixed model identity, and read-only finding access. |
-| LangGraph | `ai_orchestrator` | `none` | **Pending** | `SETUP_REQUIRED` | Build deterministic state transitions around probabilistic reviewers with no source-execution tools. |
-| PydanticAI | `ai_orchestrator` | `none` | **Pending** | `SETUP_REQUIRED` | Build a schema-validated read-only review harness with fixed prompts/models and budgets. |
-| smolagents | `ai_orchestrator` | `none` | **Pending** | `SETUP_REQUIRED` | Disable code-execution tools and benchmark read-only orchestration. |
-| actionlint | `deterministic_scanner` | `ext-actionlint` | **Implemented** | `ACTIVE` | None |
-| Agentic Radar | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Add deterministic agent-workflow capability evidence and benchmark CrewAI, LangGraph, and MCP fixtures. |
-| ansible-lint | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run offline against discovered playbooks with pinned rules. |
-| Atheris | `deterministic_scanner` | `atheris` | **Implemented** | `ACTIVE` | None |
-| auditjs | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Verify maintenance status, pinning, and advisory-source behavior. |
-| axe WCAG browser audit | `deterministic_scanner` | `ext-axe-accessibility` | **Implemented** | `ACTIVE` | None |
-| Bandit | `deterministic_scanner` | `bandit` | **Implemented** | `ACTIVE` | None |
-| basedpyright | `deterministic_scanner` | `ext-basedpyright` | **Implemented** | `ACTIVE` | None |
-| Biome | `deterministic_scanner` | `ext-biome` | **Implemented** | `ACTIVE` | None |
-| Brakeman | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run for Rails applications after license and JSON contract review. |
-| bundler-audit | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run for Gemfile.lock with ruby-advisory-db provenance. |
-| cargo-audit | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run for Cargo.lock with RustSec database provenance. |
-| cargo-fuzz | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run only for reviewed Rust fuzz targets with bounded corpus and crash retention. |
-| cdxgen | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Pin plugins and retain an independent CycloneDX inventory. |
-| cfn-lint | `deterministic_scanner` | `ext-cfn-lint` | **Implemented** | `ACTIVE` | None |
-| cfn-nag | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run independently of cfn-lint for CloudFormation security rules. |
-| checkmake | `deterministic_scanner` | `ext-checkmake` | **Implemented** | `ACTIVE` | None |
-| Checkov | `deterministic_scanner` | `checkov` | **Implemented** | `ACTIVE` | None |
-| Clippy | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run for Rust sources with pinned toolchain. |
-| ClusterFuzzLite | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run when a reviewed native or JVM fuzz target exists and retain corpus/crash provenance. |
-| Codacy | `deterministic_scanner` | `none` | **Pending** | `SETUP_REQUIRED` | Install/configure provider and retain exact-head export separately from local engines. |
-| CodeQL | `deterministic_scanner` | `codeql` | **Implemented** | `ACTIVE` | None |
-| composer audit | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run for composer.lock with advisory-source status. |
-| Conftest | `deterministic_scanner` | `ext-conftest` | **Implemented** | `ACTIVE` | None |
-| cosign verify | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run keyless verification whenever a shipping image or signed blob is present. |
-| Coverage.py | `deterministic_scanner` | `coverage` | **Implemented** | `ACTIVE` | None |
-| cppcheck | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run for C/C++ sources with compile database when available. |
-| Credential Digger | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Use local deterministic rules without remote model credentials and retain redacted findings. |
-| CrossHair | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Run bounded symbolic analysis against reviewed targets with time and path limits. |
-| CSP Evaluator | `deterministic_scanner` | `ext-csp-evaluator` | **Implemented** | `ACTIVE` | None |
-| DeepSource | `deterministic_scanner` | `none` | **Pending** | `SETUP_REQUIRED` | Install/configure provider and retain exact-head export, plan, and quota status. |
-| depcheck | `deterministic_scanner` | `ext-depcheck` | **Implemented** | `ACTIVE` | None |
-| dependency-cruiser | `deterministic_scanner` | `ext-dependency-cruiser` | **Implemented** | `ACTIVE` | None |
-| deps.dev API | `deterministic_scanner` | `none` | **Pending** | `SETUP_REQUIRED` | Add bounded read-only API enrichment with cache, quota, and explicit unavailability evidence. |
-| deptry | `deterministic_scanner` | `ext-deptry` | **Implemented** | `ACTIVE` | None |
-| detect-secrets | `deterministic_scanner` | `ext-detect-secrets` | **Implemented** | `ACTIVE` | None |
-| detekt | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run for Kotlin sources with SARIF and exact ruleset evidence. |
-| Dlint | `deterministic_scanner` | `ext-dlint` | **Implemented** | `ACTIVE` | None |
-| Dockle | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run against exact shipping-image digest beside Trivy. |
-| Dodgy | `deterministic_scanner` | `ext-dodgy` | **Implemented** | `ACTIVE` | None |
-| dotenv-linter | `deterministic_scanner` | `ext-dotenv-linter` | **Implemented** | `ACTIVE` | None |
-| editorconfig-checker | `deterministic_scanner` | `ext-editorconfig-checker` | **Implemented** | `ACTIVE` | None |
-| ESLint | `deterministic_scanner` | `eslint` | **Implemented** | `ACTIVE` | None |
-| eslint-plugin-jsx-a11y | `deterministic_scanner` | `ext-eslint-jsx-a11y` | **Implemented** | `ACTIVE` | None |
-| eslint-plugin-no-unsanitized | `deterministic_scanner` | `eslint` | **Implemented** | `ACTIVE` | None |
-| eslint-plugin-security | `deterministic_scanner` | `eslint` | **Implemented** | `ACTIVE` | None |
-| FawltyDeps | `deterministic_scanner` | `ext-fawltydeps` | **Implemented** | `ACTIVE` | None |
-| Fickling | `deterministic_scanner` | `ext-fickling` | **Implemented** | `ACTIVE` | None |
-| Find Security Bugs | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run as a distinct SpotBugs plugin channel for JVM security findings. |
-| flake8-bugbear | `deterministic_scanner` | `ext-flake8-bugbear` | **Implemented** | `ACTIVE` | None |
-| Flawfinder | `deterministic_scanner` | `ext-flawfinder` | **Implemented** | `ACTIVE` | None |
-| FOSSA | `deterministic_scanner` | `none` | **Pending** | `SETUP_REQUIRED` | Configure provider token and retain license/SCA export with plan limits. |
-| Frizbee | `deterministic_scanner` | `ext-frizbee` | **Implemented** | `ACTIVE` | None |
-| Frontend production build | `deterministic_scanner` | `ext-frontend-build` | **Implemented** | `ACTIVE` | None |
-| Frontend test suite | `deterministic_scanner` | `ext-frontend-tests` | **Implemented** | `ACTIVE` | None |
-| ggshield | `deterministic_scanner` | `none` | **Pending** | `SETUP_REQUIRED` | Separate credentialless local coverage from optional provider-backed verification and quota status. |
-| Giskard | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run when a supported model artifact or authorized endpoint exists. |
-| git-secrets | `deterministic_scanner` | `ext-git-secrets` | **Implemented** | `ACTIVE` | None |
-| GitHub Security Advisories | `deterministic_scanner` | `ext-github-security-advisories` | **Implemented** | `ACTIVE` | None |
-| Gitleaks | `deterministic_scanner` | `gitleaks` | **Implemented** | `ACTIVE` | None |
-| gitlint | `deterministic_scanner` | `ext-gitlint` | **Implemented** | `ACTIVE` | None |
-| gosec | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run for Go sources with pinned SARIF output. |
-| govulncheck | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run for Go modules with vulnerability database status retained. |
-| Grype | `deterministic_scanner` | `ext-grype` | **Implemented** | `ACTIVE` | None |
-| GuardDog | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Build benign and malicious package corpora and retain its fail-closed package sandbox. |
-| Hadolint | `deterministic_scanner` | `hadolint` | **Implemented** | `ACTIVE` | None |
-| html-validate | `deterministic_scanner` | `ext-html-validate` | **Implemented** | `ACTIVE` | None |
-| HTMLHint | `deterministic_scanner` | `ext-htmlhint` | **Implemented** | `ACTIVE` | None |
-| Hypothesis | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Expose a governed property-test producer rather than treating the library alone as a finding channel. |
-| import-linter | `deterministic_scanner` | `ext-import-linter` | **Implemented** | `ACTIVE` | None |
-| Infer | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Require isolated build capture and supported toolchain evidence. |
-| Interrogate | `deterministic_scanner` | `ext-interrogate` | **Implemented** | `ACTIVE` | None |
-| is-website-vulnerable | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Restrict to the authorized loopback preview and retain Lighthouse-independent client vulnerability evidence. |
-| Jazzer | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run only for reviewed JVM fuzz targets. |
-| jscpd | `deterministic_scanner` | `ext-jscpd` | **Implemented** | `ACTIVE` | None |
-| KICS | `deterministic_scanner` | `ext-kics` | **Implemented** | `ACTIVE` | None |
-| Knip | `deterministic_scanner` | `ext-knip` | **Implemented** | `ACTIVE` | None |
-| ktlint | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run lint-only for Kotlin sources without formatting mutations. |
-| kube-linter | `deterministic_scanner` | `ext-kube-linter` | **Implemented** | `ACTIVE` | None |
-| kube-score | `deterministic_scanner` | `ext-kube-score` | **Implemented** | `ACTIVE` | None |
-| kubeaudit | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run manifest mode only and normalize audit results. |
-| kubent | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Use file mode only and record target Kubernetes version. |
-| Kubescape | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Use framework scans against local manifests and pin controls. |
-| Legitify | `deterministic_scanner` | `none` | **Pending** | `SETUP_REQUIRED` | Add read-only GitHub App or fine-grained token isolation and organization/repository posture fixtures. |
-| libFuzzer | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run only for reviewed native fuzz targets. |
-| Lighthouse UI budgets | `deterministic_scanner` | `ext-lighthouse-ui` | **Implemented** | `ACTIVE` | None |
-| Lizard | `deterministic_scanner` | `ext-lizard` | **Implemented** | `ACTIVE` | None |
-| lockfile-lint | `deterministic_scanner` | `ext-lockfile-lint` | **Implemented** | `ACTIVE` | None |
-| Lychee | `deterministic_scanner` | `ext-lychee` | **Implemented** | `ACTIVE` | None |
-| Madge | `deterministic_scanner` | `ext-madge` | **Implemented** | `ACTIVE` | None |
-| markdownlint-cli2 | `deterministic_scanner` | `ext-markdownlint` | **Implemented** | `ACTIVE` | None |
-| MCP-Scan | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Complete license, execution, and prompt-injection evidence review. |
-| ModelAudit | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Verify current upstream identity and add hostile-model fixtures without deserialization. |
-| ModelScan | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Add a non-executing hostile-model corpus and artifact-size bounds. |
-| Mozilla HTTP Observatory | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Use local scanner mode against the authorized preview without public submission. |
-| mutmut | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Add bounded mutation selection and retain surviving-mutant evidence. |
-| mypy | `deterministic_scanner` | `ext-mypy` | **Implemented** | `ACTIVE` | None |
-| Nikto | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Restrict target, plugins, requests, and duration to the authorized loopback preview. |
-| njsscan | `deterministic_scanner` | `owasp-js` | **Implemented** | `ACTIVE` | None |
-| Nosey Parker | `deterministic_scanner` | `ext-nosey-parker` | **Implemented** | `ACTIVE` | None |
-| npm audit | `deterministic_scanner` | `ext-npm-audit` | **Implemented** | `ACTIVE` | None |
-| Nu Html Checker | `deterministic_scanner` | `ext-nu-html-checker` | **Implemented** | `ACTIVE` | None |
-| Nuclei | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Pin both engine and reviewed template digest and prohibit public-target scanning. |
-| octoscan | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Review maintained release pins and benchmark workflow-injection data-flow findings. |
-| OpenSSF Scorecard | `deterministic_scanner` | `openssf-scorecard` | **Implemented** | `ACTIVE` | None |
-| OSV-Scanner | `deterministic_scanner` | `osv` | **Implemented** | `ACTIVE` | None |
-| OWASP Dependency-Check | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Review NVD data cost, cache size, and JVM runtime. |
-| OWASP ZAP | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Add a bounded loopback-only preview harness and passive-scan corpus. |
-| Oxlint | `deterministic_scanner` | `ext-oxlint` | **Implemented** | `ACTIVE` | None |
-| Pa11y | `deterministic_scanner` | `ext-pa11y` | **Implemented** | `ACTIVE` | None |
-| Packj | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Pin package-analysis data sources and add benign/malicious package fixtures. |
-| PHPStan | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run for PHP sources with reviewed analysis level. |
-| picklescan | `deterministic_scanner` | `ext-picklescan` | **Implemented** | `ACTIVE` | None |
-| pip-audit | `deterministic_scanner` | `ext-pip-audit` | **Implemented** | `ACTIVE` | None |
-| pip-licenses | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Resolve project dependencies in an isolated environment so results cannot describe the scanner runner itself. |
-| Pluto | `deterministic_scanner` | `ext-pluto` | **Implemented** | `ACTIVE` | None |
-| PMD | `deterministic_scanner` | `ext-pmd` | **Implemented** | `ACTIVE` | None |
-| Polaris | `deterministic_scanner` | `ext-polaris` | **Implemented** | `ACTIVE` | None |
-| poutine | `deterministic_scanner` | `ext-poutine` | **Implemented** | `ACTIVE` | None |
-| Psalm | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run for PHP sources independently of PHPStan. |
-| Pylint | `deterministic_scanner` | `ext-pylint` | **Implemented** | `ACTIVE` | None |
-| Pyre | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Pin binary and add hermetic type-check configuration. |
-| Pyright | `deterministic_scanner` | `pyright` | **Implemented** | `ACTIVE` | None |
-| Pysa | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Add reviewed taint models and keep Pysa evidence distinct from Pyre type diagnostics. |
-| pytype | `deterministic_scanner` | `ext-pytype` | **Implemented** | `ACTIVE` | None |
-| Radon | `deterministic_scanner` | `radon` | **Implemented** | `ACTIVE` | None |
-| Repository Security Posture | `deterministic_scanner` | `github-secret-protection-posture` | **Implemented** | `ACTIVE` | None |
-| RESTler | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Compile and fuzz only the authorized loopback API under strict request/time bounds. |
-| Retire.js | `deterministic_scanner` | `ext-retirejs` | **Implemented** | `ACTIVE` | None |
-| RuboCop | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run for Ruby sources with reviewed configuration. |
-| Ruff | `deterministic_scanner` | `ruff` | **Implemented** | `ACTIVE` | None |
-| Safety CLI | `deterministic_scanner` | `none` | **Pending** | `SETUP_REQUIRED` | Separate credentialless client behavior from provider-backed database access and quota. |
-| SBOM Policy | `deterministic_scanner` | `sbom-license-provenance` | **Implemented** | `ACTIVE` | None |
-| ScanCode Toolkit | `deterministic_scanner` | `ext-scancode` | **Implemented** | `ACTIVE` | None |
-| Schemathesis | `deterministic_scanner` | `schemathesis` | **Implemented** | `ACTIVE` | None |
-| secretlint | `deterministic_scanner` | `ext-secretlint` | **Implemented** | `ACTIVE` | None |
-| Semgrep | `deterministic_scanner` | `semgrep` | **Implemented** | `ACTIVE` | None |
-| ShellCheck | `deterministic_scanner` | `ext-shellcheck` | **Implemented** | `ACTIVE` | None |
-| Shipping Image Trivy | `deterministic_scanner` | `shipping-image-cves` | **Implemented** | `ACTIVE` | None |
-| size-limit | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Require reviewed bundle targets and retain measured size/budget evidence. |
-| slsa-verifier | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run whenever a source or binary artifact includes SLSA provenance. |
-| Snyk | `deterministic_scanner` | `snyk` | **Implemented** | `ACTIVE` | None |
-| Socket.dev | `deterministic_scanner` | `none` | **Pending** | `SETUP_REQUIRED` | Configure read-only repository access and retain quota/availability evidence. |
-| SonarQube Cloud | `deterministic_scanner` | `sonarqube-cloud` | **Implemented** | `ACTIVE` | None |
-| Spectral | `deterministic_scanner` | `ext-spectral` | **Implemented** | `ACTIVE` | None |
-| SpotBugs | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run for compiled JVM bytecode with build isolation. |
-| SQLFluff | `deterministic_scanner` | `ext-sqlfluff` | **Implemented** | `ACTIVE` | None |
-| staticcheck | `deterministic_scanner` | `none` | **Pending** | `CAPABILITY_GATED` | Run for Go sources with exact toolchain evidence. |
-| stylelint | `deterministic_scanner` | `ext-stylelint` | **Implemented** | `ACTIVE` | None |
-| Syft | `deterministic_scanner` | `ext-syft` | **Implemented** | `ACTIVE` | None |
-| Tach | `deterministic_scanner` | `ext-tach` | **Implemented** | `ACTIVE` | None |
-| Talisman | `deterministic_scanner` | `ext-talisman` | **Implemented** | `ACTIVE` | None |
-| Taplo | `deterministic_scanner` | `ext-taplo` | **Implemented** | `ACTIVE` | None |
-| Terrascan | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Pin policies and benchmark independently of Checkov, Trivy, and KICS. |
-| TFLint | `deterministic_scanner` | `ext-tflint` | **Implemented** | `ACTIVE` | None |
-| tfsec | `deterministic_scanner` | `ext-tfsec` | **Implemented** | `ACTIVE` | None |
-| Trivy | `deterministic_scanner` | `trivy` | **Implemented** | `ACTIVE` | None |
-| TruffleHog | `deterministic_scanner` | `owasp-iac-secrets` | **Implemented** | `ACTIVE` | None |
-| type-coverage | `deterministic_scanner` | `ext-type-coverage` | **Implemented** | `ACTIVE` | None |
-| TypeScript | `deterministic_scanner` | `typescript` | **Implemented** | `ACTIVE` | None |
-| Vacuum | `deterministic_scanner` | `ext-vacuum` | **Implemented** | `ACTIVE` | None |
-| Vale | `deterministic_scanner` | `ext-vale` | **Implemented** | `ACTIVE` | None |
-| Vulture | `deterministic_scanner` | `vulture` | **Implemented** | `ACTIVE` | None |
-| Wapiti | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Restrict crawler and attacks to the ephemeral loopback preview. |
-| Whispers | `deterministic_scanner` | `none` | **Pending** | `ACTIVATION_PLANNED` | Add structured-configuration secret fixtures and redacted evidence. |
-| Xenon | `deterministic_scanner` | `xenon` | **Implemented** | `ACTIVE` | None |
-| yamllint | `deterministic_scanner` | `ext-yamllint` | **Implemented** | `ACTIVE` | None |
-| zizmor | `deterministic_scanner` | `github-actions-security` | **Implemented** | `ACTIVE` | None |
-| MegaLinter | `discovery_source` | `none` | **Pending** | `DISCOVERY_SOURCE` | Reconcile every bundled engine individually; do not count the orchestrator as replacement evidence. |
-| Qlty CLI | `discovery_source` | `none` | **Pending** | `DISCOVERY_SOURCE` | Reconcile plugins individually and review license terms before any orchestrator channel. |
-| Super-Linter | `discovery_source` | `none` | **Pending** | `DISCOVERY_SOURCE` | Reconcile every bundled engine individually; optionally benchmark the orchestrator as a separate execution path. |
+## Categorization Summary
+
+### `engine_type`
+
+| Category | Count |
+| --- | ---: |
+| `deterministic` | 124 |
+| `agentic_ai` | 28 |
+| `hybrid` | 6 |
+
+### `setup_mode`
+
+| Category | Count |
+| --- | ---: |
+| `zero_config_direct` | 96 |
+| `repo_config_required` | 20 |
+| `auth_or_byok_required` | 32 |
+| `external_service_required` | 10 |
+
+### `target_domain`
+
+| Category | Count |
+| --- | ---: |
+| `security_sast` | 44 |
+| `security_secrets` | 8 |
+| `security_sca_sbom` | 17 |
+| `security_iac` | 20 |
+| `code_quality` | 42 |
+| `licensing_compliance` | 3 |
+| `accessibility` | 2 |
+| `performance` | 1 |
+| `architecture_review` | 21 |
+
+### `project_scope`
+
+| Category | Count |
+| --- | ---: |
+| `universal_any_repo` | 41 |
+| `language_specific` | 50 |
+| `framework_or_iac_specific` | 67 |
+
+## Deterministic Scanners
+
+This table also retains deterministic discovery-source proposals so all 158 catalog tools are represented exactly once.
+
+| Tool | Engine | Project scope | Exact languages / stacks / manifests | Setup mode | Target domain | SPDX | Executable status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Codacy | `deterministic` | `universal_any_repo` | Any repository | `external_service_required` | `code_quality` | `LicenseRef-Proprietary-Service` | **Pending** |
+| Credential Digger | `deterministic` | `universal_any_repo` | Any repository | `zero_config_direct` | `security_secrets` | `Apache-2.0` | **Pending** |
+| DeepSource | `deterministic` | `universal_any_repo` | Any repository | `external_service_required` | `code_quality` | `LicenseRef-Proprietary-Service` | **Pending** |
+| ggshield | `deterministic` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `security_secrets` | `MIT` | **Pending** |
+| git-secrets | `deterministic` | `universal_any_repo` | Any repository | `zero_config_direct` | `security_secrets` | `Apache-2.0` | **Implemented** |
+| gitlint | `deterministic` | `universal_any_repo` | Any repository | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
+| jscpd | `deterministic` | `universal_any_repo` | Any repository | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
+| Lizard | `deterministic` | `universal_any_repo` | Any repository | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
+| MegaLinter | `deterministic` | `universal_any_repo` | Any repository | `zero_config_direct` | `code_quality` | `AGPL-3.0-only` | **Pending** |
+| Nosey Parker | `deterministic` | `universal_any_repo` | Any repository | `zero_config_direct` | `security_secrets` | `Apache-2.0` | **Implemented** |
+| Qlty CLI | `deterministic` | `universal_any_repo` | Any repository | `zero_config_direct` | `code_quality` | `BSL-1.1` | **Pending** |
+| ScanCode Toolkit | `deterministic` | `universal_any_repo` | Any repository | `zero_config_direct` | `licensing_compliance` | `Apache-2.0` | **Implemented** |
+| secretlint | `deterministic` | `universal_any_repo` | Any repository | `zero_config_direct` | `security_secrets` | `MIT` | **Implemented** |
+| Super-Linter | `deterministic` | `universal_any_repo` | Any repository | `zero_config_direct` | `code_quality` | `MIT` | **Pending** |
+| Talisman | `deterministic` | `universal_any_repo` | Any repository | `zero_config_direct` | `security_secrets` | `MIT` | **Implemented** |
+| Whispers | `deterministic` | `universal_any_repo` | Any repository | `zero_config_direct` | `security_secrets` | `Apache-2.0` | **Pending** |
+| auditjs | `deterministic` | `language_specific` | JavaScript, TypeScript | `repo_config_required` | `security_sca_sbom` | `Apache-2.0` | **Pending** |
+| bundler-audit | `deterministic` | `language_specific` | Ruby | `zero_config_direct` | `security_sca_sbom` | `GPL-3.0-only` | **Pending** |
+| cargo-audit | `deterministic` | `language_specific` | Rust | `zero_config_direct` | `security_sca_sbom` | `Apache-2.0 OR MIT` | **Pending** |
+| cargo-fuzz | `deterministic` | `language_specific` | Rust | `repo_config_required` | `security_sast` | `MIT OR Apache-2.0` | **Pending** |
+| Clippy | `deterministic` | `language_specific` | Rust | `zero_config_direct` | `code_quality` | `Apache-2.0 OR MIT` | **Pending** |
+| composer audit | `deterministic` | `language_specific` | PHP | `zero_config_direct` | `security_sca_sbom` | `MIT` | **Pending** |
+| cppcheck | `deterministic` | `language_specific` | C, C++ | `zero_config_direct` | `security_sast` | `GPL-3.0-only` | **Pending** |
+| CrossHair | `deterministic` | `language_specific` | Python | `repo_config_required` | `code_quality` | `MIT` | **Pending** |
+| depcheck | `deterministic` | `language_specific` | JavaScript, TypeScript | `repo_config_required` | `code_quality` | `MIT` | **Implemented** |
+| dependency-cruiser | `deterministic` | `language_specific` | JavaScript, TypeScript | `zero_config_direct` | `architecture_review` | `MIT` | **Implemented** |
+| detekt | `deterministic` | `language_specific` | Kotlin | `zero_config_direct` | `code_quality` | `Apache-2.0` | **Pending** |
+| Dlint | `deterministic` | `language_specific` | Python | `zero_config_direct` | `security_sast` | `BSD-3-Clause` | **Implemented** |
+| Dodgy | `deterministic` | `language_specific` | Python | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
+| eslint-plugin-no-unsanitized | `deterministic` | `language_specific` | JavaScript, TypeScript | `zero_config_direct` | `security_sast` | `MPL-2.0` | **Implemented** |
+| eslint-plugin-security | `deterministic` | `language_specific` | JavaScript, TypeScript | `zero_config_direct` | `security_sast` | `Apache-2.0` | **Implemented** |
+| FawltyDeps | `deterministic` | `language_specific` | Python | `repo_config_required` | `code_quality` | `MPL-2.0` | **Implemented** |
+| Find Security Bugs | `deterministic` | `language_specific` | JVM bytecode, Java | `zero_config_direct` | `security_sast` | `LGPL-3.0-only` | **Pending** |
+| flake8-bugbear | `deterministic` | `language_specific` | Python | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
+| Flawfinder | `deterministic` | `language_specific` | C, C++ | `zero_config_direct` | `security_sast` | `GPL-2.0-or-later` | **Implemented** |
+| gosec | `deterministic` | `language_specific` | Go | `zero_config_direct` | `security_sast` | `Apache-2.0` | **Pending** |
+| govulncheck | `deterministic` | `language_specific` | Go | `zero_config_direct` | `security_sca_sbom` | `BSD-3-Clause` | **Pending** |
+| html-validate | `deterministic` | `language_specific` | HTML | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
+| HTMLHint | `deterministic` | `language_specific` | HTML | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
+| Hypothesis | `deterministic` | `language_specific` | Python | `repo_config_required` | `code_quality` | `MPL-2.0` | **Pending** |
+| import-linter | `deterministic` | `language_specific` | Python | `zero_config_direct` | `architecture_review` | `BSD-2-Clause` | **Implemented** |
+| Infer | `deterministic` | `language_specific` | C, C++, JVM bytecode, Java | `zero_config_direct` | `security_sast` | `MIT` | **Pending** |
+| Interrogate | `deterministic` | `language_specific` | Python | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
+| Jazzer | `deterministic` | `language_specific` | JVM bytecode, Java | `repo_config_required` | `security_sast` | `Apache-2.0` | **Pending** |
+| ktlint | `deterministic` | `language_specific` | Kotlin | `zero_config_direct` | `code_quality` | `MIT` | **Pending** |
+| libFuzzer | `deterministic` | `language_specific` | C, C++ | `repo_config_required` | `security_sast` | `Apache-2.0 WITH LLVM-exception` | **Pending** |
+| Madge | `deterministic` | `language_specific` | JavaScript, TypeScript | `zero_config_direct` | `architecture_review` | `MIT` | **Implemented** |
+| markdownlint-cli2 | `deterministic` | `language_specific` | Markdown | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
+| mutmut | `deterministic` | `language_specific` | Python | `repo_config_required` | `code_quality` | `BSD-3-Clause` | **Pending** |
+| PHPStan | `deterministic` | `language_specific` | PHP | `zero_config_direct` | `code_quality` | `MIT` | **Pending** |
+| pip-licenses | `deterministic` | `language_specific` | Python | `repo_config_required` | `licensing_compliance` | `MIT` | **Pending** |
+| PMD | `deterministic` | `language_specific` | JVM bytecode, Java | `zero_config_direct` | `code_quality` | `BSD-3-Clause` | **Implemented** |
+| Psalm | `deterministic` | `language_specific` | PHP | `zero_config_direct` | `code_quality` | `MIT` | **Pending** |
+| Pyre | `deterministic` | `language_specific` | Python | `zero_config_direct` | `code_quality` | `MIT` | **Pending** |
+| Pysa | `deterministic` | `language_specific` | Python | `zero_config_direct` | `security_sast` | `MIT` | **Pending** |
+| pytype | `deterministic` | `language_specific` | Python | `zero_config_direct` | `code_quality` | `Apache-2.0` | **Implemented** |
+| RuboCop | `deterministic` | `language_specific` | Ruby | `zero_config_direct` | `code_quality` | `MIT` | **Pending** |
+| Safety CLI | `deterministic` | `language_specific` | Python | `auth_or_byok_required` | `security_sca_sbom` | `MIT AND LicenseRef-Provider-Terms` | **Pending** |
+| size-limit | `deterministic` | `language_specific` | JavaScript, TypeScript | `repo_config_required` | `performance` | `MIT` | **Pending** |
+| SpotBugs | `deterministic` | `language_specific` | JVM bytecode, Java | `zero_config_direct` | `code_quality` | `LGPL-2.1-only` | **Pending** |
+| SQLFluff | `deterministic` | `language_specific` | SQL | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
+| staticcheck | `deterministic` | `language_specific` | Go | `zero_config_direct` | `code_quality` | `MIT` | **Pending** |
+| stylelint | `deterministic` | `language_specific` | CSS | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
+| Tach | `deterministic` | `language_specific` | Python | `zero_config_direct` | `architecture_review` | `MIT` | **Implemented** |
+| type-coverage | `deterministic` | `language_specific` | TypeScript | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
+| Vale | `deterministic` | `language_specific` | Markdown | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
+| Agentic Radar | `deterministic` | `framework_or_iac_specific` | agentic workflows | `zero_config_direct` | `architecture_review` | `Apache-2.0` | **Pending** |
+| ansible-lint | `deterministic` | `framework_or_iac_specific` | Ansible playbooks | `zero_config_direct` | `security_iac` | `GPL-3.0-or-later` | **Pending** |
+| Brakeman | `deterministic` | `framework_or_iac_specific` | Ruby on Rails | `zero_config_direct` | `security_sast` | `LicenseRef-Brakeman-Public-Use` | **Pending** |
+| cdxgen | `deterministic` | `framework_or_iac_specific` | package manifests and lockfiles | `zero_config_direct` | `security_sca_sbom` | `Apache-2.0` | **Pending** |
+| cfn-lint | `deterministic` | `framework_or_iac_specific` | AWS CloudFormation templates | `zero_config_direct` | `security_iac` | `MIT-0` | **Implemented** |
+| cfn-nag | `deterministic` | `framework_or_iac_specific` | AWS CloudFormation templates | `zero_config_direct` | `security_iac` | `MIT` | **Pending** |
+| checkmake | `deterministic` | `framework_or_iac_specific` | Makefiles | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
+| ClusterFuzzLite | `deterministic` | `framework_or_iac_specific` | configured fuzz targets | `repo_config_required` | `security_sast` | `Apache-2.0` | **Pending** |
+| Conftest | `deterministic` | `framework_or_iac_specific` | YAML manifests, policy-backed configuration manifests | `zero_config_direct` | `security_iac` | `Apache-2.0` | **Implemented** |
+| cosign verify | `deterministic` | `framework_or_iac_specific` | signed container images | `zero_config_direct` | `security_sca_sbom` | `Apache-2.0` | **Pending** |
+| CSP Evaluator | `deterministic` | `framework_or_iac_specific` | HTML documents | `zero_config_direct` | `security_sast` | `Apache-2.0` | **Implemented** |
+| deps.dev API | `deterministic` | `framework_or_iac_specific` | package manifests and lockfiles | `external_service_required` | `security_sca_sbom` | `LicenseRef-Google-API-Terms` | **Pending** |
+| Dockle | `deterministic` | `framework_or_iac_specific` | container images | `zero_config_direct` | `security_iac` | `Apache-2.0` | **Pending** |
+| dotenv-linter | `deterministic` | `framework_or_iac_specific` | dotenv template files | `zero_config_direct` | `security_secrets` | `MIT` | **Implemented** |
+| editorconfig-checker | `deterministic` | `framework_or_iac_specific` | EditorConfig files | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
+| eslint-plugin-jsx-a11y | `deterministic` | `framework_or_iac_specific` | JSX and TSX sources | `zero_config_direct` | `accessibility` | `MIT` | **Implemented** |
+| Fickling | `deterministic` | `framework_or_iac_specific` | Pickle, Joblib, NumPy, and PyTorch model files | `zero_config_direct` | `security_sast` | `LGPL-3.0-only` | **Implemented** |
+| FOSSA | `deterministic` | `framework_or_iac_specific` | package manifests and lockfiles | `external_service_required` | `licensing_compliance` | `LicenseRef-Proprietary-Service` | **Pending** |
+| Frizbee | `deterministic` | `framework_or_iac_specific` | GitHub Actions workflows | `zero_config_direct` | `security_iac` | `Apache-2.0` | **Implemented** |
+| Grype | `deterministic` | `framework_or_iac_specific` | package manifests and lockfiles | `zero_config_direct` | `security_sca_sbom` | `Apache-2.0` | **Implemented** |
+| GuardDog | `deterministic` | `framework_or_iac_specific` | package manifests and lockfiles | `zero_config_direct` | `security_sca_sbom` | `Apache-2.0` | **Pending** |
+| is-website-vulnerable | `deterministic` | `framework_or_iac_specific` | locally runnable web applications | `repo_config_required` | `security_sast` | `Apache-2.0` | **Pending** |
+| KICS | `deterministic` | `framework_or_iac_specific` | infrastructure-as-code files | `zero_config_direct` | `security_iac` | `Apache-2.0` | **Implemented** |
+| kube-linter | `deterministic` | `framework_or_iac_specific` | Kubernetes manifests, YAML manifests | `zero_config_direct` | `security_iac` | `Apache-2.0` | **Implemented** |
+| kube-score | `deterministic` | `framework_or_iac_specific` | Kubernetes manifests, YAML manifests | `zero_config_direct` | `security_iac` | `MIT` | **Implemented** |
+| kubeaudit | `deterministic` | `framework_or_iac_specific` | Kubernetes manifests | `zero_config_direct` | `security_iac` | `MIT` | **Pending** |
+| kubent | `deterministic` | `framework_or_iac_specific` | Kubernetes manifests | `zero_config_direct` | `security_iac` | `MIT` | **Pending** |
+| Kubescape | `deterministic` | `framework_or_iac_specific` | Kubernetes manifests | `zero_config_direct` | `security_iac` | `Apache-2.0` | **Pending** |
+| Legitify | `deterministic` | `framework_or_iac_specific` | GitHub repository configuration | `auth_or_byok_required` | `security_iac` | `NOASSERTION` | **Pending** |
+| Lychee | `deterministic` | `framework_or_iac_specific` | Markdown and HTML documents | `zero_config_direct` | `code_quality` | `Apache-2.0 OR MIT` | **Implemented** |
+| MCP-Scan | `deterministic` | `framework_or_iac_specific` | Model Context Protocol configurations | `zero_config_direct` | `security_sast` | `NOASSERTION` | **Pending** |
+| ModelAudit | `deterministic` | `framework_or_iac_specific` | machine-learning model files | `zero_config_direct` | `security_sast` | `NOASSERTION` | **Pending** |
+| ModelScan | `deterministic` | `framework_or_iac_specific` | machine-learning model files | `zero_config_direct` | `security_sast` | `Apache-2.0` | **Pending** |
+| Mozilla HTTP Observatory | `deterministic` | `framework_or_iac_specific` | locally runnable web applications | `external_service_required` | `code_quality` | `MPL-2.0` | **Pending** |
+| Nikto | `deterministic` | `framework_or_iac_specific` | locally runnable web applications | `repo_config_required` | `security_sast` | `GPL-2.0-only` | **Pending** |
+| npm audit | `deterministic` | `framework_or_iac_specific` | npm lockfiles | `zero_config_direct` | `security_sca_sbom` | `Artistic-2.0` | **Implemented** |
+| Nu Html Checker | `deterministic` | `framework_or_iac_specific` | HTML documents | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
+| Nuclei | `deterministic` | `framework_or_iac_specific` | locally runnable web applications | `repo_config_required` | `security_sast` | `MIT` | **Pending** |
+| octoscan | `deterministic` | `framework_or_iac_specific` | GitHub Actions workflows | `zero_config_direct` | `security_iac` | `GPL-3.0-only` | **Pending** |
+| OWASP Dependency-Check | `deterministic` | `framework_or_iac_specific` | package manifests and lockfiles | `zero_config_direct` | `security_sca_sbom` | `Apache-2.0` | **Pending** |
+| OWASP ZAP | `deterministic` | `framework_or_iac_specific` | locally runnable web applications | `repo_config_required` | `security_sast` | `Apache-2.0` | **Pending** |
+| Pa11y | `deterministic` | `framework_or_iac_specific` | configured frontend applications, web user interfaces | `repo_config_required` | `accessibility` | `LGPL-3.0-only` | **Implemented** |
+| Packj | `deterministic` | `framework_or_iac_specific` | package manifests and lockfiles | `zero_config_direct` | `security_sca_sbom` | `Apache-2.0` | **Pending** |
+| picklescan | `deterministic` | `framework_or_iac_specific` | Pickle, Joblib, NumPy, and PyTorch model files | `zero_config_direct` | `security_sast` | `Apache-2.0` | **Implemented** |
+| Pluto | `deterministic` | `framework_or_iac_specific` | Kubernetes manifests, YAML manifests | `zero_config_direct` | `security_iac` | `Apache-2.0` | **Implemented** |
+| Polaris | `deterministic` | `framework_or_iac_specific` | Kubernetes manifests, YAML manifests | `zero_config_direct` | `security_iac` | `Apache-2.0` | **Implemented** |
+| poutine | `deterministic` | `framework_or_iac_specific` | GitHub Actions workflows | `zero_config_direct` | `security_iac` | `Apache-2.0` | **Implemented** |
+| RESTler | `deterministic` | `framework_or_iac_specific` | OpenAPI documents, locally runnable web applications | `repo_config_required` | `security_sast` | `MIT` | **Pending** |
+| slsa-verifier | `deterministic` | `framework_or_iac_specific` | SLSA provenance documents | `zero_config_direct` | `security_sca_sbom` | `Apache-2.0` | **Pending** |
+| Socket.dev | `deterministic` | `framework_or_iac_specific` | package manifests and lockfiles | `external_service_required` | `security_sca_sbom` | `LicenseRef-Proprietary-Service` | **Pending** |
+| Spectral | `deterministic` | `framework_or_iac_specific` | OpenAPI documents | `zero_config_direct` | `code_quality` | `Apache-2.0` | **Implemented** |
+| Syft | `deterministic` | `framework_or_iac_specific` | package manifests and lockfiles | `zero_config_direct` | `security_sca_sbom` | `Apache-2.0` | **Implemented** |
+| Taplo | `deterministic` | `framework_or_iac_specific` | TOML documents | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
+| Terrascan | `deterministic` | `framework_or_iac_specific` | infrastructure-as-code files, infrastructure-as-code projects | `zero_config_direct` | `security_iac` | `Apache-2.0` | **Pending** |
+| TFLint | `deterministic` | `framework_or_iac_specific` | Terraform modules | `zero_config_direct` | `security_iac` | `MPL-2.0` | **Implemented** |
+| tfsec | `deterministic` | `framework_or_iac_specific` | Terraform modules | `zero_config_direct` | `security_iac` | `MIT` | **Implemented** |
+| Vacuum | `deterministic` | `framework_or_iac_specific` | OpenAPI documents | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
+| Wapiti | `deterministic` | `framework_or_iac_specific` | locally runnable web applications | `repo_config_required` | `security_sast` | `GPL-2.0-or-later` | **Pending** |
+
+## Agentic AI Scanners
+
+This table includes `agentic_ai` and any future `hybrid` engines so every AI-bearing proposal remains in one review lane.
+
+| Tool | Engine | Project scope | Exact languages / stacks / manifests | Setup mode | Target domain | SPDX | Executable status |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Aider | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `architecture_review` | `Apache-2.0` | **Pending** |
+| CAI | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `security_sast` | `MIT` | **Pending** |
+| claude-code-action | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `architecture_review` | `NOASSERTION` | **Pending** |
+| claude-code-security-review | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `security_sast` | `NOASSERTION` | **Pending** |
+| Cline headless | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `security_sast` | `Apache-2.0` | **Pending** |
+| Continue CLI | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `architecture_review` | `Apache-2.0` | **Pending** |
+| CrewAI | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `architecture_review` | `MIT` | **Pending** |
+| EnIGMA | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `security_sast` | `MIT` | **Pending** |
+| Flounder | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `security_sast` | `NOASSERTION` | **Pending** |
+| Gemini CLI | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `architecture_review` | `Apache-2.0` | **Pending** |
+| GitHub Copilot CLI | `agentic_ai` | `universal_any_repo` | Any repository | `external_service_required` | `architecture_review` | `LicenseRef-GitHub-Service-Terms` | **Pending** |
+| GitHub Copilot code review | `agentic_ai` | `universal_any_repo` | Any repository | `external_service_required` | `architecture_review` | `LicenseRef-GitHub-Service-Terms` | **Pending** |
+| Kodus | `agentic_ai` | `universal_any_repo` | Any repository | `external_service_required` | `architecture_review` | `NOASSERTION` | **Pending** |
+| LangGraph | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `architecture_review` | `MIT` | **Pending** |
+| Open Code Review | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `architecture_review` | `NOASSERTION` | **Pending** |
+| OpenAI Codex CLI | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `architecture_review` | `Apache-2.0` | **Pending** |
+| OpenHands | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `security_sast` | `MIT` | **Pending** |
+| PydanticAI | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `architecture_review` | `MIT` | **Pending** |
+| Qodo PR-Agent | `agentic_ai` | `universal_any_repo` | Any repository | `external_service_required` | `architecture_review` | `Apache-2.0` | **Pending** |
+| Qwen Code | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `architecture_review` | `Apache-2.0` | **Pending** |
+| RepoAudit | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `security_sast` | `NOASSERTION` | **Pending** |
+| smolagents | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `architecture_review` | `Apache-2.0` | **Pending** |
+| SWE-agent | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `security_sast` | `MIT` | **Pending** |
+| VulnAgent | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `security_sast` | `NOASSERTION` | **Pending** |
+| xvulnhuntr | `agentic_ai` | `universal_any_repo` | Any repository | `auth_or_byok_required` | `security_sast` | `NOASSERTION` | **Pending** |
+| garak | `hybrid` | `framework_or_iac_specific` | LLM endpoints | `auth_or_byok_required` | `security_sast` | `Apache-2.0` | **Pending** |
+| Giskard | `hybrid` | `framework_or_iac_specific` | runnable machine-learning models | `repo_config_required` | `security_sast` | `Apache-2.0` | **Pending** |
+| Goose | `agentic_ai` | `framework_or_iac_specific` | Model Context Protocol configurations | `auth_or_byok_required` | `architecture_review` | `Apache-2.0` | **Pending** |
+| promptfoo | `hybrid` | `framework_or_iac_specific` | LLM endpoints | `auth_or_byok_required` | `security_sast` | `MIT` | **Pending** |
+| promptmap | `hybrid` | `framework_or_iac_specific` | LLM endpoints | `auth_or_byok_required` | `security_sast` | `GPL-3.0-only` | **Pending** |
+| PyRIT | `hybrid` | `framework_or_iac_specific` | LLM endpoints | `auth_or_byok_required` | `security_sast` | `MIT` | **Pending** |
+| Shannon | `agentic_ai` | `framework_or_iac_specific` | locally runnable web applications | `auth_or_byok_required` | `security_sast` | `AGPL-3.0-only` | **Pending** |
+| Strix | `agentic_ai` | `framework_or_iac_specific` | locally runnable web applications | `auth_or_byok_required` | `security_sast` | `Apache-2.0` | **Pending** |
+| Vigil | `hybrid` | `framework_or_iac_specific` | LLM endpoints | `auth_or_byok_required` | `security_sast` | `NOASSERTION` | **Pending** |

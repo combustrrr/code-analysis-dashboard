@@ -1,6 +1,6 @@
 {
   "schema_version": "tool-attributions-v1",
-  "catalog_version": "2026.12.37",
+  "catalog_version": "2026.12.38",
   "tools": [
     {
       "tool_id": "aider",
