@@ -183,6 +183,12 @@ published rates for the pinned model are listed on its
 [model page](https://developers.openai.com/api/docs/models/gpt-5.4-mini).
 The protected canary does not enable paid reviews of project revisions.
 
+The locked PR-Agent runtime supports plain-diff review. It applies a
+hash-verified local patch that disables the hosted description renderer, removes
+the unused GPL-licensed HTML converter from the installed dependency set, and
+updates the installation record. The hosted test verifies the remaining
+dependency graph and exercises the pinned native review command.
+
 The standard secret-name audit verifies optional AI Environment separation without
 reading secret values. Revoke the provider key first if misuse is suspected, then
 remove or rotate that reviewer's Environment secret and reconcile its provider usage.

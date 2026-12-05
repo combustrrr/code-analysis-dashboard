@@ -6,6 +6,7 @@ on:
       - scripts/code_analysis/pr_agent_provider.py
       - scripts/code_analysis/test_pr_agent_provider.py
       - .github/workflows/byok-pr-agent-pilot.yml
+      - scripts/code_analysis/pr_agent_runtime.py
       - scripts/code_analysis/scanner_dependencies/pr-agent/requirements-linux-x86_64-py312.txt
       - .github/workflows/byok-review-compatibility.yml
   workflow_dispatch:
@@ -29,13 +30,15 @@ jobs:
           set -euo pipefail
           python -m venv "$RUNNER_TEMP/pr-agent-runtime"
           "$RUNNER_TEMP/pr-agent-runtime/bin/python" -I -m pip --isolated install \
-            --disable-pip-version-check --no-input --only-binary=:all: --require-hashes \
+            --disable-pip-version-check --no-input --only-binary=:all: --require-hashes --no-deps \
             --index-url https://pypi.org/simple --report "$RUNNER_TEMP/pr-agent-install.json" \
             --requirement scripts/code_analysis/scanner_dependencies/pr-agent/requirements-linux-x86_64-py312.txt
           jq -e '[.install[] | {
             package: .metadata.name, version: .metadata.version, sha256: .download_info.archive_info.hashes.sha256
           }] | select(length > 0 and all(.[]; .sha256 | test("^[a-f0-9]{64}$")))' \
             "$RUNNER_TEMP/pr-agent-install.json" > pr-agent-native-dependencies.json
+          "$RUNNER_TEMP/pr-agent-runtime/bin/python" -m scripts.code_analysis.pr_agent_runtime
+          "$RUNNER_TEMP/pr-agent-runtime/bin/python" -I -m pip check
           python -m scripts.code_analysis.pr_agent_canary --prepare
       - name: Review synthetic diff with loopback networking only
         shell: bash

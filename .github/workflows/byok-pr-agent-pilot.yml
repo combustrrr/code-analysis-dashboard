@@ -32,9 +32,11 @@ jobs:
           set -euo pipefail
           python -m venv "$RUNNER_TEMP/pr-agent-runtime"
           "$RUNNER_TEMP/pr-agent-runtime/bin/python" -I -m pip --isolated install \
-            --disable-pip-version-check --no-input --only-binary=:all: --require-hashes \
+            --disable-pip-version-check --no-input --only-binary=:all: --require-hashes --no-deps \
             --index-url https://pypi.org/simple \
             --requirement scripts/code_analysis/scanner_dependencies/pr-agent/requirements-linux-x86_64-py312.txt
+          "$RUNNER_TEMP/pr-agent-runtime/bin/python" -m scripts.code_analysis.pr_agent_runtime
+          "$RUNNER_TEMP/pr-agent-runtime/bin/python" -I -m pip check
           python -m scripts.code_analysis.pr_agent_canary --prepare
       - name: Submit one bounded synthetic review through the provider bridge
         env:
