@@ -29,14 +29,14 @@ from scripts.code_analysis.adapters.csp_policy import (
 )
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, FRIZBEE_VERSION,
-    GIT_SECRETS_REVISION, GRYPE_VERSION, KUBE_LINTER_VERSION,
+    GIT_SECRETS_REVISION, GRYPE_VERSION, KOTLIN_JARS, KUBE_LINTER_VERSION,
     KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION, PMD_VERSION,
     PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, SYFT_VERSION, TALISMAN_VERSION, TFLINT_VERSION,
     TFSEC_VERSION, VACUUM_VERSION, VALE_VERSION,
     install_checkmake, install_conftest,
     install_dotenv_linter,
     install_editorconfig_checker, install_frizbee, install_git_secrets, install_grype, install_kube_linter,
-    install_kube_score, install_lychee,
+    install_kotlin_scanner, install_kube_score, install_lychee,
     install_nosey_parker, install_pluto, install_pmd, install_polaris, install_poutine, install_syft, install_talisman,
     install_tflint, install_tfsec, install_vacuum, install_vale,
 )
@@ -141,6 +141,15 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
         if node is None:
             raise ScannerEvidenceError('Node.js is required for CSP Evaluator.')
         return [node], CSP_EVALUATOR_VERSION
+    if channel in KOTLIN_JARS:
+        java = shutil.which('java')
+        if java is None:
+            raise ScannerEvidenceError('Java is required for the Kotlin scanner.')
+        try:
+            jar, version = install_kotlin_scanner(cwd, channel)
+        except ValueError as error:
+            raise ScannerEvidenceError('Kotlin scanner distribution failed integrity validation.') from error
+        return [java, '-Xmx768m', '-jar', str(jar)], version
     if channel == 'ext-scancode':
         return [sys.executable], SCANCODE_VERSION
     if channel == 'ext-grype':
@@ -3020,11 +3029,86 @@ def tfsec(executable: list[str], source: Path, native: Path, files: list[Path]) 
     return findings
 
 
+def kotlin_diagnostics(channel: str, report: object) -> list[tuple[str, str, int, int]]:
+    """Read ktlint JSON or Detekt SARIF without retaining message excerpts."""
+    if channel == 'ext-ktlint' and isinstance(report, list):
+        return [(document['file'], item['rule'], item['line'], item['column'])
+                for document in report for item in document['errors']]
+    if channel == 'ext-detekt' and isinstance(report, dict) and isinstance(report.get('runs'), list):
+        rows = []
+        for run in report['runs']:
+            if any(not invocation.get('executionSuccessful', True) for invocation in run.get('invocations', [])):
+                raise ScannerEvidenceError('Detekt returned an incomplete invocation.')
+            for item in run['results']:
+                location = item['locations'][0]['physicalLocation']
+                region = location['region']
+                rows.append((unquote(location['artifactLocation']['uri']), item['ruleId'],
+                             region['startLine'], region['startColumn']))
+        return rows
+    raise ScannerEvidenceError('Kotlin scanner returned an invalid diagnostic document.')
+
+
+def kotlin_scan(channel: str, executable: list[str], source: Path, native: Path,
+                files: list[Path]) -> list[dict]:
+    if len(files) > 3500 or sum(path.stat().st_size for path in files) > 55_000_000:
+        raise ScannerInputLimitError('Kotlin scanner exceeds its source file or byte input limit.')
+    env = {key: value for key, value in os.environ.items()
+           if key.upper() not in {'CLASSPATH', 'JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS', 'JDK_JAVA_OPTIONS'}}
+    paths = {path.relative_to(source).as_posix() for path in files}
+    with tempfile.TemporaryDirectory(prefix='analysis-kotlin-') as directory:
+        work = Path(directory)
+        snapshot = work / 'source'
+        snapshot.mkdir()
+        (snapshot / '.editorconfig').write_text('root = true\n', encoding='ascii')
+        for path in sorted(paths):
+            staged = snapshot / path
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source / path, staged)
+        raw = work / 'results.json'
+        if channel == 'ext-ktlint':
+            arguments = ['--relative', f'--reporter=json,output={raw.as_posix()}', '**/*.kt', '**/*.kts']
+            finding_exit = 1
+        else:
+            arguments = ['--input', '.', '--base-path', '.', '--report', f'sarif:{raw.as_posix()}']
+            finding_exit = 2
+        completed = subprocess.run([*executable, *arguments], cwd=snapshot, env=env, check=False,
+                                   capture_output=True, encoding='utf-8', errors='replace',
+                                   timeout=240, stdin=subprocess.DEVNULL)
+        validate_process(completed, {0, finding_exit})
+        if not raw.is_file() or raw.stat().st_size > MAX_NATIVE_BYTES:
+            raise ScannerEvidenceError('Kotlin scanner did not return a bounded diagnostic report.')
+        try:
+            rows = kotlin_diagnostics(channel, json.loads(raw.read_text(encoding='utf-8')))
+        except (KeyError, IndexError, TypeError) as error:
+            raise ScannerEvidenceError('Kotlin scanner returned malformed diagnostics.') from error
+    findings = []
+    name = 'ktlint' if channel == 'ext-ktlint' else 'Detekt'
+    for file, rule, line, column in rows:
+        if (not isinstance(file, str) or not isinstance(rule, str)
+                or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}', rule)
+                or not isinstance(line, int) or not isinstance(column, int)):
+            raise ScannerEvidenceError('Kotlin scanner reported an invalid source location or rule.')
+        file = file.replace('\\', '/').removeprefix('./')
+        if file not in paths:
+            raise ScannerEvidenceError('Kotlin scanner reported a file outside staged source.')
+        findings.append(finding(rule, f'{name} reported {rule}.', 'LOW', file, line,
+                                native_id=f'{rule}:{line}:{column}'))
+    if completed.returncode == finding_exit and not findings:
+        raise ScannerEvidenceError('Kotlin scanner exited with findings but omitted its evidence.')
+    findings.sort(key=lambda item: (item['file'], item['start_line'], item['native_result_id']))
+    native.write_text(json.dumps(findings, sort_keys=True), encoding='utf-8')
+    return findings
+
+
 def pmd_sources(source: Path) -> list[Path]:
     return sorted(path for path in source.rglob('*')
-                  if path.suffix in {'.java', '.kt', '.kts'} and path.is_file() and not path.is_symlink()
+                  if path.suffix.lower() in {'.java', '.kt', '.kts'} and path.is_file() and not path.is_symlink()
                   and path.resolve().is_relative_to(source.resolve())
                   and IGNORED.isdisjoint(path.relative_to(source).parts))
+
+
+def kotlin_sources(source: Path) -> list[Path]:
+    return [path for path in pmd_sources(source) if path.suffix.lower() in {'.kt', '.kts'}]
 
 
 def pmd(executable: list[str], source: Path, native: Path, files: list[Path]) -> list[dict]:
@@ -3165,7 +3249,7 @@ def main() -> None:
                        'ext-poutine', 'ext-vacuum', 'ext-frizbee', 'ext-kics', 'ext-syft', 'ext-tflint', 'ext-tfsec',
                        'ext-grype', 'ext-scancode',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y', 'ext-talisman',
-                       'ext-pmd', 'ext-csp-evaluator', *kubernetes_scanners}
+                       'ext-pmd', 'ext-csp-evaluator', *KOTLIN_JARS, *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
         raise ValueError('unsupported scanner portfolio channel')
     target = request['target']
@@ -3173,7 +3257,8 @@ def main() -> None:
     workflows = poutine_workflows(args.source) if channel in {'ext-poutine', 'ext-frizbee'} else []
     infrastructure = kics_inputs(args.source) if channel == 'ext-kics' else []
     terraform = terraform_sources(args.source) if channel in {'ext-tflint', 'ext-tfsec'} else []
-    jvm_sources = pmd_sources(args.source) if channel == 'ext-pmd' else []
+    jvm_sources = (kotlin_sources(args.source) if channel in KOTLIN_JARS
+                   else pmd_sources(args.source) if channel == 'ext-pmd' else [])
     api_documents = [path for path in openapi_documents(args.source)
                      if not path.is_symlink() and path.resolve().is_relative_to(args.source.resolve())
                      ] if channel == 'ext-vacuum' else []
@@ -3192,6 +3277,8 @@ def main() -> None:
         reason = 'No OpenAPI or Swagger documents were found in the selected revision.'
     elif channel in {'ext-tflint', 'ext-tfsec'} and not terraform:
         reason = 'No Terraform module sources were found in the selected revision.'
+    elif channel in KOTLIN_JARS and not jvm_sources:
+        reason = 'No Kotlin sources were found in the selected revision.'
     elif channel == 'ext-pmd' and not jvm_sources:
         reason = 'No Java or Kotlin sources were found in the selected revision.'
     elif channel == 'ext-kics' and (sys.platform != 'linux' or not infrastructure):
@@ -3269,6 +3356,8 @@ def main() -> None:
             findings = pmd(executable, args.source, native, jvm_sources)
         elif channel == 'ext-csp-evaluator':
             findings = csp_evaluator(executable[0], native, policies)
+        elif channel in KOTLIN_JARS:
+            findings = kotlin_scan(channel, executable, args.source, native, jvm_sources)
         elif contract and config_file is not None:
             findings = contract[0](executable, args.source, native, config_file)
         else:

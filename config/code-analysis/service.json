@@ -880,6 +880,30 @@
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["surface:github-actions"],"license":"Apache-2.0","source":"https://github.com/boostsecurityio/poutine","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["github-actions-security","ext-actionlint"],"expected_value":"Audit staged GitHub Actions workflows and action metadata with Poutine's bundled supply-chain rules in local mode."}
     },
     {
+      "channel": "ext-detekt",
+      "name": "Detekt",
+      "class": "code",
+      "surface": "kotlin-source-quality",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 10,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:kotlin"],"license":"Apache-2.0","source":"https://github.com/detekt/detekt","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-pmd"],"expected_value":"Independent Kotlin code-smell rules using built-in conventions without loading project dependencies."}
+    },
+    {
+      "channel": "ext-ktlint",
+      "name": "ktlint",
+      "class": "code",
+      "surface": "kotlin-style",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 10,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:kotlin"],"license":"MIT","source":"https://github.com/ktlint/ktlint","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-pmd"],"expected_value":"Read-only Kotlin formatting and convention diagnostics using the bundled standard rules."}
+    },
+    {
       "channel": "ext-pmd",
       "name": "PMD",
       "class": "code",

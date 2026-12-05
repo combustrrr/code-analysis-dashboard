@@ -1,6 +1,6 @@
 {
   "schema_version": "tool-attributions-v1",
-  "catalog_version": "2026.12.38",
+  "catalog_version": "2026.12.39",
   "tools": [
     {
       "tool_id": "aider",
@@ -573,7 +573,7 @@
     {
       "tool_id": "detekt",
       "tool": "detekt",
-      "channel": null,
+      "channel": "ext-detekt",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/detekt/detekt",
       "attribution_notice": "Upstream: detekt (https://github.com/detekt/detekt). License or terms: Apache-2.0."
@@ -901,10 +901,10 @@
     {
       "tool_id": "ktlint",
       "tool": "ktlint",
-      "channel": null,
+      "channel": "ext-ktlint",
       "license_spdx": "MIT",
-      "upstream_url": "https://github.com/pinterest/ktlint",
-      "attribution_notice": "Upstream: ktlint (https://github.com/pinterest/ktlint). License or terms: MIT."
+      "upstream_url": "https://github.com/ktlint/ktlint",
+      "attribution_notice": "Upstream: ktlint (https://github.com/ktlint/ktlint). License or terms: MIT."
     },
     {
       "tool_id": "kube-linter",

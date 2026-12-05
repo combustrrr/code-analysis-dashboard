@@ -20,7 +20,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     import_linter, kics, tach,
 )
 from scripts.code_analysis.adapters.release_scanners import (
-    CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, FRIZBEE_VERSION,
+    CHECKMAKE_VERSION, CONFTEST_VERSION, DETEKT_VERSION, DOTENV_VERSION, KTLINT_VERSION, EDITORCONFIG_VERSION, FRIZBEE_VERSION,
     GIT_SECRETS_REVISION, GRYPE_VERSION, KUBE_LINTER_VERSION,
     KUBE_SCORE_VERSION, LYCHEE_VERSION, NOSEY_PARKER_VERSION, PMD_VERSION,
     PLUTO_VERSION, POLARIS_VERSION, POUTINE_VERSION, SYFT_VERSION, TALISMAN_VERSION, TFLINT_VERSION,
@@ -42,7 +42,8 @@ OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
               "ext-frizbee": FRIZBEE_VERSION, "ext-kics": KICS_VERSION, "ext-syft": SYFT_VERSION,
               "ext-tflint": TFLINT_VERSION, "ext-tfsec": TFSEC_VERSION, "ext-grype": GRYPE_VERSION,
               "ext-pmd": PMD_VERSION, "ext-scancode": SCANCODE_VERSION, "ext-pa11y": PA11Y_VERSION,
-              "ext-csp-evaluator": CSP_EVALUATOR_VERSION}
+              "ext-csp-evaluator": CSP_EVALUATOR_VERSION,
+              "ext-detekt": DETEKT_VERSION, "ext-ktlint": KTLINT_VERSION}
 CHANNELS = (*PINS, *NPM_PINS, *OTHER_PINS)
 INVENTORY_BENCHMARKS = {
     "ext-syft": ("component-inventory", {("npm", "syft-seeded", "1.0.0"), ("npm", "left-pad", "1.3.0")}),
@@ -52,10 +53,14 @@ INVENTORY_BENCHMARKS = {
 CACHE_ENV = {
     'ext-grype': 'SCANNER_BENCHMARK_GRYPE_CACHE',
     'ext-scancode': 'SCANNER_BENCHMARK_SCANCODE_CACHE',
+    'ext-ktlint': 'SCANNER_BENCHMARK_KOTLIN_CACHE',
+    'ext-detekt': 'SCANNER_BENCHMARK_KOTLIN_CACHE',
 }
 SEEDED_RULES = {
     "ext-tflint": "terraform_unused_declarations",
     "ext-pmd": "UseEqualsToCompareStrings",
+    "ext-detekt": "detekt.empty-blocks.EmptyFunctionBlock",
+    "ext-ktlint": "standard:op-spacing",
     "ext-pa11y": "WCAG2AA.Principle1.Guideline1_1.1_1_1.H37",
     "ext-csp-evaluator": "301",
 }

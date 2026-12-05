@@ -1,6 +1,6 @@
 {
   "schema_version": "portfolio-gap-audit-v1",
-  "catalog_version": "2026.12.38",
+  "catalog_version": "2026.12.39",
   "generated_from": {
     "issue": "https://github.com/combustrrr/code-analysis-dashboard/issues/127",
     "chat_export_sha256": "1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede",
@@ -13,8 +13,8 @@
   "summary": {
     "tools": 158,
     "Implemented": 57,
-    "Partially Wired": 0,
-    "Pending": 101,
+    "Partially Wired": 2,
+    "Pending": 99,
     "categories": {
       "engine_type": {
         "deterministic": 124,
@@ -1519,9 +1519,9 @@
       "tool_id": "detekt",
       "tool": "detekt",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-detekt",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "code_quality",
@@ -1536,9 +1536,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run for Kotlin sources with SARIF and exact ruleset evidence."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -2445,9 +2448,9 @@
       "tool_id": "ktlint",
       "tool": "ktlint",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-ktlint",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "code_quality",
@@ -2456,15 +2459,18 @@
         "Kotlin"
       ],
       "license_spdx": "MIT",
-      "upstream_url": "https://github.com/pinterest/ktlint",
-      "attribution_notice": "Upstream: ktlint (https://github.com/pinterest/ktlint). License or terms: MIT.",
+      "upstream_url": "https://github.com/ktlint/ktlint",
+      "attribution_notice": "Upstream: ktlint (https://github.com/ktlint/ktlint). License or terms: MIT.",
       "source_refs": [
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run lint-only for Kotlin sources without formatting mutations."
+        "missing deployed catalog membership"
       ]
     },
     {
