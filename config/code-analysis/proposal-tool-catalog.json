@@ -1,6 +1,6 @@
 {
   "schema_version": "3",
-  "catalog_version": "2026.12.32",
+  "catalog_version": "2026.12.34",
   "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
   "selection_policy": {
     "strategy": "coverage-maximizing",
@@ -420,7 +420,7 @@
     {"tool":"Vigil","source":"https://github.com/deadbits/vigil-llm","observed_version":"unreviewed","license":"unreviewed","capabilities":["runtime:llm-endpoint"],"state":"setup-required","activation_requirements":"Verify maintenance/license and isolate model/provider credentials."},
     {"tool":"promptmap","source":"https://github.com/utkusen/promptmap","observed_version":"unreviewed","license":"GPL-3.0-only","capabilities":["runtime:llm-endpoint"],"state":"setup-required","activation_requirements":"Require explicit endpoint authorization, bounded prompts, and cost limits."},
 
-    {"tool":"Pa11y","source":"https://github.com/pa11y/pa11y","observed_version":"unreviewed","license":"LGPL-3.0-only","capabilities":["runtime:loopback-app"],"state":"activation-planned","activation_requirements":"Run beside axe against the exact loopback UI preview."},
+    {"tool":"Pa11y","channel":"ext-pa11y","source":"https://github.com/pa11y/pa11y","observed_version":"v10.0.0","license":"LGPL-3.0-only","capabilities":["surface:ui","configured:frontend-profile"],"state":"active","activation_evidence":"Pinned Pa11y runs its HTML_CodeSniffer engine against the exact reviewed loopback UI with browser requests restricted to that preview."},
     {"tool":"HTMLHint","channel":"ext-htmlhint","source":"https://github.com/htmlhint/HTMLHint","observed_version":"v1.9.2","license":"MIT","capabilities":["language:html"],"state":"active","activation_evidence":"Pinned JSON adapter with tag-pair and duplicate-attribute seeded/clean fixtures; source HTML scope is explicit."},
     {"tool":"stylelint","channel":"ext-stylelint","source":"https://github.com/stylelint/stylelint","observed_version":"v18.2.0","license":"MIT","capabilities":["language:css"],"state":"active","activation_evidence":"Pinned JSON adapter and reviewed repository-independent correctness rules with seeded/clean CSS fixtures."},
     {"tool":"html-validate","channel":"ext-html-validate","source":"https://gitlab.com/html-validate/html-validate","observed_version":"v11.25.0","license":"MIT","capabilities":["language:html"],"state":"active","activation_evidence":"Pinned recommended-rule JSON adapter with missing-alt and clean HTML benchmark fixtures."},

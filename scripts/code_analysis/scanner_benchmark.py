@@ -26,6 +26,7 @@ from scripts.code_analysis.adapters.release_scanners import (
     TFSEC_VERSION, VACUUM_VERSION, VALE_VERSION,
 )
 from scripts.code_analysis.scanner_catalog import contract_by_channel, identity
+from scripts.code_analysis.adapters.frontend_pa11y import VERSION as PA11Y_VERSION
 
 ROOT = Path(__file__).resolve().parents[2]
 OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
@@ -38,8 +39,13 @@ OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
               "ext-conftest": CONFTEST_VERSION, "ext-nosey-parker": NOSEY_PARKER_VERSION,
               "ext-poutine": POUTINE_VERSION, "ext-vacuum": VACUUM_VERSION,
               "ext-frizbee": FRIZBEE_VERSION, "ext-kics": KICS_VERSION, "ext-syft": SYFT_VERSION,
-              "ext-tflint": TFLINT_VERSION, "ext-tfsec": TFSEC_VERSION, "ext-grype": GRYPE_VERSION}
+              "ext-tflint": TFLINT_VERSION, "ext-tfsec": TFSEC_VERSION, "ext-grype": GRYPE_VERSION,
+              "ext-pa11y": PA11Y_VERSION}
 CHANNELS = (*PINS, *NPM_PINS, *OTHER_PINS)
+SEEDED_RULES = {
+    "ext-tflint": "terraform_unused_declarations",
+    "ext-pa11y": "WCAG2AA.Principle1.Guideline1_1.1_1_1.H37",
+}
 
 
 class IncompleteFixtureError(RuntimeError):
@@ -117,8 +123,10 @@ def execute(channel: str, source: Path, *, grype_cache: str | None = None) -> tu
         if grype_cache is not None:
             env["SCANNER_BENCHMARK_GRYPE_CACHE"] = grype_cache
         started = time.perf_counter()
+        runner = ('scripts.code_analysis.pa11y_fixture' if channel == 'ext-pa11y'
+                  else 'scripts.code_analysis.adapters.portfolio_scanners')
         process = subprocess.Popen([
-            sys.executable, "-m", "scripts.code_analysis.adapters.portfolio_scanners",
+            sys.executable, "-m", runner,
             "--request", str(request), "--output", str(output), "--source", str(isolated_source),
         ], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         observed = psutil.Process(process.pid)
@@ -270,8 +278,9 @@ def evaluate(corpus: Path) -> dict:
         }
         row["promotion_eligible"] = (row["recall"] == 1 and row["false_positives"] == 0
                                      and row["reproducible"] and row["credentials"] == "none")
-        if channel == "ext-tflint" and not any(key[0] == "terraform_unused_declarations" for key in first_keys):
-            row.update(missing_rule="terraform_unused_declarations", true_positives=0, false_negatives=1,
+        expected_rule = SEEDED_RULES.get(channel)
+        if expected_rule and not any(key[0] == expected_rule for key in first_keys):
+            row.update(missing_rule=expected_rule, true_positives=0, false_negatives=1,
                        precision=0.0, recall=0.0, promotion_eligible=False)
         rows.append(row)
     for row in rows:

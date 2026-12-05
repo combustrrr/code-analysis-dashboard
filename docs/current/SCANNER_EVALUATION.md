@@ -374,6 +374,13 @@ build time, along with advisory IDs, manifest locations, and severity. The
 seeded and held-out evaluations share one temporary database cache so repeat
 runs use the same advisory data. This producer covers source manifests.
 
+## Pa11y
+
+Pa11y `10.0.0` runs HTML_CodeSniffer against the reviewed loopback preview.
+Its browser denies requests outside that origin. The benchmark serves seeded
+and clean HTML documents on loopback. Evidence preserves rule IDs and issue
+types without retaining captured DOM or page content.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review
