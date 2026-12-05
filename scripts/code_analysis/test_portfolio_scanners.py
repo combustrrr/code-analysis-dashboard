@@ -105,8 +105,11 @@ class PortfolioScannerAdapterTests(unittest.TestCase):
             native = root / 'native.json'
             attempts = []
 
+            missing_attempts = []
+
             def run(command, *, timeout, **_kwargs):
                 if Path(command[-1]).name == 'missing.py':
+                    missing_attempts.append((timeout, '--quick' in command))
                     return subprocess.CompletedProcess(command, 1, '', '')
                 quick = '--quick' in command
                 attempts.append((timeout, quick))
@@ -121,6 +124,7 @@ class PortfolioScannerAdapterTests(unittest.TestCase):
                     pytype(['pytype'], source, native)
             retained = json.loads(native.read_text(encoding='utf-8'))
             self.assertEqual(attempts, [(180, False), (300, False), (180, True)])
+            self.assertEqual(missing_attempts, attempts)
             self.assertEqual(retained['diagnostics'][0]['file'], 'slow.py')
             self.assertEqual(retained['quick_checked_files'], ['slow.py'])
             self.assertEqual(retained['incomplete_files'], [{'file': 'missing.py', 'reason': 'missing-report'}])

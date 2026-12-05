@@ -405,8 +405,8 @@ changes. New corpora must add cases without weakening existing expectations.
 
 ## Pytype per-file timeout recovery
 
-Pytype first runs the full checker on each staged Python file. A file that
-exceeds both full-check time limits is retried in upstream quick mode. Quick
+Pytype first runs the full checker on each staged Python file. A file with two
+full-check timeouts or missing native reports is retried in upstream quick mode. Quick
 mode approximates type inference. The native report names every file checked this
 way, preserves its diagnostics, and identifies any files that remain unchecked.
 An unchecked file produces an operational failure with retained partial evidence.

@@ -912,6 +912,7 @@ def pytype(executable: list[str], source: Path, native: Path) -> list[dict]:
             # Pytype merges adjacent arguments that do not start with a dash.
             base = [*executable, '--check', '--color=never', f'--python_version={version}',
                     f'--pythonpath={pythonpath}', f'--output-errors-csv={report}']
+            incomplete_reason = 'time-limit'
             for timeout, quick in ((180, False), (300, False), (180, True)):
                 command = [*base, *(['--quick'] if quick else []), str(file)]
                 remaining = deadline - time.monotonic()
@@ -922,13 +923,17 @@ def pytype(executable: list[str], source: Path, native: Path) -> list[dict]:
                         command, cwd=work, env=env, capture_output=True, text=True, encoding='utf-8',
                         errors='replace', check=False, timeout=min(timeout, remaining), stdin=subprocess.DEVNULL,
                     )
+                    if completed.returncode in {0, 1} and not report.is_file():
+                        incomplete_reason = 'missing-report'
+                        continue
                     break
                 except subprocess.TimeoutExpired:
+                    incomplete_reason = 'time-limit'
                     report.unlink(missing_ok=True)
                 except OSError:
                     return [], 'launch-error', False
             else:
-                return [], 'time-limit', False
+                return [], incomplete_reason, False
             try:
                 validate_process(completed, {0, 1})
             except ScannerProcessError:
@@ -3245,7 +3250,7 @@ def main() -> None:
     completion_reason = 'Pinned credentialless scanner completed; sanitized native evidence retained.'
     if channel == 'ext-pytype':
         completion_reason = ('Pytype checked every Python file. The native report lists any files '
-                             'that required the approximate quick mode after full-check timeouts.')
+                             'that required approximate quick mode after full-check timeouts or missing reports.')
     result = {
         'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
         'status': 'COMPLETED', 'reason': completion_reason,
