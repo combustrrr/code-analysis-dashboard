@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 
-from scripts.code_analysis.adapters.frontend_pa11y import audit, write_audit
+from scripts.code_analysis.adapters.frontend_pa11y import audit, output_path, write_audit
 
 
 def main() -> None:
@@ -14,6 +14,7 @@ def main() -> None:
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--source', type=Path, required=True)
     arguments = parser.parse_args()
+    output = output_path(arguments.output, 'channel.json')
     target = json.loads(arguments.request.read_text(encoding='utf-8'))['target']
     page = (arguments.source / 'index.html.fixture').read_bytes()
 
@@ -35,11 +36,11 @@ def main() -> None:
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            issues = audit(f'http://127.0.0.1:{server.server_port}/', arguments.output.with_name('native.json'))
+            issues = audit(f'http://127.0.0.1:{server.server_port}/', output.with_name('native.json'))
         finally:
             server.shutdown()
             thread.join()
-    write_audit(arguments.output, target, 'index.html.fixture', issues)
+    write_audit(output, target, 'index.html.fixture', issues)
 
 
 if __name__ == '__main__':

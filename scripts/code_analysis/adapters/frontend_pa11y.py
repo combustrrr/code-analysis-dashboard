@@ -20,6 +20,13 @@ DEPENDENCIES = Path(__file__).resolve().parents[1] / 'scanner_dependencies' / 'p
 VERSION = json.loads((DEPENDENCIES / 'package.json').read_text(encoding='utf-8'))['dependencies']['pa11y']
 
 
+def output_path(requested: Path, filename: str) -> Path:
+    trusted = Path.cwd().resolve() / filename
+    if requested.resolve() != trusted:
+        raise ValueError('Pa11y output must be in the scanner working directory.')
+    return trusted
+
+
 def audit(url: str, output: Path) -> list[dict]:
     chrome = next((path for name in (os.environ.get('CHROME_PATH'), 'google-chrome', 'chromium', 'chrome')
                    if name
@@ -73,20 +80,21 @@ def write_audit(output: Path, target: dict, file: str, issues: list[dict]) -> No
 
 def main() -> None:
     arguments, target, ui, profile = browser.request('Run the reviewed Pa11y accessibility audit')
+    output = output_path(arguments.output, 'adapter-result.json')
     try:
         if browser.install(ui, profile).returncode or browser.run(
                 browser.command(profile, 'frontend_build_command'), ui, 900).returncode:
             raise RuntimeError('The reviewed frontend could not be prepared for Pa11y.')
         preview = browser.start_preview(ui, profile)
         try:
-            issues = audit(profile['frontend_preview_url'], arguments.output.with_name('native.json'))
+            issues = audit(profile['frontend_preview_url'], output.with_name('native.json'))
         finally:
             browser.stop_preview(preview)
     except (RuntimeError, OSError, ValueError, subprocess.SubprocessError):
-        browser.write_result(arguments.output, target, 'OPERATIONAL_FAILURE',
+        browser.write_result(output, target, 'OPERATIONAL_FAILURE',
                              'Pa11y could not complete preparation or the reviewed browser audit.', [])
         return
-    write_audit(arguments.output, target, (ui / 'package.json').relative_to(arguments.source).as_posix(), issues)
+    write_audit(output, target, (ui / 'package.json').relative_to(arguments.source).as_posix(), issues)
 
 
 if __name__ == '__main__':

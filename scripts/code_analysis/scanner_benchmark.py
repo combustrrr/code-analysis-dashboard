@@ -125,10 +125,14 @@ def execute(channel: str, source: Path, *, grype_cache: str | None = None) -> tu
         started = time.perf_counter()
         runner = ('scripts.code_analysis.pa11y_fixture' if channel == 'ext-pa11y'
                   else 'scripts.code_analysis.adapters.portfolio_scanners')
+        cwd = ROOT
+        if channel == 'ext-pa11y':
+            cwd = root
+            env['PYTHONPATH'] = str(ROOT)
         process = subprocess.Popen([
             sys.executable, "-m", runner,
             "--request", str(request), "--output", str(output), "--source", str(isolated_source),
-        ], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        ], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         observed = psutil.Process(process.pid)
         peak_rss = 0
         cpu_seconds = 0.0

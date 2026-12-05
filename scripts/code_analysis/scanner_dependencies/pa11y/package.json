@@ -3,6 +3,11 @@
   "private": true,
   "dependencies": {
     "pa11y": "10.0.0",
-    "puppeteer": "25.9.0"
+    "puppeteer": "26.0.0"
+  },
+  "overrides": {
+    "pa11y": {
+      "puppeteer": "$puppeteer"
+    }
   }
 }
