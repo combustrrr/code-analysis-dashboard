@@ -13,6 +13,7 @@ import tempfile
 import sys
 from threading import Thread
 from scripts.code_analysis.network_access import open_url
+from scripts.code_analysis.pr_agent_provider import MODEL as PROVIDER_MODEL, bridge_request
 
 MODEL = "gpt-4.1-mini-2025-04-14"
 # PR-Agent 0.51.0 applies this floor even when the setting is smaller.
@@ -54,8 +55,10 @@ sys.addaudithook(network)
 sys.argv = ["pr_agent.cli", "--diff-file", "input.diff", "--json-output", "native.json", "review"]
 runpy.run_module("pr_agent.cli", run_name="__main__")
 """
-class MockProvider(BaseHTTPRequestHandler):
+class ReviewEndpoint(BaseHTTPRequestHandler):
     local_bearer: str
+    model = MODEL
+    use_broker = False
     requests = 0
     over_budget = 0
     rejected: list[dict] = []
@@ -83,7 +86,7 @@ class MockProvider(BaseHTTPRequestHandler):
         tokens = request.get("max_tokens", request.get("max_completion_tokens"))
         messages = request.get("messages")
         checks = {
-            "model_matches": request.get("model") == MODEL,
+            "model_matches": request.get("model") == self.model,
             "output_token_limit": tokens if type(tokens) is int else None,
             "tools_present": bool(request.get("tools") or request.get("functions")),
             "streaming": bool(request.get("stream")),
@@ -103,6 +106,12 @@ class MockProvider(BaseHTTPRequestHandler):
             "choices": [{"index": 0, "message": {"role": "assistant", "content": REPLY}, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 37, "completion_tokens": 13, "total_tokens": 50},
         }
+        if self.use_broker:
+            try:
+                response = bridge_request(request)
+            except (OSError, ValueError):
+                self.send_error(502, "Provider bridge declined the request")
+                return
         body = json.dumps(response).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -131,18 +140,22 @@ def prepare_cache() -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--prepare", action="store_true")
+    parser.add_argument("--broker", action="store_true")
     options = parser.parse_args()
     if options.prepare:
         prepare_cache()
         return 0
     cache_path = Path("pr-agent-tokenizer").resolve(strict=True)
-    MockProvider.local_bearer = secrets.token_urlsafe(24)
+    ReviewEndpoint.local_bearer = secrets.token_urlsafe(24)
+    ReviewEndpoint.use_broker = options.broker
+    if options.broker:
+        ReviewEndpoint.model = PROVIDER_MODEL
     allowed_env = {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "COMSPEC", "SYSTEMDRIVE"}
     env = {key: value for key, value in os.environ.items() if key.upper() in allowed_env}
     with tempfile.TemporaryDirectory(prefix="pr-agent-canary-") as directory:
         work = Path(directory)
         (work / "input.diff").write_text(DIFF, encoding="utf-8")
-        with HTTPServer(("127.0.0.1", 0), MockProvider) as server:
+        with HTTPServer(("127.0.0.1", 0), ReviewEndpoint) as server:
             service = Thread(target=server.serve_forever, daemon=True)
             service.start()
             try:
@@ -151,9 +164,9 @@ def main() -> int:
                     "HOME": str(work), "USERPROFILE": str(work),
                     "TIKTOKEN_CACHE_DIR": str(cache_path),
                     "LITELLM_LOCAL_MODEL_COST_MAP": "True",
-                    "OPENAI__KEY": MockProvider.local_bearer,
+                    "OPENAI__KEY": ReviewEndpoint.local_bearer,
                     "OPENAI__API_BASE": f"http://127.0.0.1:{port}/v1",
-                    "CONFIG__MODEL": MODEL,
+                    "CONFIG__MODEL": ReviewEndpoint.model,
                     "CONFIG__FALLBACK_MODELS": "@json []",
                     "CONFIG__MAX_MODEL_TOKENS": "8192",
                     "CONFIG__MAX_OUTPUT_TOKENS": str(OUTPUT_TOKEN_LIMIT),
@@ -175,12 +188,12 @@ def main() -> int:
                 result = subprocess.run([sys.executable, "-I", "-c", RUNTIME, str(port)],
                                         cwd=work, env=env, capture_output=True, text=True,
                                         encoding="utf-8", errors="replace", timeout=90)
-                if not result.returncode and MockProvider.requests == 1 and not MockProvider.over_budget:
+                if not result.returncode and ReviewEndpoint.requests == 1 and not ReviewEndpoint.over_budget:
                     replay = HTTPConnection("127.0.0.1", port, timeout=5)
                     try:
                         replay.request("POST", "/v1/chat/completions", body=b"{}",
-                                       headers={"Authorization": "Bearer " + MockProvider.local_bearer})
-                        if replay.getresponse().status != 429 or MockProvider.over_budget != 1:
+                                       headers={"Authorization": "Bearer " + ReviewEndpoint.local_bearer})
+                        if replay.getresponse().status != 429 or ReviewEndpoint.over_budget != 1:
                             raise ValueError("PR-Agent canary accepted a request over its one-call budget")
                     finally:
                         replay.close()
@@ -188,18 +201,18 @@ def main() -> int:
                 server.shutdown()
                 service.join()
         native = work / "native.json"
-        if (result.returncode or MockProvider.requests != 1 or MockProvider.over_budget != 1
-                or MockProvider.rejected or not native.is_file()):
+        if (result.returncode or ReviewEndpoint.requests != 1 or ReviewEndpoint.over_budget != 1
+                or ReviewEndpoint.rejected or not native.is_file()):
             # The isolated process receives a constant fixture and a fake credential.
             print(
                 f"PR-Agent canary failed (exit {result.returncode}, "
-                f"accepted calls {MockProvider.requests}, rejected calls {len(MockProvider.rejected)}).",
+                f"accepted calls {ReviewEndpoint.requests}, rejected calls {len(ReviewEndpoint.rejected)}).",
                 file=sys.stderr,
             )
-            if MockProvider.rejected:
-                print(json.dumps(MockProvider.rejected[:4]), file=sys.stderr)
+            if ReviewEndpoint.rejected:
+                print(json.dumps(ReviewEndpoint.rejected[:4]), file=sys.stderr)
             if result.stderr:
-                print(result.stderr[-3000:].replace(MockProvider.local_bearer, "[mock credential]"), file=sys.stderr)
+                print(result.stderr[-3000:].replace(ReviewEndpoint.local_bearer, "[mock credential]"), file=sys.stderr)
             return 1
         if native.stat().st_size > 100_000:
             raise ValueError("PR-Agent native canary output exceeds its limit")
@@ -207,14 +220,25 @@ def main() -> int:
         findings = evidence["review"]["key_issues_to_review"]
         usage = evidence["usage"]
         expected_usage = {"prompt_tokens": 37, "completion_tokens": 13, "total_tokens": 50}
-        if (len(findings) != 1 or findings[0]["relevant_file"].strip() != "arithmetic.py"
-                or findings[0]["start_line"] != 2 or usage != expected_usage):
+        if options.broker:
+            verified = bool(findings) and bool(usage)
+            advisory_paths = [
+                {"file": "arithmetic.py", "start_line": 2} for finding in findings
+                if finding.get("relevant_file", "").strip() == "arithmetic.py" and finding.get("start_line") == 2
+            ]
+            verified = verified and bool(advisory_paths)
+        else:
+            advisory_paths = [{"file": "arithmetic.py", "start_line": 2}]
+            verified = (len(findings) == 1 and findings[0]["relevant_file"].strip() == "arithmetic.py"
+                        and findings[0]["start_line"] == 2 and usage == expected_usage)
+        if not verified:
             raise ValueError("PR-Agent did not preserve the seeded advisory and synthetic usage")
         summary = {
-            "tool": "PR-Agent", "scanner_version": "0.51.0", "mode": "synthetic-loopback-canary",
-            "model": MODEL, "provider_calls": MockProvider.requests, "output_token_limit": OUTPUT_TOKEN_LIMIT,
+            "tool": "PR-Agent", "scanner_version": "0.51.0",
+            "mode": "synthetic-provider-bridge-canary" if options.broker else "synthetic-loopback-canary",
+            "model": ReviewEndpoint.model, "provider_calls": ReviewEndpoint.requests, "output_token_limit": OUTPUT_TOKEN_LIMIT,
             "usage": usage, "billed_cost": None, "over_budget_probe_rejected": True,
-            "advisories": [{"file": "arithmetic.py", "start_line": 2}],
+            "advisories": advisory_paths,
         }
         with Path("pr-agent-canary.json").open("x", encoding="utf-8") as result_file:
             result_file.write(json.dumps(summary, indent=2) + "\n")

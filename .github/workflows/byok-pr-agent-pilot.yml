@@ -1,0 +1,71 @@
+name: PR-Agent protected BYOK canary
+on:
+  workflow_dispatch:
+    inputs:
+      allow_one_provider_call:
+        description: Approve one capped OpenAI call on the bundled synthetic diff
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: pr-agent-protected-canary
+  cancel-in-progress: false
+jobs:
+  provider-canary:
+    name: PR-Agent provider canary
+    if: github.ref == 'refs/heads/main' && inputs.allow_one_provider_call
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: byok-pr-agent
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Prepare hash-verified reviewer runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/pr-agent-runtime"
+          "$RUNNER_TEMP/pr-agent-runtime/bin/python" -I -m pip --isolated install \
+            --disable-pip-version-check --no-input --only-binary=:all: --require-hashes \
+            --index-url https://pypi.org/simple \
+            --requirement scripts/code_analysis/scanner_dependencies/pr-agent/requirements-linux-x86_64-py312.txt
+          python -m scripts.code_analysis.pr_agent_canary --prepare
+      - name: Submit one bounded synthetic review through the provider bridge
+        env:
+          PR_AGENT_OPENAI_API_KEY: ${{ secrets.PR_AGENT_OPENAI_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$PR_AGENT_OPENAI_API_KEY" ]]; then
+            echo 'The dedicated PR-Agent provider key is unavailable.' >&2
+            exit 1
+          fi
+          python -m scripts.code_analysis.pr_agent_provider &
+          broker=$!
+          trap 'kill "$broker" 2>/dev/null || true' EXIT
+          unset PR_AGENT_OPENAI_API_KEY
+          for attempt in {1..80}; do
+            [[ -S pr-agent-provider.sock ]] && break
+            sleep 0.1
+          done
+          [[ -S pr-agent-provider.sock ]]
+          sudo unshare --net --pid --fork --mount-proc -- \
+            bash -c 'ip link set lo up; user="$1"; shift; exec runuser -u "$user" -- "$@"' \
+            canary "$(id -un)" "$RUNNER_TEMP/pr-agent-runtime/bin/python" \
+            -m scripts.code_analysis.pr_agent_canary --broker
+          wait "$broker"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: pr-agent-protected-canary
+          path: |
+            pr-agent-canary.json
+            pr-agent-provider-receipt.json
+          if-no-files-found: warn
+          retention-days: 7
