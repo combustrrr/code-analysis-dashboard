@@ -5,15 +5,15 @@
     "full_name": "combustrrr/code-analysis-dashboard",
     "private": false
   },
-  "tooling_sha": "dd192b113973c2c9d7edcbf45c53cae686f33040",
+  "tooling_sha": "3afc037f8493c5984b729941ccf9a984b099391e",
   "workflow_definition": {
     "schema_version": "workflow-definition-v1",
-    "sha": "dd192b113973c2c9d7edcbf45c53cae686f33040",
-    "digest": "185fa686dbf530ccfa57ec89291ea55ba44e42cbed300b6dec41e7de378fd15e",
+    "sha": "3afc037f8493c5984b729941ccf9a984b099391e",
+    "digest": "aef619a92eba62c4a6c3e220211cab6c3815a17e97b6408c2576b3408cc2f191",
     "workflows": {
       ".github/workflows/code-analysis-coordinator.yml": "6b428e8b839d293d6df56b760af38c3df1a7fd70f34572eba9d4a406568882e0",
-      ".github/workflows/reusable-source.yml": "85040c32874f9fa406eddaacdb670645e36ee69853ebeec2a72b1136c229d966",
-      ".github/workflows/reusable-source-full.yml": "84e96e1d6abcd35c2977ee5bfb978be18eec6b7075a45de16ca8c9352d0261a2",
+      ".github/workflows/reusable-source.yml": "62cea740e6c3872e8df130b1c856069e0940d18cff29503e17f5ba54d9ee1baa",
+      ".github/workflows/reusable-source-full.yml": "865b74d334a713d00b992a826e81c526de5ba15fd0ace810c87f66cd6c3fd379",
       ".github/workflows/reusable-vendor.yml": "1aaaa02f61edce27565e796034ebd57202d80f63b24bbb0ef7e6e5e4acb57a71"
     }
   },
@@ -113,6 +113,7 @@
         "ext-cfn-lint",
         "ext-checkmake",
         "ext-conftest",
+        "ext-csp-evaluator",
         "ext-depcheck",
         "ext-dependency-cruiser",
         "ext-deptry",
@@ -371,6 +372,7 @@
         "ext-cfn-lint",
         "ext-checkmake",
         "ext-conftest",
+        "ext-csp-evaluator",
         "ext-depcheck",
         "ext-dependency-cruiser",
         "ext-deptry",
@@ -465,9 +467,9 @@
   ],
   "scanner_catalog": {
     "schema_version": "scanner-catalog-identity-v1",
-    "version": "2026.12.35",
-    "digest": "3049919e714f9f1a991f96c6ffdbd44fbda4f9552f04943445b2bc96329bb0d7",
-    "channel_count": 101,
+    "version": "2026.12.36",
+    "digest": "d6b7ebfee089d9c9e6bf5593496208bde4000f1e79a9e056eb921d82ca322645",
+    "channel_count": 102,
     "baseline_channels": [
       "checkov",
       "ext-detect-secrets",
@@ -496,6 +498,7 @@
       "ext-cfn-lint",
       "ext-checkmake",
       "ext-conftest",
+      "ext-csp-evaluator",
       "ext-depcheck",
       "ext-dependency-cruiser",
       "ext-deptry",
