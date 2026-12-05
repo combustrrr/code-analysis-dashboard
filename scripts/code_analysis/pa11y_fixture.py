@@ -29,7 +29,7 @@ def main() -> None:
             self.end_headers()
             self.wfile.write(page)
 
-        def log_message(self, *_args):
+        def log_message(self, format: str, *_args: object) -> None:
             return
 
     with ThreadingHTTPServer(('127.0.0.1', 0), FixtureHandler) as server:
