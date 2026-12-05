@@ -2,8 +2,10 @@
 
 import argparse
 import hashlib
+from http.client import HTTPConnection
 import json
 import os
+import secrets
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import subprocess
@@ -13,7 +15,6 @@ from threading import Thread
 from scripts.code_analysis.network_access import open_url
 
 MODEL = "gpt-4.1-mini-2025-04-14"
-TOKEN = "synthetic-pr-agent-canary"
 # PR-Agent 0.51.0 applies this floor even when the setting is smaller.
 OUTPUT_TOKEN_LIMIT = 4096
 DIFF = """diff --git a/arithmetic.py b/arithmetic.py
@@ -54,7 +55,9 @@ sys.argv = ["pr_agent.cli", "--diff-file", "input.diff", "--json-output", "nativ
 runpy.run_module("pr_agent.cli", run_name="__main__")
 """
 class MockProvider(BaseHTTPRequestHandler):
+    local_bearer: str
     requests = 0
+    over_budget = 0
     rejected: list[dict] = []
 
     def log_message(self, format: str, *args: object) -> None:
@@ -64,14 +67,17 @@ class MockProvider(BaseHTTPRequestHandler):
         size = int(self.headers.get("Content-Length", "0"))
         envelope = {
             "endpoint_matches": self.path == "/v1/chat/completions",
-            "mock_authorization_matches": self.headers.get("Authorization") == "Bearer " + TOKEN,
+            "mock_authorization_matches": self.headers.get("Authorization") == "Bearer " + self.local_bearer,
             "request_bytes": size,
-            "repeated_call": bool(self.requests),
         }
         if (not envelope["endpoint_matches"] or not envelope["mock_authorization_matches"]
-                or not 0 < size <= 65_536 or self.requests):
+                or not 0 < size <= 65_536):
             self.rejected.append(envelope)
             self.send_error(403)
+            return
+        if self.requests:
+            type(self).over_budget += 1
+            self.send_error(429, "Completion budget exhausted")
             return
         request = json.loads(self.rfile.read(size))
         tokens = request.get("max_tokens", request.get("max_completion_tokens"))
@@ -105,8 +111,9 @@ class MockProvider(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-def prepare_cache(cache: Path) -> None:
-    cache.mkdir(parents=True, exist_ok=True)
+def prepare_cache() -> None:
+    cache = Path("pr-agent-tokenizer")
+    cache.mkdir()
     for name, digest in (
         ("o200k_base", "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d"),
         ("cl100k_base", "223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7"),
@@ -117,19 +124,19 @@ def prepare_cache(cache: Path) -> None:
         if len(content) > 4_000_000 or hashlib.sha256(content).hexdigest() != digest:
             raise ValueError("Pinned tokenizer checksum or size failure")
         cache_key = hashlib.sha1(url.encode(), usedforsecurity=False).hexdigest()
-        (cache / cache_key).write_bytes(content)
+        with (cache / cache_key).open("xb") as destination:
+            destination.write(content)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--cache", type=Path, required=True)
-    mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--prepare", action="store_true")
-    mode.add_argument("--output", type=Path)
+    parser.add_argument("--prepare", action="store_true")
     options = parser.parse_args()
     if options.prepare:
-        prepare_cache(options.cache)
+        prepare_cache()
         return 0
+    cache_path = Path("pr-agent-tokenizer").resolve(strict=True)
+    MockProvider.local_bearer = secrets.token_urlsafe(24)
     allowed_env = {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "COMSPEC", "SYSTEMDRIVE"}
     env = {key: value for key, value in os.environ.items() if key.upper() in allowed_env}
     with tempfile.TemporaryDirectory(prefix="pr-agent-canary-") as directory:
@@ -142,9 +149,9 @@ def main() -> int:
                 port = server.server_address[1]
                 env.update({
                     "HOME": str(work), "USERPROFILE": str(work),
-                    "TIKTOKEN_CACHE_DIR": str(options.cache.resolve()),
+                    "TIKTOKEN_CACHE_DIR": str(cache_path),
                     "LITELLM_LOCAL_MODEL_COST_MAP": "True",
-                    "OPENAI__KEY": TOKEN,
+                    "OPENAI__KEY": MockProvider.local_bearer,
                     "OPENAI__API_BASE": f"http://127.0.0.1:{port}/v1",
                     "CONFIG__MODEL": MODEL,
                     "CONFIG__FALLBACK_MODELS": "@json []",
@@ -168,11 +175,21 @@ def main() -> int:
                 result = subprocess.run([sys.executable, "-I", "-c", RUNTIME, str(port)],
                                         cwd=work, env=env, capture_output=True, text=True,
                                         encoding="utf-8", errors="replace", timeout=90)
+                if not result.returncode and MockProvider.requests == 1 and not MockProvider.over_budget:
+                    replay = HTTPConnection("127.0.0.1", port, timeout=5)
+                    try:
+                        replay.request("POST", "/v1/chat/completions", body=b"{}",
+                                       headers={"Authorization": "Bearer " + MockProvider.local_bearer})
+                        if replay.getresponse().status != 429 or MockProvider.over_budget != 1:
+                            raise ValueError("PR-Agent canary accepted a request over its one-call budget")
+                    finally:
+                        replay.close()
             finally:
                 server.shutdown()
                 service.join()
         native = work / "native.json"
-        if result.returncode or MockProvider.requests != 1 or MockProvider.rejected or not native.is_file():
+        if (result.returncode or MockProvider.requests != 1 or MockProvider.over_budget != 1
+                or MockProvider.rejected or not native.is_file()):
             # The isolated process receives a constant fixture and a fake credential.
             print(
                 f"PR-Agent canary failed (exit {result.returncode}, "
@@ -182,7 +199,7 @@ def main() -> int:
             if MockProvider.rejected:
                 print(json.dumps(MockProvider.rejected[:4]), file=sys.stderr)
             if result.stderr:
-                print(result.stderr[-3000:].replace(TOKEN, "[mock credential]"), file=sys.stderr)
+                print(result.stderr[-3000:].replace(MockProvider.local_bearer, "[mock credential]"), file=sys.stderr)
             return 1
         if native.stat().st_size > 100_000:
             raise ValueError("PR-Agent native canary output exceeds its limit")
@@ -193,12 +210,14 @@ def main() -> int:
         if (len(findings) != 1 or findings[0]["relevant_file"].strip() != "arithmetic.py"
                 or findings[0]["start_line"] != 2 or usage != expected_usage):
             raise ValueError("PR-Agent did not preserve the seeded advisory and synthetic usage")
-        options.output.write_text(json.dumps({
+        summary = {
             "tool": "PR-Agent", "scanner_version": "0.51.0", "mode": "synthetic-loopback-canary",
             "model": MODEL, "provider_calls": MockProvider.requests, "output_token_limit": OUTPUT_TOKEN_LIMIT,
-            "usage": usage, "billed_cost": None,
+            "usage": usage, "billed_cost": None, "over_budget_probe_rejected": True,
             "advisories": [{"file": "arithmetic.py", "start_line": 2}],
-        }, indent=2) + "\n", encoding="utf-8")
+        }
+        with Path("pr-agent-canary.json").open("x", encoding="utf-8") as result_file:
+            result_file.write(json.dumps(summary, indent=2) + "\n")
         return 0
 
 
