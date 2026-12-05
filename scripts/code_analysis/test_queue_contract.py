@@ -15,6 +15,7 @@ from scripts.code_analysis.queue_contract import (
     workflow_definition_status,
 )
 from scripts.code_analysis.scanner_catalog import identity as scanner_catalog_identity
+from scripts.code_analysis.repo_profiler import analysis_plan, from_tree, identity as repo_profile_identity
 
 
 class QueueContractTests(unittest.TestCase):
@@ -75,6 +76,41 @@ class QueueContractTests(unittest.TestCase):
         self.assertEqual(row["sonar_project_key"], "combustrrr_Agentic-Kibana-ci-v3")
         self.assertEqual(row["sonar_analysis_mode"], "ci_exact_revision")
         self.assertEqual(row["sonar_main_branch"], "Testing")
+
+    def test_v5_claim_carries_a_digest_bound_profile_and_method_plan(self):
+        claim = self.intent()
+        intent = claim['intent']
+        profile = from_tree([], {}, {'mode': 'portable'}, {
+            'repository_id': intent['source_repository_id'],
+            'full_name': intent['source_repository'],
+            'sha': intent['source_sha'],
+        })
+        profile_identity = repo_profile_identity(profile)
+        plan = analysis_plan([{
+            'id': 'semgrep', 'layer': 'baseline', 'status': 'READY',
+            'selected': True, 'required_capabilities': ['repository'],
+            'reason': None, 'producer_lane': 'semgrep', 'evidence_source': 'DETERMINISTIC',
+        }], profile_identity, ['semgrep'], profile_identity['digest'],
+            intent['scanner_catalog']['digest'])
+        intent.update(schema_version='analysis-request-v5', repo_profile=profile_identity,
+                      analysis_plan=plan, source_capabilities={
+                          **self.capabilities(), 'capabilities': profile_identity['capabilities'],
+                          'evidence': profile_identity['capability_evidence'],
+                      })
+        inventory = {'schema_version': 'source-capabilities-v1',
+                     'capabilities': intent['source_capabilities']['capabilities'],
+                     'evidence': intent['source_capabilities']['evidence'], 'file_count': 0}
+        intent['source_capabilities']['digest'] = hashlib.sha256(json.dumps(
+            inventory, sort_keys=True, separators=(',', ':'), ensure_ascii=False
+        ).encode()).hexdigest()
+
+        row = scanner_target(claim)
+        self.assertEqual(row['repo_profile']['digest'], profile_identity['digest'])
+        self.assertEqual(row['analysis_plan']['digest'], plan['digest'])
+
+        claim['intent']['analysis_plan']['phase_2a']['lanes'][0]['selected'] = False
+        with self.assertRaisesRegex(ValueError, 'analysis plan digest'):
+            scanner_target(claim)
 
     def test_incomplete_claim_retains_valid_lease_only_for_terminal_completion(self):
         claim = self.intent()

@@ -39,7 +39,9 @@ class OperatorQueueTests(unittest.TestCase):
 
     def test_operator_and_launcher_share_capability_inventory_semantics(self):
         paths = ['.github/workflows/ci.yml', 'backend/app.py', 'frontend/package.json',
-                 'scripts/check.sh', 'deploy/main.tf', 'Dockerfile', '.mcp/config.json']
+                 'scripts/check.sh', 'deploy/main.tf', 'Dockerfile', '.mcp/config.json',
+                 'native/main.cpp', 'web/site.css', 'web/index.html', 'db/schema.sql',
+                 'models/model.pkl', 'pnpm-lock.yaml']
         profile = {'mode': 'portable', 'python_test_command': ['pytest']}
         script = "import('./analysis-launcher/profile-policy.mjs').then(m=>console.log(JSON.stringify(m.detectedCapabilities(JSON.parse(process.argv[1]),JSON.parse(process.argv[2])))))"
         launcher = json.loads(subprocess.check_output(
@@ -100,10 +102,12 @@ class OperatorQueueTests(unittest.TestCase):
                 return {'id': repositories[full_name], 'private': False}
             if parts[3] == 'branches':
                 return {'commit': {'sha': 'b' * 40}}
+            if parts[3:5] == ['git', 'blobs']:
+                return {'encoding': 'base64', 'content': 'eyJzY3JpcHRzIjp7InRlc3QiOiJ2aXRlc3QifX0='}
             return {'truncated': False, 'tree': [
-                {'type': 'blob', 'path': '.github/workflows/ci.yml'},
-                {'type': 'blob', 'path': 'src/app.py'},
-                {'type': 'blob', 'path': 'package.json'},
+                {'type': 'blob', 'path': '.github/workflows/ci.yml', 'sha': '1' * 40, 'size': 100},
+                {'type': 'blob', 'path': 'src/app.py', 'sha': '2' * 40, 'size': 100},
+                {'type': 'blob', 'path': 'package.json', 'sha': '3' * 40, 'size': 29},
             ]}
 
         with patch.dict(os.environ, {'PROJECT_ID': ''}), patch(
@@ -120,6 +124,9 @@ class OperatorQueueTests(unittest.TestCase):
                         and applicable(contracts[channel], capabilities)}
             self.assertEqual(set(intent['requested_channels']), expected)
             self.assertTrue(set(document['scanner_catalog']['baseline_channels']) <= expected)
+            self.assertEqual(intent['schema_version'], 'analysis-request-v5')
+            self.assertEqual(intent['repo_profile']['schema_version'], 'repo-profile-identity-v1')
+            self.assertEqual(intent['analysis_plan']['schema_version'], 'analysis-plan-v1')
         self.assertTrue(all(intent['scanner_catalog'] == document['scanner_catalog'] for intent in intents))
         self.assertTrue(all(intent['analysis_key']['scanner_catalog_digest'] == document['scanner_catalog']['digest'] for intent in intents))
 

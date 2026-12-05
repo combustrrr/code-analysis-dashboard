@@ -130,9 +130,13 @@ analysis. Administrators may explicitly run the preferred-branch batch when both
 trusted projects need refreshing; it is not scheduled automatically. Scheduled
 coordinator reconciliation recovers already accepted durable requests and never
 discovers a branch or pull request. Each immutable
-`analysis-request-v4` envelope pins the configured project, selected revision SHA,
+`analysis-request-v5` envelope pins the configured project, selected revision SHA,
 tooling SHA, workflow-definition revision/digest and called-workflow hashes, profile
-digest, selected channels, actor, and idempotency key. Matching channel
+digest, deterministic repository-profile and method-plan digests, selected channels,
+actor, and idempotency key. Before admission, the Worker profiles the immutable Git tree
+and bounded manifest contents. Phase 2A then routes every applicable deterministic scanner;
+Phase 2B receives the same compact architecture context for governed advisory agents.
+Matching channel
 evidence is reused unless **Run again** is selected. Same-SHA publication replaces only
 validated selected channels; unselected channels are `NOT_SELECTED`, distinct from
 `NOT_APPLICABLE`, `DEFERRED`, and failures. Source-only evidence is retained separately

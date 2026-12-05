@@ -108,7 +108,7 @@ def producer_dispatch_id(request_id, channels):
 
 def queued_selection(intent):
     """Return the canonical repository-qualified selection from a queued request."""
-    if intent.get('schema_version') != 'analysis-request-v4':
+    if intent.get('schema_version') not in {'analysis-request-v4', 'analysis-request-v5'}:
         raise ValueError('Unsupported queued request schema')
     selection = intent.get('resolved_selection')
     if not isinstance(selection, dict):
@@ -405,7 +405,7 @@ def report_publication(config, state, report_release, document=None):
         'request_id', 'target_id', 'head_sha', 'requested_channels', 'execution_channels',
         'remaining_channels', 'reused_channels', 'completed_channels', 'failed_channels',
         'status', 'scan_run_id', 'run_attempt', 'execution_sha', 'error', 'channel_statuses',
-        'overlay_id', 'scanner_catalog', 'source_capabilities') if key in row}
+        'overlay_id', 'scanner_catalog', 'repo_profile', 'analysis_plan', 'source_capabilities') if key in row}
         for row in requests[-20:] if isinstance(row, dict)]
     pending = {}
     pending_exports = {}
@@ -420,7 +420,7 @@ def report_publication(config, state, report_release, document=None):
             if not old and prior_current and prior_current.get('original_target_id') == row.get('id'):
                 old = prior_current
             for key in ('documents', 'assets', 'audit_bundle', 'analyzed_sha', 'collected_run', 'report_status',
-                        'tooling_sha', 'workflow_provenance', 'scanner_catalog', 'source_capabilities',
+                        'tooling_sha', 'workflow_provenance', 'scanner_catalog', 'repo_profile', 'analysis_plan', 'source_capabilities',
                         'execution_capabilities', 'profile_digest', 'requested_channels', 'execution_channels',
                         'reused_channels', 'channel_statuses'):
                 if key in old:
@@ -450,6 +450,7 @@ def report_publication(config, state, report_release, document=None):
                     report.update(profile_digest=row.get('profile_digest'),workflow_provenance=row.get('workflow_provenance'),requested_channels=row.get('requested_channels'),
                                   execution_channels=row.get('execution_channels',row.get('requested_channels')),
                                    scanner_catalog=row.get('scanner_catalog'),
+                                   repo_profile=row.get('repo_profile'),analysis_plan=row.get('analysis_plan'),
                                    source_capabilities=row.get('source_capabilities'),
                                    reused_channels=row.get('reused_channels',[]),
                                    request_id=row.get('client_request_id'),requested_selection=row.get('requested_selection'),
@@ -478,6 +479,10 @@ def report_publication(config, state, report_release, document=None):
                                    and (old.get('workflow_provenance') or {}).get('workflow_definition_digest')==(report.get('workflow_provenance') or {}).get('workflow_definition_digest')
                                    and old.get('profile_digest')==report.get('profile_digest')
                                    and old.get('scanner_catalog')==report.get('scanner_catalog')
+                                   and (old.get('repo_profile') or {}).get('digest')
+                                       ==(report.get('repo_profile') or {}).get('digest')
+                                   and (old.get('analysis_plan') or {}).get('digest')
+                                       ==(report.get('analysis_plan') or {}).get('digest')
                                    and (old.get('source_capabilities') or {}).get('digest')
                                        ==(report.get('source_capabilities') or {}).get('digest'))
                     if same_revision:
@@ -501,7 +506,8 @@ def report_publication(config, state, report_release, document=None):
                     entry.update(documents=manifest['documents'], assets=manifest['assets'],
                                  analyzed_sha=report['analyzed_sha'], collected_run=run_key,
                                  tooling_sha=report.get('tooling_sha'),workflow_provenance=report.get('workflow_provenance'),profile_digest=report.get('profile_digest'),
-                                 scanner_catalog=report.get('scanner_catalog'),source_capabilities=report.get('source_capabilities'),
+                                 scanner_catalog=report.get('scanner_catalog'),repo_profile=report.get('repo_profile'),
+                                 analysis_plan=report.get('analysis_plan'),source_capabilities=report.get('source_capabilities'),
                                  execution_capabilities=report.get('execution_capabilities'),
                                  requested_channels=report.get('requested_channels'),execution_channels=report.get('execution_channels'),
                                  reused_channels=report.get('reused_channels'),
@@ -710,10 +716,11 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
             accepted = next(r for r in state['targets'] if r['id'] == selected['id'])
             accepted['client_request_id'] = request_id
             accepted['requested_selection'] = intent.get('selection', selected) if queued_asset is not None else selected
-            if queued_asset is not None and intent.get('schema_version') == 'analysis-request-v4':
+            if queued_asset is not None and intent.get('schema_version') in {'analysis-request-v4', 'analysis-request-v5'}:
                 accepted.update(requested_channels=intent['requested_channels'],pr_context=intent.get('pr_context'),
                                 tooling_sha=intent['tooling_sha'],workflow_provenance=intent.get('workflow_provenance'),profile_digest=intent['profile_digest'],
-                                scanner_catalog=intent.get('scanner_catalog'),source_capabilities=intent.get('source_capabilities'),
+                                scanner_catalog=intent.get('scanner_catalog'),repo_profile=intent.get('repo_profile'),
+                                analysis_plan=intent.get('analysis_plan'),source_capabilities=intent.get('source_capabilities'),
                                 analysis_key_components=intent['analysis_key'],run_again=intent.get('run_again',False))
                 accepted['analysis_key'] = analysis_key(accepted, intent['tooling_sha'], config)
                 requested=accepted['requested_channels']
@@ -724,6 +731,10 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
                                     and (target.get('workflow_provenance') or {}).get('workflow_definition_digest')==(intent.get('workflow_provenance') or {}).get('workflow_definition_digest')
                                     and target.get('profile_digest')==intent['profile_digest']
                                     and target.get('scanner_catalog')==intent.get('scanner_catalog')
+                                    and (target.get('repo_profile') or {}).get('digest')
+                                        ==(intent.get('repo_profile') or {}).get('digest')
+                                    and (target.get('analysis_plan') or {}).get('digest')
+                                        ==(intent.get('analysis_plan') or {}).get('digest')
                                     and (target.get('source_capabilities') or {}).get('digest')
                                         ==(intent.get('source_capabilities') or {}).get('digest')),None)
                 cached_status=list((cached_target or {}).get('channel_statuses',[]))
@@ -742,7 +753,7 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
                     accepted['channel_statuses']=[{**cached_by_id[channel],'evidence_reused':True} for channel in reused]
                 if not execution:
                     accepted.update(status='cached',lifecycle_status='completed',execution_channels=[],remaining_channels=[],reused_channels=list(requested))
-            state['requests'] = [r for r in state.get('requests', []) if r['request_id'] != request_id][-99:] + [{'request_id':request_id,'target_id':selected['id'],'head_sha':selected['head_sha'],'requested_channels':accepted.get('requested_channels',project['enabled_scanners']),'execution_channels':accepted.get('execution_channels',accepted.get('requested_channels',[])),'remaining_channels':accepted.get('remaining_channels',[]),'reused_channels':accepted.get('reused_channels',[]),'completed_channels':accepted.get('completed_channels',[]),'failed_channels':[],'selection':accepted.get('requested_selection'),'pr_context':accepted.get('pr_context'),'scanner_catalog':accepted.get('scanner_catalog'),'source_capabilities':accepted.get('source_capabilities'),'channel_statuses':accepted.get('channel_statuses',[]),'status':'reused' if accepted.get('status')=='cached' else 'queued'}]
+            state['requests'] = [r for r in state.get('requests', []) if r['request_id'] != request_id][-99:] + [{'request_id':request_id,'target_id':selected['id'],'head_sha':selected['head_sha'],'requested_channels':accepted.get('requested_channels',project['enabled_scanners']),'execution_channels':accepted.get('execution_channels',accepted.get('requested_channels',[])),'remaining_channels':accepted.get('remaining_channels',[]),'reused_channels':accepted.get('reused_channels',[]),'completed_channels':accepted.get('completed_channels',[]),'failed_channels':[],'selection':accepted.get('requested_selection'),'pr_context':accepted.get('pr_context'),'scanner_catalog':accepted.get('scanner_catalog'),'repo_profile':accepted.get('repo_profile'),'analysis_plan':accepted.get('analysis_plan'),'source_capabilities':accepted.get('source_capabilities'),'channel_statuses':accepted.get('channel_statuses',[]),'status':'reused' if accepted.get('status')=='cached' else 'queued'}]
         state['targets'].sort(key=lambda row: not row.get('manual_refresh',False))
         for row in state['targets']:
             key = analysis_key(row, document['tooling_sha'], config)
@@ -781,7 +792,8 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
                 continue
             row.update(profile_mode=project['profile']['mode'], project_id=project['id'],request_id=request_id,status='dispatching',
                        tooling_sha=document['tooling_sha'], execution_sha=execution_sha,
-                       scanner_catalog=row.get('scanner_catalog'),source_capabilities=row.get('source_capabilities'),
+                       scanner_catalog=row.get('scanner_catalog'),repo_profile=row.get('repo_profile'),
+                       analysis_plan=row.get('analysis_plan'),source_capabilities=row.get('source_capabilities'),
                        requested_channels=row.get('requested_channels',project['enabled_scanners']),
                        execution_channels=execution_channels,dispatch_id=dispatch_id,
                        reused_channels=row.get('reused_channels',[]))

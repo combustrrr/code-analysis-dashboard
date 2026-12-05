@@ -315,7 +315,7 @@ test('confirmation rejects refs that move after the signed preview',async()=>{
   await assert.rejects(()=>repositoryApi(post('/api/project-launch',{project_id:source.id,preview_token:preview.preview_token,requested_channels:['semgrep'],idempotency_key:'11111111-1111-4111-8111-111111111111'}),env,session,h),error=>error.status===409&&error.code==='stale_preview');
 });
 
-test('pull-only collaborator launch persists a pinned v4 envelope and idempotent request identity',async()=>{
+test('pull-only collaborator launch persists a pinned v5 profile and idempotent request identity',async()=>{
   const source=CONFIGURED_TARGETS[0];
   const h=helpers({permissions:{pull:true,push:false,admin:false},overrides:{[`repos/${source.repository}/pulls/7`]:{number:7,title:'Fix',draft:true,head:{ref:'topic',sha:'d'.repeat(40),repo:{id:999,full_name:'fork/repo'}},base:{ref:'Testing',sha:'e'.repeat(40),repo:{full_name:source.repository}}}}});
   const preview=await (await repositoryApi(post('/api/project-preview',{project_id:source.id,selection:{kind:'pr',ref:'7'}}),env,session,h)).json();
@@ -326,7 +326,12 @@ test('pull-only collaborator launch persists a pinned v4 envelope and idempotent
     assert.equal(response.status,202);
     assert.equal((await response.clone().json()).status,'preparing');
     assert.equal((await response.clone().json()).lifecycle,'Preparing');
-    assert.equal(envelope.schema_version,'analysis-request-v4');
+    assert.equal(envelope.schema_version,'analysis-request-v5');
+    assert.equal(envelope.repo_profile.schema_version,'repo-profile-identity-v1');
+    assert.match(envelope.repo_profile.digest,/^[a-f0-9]{64}$/);
+    assert.equal(envelope.analysis_plan.schema_version,'analysis-plan-v1');
+    assert.equal(envelope.analysis_plan.repo_profile_digest,envelope.repo_profile.digest);
+    assert.match(envelope.analysis_plan.digest,/^[a-f0-9]{64}$/);
     assert.equal(envelope.source_sha,'d'.repeat(40));
     assert.equal(envelope.selection.kind,'pr');
     assert.equal(envelope.resolved_selection.kind,'commit');

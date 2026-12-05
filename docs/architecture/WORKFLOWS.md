@@ -1,7 +1,8 @@
 # Production workflow architecture
 
 The dashboard has one analysis entry point. The signed-in application admits an
-immutable `analysis-request-v4` record to the Durable Object and sends a best-effort
+immutable `analysis-request-v5` record, including repository-profile and method-plan
+digests, to the Durable Object and sends a best-effort
 wake to `code-analysis-coordinator.yml`. The coordinator claims that request, starts
 the applicable scanner lanes in parallel, publishes once behind a per-project fence,
 and records the terminal state. A 15-minute schedule is recovery only; it never creates

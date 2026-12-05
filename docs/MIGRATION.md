@@ -21,7 +21,7 @@ the [system overview](architecture/SYSTEM_OVERVIEW.md), with acceptance evidence
 - Preferred-branch analysis launches require one explicit Fast Path action. The Worker
   applies the operator-configured default scanner policy and resolves the immutable
   revision before admission. Non-default revisions or channels use the separate
-  revision -> scanners -> exact-SHA review custom wizard. The `analysis-request-v4` envelope pins the
+  revision -> scanners -> exact-SHA review custom wizard. The `analysis-request-v5` envelope pins the
   configured project, selected SHA, tooling/profile digests, requested channels, actor,
   and idempotency key; 202 is accepted/preparing, not complete.
 - Accepted project/SHA analyses are dispatched immediately and may run concurrently.

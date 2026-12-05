@@ -94,7 +94,7 @@ def validate_durable_request(row: dict) -> dict:
     intent = row.get('queue_intent')
     if not isinstance(intent, dict):
         raise TypeError('Explicit Durable Object request is unavailable')
-    if (intent.get('schema_version') != 'analysis-request-v4' or intent.get('request_id') != request_id
+    if (intent.get('schema_version') not in {'analysis-request-v4', 'analysis-request-v5'} or intent.get('request_id') != request_id
             or intent.get('execution_repository_id') != api_object(f'repos/{host}')['id']
             or intent.get('source_sha') != row.get('head_sha') or intent.get('target_sha') != intent.get('source_sha')
             or intent.get('tooling_sha') != os.environ['TOOLING_SHA']
@@ -102,6 +102,8 @@ def validate_durable_request(row: dict) -> dict:
             or intent.get('requested_channels') != row.get('requested_channels')
             or intent.get('profile_digest') != row.get('profile_digest')
             or intent.get('scanner_catalog') != row.get('scanner_catalog')
+            or intent.get('repo_profile') != row.get('repo_profile')
+            or intent.get('analysis_plan') != row.get('analysis_plan')
             or intent.get('source_capabilities') != row.get('source_capabilities')
             or row.get('dispatch_id') != expected_dispatch_id(request_id,row.get('execution_channels') or intent.get('requested_channels',[]))):
         raise ValueError('Producer dispatch does not match the accepted request envelope')
@@ -139,6 +141,16 @@ def main():
     projects = json.loads(Path('.github/code-analysis/projects.json').read_text(encoding='utf-8-sig'))
     runtime_config = service_config(projects, str(intent['project_id']), template)
     runtime_capabilities = detect(Path('.source'), runtime_config['profile']) if Path('.source').exists() else None
+    runtime_profile = None
+    if Path('.source').exists() and intent.get('schema_version') == 'analysis-request-v5':
+        from scripts.code_analysis.repo_profiler import from_checkout, identity as repo_profile_identity
+        admitted_profile = intent.get('repo_profile')
+        if not isinstance(admitted_profile, dict):
+            raise TypeError('Immutable repository profile is unavailable')
+        runtime_profile = repo_profile_identity(from_checkout(
+            Path('.source'), runtime_config['profile'], admitted_profile.get('source')))
+        if runtime_profile != admitted_profile:
+            raise ValueError('Checkout repository profile differs from the immutable pre-scan profile')
     if runtime_capabilities is not None:
         capability_names = set(runtime_capabilities['capabilities'])
         if row.get('pr_context'):
@@ -158,7 +170,8 @@ def main():
     validated.update(request_id=intent['request_id'],requested_selection=intent.get('selection'),
                      pr_context=intent.get('pr_context'),requested_channels=intent.get('requested_channels'),
                      profile_digest=intent.get('profile_digest'),project_id=intent.get('project_id'),
-                     scanner_catalog=approved_catalog,source_capabilities=intent.get('source_capabilities'),
+                     scanner_catalog=approved_catalog,repo_profile=intent.get('repo_profile'),
+                     analysis_plan=intent.get('analysis_plan'),source_capabilities=intent.get('source_capabilities'),
                      execution_capabilities=runtime_capabilities,
                      source_repository_id=intent.get('source_repository_id'))
     if not a.assemble:
@@ -224,8 +237,19 @@ def main():
                   pr_context=intent.get('pr_context'),requested_channels=intent.get('requested_channels'),
                   execution_channels=row.get('execution_channels') or intent.get('requested_channels'),
                   reused_channels=row.get('reused_channels',[]),profile_digest=intent.get('profile_digest'))
-    report.update(scanner_catalog=approved_catalog, source_capabilities=intent.get('source_capabilities'),
+    report.update(scanner_catalog=approved_catalog, repo_profile=intent.get('repo_profile'),
+                  analysis_plan=intent.get('analysis_plan'), source_capabilities=intent.get('source_capabilities'),
                   execution_capabilities=runtime_capabilities)
+    if intent.get('repo_profile') is not None:
+        write(Path('.hosted/output/report/repo_profile.json'), intent['repo_profile'])
+    if intent.get('analysis_plan') is not None:
+        write(Path('.hosted/output/report/analysis_plan.json'), intent['analysis_plan'])
+    for source_path, output_name in (
+            (Path('config/code-analysis/tool-attributions.json'), 'tool_attributions.json'),
+            (Path('docs/current/portfolio-gap-audit.json'), 'portfolio_gap_audit.json')):
+        if source_path.exists():
+            write(Path('.hosted/output/report') / output_name,
+                  json.loads(source_path.read_text(encoding='utf-8')))
     write(Path('.hosted/output/report/report.json'), report)
     from scripts.code_analysis.threat_report import enrich, markdown
     snapshot = load(Path('.hosted/output/snapshot.json'))

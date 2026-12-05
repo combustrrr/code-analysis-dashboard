@@ -73,7 +73,7 @@ sequenceDiagram
   User->>UI: Choose project and Run analysis
   UI->>API: Launch request with idempotency key
   API->>API: Authorize collaborator and resolve exact SHA
-  API->>DO: Admit immutable analysis-request-v4
+  API->>DO: Admit immutable analysis-request-v5 with repository profile and method plan
   DO-->>API: Accepted request and generation
   API-->>UI: 202 Preparing
   API->>GH: Best-effort coordinator wake

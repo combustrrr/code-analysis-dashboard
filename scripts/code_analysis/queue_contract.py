@@ -28,7 +28,7 @@ SONAR_MANAGED_MAIN_BRANCH = {"1278177697", "1360051890"}
 
 def scanner_target(claim: dict) -> dict:
     intent = claim.get("intent")
-    if not isinstance(intent, dict) or intent.get("schema_version") != "analysis-request-v4":
+    if not isinstance(intent, dict) or intent.get("schema_version") not in {"analysis-request-v4", "analysis-request-v5"}:
         raise ValueError("invalid queue envelope")
     required = ("request_id", "project_id", "source_repository", "source_repository_id",
                 "source_sha", "tooling_sha", "profile_digest", "profile_mode",
@@ -59,10 +59,56 @@ def scanner_target(claim: dict) -> dict:
     inventory = {"schema_version": capabilities["inventory_schema_version"],
                  "capabilities": capabilities["capabilities"],
                  "evidence": capabilities["evidence"], "file_count": capabilities["file_count"]}
-    observed_digest = hashlib.sha256(json.dumps(
-        inventory, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    if observed_digest != capabilities["digest"]:
+    observed_digests = {
+        hashlib.sha256(json.dumps(
+            inventory, sort_keys=True, separators=(",", ":"), ensure_ascii=ascii_only
+        ).encode()).hexdigest()
+        for ascii_only in (False, True)
+    }
+    if capabilities["digest"] not in observed_digests:
         raise ValueError("source capability digest is invalid")
+    repo_profile = intent.get("repo_profile")
+    analysis_plan = intent.get("analysis_plan")
+    if intent["schema_version"] == "analysis-request-v5":
+        if (not isinstance(repo_profile, dict)
+                or repo_profile.get("schema_version") != "repo-profile-identity-v1"
+                or repo_profile.get("profile_schema_version") != "repo-profile-v1"
+                or not re.fullmatch(r"[a-f0-9]{64}", str(repo_profile.get("digest", "")))
+                or not isinstance(repo_profile.get("inventory"), dict)
+                or not isinstance(repo_profile.get("capabilities"), list)
+                or not set(repo_profile.get("capabilities", [])) <= set(capabilities["capabilities"])
+                or set(capabilities["capabilities"]) - set(repo_profile.get("capabilities", []))
+                   - {"target:pull-request"}
+                or not isinstance(repo_profile.get("capability_evidence"), dict)
+                or any(capabilities["evidence"].get(name) != paths
+                       for name, paths in repo_profile["capability_evidence"].items())):
+            raise ValueError("repository profile identity is invalid")
+        profile_document = {"schema_version": repo_profile["profile_schema_version"],
+                            **{key: value for key, value in repo_profile.items()
+                               if key not in {"schema_version", "profile_schema_version", "digest"}}}
+        if hashlib.sha256(json.dumps(profile_document, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest() != repo_profile["digest"]:
+            raise ValueError("repository profile digest is invalid")
+        if (not isinstance(analysis_plan, dict)
+                or analysis_plan.get("schema_version") != "analysis-plan-v1"
+                or not re.fullmatch(r"[a-f0-9]{64}", str(analysis_plan.get("digest", "")))
+                or analysis_plan.get("repo_profile_digest") != repo_profile["digest"]):
+            raise ValueError("analysis plan identity is invalid")
+        plan_document = {key: value for key, value in analysis_plan.items() if key != "digest"}
+        if hashlib.sha256(json.dumps(plan_document, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest() != analysis_plan["digest"]:
+            raise ValueError("analysis plan digest is invalid")
+        phase_2a, phase_2b = analysis_plan.get("phase_2a"), analysis_plan.get("phase_2b")
+        if (not isinstance(phase_2a, dict) or not isinstance(phase_2b, dict)
+                or not isinstance(phase_2a.get("lanes"), list)
+                or not isinstance(phase_2b.get("lanes"), list)):
+            raise ValueError("analysis plan lanes are invalid")
+        lanes = [*phase_2a["lanes"], *phase_2b["lanes"]]
+        if (any(not isinstance(row, dict) or not isinstance(row.get("id"), str)
+                or type(row.get("selected")) is not bool for row in lanes)
+                or len({row["id"] for row in lanes}) != len(lanes)):
+            raise ValueError("analysis plan lanes are invalid")
+        selected = sorted(row["id"] for row in lanes if row["selected"])
+        if selected != intent["requested_channels"]:
+            raise ValueError("analysis plan selection differs from requested channels")
     if sorted(intent["requested_channels"]) != intent["requested_channels"]:
         raise ValueError("requested scanner channels must be canonical")
     if (catalog is not None
@@ -99,7 +145,8 @@ def scanner_target(claim: dict) -> dict:
     queue_intent = {**intent, "workflow_provenance": workflow_provenance}
     row.update(project_id=intent["project_id"], tooling_sha=intent["tooling_sha"],
                profile_digest=intent["profile_digest"], profile_mode=intent["profile_mode"],
-               scanner_catalog=catalog, source_capabilities=capabilities,
+               scanner_catalog=catalog, repo_profile=repo_profile, analysis_plan=analysis_plan,
+               source_capabilities=capabilities,
                requested_channels=intent.get("requested_channels", []),
                execution_channels=intent.get("requested_channels", []),
                dispatch_id=expected_dispatch_id(intent["request_id"], intent.get("requested_channels", [])),

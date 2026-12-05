@@ -40,7 +40,7 @@ def build_audit_bundle(report: dict, findings: list[dict], overview: dict) -> tu
     coverage = {"schema_version": "audit-coverage-v1", "channels": report.get("channels", []),
                 "publication_gate": report.get("publication_gate", {}), "status": report.get("status")}
     provenance = {key: report.get(key) for key in ("analyzed_sha", "generated_at", "report_generation_timestamp",
-                  "tooling_sha", "workflow_provenance", "scanner_catalog", "source_capabilities",
+                  "tooling_sha", "workflow_provenance", "scanner_catalog", "repo_profile", "analysis_plan", "source_capabilities",
                   "execution_capabilities", "producer_runs", "requested_channels", "execution_channels",
                   "reused_channels")}
     markdown = ["# Security evidence audit bundle", "", f"Revision: `{report.get('analyzed_sha', 'Unavailable')}`", "",

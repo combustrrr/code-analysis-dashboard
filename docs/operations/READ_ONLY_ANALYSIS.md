@@ -1,6 +1,6 @@
 # Read-only analysis workflow
 
-> Replacement contract: the local implementation now uses `analysis-request-v4`, concurrent
+> Replacement contract: the local implementation now uses `analysis-request-v5`, concurrent
 > Durable Object channel leases with generation/token fencing and heartbeat renewal, and a
 > best-effort coordinator wake after durable admission. This code is not production
 > state until the big-bang cutover runbook has been executed and commissioned.

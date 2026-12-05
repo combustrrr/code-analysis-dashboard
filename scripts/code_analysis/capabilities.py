@@ -129,7 +129,7 @@ def detect_paths(paths: list[str], profile: dict | None = None) -> dict:
 
 
 def identity(inventory: dict) -> dict:
-    encoded = json.dumps(inventory, sort_keys=True, separators=(',', ':')).encode()
+    encoded = json.dumps(inventory, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()
     return {'schema_version': 'source-capability-identity-v1',
             'inventory_schema_version': inventory['schema_version'],
             'digest': hashlib.sha256(encoded).hexdigest(),

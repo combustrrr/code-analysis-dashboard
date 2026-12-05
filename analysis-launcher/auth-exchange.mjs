@@ -1,6 +1,6 @@
 const json=(value,status=200)=>Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
 const UUID=/^[0-9a-f-]{36}$/i,HANDLE=/^[A-Za-z0-9_-]{43}$/;
-const now=()=>Date.now(),LEASE_MS=30*60*1000,REQUEST_SCHEMA='analysis-request-v4',MAX_RECORDS=500;
+const now=()=>Date.now(),LEASE_MS=30*60*1000,REQUEST_SCHEMAS=new Set(['analysis-request-v4','analysis-request-v5']),MAX_RECORDS=500;
 const LAUNCH_RATE_WINDOW_MS=60*1000,LAUNCH_RATE_LIMIT=3;
 const SETTINGS_RATE_WINDOW_MS=60*1000,SETTINGS_RATE_LIMIT=30;
 const EXPORT_RATE_WINDOW_MS=60*1000,EXPORT_RATE_LIMIT=5;
@@ -32,7 +32,7 @@ export class AuthExchangeStore{
    recent.push(timestamp);await s.put(key,recent);return json({ok:true,remaining:EXPORT_RATE_LIMIT-recent.length});
   });
   if(path==='/queue/admit')return this.transact(async s=>{
-   const intent=body.request,definition=intent?.workflow_definition;if(!intent||intent.schema_version!==REQUEST_SCHEMA||!UUID.test(intent.request_id||'')||!UUID.test(intent.idempotency_key||'')||!/^[0-9a-f]{40}$/.test(intent.source_sha||'')||!/^[0-9a-f]{40}$/.test(intent.tooling_sha||'')||definition?.schema_version!=='workflow-definition-v1'||!/^[0-9a-f]{40}$/.test(definition?.sha||'')||!/^[0-9a-f]{64}$/.test(definition?.digest||'')||!definition.workflows||typeof definition.workflows!=='object'||Array.isArray(definition.workflows)||!Array.isArray(intent.requested_channels)||!intent.requested_channels.length)return json({error:'invalid_request'},400);
+   const intent=body.request,definition=intent?.workflow_definition,v5=intent?.schema_version==='analysis-request-v5';if(!intent||!REQUEST_SCHEMAS.has(intent.schema_version)||!UUID.test(intent.request_id||'')||!UUID.test(intent.idempotency_key||'')||!/^[0-9a-f]{40}$/.test(intent.source_sha||'')||!/^[0-9a-f]{40}$/.test(intent.tooling_sha||'')||definition?.schema_version!=='workflow-definition-v1'||!/^[0-9a-f]{40}$/.test(definition?.sha||'')||!/^[0-9a-f]{64}$/.test(definition?.digest||'')||!definition.workflows||typeof definition.workflows!=='object'||Array.isArray(definition.workflows)||!Array.isArray(intent.requested_channels)||!intent.requested_channels.length||(v5&&(intent.repo_profile?.schema_version!=='repo-profile-identity-v1'||!/^[0-9a-f]{64}$/.test(intent.repo_profile?.digest||'')||intent.analysis_plan?.schema_version!=='analysis-plan-v1'||!/^[0-9a-f]{64}$/.test(intent.analysis_plan?.digest||''))))return json({error:'invalid_request'},400);
    const meta=(await s.get('queue:meta'))||emptyMeta();if(meta.paused)return json({error:'admission_paused',reset_notice:meta.reset_notice},503);
    const dedupeKey=`queue:dedupe:${intent.idempotency_key}`,priorId=await s.get(dedupeKey);
    if(priorId){const prior=await s.get(`queue:id:${priorId}`),submitted=prior?.submissions?.[intent.idempotency_key]||prior?.intent;return prior&&JSON.stringify(submitted)===JSON.stringify(intent)?json({...prior,duplicate:true}):json({error:'idempotency_conflict'},409);}
@@ -41,7 +41,7 @@ export class AuthExchangeStore{
    if(recent.length>=LAUNCH_RATE_LIMIT){const retry_after=Math.max(1,Math.ceil((recent[0]+LAUNCH_RATE_WINDOW_MS-timestamp)/1000));return json({error:'launch_rate_limited',retry_after_seconds:retry_after},429);}
    const key=analysisKey(intent),activeId=await s.get(`queue:active:${key}`),existing=activeId?await s.get(`queue:id:${activeId}`):null;
    if(existing&&active(existing)){
-    const immutable=['project_id','source_repository','source_repository_id','source_sha','tooling_sha','profile_digest','profile_mode'],contextConflict=immutable.some(field=>String(existing.intent[field])!==String(intent[field]))||existing.intent.workflow_definition?.digest!==intent.workflow_definition?.digest;
+    const immutable=['project_id','source_repository','source_repository_id','source_sha','tooling_sha','profile_digest','profile_mode'],contextConflict=immutable.some(field=>String(existing.intent[field])!==String(intent[field]))||existing.intent.workflow_definition?.digest!==intent.workflow_definition?.digest||existing.intent.repo_profile?.digest!==intent.repo_profile?.digest||existing.intent.analysis_plan?.digest!==intent.analysis_plan?.digest;
     if(contextConflict){
      const timestamp=now(),liveLease=Object.values(existing.channels||{}).some(value=>value.status==='analyzing'&&Number(value.lease_expires_at)>timestamp);
      if(liveLease)return json({error:'active_context_conflict',request_id:existing.request_id},409);

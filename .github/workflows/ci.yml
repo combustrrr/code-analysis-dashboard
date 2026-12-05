@@ -38,6 +38,8 @@ jobs:
         run: python -m pytest scripts/deployment -q
       - name: Audit workflow security and generated parity
         run: python -m scripts.code_analysis.audit_workflows
+      - name: Verify portfolio audit and attribution artifacts
+        run: python -m scripts.code_analysis.portfolio_audit --check
 
   launcher:
     name: CI · launcher

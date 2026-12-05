@@ -1,0 +1,12 @@
+{
+  "schema_version": "spdx-license-ids-v1",
+  "source": "https://spdx.org/licenses/",
+  "reviewed_at": "2026-12-06",
+  "identifiers": [
+    "AGPL-3.0-only", "Apache-2.0", "Artistic-2.0", "BSD-2-Clause", "BSD-3-Clause",
+    "BSL-1.1", "GPL-2.0-only", "GPL-2.0-or-later", "GPL-3.0-only",
+    "GPL-3.0-or-later", "ISC", "LGPL-2.1-only", "LGPL-2.1-or-later", "LGPL-3.0-only",
+    "MIT", "MIT-0", "MPL-2.0"
+  ],
+  "exceptions": ["LLVM-exception"]
+}

@@ -1,10 +1,10 @@
 name: Deploy code analysis Worker
 on:
   pull_request:
-    paths: ['analysis-launcher/**', 'scripts/code_analysis/queue_contract.py', 'scripts/deployment/**', 'config/secret-manifest-v1.json', '.github/workflows/worker-deploy.yml']
+    paths: ['analysis-launcher/**', 'scripts/code_analysis/queue_contract.py', 'scripts/deployment/**', 'config/code-analysis/repo-profile-rules.json', 'config/secret-manifest-v1.json', '.github/workflows/worker-deploy.yml']
   push:
     branches: [main]
-    paths: ['analysis-launcher/**', 'scripts/code_analysis/queue_contract.py', 'scripts/deployment/**', 'config/secret-manifest-v1.json', '.github/workflows/worker-deploy.yml']
+    paths: ['analysis-launcher/**', 'scripts/code_analysis/queue_contract.py', 'scripts/deployment/**', 'config/code-analysis/repo-profile-rules.json', 'config/secret-manifest-v1.json', '.github/workflows/worker-deploy.yml']
 permissions:
   contents: read
 jobs:

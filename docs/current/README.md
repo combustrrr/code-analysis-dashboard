@@ -20,6 +20,7 @@ Authoritative current-state material for the deployed service.
 | Community health | [Community health configuration](COMMUNITY_HEALTH.md) | Current |
 | Scheduled scanner and dependency outcomes | [Scanner maintenance](../operations/SCANNER-MAINTENANCE.md) | Current operations contract |
 | Universal scanner catalog and evaluation | [Scanner coverage](SCANNER_COVERAGE.md), [measured evaluation](SCANNER_EVALUATION.md) | Current selection and admission contract |
+| Full scanner and agent portfolio gap audit | [Portfolio gap audit](PORTFOLIO_GAP_AUDIT.md) | Generated from Issue 127, the approved chat export, and deployed contracts |
 | Route performance audit from 2026-10-30 | [Lighthouse route audit](LIGHTHOUSE_ROUTE_AUDIT.md) | Historical evidence; rerun before use |
 
 The checked-in project registry targets `combustrrr/Agentic-Kibana` and

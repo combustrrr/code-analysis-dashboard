@@ -50,7 +50,7 @@ export function detectedProfile(paths) {
   };
 }
 
-function compareCodePoints(left, right) {
+export function compareCodePoints(left, right) {
   let index = 0;
   while (index < left.length && index < right.length) {
     const first = left.codePointAt(index);
@@ -86,9 +86,14 @@ export function detectedCapabilities(paths,profile={}){
     if(/\.php$/i.test(path)){add('language:php',path);add('language:any-codeql',path);}
     if(/\.(?:cs|fs)$/i.test(path)){add('language:dotnet',path);add('language:any-codeql',path);}
     if(/\.(?:sh|bash|zsh|ksh)$/i.test(path))add('language:shell',path);
+    if(/\.(?:c|h|cc|cpp|cxx|hpp)$/i.test(path)){add('language:c-cpp',path);add('language:any-codeql',path);}
+    if(/\.css$/i.test(path)){add('language:css',path);add('language:any-codeql',path);}
+    if(/\.x?html?$/i.test(path)){add('language:html',path);add('language:any-codeql',path);}
+    if(/\.sql$/i.test(path)){add('language:sql',path);add('language:any-codeql',path);}
     if(/(^|\/)(?:Cargo\.(?:toml|lock)|Gemfile(?:\.lock)?|Pipfile(?:\.lock)?|composer\.(?:json|lock)|go\.(?:mod|sum)|gradle\.lockfile|package(?:-lock)?\.json|pnpm-lock\.yaml|poetry\.lock|pyproject\.toml|requirements[^/]*\.txt|setup\.(?:cfg|py)|uv\.lock|yarn\.lock)$/.test(path))add('artifact:dependency-manifest',path);
     if(/(^|\/)(?:requirements[^/]*\.txt|pyproject\.toml|setup\.py|Pipfile|poetry\.lock|uv\.lock)$/.test(path))add('build:pip',path);
     if(/(^|\/)(?:package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/.test(path))add('build:npm',path);
+    if(/(^|\/)(?:package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/.test(path))add('artifact:lockfile',path);
     if(/(^|\/)Cargo\.(?:toml|lock)$/.test(path))add('build:cargo',path);
     if(/(^|\/)go\.(?:mod|sum)$/.test(path))add('build:go',path);
     if(/(^|\/)(?:pom\.xml|build\.gradle(?:\.kts)?|gradle\.lockfile)$/.test(path))add('build:jvm',path);
@@ -103,6 +108,7 @@ export function detectedCapabilities(paths,profile={}){
     if(/\.ya?ml$/.test(path))add('surface:yaml',path);
     if(/(^|\/)(?:openapi|swagger)\.(?:json|ya?ml)$/i.test(path))add('api:openapi',path);
     if(/\.(?:graphql|gql)$/.test(path))add('api:graphql',path);
+    if(/\.(?:pkl|pickle|joblib|pt|pth|bin|npy|npz)$/i.test(path))add('artifact:pickle-model',path);
     if(/(^|\/)(?:mcp\.json|mcp\.ya?ml)$/.test(path)||path.split('/').includes('.mcp'))add('surface:mcp',path);
   }
   const commands=profile?.commands&&typeof profile.commands==='object'?profile.commands:{};

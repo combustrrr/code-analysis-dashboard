@@ -29,9 +29,10 @@ offers branch or pull-request selection as a fallback. It initially selects ever
 available channel while allowing explicit customization by producer group. Selecting vendor channels requires
 an explicit usage confirmation before preview and submission. The immutable-SHA review is
 the final confirmation boundary. The Worker
-checks collaborator access and transactionally persists an immutable `analysis-request-v4` envelope in the SQLite-backed Durable Object with source
+checks collaborator access and transactionally persists an immutable `analysis-request-v5` envelope in the SQLite-backed Durable Object with source
 and fork identities, original/resolved selection, pinned SHA, optional PR context,
-requested channels, tooling/profile digests, actor, and idempotency key. A 202 means
+requested channels, tooling/profile digests, a deterministic `repo-profile-identity-v1`,
+an `analysis-plan-v1`, actor, and idempotency key. A 202 means
 accepted/preparing, never scanner completion. Retries with the same idempotency key return
 the existing durable request.
 
@@ -68,6 +69,11 @@ fan out together with separately isolated vendor lanes when the user selects the
 the user may instead submit any valid individual channel or shared producer group.
 Revision-inapplicable and credential-limited outcomes remain visible in the resulting evidence
 and never mutate the catalog for that project.
+The immutable pre-scan inventory detects language byte ratios, package managers,
+frameworks, infrastructure-as-code, CI providers, and existing tool configuration. The
+result is published as `repo_profile.json`. `analysis_plan.json` separates applicable
+deterministic Phase 2A lanes from governed Phase 2B advisory lanes, whose prompt context is
+the bounded architecture summary rather than an undifferentiated full-repository prompt.
 Profile-runner jobs install the pinned trusted tooling runtime before executing a reviewed
 project command. Frontend build, test, axe, and Lighthouse adapters resolve their commands,
 root, preview URL, and budgets from the selected trusted project entry rather than from a
