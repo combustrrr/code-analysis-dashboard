@@ -2282,10 +2282,12 @@ def csp_evaluator(node: str, native: Path, policies: list[Policy]) -> list[dict]
         for item in diagnostics:
             rule = item.get('type')
             label = item.get('name')
-            severity = severity_levels.get(item.get('severity'))
-            if not isinstance(rule, int) or not isinstance(label, str) or not severity:
-                raise ScannerEvidenceError('CSP Evaluator returned an unknown native diagnostic.')
+            native_severity = item.get('severity')
             directive = item.get('directive', '')
+            if (not isinstance(rule, int) or not isinstance(label, str) or not isinstance(directive, str)
+                    or not isinstance(native_severity, int) or native_severity not in severity_levels):
+                raise ScannerEvidenceError('CSP Evaluator returned an unknown native diagnostic.')
+            severity = severity_levels[native_severity]
             identifier = (rule, directive)
             if identifier in identifiers:
                 continue
