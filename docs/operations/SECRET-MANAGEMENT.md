@@ -166,6 +166,23 @@ Before enabling a reviewer, verify these controls.
    available. Label estimated cost and unavailable cost explicitly. Reconcile the
    account or project against provider usage by key before enabling recurring runs.
 
+The protected PR-Agent canary is manually dispatched from the default branch.
+It sends only the bundled arithmetic fixture, uses the exact approved model
+snapshot, and requires explicit approval of one provider call. The reviewer
+runs in separate Linux network and PID namespaces. A local socket bridge
+forwards its text request to the trusted process that holds the provider key.
+The broker caps text input at 12 KiB and forwarded completion output at 1,024
+tokens. It sends one request to OpenAI's fixed Chat Completions endpoint, with
+storage and reasoning disabled. The broker consumes the attempt before the
+network call, including when the provider rejects it or the connection fails.
+
+The artifact records provider token counts and an estimated amount based on the
+standard uncached price. Provider billing is the source of truth for charged
+cost. When usage is absent, the receipt marks cost unavailable. OpenAI's
+published rates for the pinned model are listed on its
+[model page](https://developers.openai.com/api/docs/models/gpt-5.4-mini).
+The protected canary does not enable paid reviews of project revisions.
+
 The locked PR-Agent runtime supports plain-diff review. It applies a
 hash-verified local patch that disables the hosted description renderer, removes
 the unused GPL-licensed HTML converter from the installed dependency set, and
