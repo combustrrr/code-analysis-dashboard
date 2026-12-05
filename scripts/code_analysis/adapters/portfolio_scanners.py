@@ -24,6 +24,9 @@ if not __package__:
     # The extension runner uses -I and a separate working directory.
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
+from scripts.code_analysis.adapters.csp_policy import (
+    CSP_EVALUATOR_VERSION, Policy, discover_policies, evaluate_policies,
+)
 from scripts.code_analysis.adapters.release_scanners import (
     CHECKMAKE_VERSION, CONFTEST_VERSION, DOTENV_VERSION, EDITORCONFIG_VERSION, FRIZBEE_VERSION,
     GIT_SECRETS_REVISION, GRYPE_VERSION, KUBE_LINTER_VERSION,
@@ -133,6 +136,11 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 
 
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
+    if channel == 'ext-csp-evaluator':
+        node = shutil.which('node')
+        if node is None:
+            raise ScannerEvidenceError('Node.js is required for CSP Evaluator.')
+        return [node], CSP_EVALUATOR_VERSION
     if channel == 'ext-scancode':
         return [sys.executable], SCANCODE_VERSION
     if channel == 'ext-grype':
@@ -2264,6 +2272,37 @@ def pluto(executable: list[str], source: Path, native: Path, manifests: list[Pat
     return findings
 
 
+def csp_evaluator(node: str, native: Path, policies: list[Policy]) -> list[dict]:
+    try:
+        rows = evaluate_policies(node, policies)
+    except ValueError as error:
+        raise ScannerEvidenceError('CSP Evaluator returned invalid evidence or failed package integrity validation.') from error
+    findings = []
+    severity_levels = {10: 'HIGH', 20: 'MEDIUM', 30: 'MEDIUM', 40: 'MEDIUM',
+                       45: 'LOW', 50: 'LOW', 60: 'INFO', 100: 'INFO'}
+    for policy, diagnostics in zip(policies, rows, strict=True):
+        identifiers = set()
+        for item in diagnostics:
+            rule = item.get('type')
+            label = item.get('name')
+            native_severity = item.get('severity')
+            directive = item.get('directive', '')
+            if (not isinstance(rule, int) or not isinstance(label, str) or not isinstance(directive, str)
+                    or not isinstance(native_severity, int) or native_severity not in severity_levels):
+                raise ScannerEvidenceError('CSP Evaluator returned an unknown native diagnostic.')
+            severity = severity_levels[native_severity]
+            identifier = (rule, directive)
+            if identifier in identifiers:
+                continue
+            identifiers.add(identifier)
+            subject = f' ({directive})' if directive else ''
+            findings.append(finding(str(rule), label.replace('_', ' ').capitalize() + subject + '.',
+                                    severity, policy.file, policy.line, native_id=directive))
+    native.write_text(json.dumps({'policy_count': len(policies), 'scope': 'html-meta',
+                                 'findings': findings}, sort_keys=True), encoding='utf-8')
+    return findings
+
+
 def nu_html_checker(executable: list[str], source: Path, native: Path) -> list[dict]:
     ignored = {'.git', 'node_modules', 'dist', 'build', '.venv', 'venv', 'vendor'}
     files = sorted(path for path in source.rglob('*')
@@ -3112,7 +3151,7 @@ def main() -> None:
                        'ext-poutine', 'ext-vacuum', 'ext-frizbee', 'ext-kics', 'ext-syft', 'ext-tflint', 'ext-tfsec',
                        'ext-grype', 'ext-scancode',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y', 'ext-talisman',
-                       'ext-pmd', *kubernetes_scanners}
+                       'ext-pmd', 'ext-csp-evaluator', *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
         raise ValueError('unsupported scanner portfolio channel')
     target = request['target']
@@ -3184,6 +3223,18 @@ def main() -> None:
     stage = 'Scanner installation'
     version = ''
     try:
+        policies: list[Policy] = []
+        if channel == 'ext-csp-evaluator':
+            try:
+                policies = discover_policies(args.source)
+            except ValueError as error:
+                raise ScannerInputLimitError(str(error)) from error
+            if not policies:
+                result = {'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
+                          'status': 'NOT_APPLICABLE', 'reason': 'No HTML meta CSP policies were found.',
+                          'findings': [], 'native_artifacts': []}
+                args.output.write_text(json.dumps(result, sort_keys=True), encoding='utf-8')
+                return
         executable, version = install(channel, args.output.parent)
         stage = 'Scanner execution'
         if channel in kubernetes_scanners:
@@ -3202,6 +3253,8 @@ def main() -> None:
             findings = tfsec(executable, args.source, native, terraform)
         elif channel == 'ext-pmd':
             findings = pmd(executable, args.source, native, jvm_sources)
+        elif channel == 'ext-csp-evaluator':
+            findings = csp_evaluator(executable[0], native, policies)
         elif contract and config_file is not None:
             findings = contract[0](executable, args.source, native, config_file)
         else:
