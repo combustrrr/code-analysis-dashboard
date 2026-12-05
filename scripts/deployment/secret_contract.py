@@ -108,30 +108,52 @@ def contract_errors(root: Path = ROOT, manifest_path: Path | None = None) -> lis
 def provider_name_errors(root: Path = ROOT, run=subprocess.run, providers: set[str] | None = None) -> list[str]:
     """Verify configured provider secret names; values are never requested."""
     manifest = load_manifest(root / "config/secret-manifest-v1.json")
-    entries = manifest["secrets"]
+    entries = {entry["name"]: entry for entry in manifest["secrets"]}
     errors: list[str] = []
-    secret_names = {entry["name"] for entry in entries}
-    commands = (
-        (["gh", "secret", "list", "--app", "actions", "--json", "name"], {entry["name"] for entry in entries if entry["store"] in {"github_repository", "dual_github_repository_cloudflare_worker"} and entry["required"]}, root, "GitHub repository"),
-        (["gh", "secret", "list", "--env", "production", "--app", "actions", "--json", "name"], {entry["name"] for entry in entries if entry["store"] == "github_environment" and entry["required"]}, root, "GitHub production environment"),
-        (["gh", "variable", "list", "--json", "name"], set(), root, "GitHub repository variables"),
-        (["gh", "variable", "list", "--env", "production", "--json", "name"], set(), root, "GitHub production environment variables"),
-        (["npx", "--yes", "wrangler@4.129.1", "secret", "list", "--format", "json"], {entry["name"] for entry in entries if entry["store"] in {"cloudflare_worker", "dual_github_repository_cloudflare_worker"} and entry["required"]}, root / "analysis-launcher", "Cloudflare Worker"),
-    )
+    secret_names = set(entries)
     selected = providers or {"github", "cloudflare"}
-    for index, (command, required, cwd, label) in enumerate(commands):
-        provider = "cloudflare" if index == 4 else "github"
-        if provider not in selected:
-            continue
+
+    def names(command: list[str], cwd: Path = root) -> set[str]:
         completed = run(command, cwd=cwd, check=True, capture_output=True, text=True)
-        names = {item["name"] for item in json.loads(completed.stdout)}
-        missing = required - names
-        if missing:
+        return {item["name"] for item in json.loads(completed.stdout)}
+
+    def verify(label: str, observed: set[str], required: set[str], forbidden: set[str]) -> None:
+        if missing := required - observed:
             errors.append(f"{label} lacks required secret names: {sorted(missing)}")
-        if index in {2, 3}:
-            misplaced = names & secret_names
-            if misplaced:
-                errors.append(f"{label} contain secret names: {sorted(misplaced)}")
+        if misplaced := observed & forbidden:
+            errors.append(f"{label} has secret names in the wrong scope: {sorted(misplaced)}")
+
+    if "github" in selected:
+        by_environment: dict[str, set[str]] = {}
+        for entry in entries.values():
+            if entry["store"] == "github_environment":
+                by_environment.setdefault(entry["environment"], set()).add(entry["name"])
+        environment_only = {key for scoped in by_environment.values() for key in scoped}
+        repository_names = names(["gh", "secret", "list", "--app", "actions", "--json", "name"])
+        repository_required = {
+            entry["name"] for entry in entries.values() if entry["required"]
+            and entry["store"] in {"github_repository", "dual_github_repository_cloudflare_worker"}
+        }
+        verify("GitHub repository secrets", repository_names, repository_required, environment_only)
+        verify("GitHub repository variables", names(["gh", "variable", "list", "--json", "name"]),
+               set(), secret_names)
+        for environment, scoped in sorted(by_environment.items()):
+            prefix = f"GitHub {environment} environment"
+            environment_names = names(["gh", "secret", "list", "--env", environment,
+                                       "--app", "actions", "--json", "name"])
+            verify(prefix, environment_names, {key for key in scoped if entries[key]["required"]},
+                   environment_only - scoped)
+            verify(f"{prefix} variables", names(["gh", "variable", "list", "--env", environment, "--json", "name"]),
+                   set(), secret_names)
+
+    if "cloudflare" in selected:
+        worker_required = {
+            entry["name"] for entry in entries.values() if entry["required"]
+            and entry["store"] in {"cloudflare_worker", "dual_github_repository_cloudflare_worker"}
+        }
+        worker_secrets = names(["npx", "--yes", "wrangler@4.129.1", "secret", "list", "--format", "json"],
+                               root / "analysis-launcher")
+        verify("Cloudflare Worker", worker_secrets, worker_required, set())
     return errors
 
 
