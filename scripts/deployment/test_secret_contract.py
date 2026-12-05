@@ -29,14 +29,36 @@ def test_provider_name_validation_reports_only_missing_names():
     repository = [{"name": entry["name"]} for entry in manifest["secrets"] if entry["store"] in {"github_repository", "dual_github_repository_cloudflare_worker"} and entry["required"]]
     environment = [{"name": entry["name"]} for entry in manifest["secrets"] if entry["store"] == "github_environment" and entry["required"]]
     worker = [{"name": entry["name"]} for entry in manifest["secrets"] if entry["store"] in {"cloudflare_worker", "dual_github_repository_cloudflare_worker"} and entry["required"]]
-    responses = [Mock(stdout=json.dumps(repository)), Mock(stdout=json.dumps(environment)), Mock(stdout="[]"), Mock(stdout="[]"), Mock(stdout=json.dumps(worker))]
-    assert provider_name_errors(run=Mock(side_effect=responses)) == []
     worker_missing = [entry for entry in worker if entry["name"] != "WORKER_API_TOKEN"]
-    responses = [Mock(stdout=json.dumps(repository)), Mock(stdout=json.dumps(environment)), Mock(stdout="[]"), Mock(stdout="[]"), Mock(stdout=json.dumps(worker_missing))]
-    assert provider_name_errors(run=Mock(side_effect=responses)) == ["Cloudflare Worker lacks required secret names: ['WORKER_API_TOKEN']"]
 
-    responses = [Mock(stdout=json.dumps(repository)), Mock(stdout=json.dumps(environment)), Mock(stdout='[{"name":"SONAR_TOKEN"}]'), Mock(stdout="[]"), Mock(stdout=json.dumps(worker))]
-    assert provider_name_errors(run=Mock(side_effect=responses)) == ["GitHub repository variables contain secret names: ['SONAR_TOKEN']"]
+    def provider(*, billing_scope="byok-pr-agent", repository_variables=(), worker_names=worker):
+        def run(command, **_kwargs):
+            if command[0] == "npx":
+                return Mock(stdout=json.dumps(worker_names))
+            scope = command[command.index("--env") + 1] if "--env" in command else None
+            billing_key = [{"name": "PR_AGENT_OPENAI_API_KEY"}] if scope == billing_scope else []
+            if command[1] == "variable":
+                observed = repository_variables if scope is None else []
+            else:
+                observed = repository if scope is None else environment if scope == "production" else []
+                observed = [*observed, *billing_key]
+            return Mock(stdout=json.dumps(observed))
+        return run
+
+    assert provider_name_errors(run=provider()) == []
+    assert provider_name_errors(run=provider(billing_scope="absent")) == []
+    assert provider_name_errors(run=provider(worker_names=worker_missing)) == [
+        "Cloudflare Worker lacks required secret names: ['WORKER_API_TOKEN']",
+    ]
+    assert provider_name_errors(run=provider(repository_variables=[{"name": "SONAR_TOKEN"}])) == [
+        "GitHub repository variables has secret names in the wrong scope: ['SONAR_TOKEN']",
+    ]
+    assert provider_name_errors(run=provider(billing_scope=None)) == [
+        "GitHub repository secrets has secret names in the wrong scope: ['PR_AGENT_OPENAI_API_KEY']",
+    ]
+    assert provider_name_errors(run=provider(billing_scope="production")) == [
+        "GitHub production environment has secret names in the wrong scope: ['PR_AGENT_OPENAI_API_KEY']",
+    ]
 
 
 def test_rotation_uses_stdin_and_preserves_transition_order():
