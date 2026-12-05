@@ -402,3 +402,18 @@ The harness is the reproducible evidence source. A candidate is rolled back or w
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review
 changes. New corpora must add cases without weakening existing expectations.
+
+## CSP Evaluator
+
+CSP Evaluator 1.1.8 passively reviews content security policies declared in HTML
+meta elements. The package archive is SHA-512 verified against its npm release
+identity. The adapter discovers HTML from the selected source, runs the library
+offline without loading the page, and records rule IDs, recognized directives,
+severity, and source location. It omits full policy text, source values, nonces,
+and diagnostic excerpts. An HTML revision without a policy reports
+NOT_APPLICABLE. This producer covers static meta policies. HTTP response headers
+and policies generated at build or runtime need a separate input path.
+
+The fixture repeats a policy with rule 301 and compares it with a restrictive
+held-out policy. Input limits are 256 documents, 1 MB per document, 128 policies,
+and 16 KiB per policy. Each engine run has a 30-second timeout.
