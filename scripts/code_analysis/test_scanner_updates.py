@@ -47,10 +47,10 @@ class ScannerUpdateTests(unittest.TestCase):
             profile('../../untrusted')
 
         for name in ('frontend_build.py', 'frontend_tests.py',
-                     'frontend_axe.py', 'frontend_lighthouse.py'):
+                     'frontend_axe.py', 'frontend_lighthouse.py', 'frontend_pa11y.py'):
             adapter = Path('scripts/code_analysis/adapters') / name
             source = adapter.read_text(encoding='utf-8')
-            if name in ('frontend_axe.py', 'frontend_lighthouse.py'):
+            if name in ('frontend_axe.py', 'frontend_lighthouse.py', 'frontend_pa11y.py'):
                 self.assertIn('browser.request(', source,
                               f'{name} must use the shared reviewed request boundary')
             else:

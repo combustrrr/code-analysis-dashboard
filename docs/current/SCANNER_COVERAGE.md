@@ -31,8 +31,9 @@ manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surface
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The tooling catalog contains 99 governed channels. PMD checks Java and Kotlin source.
-Grype matches source SBOM
+The tooling catalog contains 101 governed channels. CSP Evaluator reviews policies
+in HTML meta elements. Pa11y runs HTML_CodeSniffer
+alongside axe on the reviewed frontend preview. PMD checks Java and Kotlin. Grype matches source SBOM
 components against its public advisory database. Standalone tfsec checks
 Terraform security policies alongside Trivy, Checkov, and KICS. TFLint runs its bundled
 language rules for detected Terraform modules. Syft inventories declared

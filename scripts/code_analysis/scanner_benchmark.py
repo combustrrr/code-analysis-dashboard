@@ -27,6 +27,7 @@ from scripts.code_analysis.adapters.release_scanners import (
     TFSEC_VERSION, VACUUM_VERSION, VALE_VERSION,
 )
 from scripts.code_analysis.scanner_catalog import contract_by_channel, identity
+from scripts.code_analysis.adapters.frontend_pa11y import VERSION as PA11Y_VERSION
 
 ROOT = Path(__file__).resolve().parents[2]
 OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
@@ -39,9 +40,16 @@ OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
               "ext-conftest": CONFTEST_VERSION, "ext-nosey-parker": NOSEY_PARKER_VERSION,
               "ext-poutine": POUTINE_VERSION, "ext-vacuum": VACUUM_VERSION,
               "ext-frizbee": FRIZBEE_VERSION, "ext-kics": KICS_VERSION, "ext-syft": SYFT_VERSION,
-              "ext-tflint": TFLINT_VERSION, "ext-tfsec": TFSEC_VERSION, "ext-grype": GRYPE_VERSION, "ext-pmd": PMD_VERSION, "ext-csp-evaluator": CSP_EVALUATOR_VERSION}
+              "ext-tflint": TFLINT_VERSION, "ext-tfsec": TFSEC_VERSION, "ext-grype": GRYPE_VERSION,
+              "ext-pmd": PMD_VERSION, "ext-pa11y": PA11Y_VERSION,
+              "ext-csp-evaluator": CSP_EVALUATOR_VERSION}
 CHANNELS = (*PINS, *NPM_PINS, *OTHER_PINS)
-SEEDED_RULES = {"ext-tflint": "terraform_unused_declarations", "ext-pmd": "UseEqualsToCompareStrings", "ext-csp-evaluator": "301"}
+SEEDED_RULES = {
+    "ext-tflint": "terraform_unused_declarations",
+    "ext-pmd": "UseEqualsToCompareStrings",
+    "ext-pa11y": "WCAG2AA.Principle1.Guideline1_1.1_1_1.H37",
+    "ext-csp-evaluator": "301",
+}
 
 
 class IncompleteFixtureError(RuntimeError):
@@ -122,10 +130,16 @@ def execute(channel: str, source: Path, *, grype_cache: str | None = None) -> tu
         if grype_cache is not None:
             env["SCANNER_BENCHMARK_GRYPE_CACHE"] = grype_cache
         started = time.perf_counter()
+        runner = ('scripts.code_analysis.pa11y_fixture' if channel == 'ext-pa11y'
+                  else 'scripts.code_analysis.adapters.portfolio_scanners')
+        cwd = ROOT
+        if channel == 'ext-pa11y':
+            cwd = root
+            env['PYTHONPATH'] = str(ROOT)
         process = subprocess.Popen([
-            sys.executable, "-m", "scripts.code_analysis.adapters.portfolio_scanners",
+            sys.executable, "-m", runner,
             "--request", str(request), "--output", str(output), "--source", str(isolated_source),
-        ], cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        ], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         observed = psutil.Process(process.pid)
         peak_rss = 0
         cpu_seconds = 0.0

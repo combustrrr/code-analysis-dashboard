@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="UTF-8"><title>Accessibility fixture</title></head>
+  <body>
+    <main>
+      <h1>Accessibility fixture</h1>
+      <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+    </main>
+  </body>
+</html>

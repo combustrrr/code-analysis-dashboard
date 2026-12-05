@@ -1,0 +1,20 @@
+{
+  "name": "pa11y",
+  "version": "10.0.0",
+  "license": "LGPL-3.0-only",
+  "main": "./lib/pa11y.js",
+  "engines": {
+    "node": "^22.13.0 || >=24"
+  },
+  "dependencies": {
+    "@pa11y/html_codesniffer": "^2.6.0",
+    "axe-core": "~4.13.0",
+    "bfj": "~9.1.3",
+    "commander": "~15.0.0",
+    "envinfo": "~7.21.0",
+    "extend": "3.0.2",
+    "mustache": "~4.2.0",
+    "puppeteer": "26.0.0",
+    "semver": "~7.8.0"
+  }
+}
