@@ -896,7 +896,7 @@ def pytype(executable: list[str], source: Path, native: Path) -> list[dict]:
         snapshot = work / 'source'
         snapshot.mkdir()
         stage_python_sources(source, snapshot)
-        files = sorted(snapshot.rglob('*.py'))
+        files = sorted(snapshot.rglob('*.py'), key=lambda path: (-path.stat().st_size, path))
         if len(files) > 1000:
             raise ScannerInputLimitError('Pytype exceeds its 1,000-file input limit')
         staged_paths = {path.relative_to(snapshot).as_posix() for path in [*files, *snapshot.rglob('*.pyi')]}
@@ -906,68 +906,80 @@ def pytype(executable: list[str], source: Path, native: Path) -> list[dict]:
         pythonpath = os.pathsep.join(map(str, roots))
         deadline = time.monotonic() + 20 * 60
 
-        def analyze_file(indexed: tuple[int, Path]) -> tuple[list[dict], str | None]:
+        def analyze_file(indexed: tuple[int, Path]) -> tuple[list[dict], str | None, bool]:
             index, file = indexed
             report = work / f'file-{index}.csv'
             # Pytype merges adjacent arguments that do not start with a dash.
-            command = [*executable, '--check', '--color=never', f'--python_version={version}',
-                       f'--pythonpath={pythonpath}', f'--output-errors-csv={report}', str(file)]
-            for timeout in (180, 300):
+            base = [*executable, '--check', '--color=never', f'--python_version={version}',
+                    f'--pythonpath={pythonpath}', f'--output-errors-csv={report}']
+            incomplete_reason = 'time-limit'
+            for timeout, quick in ((180, False), (300, False), (180, True)):
+                command = [*base, *(['--quick'] if quick else []), str(file)]
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
-                    return [], 'job-time-limit'
+                    return [], 'job-time-limit', False
                 try:
                     completed = subprocess.run(
                         command, cwd=work, env=env, capture_output=True, text=True, encoding='utf-8',
                         errors='replace', check=False, timeout=min(timeout, remaining), stdin=subprocess.DEVNULL,
                     )
+                    if completed.returncode in {0, 1} and not report.is_file():
+                        incomplete_reason = 'missing-report'
+                        continue
                     break
                 except subprocess.TimeoutExpired:
+                    incomplete_reason = 'time-limit'
                     report.unlink(missing_ok=True)
                 except OSError:
-                    return [], 'launch-error'
+                    return [], 'launch-error', False
             else:
-                return [], 'time-limit'
+                return [], incomplete_reason, False
             try:
                 validate_process(completed, {0, 1})
             except ScannerProcessError:
-                return [], f'process-exit-{completed.returncode}'
+                return [], f'process-exit-{completed.returncode}', False
             except ValueError:
-                return [], 'process-output-limit'
+                return [], 'process-output-limit', False
             if not report.is_file():
-                return [], 'missing-report'
+                return [], 'missing-report', False
             if report.stat().st_size > MAX_NATIVE_BYTES:
-                return [], 'report-size-limit'
+                return [], 'report-size-limit', False
             rows = []
             try:
                 with report.open(encoding='utf-8', newline='') as stream:
                     for name, line, rule, message, _details in csv.reader(stream):
                         location = name.replace('\\', '/').removeprefix(snapshot_prefix).removeprefix('./')
                         if location not in staged_paths:
-                            return [], 'invalid-location'
+                            return [], 'invalid-location', False
                         rows.append({'file': location, 'line': int(line or 0),
                                      'rule': rule, 'message': message,
                                      'severity': 'LOW' if completed.returncode == 0 else 'MEDIUM'})
             except (OSError, ValueError, csv.Error):
-                return [], 'invalid-report'
+                return [], 'invalid-report', False
             # The CLI emits warning rows with exit status zero.
             if completed.returncode == 1 and not rows:
-                return [], 'missing-diagnostics'
-            return rows, None
+                return [], 'missing-diagnostics', False
+            return rows, None, quick
 
         evidence = []
         incomplete = []
+        quick_checked = []
         with ThreadPoolExecutor(max_workers=4) as pool:
-            for path, (rows, reason) in zip(files, pool.map(analyze_file, enumerate(files))):
+            for path, (rows, reason, quick) in zip(files, pool.map(analyze_file, enumerate(files))):
+                relative = path.relative_to(snapshot).as_posix()
                 evidence.extend(rows)
                 if reason:
-                    incomplete.append({'file': path.relative_to(snapshot).as_posix(), 'reason': reason})
+                    incomplete.append({'file': relative, 'reason': reason})
+                if quick:
+                    quick_checked.append(relative)
     evidence.sort(key=lambda item: (item['file'], item['line'], item['rule'], item['message']))
+    document: list | dict = evidence
+    if incomplete or quick_checked:
+        document = {'diagnostics': evidence, 'incomplete_files': incomplete,
+                    'quick_checked_files': sorted(quick_checked)}
+    native.write_text(json.dumps(document, sort_keys=True), encoding='utf-8')
     if incomplete:
-        native.write_text(json.dumps({'diagnostics': evidence, 'incomplete_files': incomplete}, sort_keys=True),
-                          encoding='utf-8')
         raise ScannerPartialEvidenceError(f'Pytype could not check {len(incomplete)} of {len(files)} Python files.')
-    native.write_text(json.dumps(evidence, sort_keys=True), encoding='utf-8')
     return [finding(item['rule'], item['message'], item['severity'], item['file'], item['line'])
             for item in evidence]
 
@@ -3235,9 +3247,13 @@ def main() -> None:
         raise ValueError('scanner evidence exceeds the bounded result limit')
     for row in findings:
         row.update(tool_version=version, ruleset_version=version)
+    completion_reason = 'Pinned credentialless scanner completed; sanitized native evidence retained.'
+    if channel == 'ext-pytype':
+        completion_reason = ('Pytype checked every Python file. The native report lists any files '
+                             'that required approximate quick mode after full-check timeouts or missing reports.')
     result = {
         'source_repository': target['source_repository'], 'source_sha': target['head_sha'],
-        'status': 'COMPLETED', 'reason': 'Pinned credentialless scanner completed; sanitized native evidence retained.',
+        'status': 'COMPLETED', 'reason': completion_reason,
         'findings': findings, 'native_artifacts': ['native.json'], 'scanner_version': version,
     }
     args.output.write_text(json.dumps(result, sort_keys=True), encoding='utf-8')
