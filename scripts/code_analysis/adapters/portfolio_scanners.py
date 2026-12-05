@@ -3060,7 +3060,7 @@ def scancode(executable: list[str], source: Path, native: Path) -> list[dict]:
         completed = subprocess.run(
             [str(python), '-I', '-c', 'from scancode.cli import scancode; scancode()',
              '--license', '--package', '--strip-root', '--processes', '2', '--timeout', '20',
-             '--json-compact', str(raw), str(snapshot)],
+             '--no-check-version', '--json', str(raw), str(snapshot)],
             cwd=work, text=True, capture_output=True, encoding='utf-8', errors='replace',
             check=False, timeout=420, stdin=subprocess.DEVNULL,
         )
