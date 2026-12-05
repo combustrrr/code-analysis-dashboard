@@ -82,6 +82,7 @@ export function detectedCapabilities(paths,profile={}){
     if(/\.go$/i.test(path)){add('language:go',path);add('language:any-codeql',path);}
     if(/\.rs$/i.test(path)){add('language:rust',path);add('language:any-codeql',path);}
     if(/\.(?:java|kt|kts)$/i.test(path)){add('language:jvm',path);add('language:any-codeql',path);}
+    if(/\.kts?$/i.test(path))add('language:kotlin',path);
     if(/\.rb$/i.test(path)){add('language:ruby',path);add('language:any-codeql',path);}
     if(/\.php$/i.test(path)){add('language:php',path);add('language:any-codeql',path);}
     if(/\.(?:cs|fs)$/i.test(path)){add('language:dotnet',path);add('language:any-codeql',path);}

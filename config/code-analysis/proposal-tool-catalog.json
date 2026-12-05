@@ -1,6 +1,6 @@
 {
   "schema_version": "3",
-  "catalog_version": "2026.12.35",
+  "catalog_version": "2026.12.37",
   "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
   "selection_policy": {
     "strategy": "coverage-maximizing",
@@ -451,8 +451,8 @@
     {"tool":"SpotBugs","source":"https://github.com/spotbugs/spotbugs","observed_version":"unreviewed","license":"LGPL-2.1-only","capabilities":["language:jvm"],"state":"capability-gated","activation_requirements":"Run for compiled JVM bytecode with build isolation."},
     {"tool":"Find Security Bugs","source":"https://github.com/find-sec-bugs/find-sec-bugs","observed_version":"unreviewed","license":"LGPL-3.0-only","capabilities":["language:jvm"],"state":"capability-gated","activation_requirements":"Run as a distinct SpotBugs plugin channel for JVM security findings."},
     {"tool":"PMD","channel":"ext-pmd","source":"https://github.com/pmd/pmd","observed_version":"v7.30.0","license":"BSD-3-Clause","capabilities":["language:jvm"],"state":"active","activation_evidence":"Checksum-pinned PMD applies bundled rules to staged Java and Kotlin without running the repository build or loading repository-provided rule plugins."},
-    {"tool":"detekt","source":"https://github.com/detekt/detekt","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["language:kotlin"],"state":"capability-gated","activation_requirements":"Run for Kotlin sources with SARIF and exact ruleset evidence."},
-    {"tool":"ktlint","source":"https://github.com/pinterest/ktlint","observed_version":"unreviewed","license":"MIT","capabilities":["language:kotlin"],"state":"capability-gated","activation_requirements":"Run lint-only for Kotlin sources without formatting mutations."},
+    {"tool":"detekt","channel":"ext-detekt","source":"https://github.com/detekt/detekt","observed_version":"1.23.8","license":"Apache-2.0","capabilities":["language:kotlin"],"state":"active","activation_evidence":"Independent Kotlin code-smell rules using built-in conventions without loading project dependencies."},
+    {"tool":"ktlint","channel":"ext-ktlint","source":"https://github.com/ktlint/ktlint","observed_version":"1.8.0","license":"MIT","capabilities":["language:kotlin"],"state":"active","activation_evidence":"Read-only Kotlin formatting and convention diagnostics using the bundled standard rules."},
     {"tool":"cppcheck","source":"https://github.com/danmar/cppcheck","observed_version":"unreviewed","license":"GPL-3.0-only","capabilities":["language:c-cpp"],"state":"capability-gated","activation_requirements":"Run for C/C++ sources with compile database when available."},
     {"tool":"Flawfinder","channel":"ext-flawfinder","source":"https://github.com/david-a-wheeler/flawfinder","observed_version":"v2.0.20","license":"GPL-2.0-or-later","capabilities":["language:c-cpp"],"state":"active","activation_evidence":"Pinned redacted SARIF adapter with repository-relative paths and seeded unsafe-copy/clean C fixtures."},
     {"tool":"Infer","source":"https://github.com/facebook/infer","observed_version":"unreviewed","license":"MIT","capabilities":["language:c-cpp-jvm"],"state":"capability-gated","activation_requirements":"Require isolated build capture and supported toolchain evidence."},

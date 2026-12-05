@@ -3437,6 +3437,80 @@ jobs:
           .extension-output/ext-poutine-native/'
         retention-days: 7
         if-no-files-found: error
+  ext-detekt:
+    name: Detekt
+    needs:
+    - identity
+    if: ${{ contains(fromJSON(needs.identity.outputs.jobs), 'ext-detekt') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        ref: ${{ inputs.tooling_sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.11'
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        repository: ${{ fromJSON(inputs.target).source_repository }}
+        ref: ${{ fromJSON(inputs.target).head_sha }}
+        path: .source
+        persist-credentials: false
+    - name: Run trusted scanner adapter
+      env:
+        TARGET_JSON: ${{ inputs.target }}
+        TOOLING_SHA: ${{ inputs.tooling_sha }}
+      run: python -m scripts.code_analysis.extension_runner ext-detekt
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: ext-detekt
+        path: '.extension-output/ext-detekt.channel-evidence
+
+          .extension-output/ext-detekt-native/'
+        retention-days: 7
+        if-no-files-found: error
+  ext-ktlint:
+    name: ktlint
+    needs:
+    - identity
+    if: ${{ contains(fromJSON(needs.identity.outputs.jobs), 'ext-ktlint') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        ref: ${{ inputs.tooling_sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.11'
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        repository: ${{ fromJSON(inputs.target).source_repository }}
+        ref: ${{ fromJSON(inputs.target).head_sha }}
+        path: .source
+        persist-credentials: false
+    - name: Run trusted scanner adapter
+      env:
+        TARGET_JSON: ${{ inputs.target }}
+        TOOLING_SHA: ${{ inputs.tooling_sha }}
+      run: python -m scripts.code_analysis.extension_runner ext-ktlint
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: ext-ktlint
+        path: '.extension-output/ext-ktlint.channel-evidence
+
+          .extension-output/ext-ktlint-native/'
+        retention-days: 7
+        if-no-files-found: error
   ext-pmd:
     name: PMD
     needs:
@@ -4013,6 +4087,8 @@ jobs:
     - ext-tach
     - ext-import-linter
     - ext-poutine
+    - ext-detekt
+    - ext-ktlint
     - ext-pmd
     - ext-scancode
     - ext-grype

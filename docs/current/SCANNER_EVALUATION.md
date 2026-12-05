@@ -398,6 +398,20 @@ source snapshot. It uses an isolated tool installation and does not install or
 build the scanned project. The benchmark checks an MIT license, a package manifest,
 and a clean control. Inventories retain SPDX expressions and package locations.
 
+## ktlint and Detekt
+
+ktlint 1.8.0 checks standard Kotlin formatting in lint-only mode. Detekt 1.23.8
+runs built-in Kotlin source rules without loading a project build or classpath.
+Each producer has its own API channel and a checksum-pinned upstream JVM archive.
+The adapter stages only Kotlin files, reports immutable source locations and
+native rule identifiers, and omits source snippets. Detekt uses the SARIF
+reporter and ktlint uses its JSON reporter. The limits are 3,500 files, 55 MB of
+staged code, and a four-minute scanner execution per tool.
+
+The benchmarks exercise an operator-spacing violation for ktlint and an empty
+function block for Detekt. Both clean controls use a minimal Kotlin function.
+Projects without committed Kotlin source report both channels as inapplicable.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review
