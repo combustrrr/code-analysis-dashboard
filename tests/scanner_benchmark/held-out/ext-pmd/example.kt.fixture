@@ -1,0 +1,1 @@
+fun matchesInput(value: String): Boolean = value == "expected"

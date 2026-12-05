@@ -39,6 +39,8 @@ NOSEY_PARKER_ASSETS = {
         '013b06f1f29271150585cb35d2a150929871126f51715744714ad5843179f57c'),
 }
 POUTINE_VERSION = '1.1.6'
+PMD_VERSION = '7.30.0'
+PMD_DIGEST = '14fbf34dbcb51e895e27c33898cd6d7e9d028b1cc22ae23a5e8b100f7538446e'
 FRIZBEE_VERSION = '0.1.12'
 SYFT_VERSION = '1.57.2'
 GRYPE_VERSION = '0.122.1'
@@ -277,6 +279,24 @@ def install_tfsec(directory: Path) -> Path:
     filename, checksum = asset
     data = verified_release('aquasecurity/tfsec', f'v{TFSEC_VERSION}', filename, checksum, max_bytes=80_000_000)
     return write_executable(directory, filename, data, max_bytes=80_000_000)
+
+
+def install_pmd(directory: Path) -> Path:
+    filename = f'pmd-dist-{PMD_VERSION}-bin.zip'
+    bundle = verified_release('pmd/pmd', f'pmd_releases/{PMD_VERSION}', filename, PMD_DIGEST,
+                              max_bytes=145_000_000)
+    library = directory / 'pmd-library'
+    library.mkdir(exist_ok=True)
+    with zipfile.ZipFile(io.BytesIO(bundle)) as archive:
+        jars = {Path(entry.filename).name: entry for entry in archive.infolist()
+                if not entry.is_dir() and Path(entry.filename).parent.name == 'lib'
+                and entry.filename.endswith('.jar')}
+        if (f'pmd-cli-{PMD_VERSION}.jar' not in jars or len(jars) > 180
+                or sum(entry.file_size for entry in jars.values()) > 185_000_000):
+            raise ValueError('PMD archive does not contain the bounded runtime library')
+        for name, entry in jars.items():
+            (library / name).write_bytes(archive.read(entry))
+    return library
 
 
 def install_vacuum(directory: Path) -> Path:
