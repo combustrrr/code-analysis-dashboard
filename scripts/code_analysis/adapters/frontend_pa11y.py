@@ -1,23 +1,66 @@
 """Run Pa11y against the configured credentialless frontend preview."""
 from __future__ import annotations
 
+import base64
+import hashlib
+import io
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 from pathlib import Path
 
-if __package__:
-    from . import frontend_common as browser
-else:
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import frontend_common as browser
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+
+from scripts.code_analysis.adapters import frontend_common as browser
+from scripts.code_analysis.network_access import open_url
 
 DEPENDENCIES = Path(__file__).resolve().parents[1] / 'scanner_dependencies' / 'pa11y'
-VERSION = json.loads((DEPENDENCIES / 'package.json').read_text(encoding='utf-8'))['dependencies']['pa11y']
+VERSION = json.loads((DEPENDENCIES / 'pa11y-upstream/package.json').read_text(encoding='utf-8'))['version']
+UPSTREAM_DIGEST = 'bgNMoSH/a57sLhlllkKstcI6KRWsHVhBhZyWRbM9Z4uV9+nFsnra213QdO+KPVKD9mRtzQj48510CHLG4BBDZg=='
+UPSTREAM_FILES = (
+    'LICENSE', 'lib/action.js', 'lib/helpers.js', 'lib/option.js', 'lib/pa11y.js', 'lib/reporter.js',
+    'lib/reporters/cli.js', 'lib/reporters/csv.js', 'lib/reporters/html.js', 'lib/reporters/json.js',
+    'lib/reporters/report.html', 'lib/reporters/tsv.js', 'lib/runner.js', 'lib/runners/axe.js', 'lib/runners/htmlcs.js',
+)
+
+
+def stage_dependencies(work: Path) -> None:
+    for name in ('package.json', 'package-lock.json', 'pa11y-upstream/package.json'):
+        staged = work / name
+        staged.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(DEPENDENCIES / name, staged)
+    url = f'https://registry.npmjs.org/pa11y/-/pa11y-{VERSION}.tgz'
+    with open_url(url, timeout=30, allowed_hosts={'registry.npmjs.org'}) as response:
+        data = response.read(400_001)
+    digest = base64.b64encode(hashlib.sha512(data).digest()).decode('ascii')
+    if len(data) > 400_000 or digest != UPSTREAM_DIGEST:
+        raise ValueError('Pa11y did not match its pinned package integrity.')
+    package = work / 'pa11y-upstream'
+    with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as archive:
+        for name in UPSTREAM_FILES:
+            member = archive.getmember(f'package/{name}')
+            if not member.isfile() or member.size > 250_000:
+                raise ValueError('Pa11y package runtime asset is invalid.')
+            file = archive.extractfile(member)
+            if file is None:
+                raise ValueError('Pa11y package runtime asset is missing.')
+            with file:
+                content = file.read(250_001)
+            if name == 'lib/option.js':
+                # Use the MIT-licensed merge implementation resolved by the lock.
+                existing = b"require('node.extend')"
+                if content.count(existing) != 1:
+                    raise ValueError('Pa11y dependency import did not match the reviewed patch.')
+                content = content.replace(existing, b"require('extend')")
+            destination = package / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(content)
 
 
 def output_path(requested: Path, filename: str) -> Path:
@@ -37,8 +80,7 @@ def audit(url: str, output: Path) -> list[dict]:
         raise RuntimeError('Pa11y requires Chrome, Node.js, and npm on the scanner runner.')
     with tempfile.TemporaryDirectory(prefix='analysis-pa11y-') as directory:
         work = Path(directory)
-        for name in ('package.json', 'package-lock.json'):
-            shutil.copyfile(DEPENDENCIES / name, work / name)
+        stage_dependencies(work)
         env = {key: value for key, value in os.environ.items()
                if key.upper() not in {'NODE_OPTIONS', 'NODE_PATH', 'CHROME_PATH',
                                       'NPM_TOKEN', 'NODE_AUTH_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN'}
