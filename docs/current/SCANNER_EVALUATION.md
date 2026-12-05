@@ -312,9 +312,12 @@ The fixture detects an explicitly enabled debug variable and tests a clean workf
 
 The catalog pins Pytype `2024.10.11` for Linux with Python 3.10–3.12.
 The adapter checks up to 1,000 staged Python files individually and gives Pytype
-the staged roots for resolving local stubs. Native invocations are bounded to
-180 seconds per file. The adapter projects native CSV diagnostics
-to JSON with the rule, message, original path, and line. The benchmark checks
+the staged roots for resolving local stubs. Each file gets up to 180 seconds, with
+one retry of up to 300 seconds on timeout and a 20-minute shared scan budget.
+The adapter projects native CSV diagnostics to JSON
+with the rule, message, original path, and line. Incomplete runs retain completed
+diagnostics and identify files that could not be checked in the native artifact.
+The benchmark checks
 that an incompatible return type is reported and that the corrected version is clean.
 
 ## Vacuum
@@ -373,6 +376,13 @@ Anchore's public advisory database. The adapter retains the database schema and
 build time, along with advisory IDs, manifest locations, and severity. The
 seeded and held-out evaluations share one temporary database cache so repeat
 runs use the same advisory data. This producer covers source manifests.
+
+## PMD
+
+PMD `7.30.0` applies bundled Java error-prone and security rules and Kotlin
+best-practice rules to staged source. The benchmark checks an erroneous Java
+string comparison and clean Java and Kotlin files. The adapter retains
+rule priorities and source locations without executing the project's build.
 
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
