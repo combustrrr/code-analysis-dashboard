@@ -14,6 +14,7 @@ from pathlib import Path
 
 import psutil
 
+from scripts.code_analysis.adapters.csp_policy import CSP_EVALUATOR_VERSION
 from scripts.code_analysis.adapters.portfolio_scanners import (
     JSX_A11Y_VERSION, KICS_IMAGE, KICS_VERSION, NPM_AUX_PINS, NPM_PINS, PINS, PIP_AUX_PINS, SCANCODE_VERSION,
     import_linter, kics, tach,
@@ -41,7 +42,8 @@ OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
               "ext-frizbee": FRIZBEE_VERSION, "ext-kics": KICS_VERSION, "ext-syft": SYFT_VERSION,
               "ext-tflint": TFLINT_VERSION, "ext-tfsec": TFSEC_VERSION, "ext-grype": GRYPE_VERSION,
               "ext-pmd": PMD_VERSION, "ext-scancode": SCANCODE_VERSION, "ext-pa11y": PA11Y_VERSION,
-              "ext-detekt": DETEKT_VERSION, "ext-ktlint": KTLINT_VERSION}
+              "ext-detekt": DETEKT_VERSION, "ext-ktlint": KTLINT_VERSION,
+              "ext-csp-evaluator": CSP_EVALUATOR_VERSION}
 CHANNELS = (*PINS, *NPM_PINS, *OTHER_PINS)
 INVENTORY_BENCHMARKS = {
     "ext-syft": ("component-inventory", {("npm", "syft-seeded", "1.0.0"), ("npm", "left-pad", "1.3.0")}),
@@ -60,6 +62,7 @@ SEEDED_RULES = {
     "ext-detekt": "detekt.empty-blocks.EmptyFunctionBlock",
     "ext-ktlint": "standard:op-spacing",
     "ext-pa11y": "WCAG2AA.Principle1.Guideline1_1.1_1_1.H37",
+    "ext-csp-evaluator": "301",
 }
 
 
@@ -94,7 +97,7 @@ def execute(channel: str, source: Path, *, shared_cache: str | None = None) -> t
         if channel in {"ext-tflint", "ext-tfsec"}:
             for fixture in isolated_source.rglob("*.tf.fixture"):
                 fixture.rename(fixture.with_suffix(""))
-        if channel in {"ext-pmd", "ext-scancode", "ext-detekt", "ext-ktlint"}:
+        if channel in {"ext-pmd", "ext-scancode", "ext-detekt", "ext-ktlint", "ext-csp-evaluator"}:
             for fixture in isolated_source.rglob("*.fixture"):
                 fixture.rename(fixture.with_suffix(""))
         if channel == "ext-kics":
