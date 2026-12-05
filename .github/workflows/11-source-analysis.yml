@@ -2697,6 +2697,43 @@ jobs:
           .extension-output/ext-gitlint-native/'
         retention-days: 7
         if-no-files-found: error
+  ext-csp-evaluator:
+    name: CSP Evaluator
+    needs:
+    - identity
+    if: ${{ contains(fromJSON(needs.identity.outputs.jobs), 'ext-csp-evaluator') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        ref: ${{ inputs.tooling_sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.11'
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        repository: ${{ fromJSON(inputs.target).source_repository }}
+        ref: ${{ fromJSON(inputs.target).head_sha }}
+        path: .source
+        persist-credentials: false
+    - name: Run trusted scanner adapter
+      env:
+        TARGET_JSON: ${{ inputs.target }}
+        TOOLING_SHA: ${{ inputs.tooling_sha }}
+      run: python -m scripts.code_analysis.extension_runner ext-csp-evaluator
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: ext-csp-evaluator
+        path: '.extension-output/ext-csp-evaluator.channel-evidence
+
+          .extension-output/ext-csp-evaluator-native/'
+        retention-days: 7
+        if-no-files-found: error
   ext-nu-html-checker:
     name: Nu Html Checker
     needs:
@@ -3919,6 +3956,7 @@ jobs:
     - ext-type-coverage
     - ext-taplo
     - ext-gitlint
+    - ext-csp-evaluator
     - ext-nu-html-checker
     - ext-checkmake
     - ext-dotenv-linter

@@ -613,6 +613,18 @@
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["repository"],"license":"MIT","source":"https://github.com/jorisroovers/gitlint","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":[],"expected_value":"Commit-message rule evidence for the immutable checked-out revision, including shallow checkouts."}
     },
     {
+      "channel": "ext-csp-evaluator",
+      "name": "CSP Evaluator",
+      "class": "security",
+      "surface": "html-content-security-policy",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 5,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["artifact:html-document"],"license":"Apache-2.0","source":"https://github.com/google/csp-evaluator","pin_source":"scripts/code_analysis/adapters/csp_policy.py","native_format":"json-sanitized","sarif":false,"overlap":[],"expected_value":"Review statically declared HTML meta content security policies without loading the site or retaining policy values."}
+    },
+    {
       "channel": "ext-nu-html-checker",
       "name": "Nu Html Checker",
       "class": "reliability",
