@@ -865,6 +865,18 @@
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:jvm"],"license":"BSD-3-Clause","source":"https://github.com/pmd/pmd","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["codeql","semgrep","sonarqube-cloud"],"expected_value":"Independent static PMD rules over staged Java and Kotlin without a repository build or custom rule plugins."}
     },
     {
+      "channel": "ext-scancode",
+      "name": "ScanCode Toolkit",
+      "class": "dependencies",
+      "surface": "source-license-and-package-inventory",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["repository"],"license":"Apache-2.0","source":"https://github.com/aboutcode-org/scancode-toolkit","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-syft","sbom-license-provenance","trivy"],"expected_value":"Detect per-file SPDX license expressions and independently identify source package metadata without installing the scanned project."}
+    },
+    {
       "channel": "ext-grype",
       "name": "Grype",
       "class": "dependencies",

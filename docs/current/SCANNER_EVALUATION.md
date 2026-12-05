@@ -391,6 +391,13 @@ Its browser denies requests outside that origin. The benchmark serves seeded
 and clean HTML documents on loopback. Evidence preserves rule IDs and issue
 types without retaining captured DOM or page content. The adapter checks npm package integrity and applies a reviewed one-import patch to use the MIT-licensed merge dependency.
 
+## ScanCode Toolkit
+
+ScanCode Toolkit `33.0.0` inventories licenses and package metadata in a bounded
+source snapshot. It uses an isolated tool installation and does not install or
+build the scanned project. The benchmark checks an MIT license, a package manifest,
+and a clean control. Inventories retain SPDX expressions and package locations.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review
