@@ -16,7 +16,7 @@ import psutil
 
 from scripts.code_analysis.adapters.csp_policy import CSP_EVALUATOR_VERSION
 from scripts.code_analysis.adapters.portfolio_scanners import (
-    JSX_A11Y_VERSION, KICS_IMAGE, KICS_VERSION, NPM_AUX_PINS, NPM_PINS, PINS, PIP_AUX_PINS,
+    JSX_A11Y_VERSION, KICS_IMAGE, KICS_VERSION, NPM_AUX_PINS, NPM_PINS, PINS, PIP_AUX_PINS, SCANCODE_VERSION,
     import_linter, kics, tach,
 )
 from scripts.code_analysis.adapters.release_scanners import (
@@ -41,9 +41,18 @@ OTHER_PINS = {"ext-retirejs": "6.1.2", "ext-checkmake": CHECKMAKE_VERSION,
               "ext-poutine": POUTINE_VERSION, "ext-vacuum": VACUUM_VERSION,
               "ext-frizbee": FRIZBEE_VERSION, "ext-kics": KICS_VERSION, "ext-syft": SYFT_VERSION,
               "ext-tflint": TFLINT_VERSION, "ext-tfsec": TFSEC_VERSION, "ext-grype": GRYPE_VERSION,
-              "ext-pmd": PMD_VERSION, "ext-pa11y": PA11Y_VERSION,
+              "ext-pmd": PMD_VERSION, "ext-scancode": SCANCODE_VERSION, "ext-pa11y": PA11Y_VERSION,
               "ext-csp-evaluator": CSP_EVALUATOR_VERSION}
 CHANNELS = (*PINS, *NPM_PINS, *OTHER_PINS)
+INVENTORY_BENCHMARKS = {
+    "ext-syft": ("component-inventory", {("npm", "syft-seeded", "1.0.0"), ("npm", "left-pad", "1.3.0")}),
+    "ext-scancode": ("package-license-inventory", {("license", "LICENSE", "MIT"),
+                                                  ("package", "npm", "scancode-seeded", "1.0.0")}),
+}
+CACHE_ENV = {
+    'ext-grype': 'SCANNER_BENCHMARK_GRYPE_CACHE',
+    'ext-scancode': 'SCANNER_BENCHMARK_SCANCODE_CACHE',
+}
 SEEDED_RULES = {
     "ext-tflint": "terraform_unused_declarations",
     "ext-pmd": "UseEqualsToCompareStrings",
@@ -62,7 +71,7 @@ def canonical(findings: list[dict]) -> list[tuple]:
                    row.get("native_result_id"), row.get("message")) for row in findings)
 
 
-def execute(channel: str, source: Path, *, grype_cache: str | None = None) -> tuple[dict, dict]:
+def execute(channel: str, source: Path, *, shared_cache: str | None = None) -> tuple[dict, dict]:
     """Execute one already-installed adapter and retain bounded resource metrics."""
     with tempfile.TemporaryDirectory(prefix="scanner-evaluation-") as directory:
         root = Path(directory)
@@ -83,7 +92,7 @@ def execute(channel: str, source: Path, *, grype_cache: str | None = None) -> tu
         if channel in {"ext-tflint", "ext-tfsec"}:
             for fixture in isolated_source.rglob("*.tf.fixture"):
                 fixture.rename(fixture.with_suffix(""))
-        if channel in {"ext-pmd", "ext-csp-evaluator"}:
+        if channel in {"ext-pmd", "ext-scancode", "ext-csp-evaluator"}:
             for fixture in isolated_source.rglob("*.fixture"):
                 fixture.rename(fixture.with_suffix(""))
         if channel == "ext-kics":
@@ -127,8 +136,8 @@ def execute(channel: str, source: Path, *, grype_cache: str | None = None) -> tu
             "source_repository": "offline/evaluation", "head_sha": "a" * 40,
         }}), encoding="utf-8")
         env = {**os.environ, "PORTFOLIO_SCANNER_SKIP_INSTALL": "1"}
-        if grype_cache is not None:
-            env["SCANNER_BENCHMARK_GRYPE_CACHE"] = grype_cache
+        if shared_cache is not None:
+            env[CACHE_ENV[channel]] = shared_cache
         started = time.perf_counter()
         runner = ('scripts.code_analysis.pa11y_fixture' if channel == 'ext-pa11y'
                   else 'scripts.code_analysis.adapters.portfolio_scanners')
@@ -160,6 +169,17 @@ def execute(channel: str, source: Path, *, grype_cache: str | None = None) -> tu
         native = root / "native.json"
         if channel == "ext-syft":
             result["components"] = json.loads(native.read_text(encoding="utf-8"))["components"]
+            result["inventory_keys"] = sorted({tuple(item[key] for key in ("type", "name", "version"))
+                                               for item in result["components"]})
+            result["inventory_records"] = result["components"]
+        elif channel == "ext-scancode":
+            inventory = json.loads(native.read_text(encoding="utf-8"))
+            result["inventory_keys"] = sorted({
+                ("license", item["file"], item["expression"]) for item in inventory["licenses"]
+            } | {
+                ("package", item["type"], item["name"], item["version"]) for item in inventory["packages"]
+            })
+            result["inventory_records"] = inventory
         metrics = {
             "duration_seconds": round(time.perf_counter() - started, 4),
             "cpu_seconds": round(cpu_seconds, 4),
@@ -225,9 +245,9 @@ def evaluate(corpus: Path) -> dict:
         held_out = corpus / "held-out" / channel
         fixture = "seeded"
         try:
-            with (tempfile.TemporaryDirectory(prefix="grype-evaluation-") if channel == "ext-grype"
-                  else nullcontext()) as grype_cache:
-                options = {"grype_cache": grype_cache} if grype_cache else {}
+            with (tempfile.TemporaryDirectory(prefix=f"{channel}-evaluation-") if channel in CACHE_ENV
+                  else nullcontext()) as shared_cache:
+                options = {"shared_cache": shared_cache} if shared_cache else {}
                 first, first_metrics = execute(channel, seeded, **options)
                 fixture = "seeded-repeat"
                 repeated, repeated_metrics = execute(channel, seeded, **options)
@@ -243,15 +263,14 @@ def evaluate(corpus: Path) -> dict:
                 failure["reason"] = str(error)[:300]
             rows.append(failure)
             continue
-        if channel == "ext-syft":
-            # Syft catalogs the named root package as well as its dependencies.
-            expected = {("npm", "syft-seeded", "1.0.0"), ("npm", "left-pad", "1.3.0")}
-            measured = {tuple(item[key] for key in ("type", "name", "version")) for item in first["components"]}
+        if channel in INVENTORY_BENCHMARKS:
+            measurement, expected = INVENTORY_BENCHMARKS[channel]
+            measured = set(first["inventory_keys"])
             true_positives = len(measured & expected)
-            false_positives = len(measured - expected) + len(clean["components"])
-            reproducible = first["components"] == repeated["components"]
+            false_positives = len(measured - expected) + len(clean["inventory_keys"])
+            reproducible = first["inventory_records"] == repeated["inventory_records"]
             rows.append({
-                "channel": channel, "tool_version": SYFT_VERSION, "measurement": "component-inventory",
+                "channel": channel, "tool_version": OTHER_PINS[channel], "measurement": measurement,
                 "seeded_expected": len(expected), "seeded_detected": len(measured),
                 "true_positives": true_positives, "false_negatives": len(expected - measured),
                 "false_positives": false_positives, "held_out_rules": [],
@@ -295,7 +314,7 @@ def evaluate(corpus: Path) -> dict:
                        precision=0.0, recall=0.0, promotion_eligible=False)
         rows.append(row)
     for row in rows:
-        if "seeded_detected" not in row or row.get("measurement") == "component-inventory":
+        if "seeded_detected" not in row or row.get("measurement"):
             continue
         own = {key for key, channels in all_keys.items() if channels == {row["channel"]}}
         row["unique_seeded_findings"] = len(own)
