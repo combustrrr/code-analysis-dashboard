@@ -31,8 +31,9 @@ manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surface
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The tooling catalog contains 102 governed channels. CSP Evaluator reviews policies
-in HTML meta elements. ScanCode Toolkit inventories
+The tooling catalog contains 104 governed channels. ktlint and Detekt review Kotlin
+sources with independent rules alongside PMD. CSP Evaluator reviews HTML meta
+policies. ScanCode Toolkit inventories
 file-level licenses and package manifests alongside Syft. Pa11y runs HTML_CodeSniffer
 alongside axe on the reviewed frontend preview. PMD checks Java and Kotlin. Grype matches source SBOM
 components against its public advisory database. Standalone tfsec checks
