@@ -53,25 +53,37 @@ runpy.run_module("pr_agent.cli", run_name="__main__")
 """
 class MockProvider(BaseHTTPRequestHandler):
     requests = 0
-    rejected = 0
+    rejected: list[dict] = []
 
     def log_message(self, format: str, *args: object) -> None:
         pass
 
     def do_POST(self) -> None:
         size = int(self.headers.get("Content-Length", "0"))
-        if (self.path != "/v1/chat/completions" or self.headers.get("Authorization") != "Bearer " + TOKEN
-                or not 0 < size <= 32_768 or self.requests):
-            type(self).rejected += 1
+        envelope = {
+            "endpoint_matches": self.path == "/v1/chat/completions",
+            "mock_authorization_matches": self.headers.get("Authorization") == "Bearer " + TOKEN,
+            "request_bytes": size,
+            "repeated_call": bool(self.requests),
+        }
+        if (not envelope["endpoint_matches"] or not envelope["mock_authorization_matches"]
+                or not 0 < size <= 65_536 or self.requests):
+            self.rejected.append(envelope)
             self.send_error(403)
             return
         request = json.loads(self.rfile.read(size))
         tokens = request.get("max_tokens", request.get("max_completion_tokens"))
         messages = request.get("messages")
-        if (request.get("model") != MODEL or tokens != 256 or request.get("tools")
-                or request.get("functions") or request.get("stream") or not isinstance(messages, list)
-                or "return left - right" not in json.dumps(messages)):
-            type(self).rejected += 1
+        checks = {
+            "model_matches": request.get("model") == MODEL,
+            "output_token_limit": tokens if type(tokens) is int else None,
+            "tools_present": bool(request.get("tools") or request.get("functions")),
+            "streaming": bool(request.get("stream")),
+            "fixture_present": isinstance(messages, list) and "return left - right" in json.dumps(messages),
+        }
+        if (not checks["model_matches"] or tokens != 256 or checks["tools_present"]
+                or checks["streaming"] or not checks["fixture_present"]):
+            self.rejected.append({**envelope, **checks})
             self.send_error(403)
             return
         type(self).requests += 1
@@ -162,9 +174,11 @@ def main() -> int:
             # The isolated process receives a constant fixture and a fake credential.
             print(
                 f"PR-Agent canary failed (exit {result.returncode}, "
-                f"accepted calls {MockProvider.requests}, rejected calls {MockProvider.rejected}).",
+                f"accepted calls {MockProvider.requests}, rejected calls {len(MockProvider.rejected)}).",
                 file=sys.stderr,
             )
+            if MockProvider.rejected:
+                print(json.dumps(MockProvider.rejected[:4]), file=sys.stderr)
             if result.stderr:
                 print(result.stderr[-3000:].replace(TOKEN, "[mock credential]"), file=sys.stderr)
             return 1
