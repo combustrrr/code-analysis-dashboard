@@ -1,0 +1,50 @@
+name: BYOK reviewer compatibility
+on:
+  pull_request:
+    paths:
+      - scripts/code_analysis/pr_agent_canary.py
+      - .github/workflows/16-byok-review-compatibility.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pr-agent:
+    name: PR-Agent synthetic review and usage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Install pinned reviewer and prepare tokenizer cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          wheel=pr_agent-0.51.0-py3-none-any.whl
+          curl --fail --silent --show-error --proto '=https' \
+            --output "$RUNNER_TEMP/$wheel" \
+            "https://files.pythonhosted.org/packages/93/61/1051e01fe23451a6f46404047d54d26802a0ff5cc86178ae2b17263d8ce9/$wheel"
+          printf '%s  %s\n' 32f7169d4884f9eefbb8acdfebb83b8cbed4be2b20d765fb0b5f6aeaf98bdb83 \
+            "$RUNNER_TEMP/$wheel" | sha256sum --check
+          python -m venv "$RUNNER_TEMP/pr-agent-runtime"
+          "$RUNNER_TEMP/pr-agent-runtime/bin/python" -I -m pip --isolated install \
+            --disable-pip-version-check --no-input --only-binary=:all: \
+            --index-url https://pypi.org/simple "$RUNNER_TEMP/$wheel"
+          python -m scripts.code_analysis.pr_agent_canary --prepare --cache "$RUNNER_TEMP/pr-agent-tokenizer"
+      - name: Review synthetic diff with loopback networking only
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo unshare --net -- bash -c 'ip link set lo up; user="$1"; shift; exec runuser -u "$user" -- "$@"' \
+            canary "$(id -un)" "$RUNNER_TEMP/pr-agent-runtime/bin/python" \
+            -m scripts.code_analysis.pr_agent_canary --cache "$RUNNER_TEMP/pr-agent-tokenizer" \
+            --output "$RUNNER_TEMP/pr-agent-canary.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pr-agent-keyless-canary
+          path: ${{ runner.temp }}/pr-agent-canary.json
+          if-no-files-found: error
+          retention-days: 7
