@@ -5,15 +5,15 @@
     "full_name": "combustrrr/code-analysis-dashboard",
     "private": false
   },
-  "tooling_sha": "70b802b1e042a96d0a77f6cf1947a86235d95f97",
+  "tooling_sha": "f582f34f601efa8ccc66f12532b14e3e97c6178c",
   "workflow_definition": {
     "schema_version": "workflow-definition-v1",
-    "sha": "70b802b1e042a96d0a77f6cf1947a86235d95f97",
-    "digest": "c9ed0439ba374fa83606cbc11192d33f1f31d8c896b9c5183a92f19ad0a564ef",
+    "sha": "f582f34f601efa8ccc66f12532b14e3e97c6178c",
+    "digest": "6a8cbd6beb5cfd463352be4ad83e57b519c5197f0a42c315eb7800ff370f5a78",
     "workflows": {
       ".github/workflows/code-analysis-coordinator.yml": "6b428e8b839d293d6df56b760af38c3df1a7fd70f34572eba9d4a406568882e0",
-      ".github/workflows/reusable-source.yml": "bb1697855c79d40974b8c5510997b834f01e6aa6f187ae0c6900167a6ead8dc5",
-      ".github/workflows/reusable-source-full.yml": "74c5f3bbe80f635cba36e0891033d540c568c7129bc99ec92d00f04fe8a5cd90",
+      ".github/workflows/reusable-source.yml": "f30e38ac8290afcb20debe81e0f1cf2f93659997e6a4d3663c2d1f0d6ba8cc91",
+      ".github/workflows/reusable-source-full.yml": "3b988635a4c48eb0d3f25f0d954b02c2f2cc6b710d8623a031990e17126caafb",
       ".github/workflows/reusable-vendor.yml": "1aaaa02f61edce27565e796034ebd57202d80f63b24bbb0ef7e6e5e4acb57a71"
     }
   },
@@ -132,6 +132,7 @@
         "ext-git-secrets",
         "ext-github-security-advisories",
         "ext-gitlint",
+        "ext-grype",
         "ext-html-validate",
         "ext-htmlhint",
         "ext-import-linter",
@@ -386,6 +387,7 @@
         "ext-git-secrets",
         "ext-github-security-advisories",
         "ext-gitlint",
+        "ext-grype",
         "ext-html-validate",
         "ext-htmlhint",
         "ext-import-linter",
@@ -457,9 +459,9 @@
   ],
   "scanner_catalog": {
     "schema_version": "scanner-catalog-identity-v1",
-    "version": "2026.12.31",
-    "digest": "20fd7128efafec4d8842a828bbc8242ab6663e9658ae57ef8ddd8b8935234a9f",
-    "channel_count": 97,
+    "version": "2026.12.32",
+    "digest": "803d9f18504c86c2ab78931f5690722578f86794fe0c0f3e8f7107ad1c4a98e4",
+    "channel_count": 98,
     "baseline_channels": [
       "checkov",
       "ext-detect-secrets",
@@ -505,6 +507,7 @@
       "ext-frontend-tests",
       "ext-git-secrets",
       "ext-gitlint",
+      "ext-grype",
       "ext-html-validate",
       "ext-htmlhint",
       "ext-import-linter",
