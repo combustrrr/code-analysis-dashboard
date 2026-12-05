@@ -105,6 +105,7 @@ ESLINT_A11Y_PACKAGES = ('eslint@9.39.5', f'eslint-plugin-jsx-a11y@{JSX_A11Y_VERS
                        '@typescript-eslint/parser@8.74.0', 'typescript@6.0.3')
 MAX_NATIVE_BYTES = 20_000_000
 MAX_FINDINGS = 50_000
+SCANCODE_VERSION = '33.0.0'
 
 
 class ScannerInputLimitError(ValueError):
@@ -128,6 +129,22 @@ def validate_process(completed: subprocess.CompletedProcess[str], allowed: set[i
 
 
 def install(channel: str, cwd: Path) -> tuple[list[str], str]:
+    if channel == 'ext-scancode':
+        benchmark_cache = os.environ.get('SCANNER_BENCHMARK_SCANCODE_CACHE')
+        env = Path(benchmark_cache or cwd) / 'scancode-runtime'
+        python = env / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+        ready = env / SCANCODE_VERSION
+        if not benchmark_cache or not ready.is_file():
+            subprocess.run([sys.executable, '-I', '-m', 'venv', str(env)],
+                           cwd=cwd, capture_output=True, check=True, timeout=90)
+            subprocess.run([str(python), '-I', '-m', 'pip', '--isolated', 'install',
+                            '--index-url', 'https://pypi.org/simple', '--disable-pip-version-check',
+                            '--no-input', '--only-binary=:all:',
+                            f'scancode-toolkit=={SCANCODE_VERSION}', f'licensedcode-data=={SCANCODE_VERSION}',
+                            f'licensedcode-index=={SCANCODE_VERSION}'],
+                           cwd=cwd, capture_output=True, check=True, timeout=180)
+            ready.touch()
+        return [str(python), '-I', '-c', 'from scancode.cli import scancode; scancode()'], SCANCODE_VERSION
     if channel == 'ext-grype':
         return [str(install_grype(cwd)), str(install_syft(cwd))], GRYPE_VERSION
     if channel == 'ext-tfsec':
@@ -2921,6 +2938,69 @@ def tfsec(executable: list[str], source: Path, native: Path, files: list[Path]) 
     return findings
 
 
+def scancode(executable: list[str], source: Path, native: Path) -> list[dict]:
+    source = source.resolve()
+    files = []
+    file_bytes = 0
+    for path in source.rglob('*'):
+        relative = path.relative_to(source)
+        if (not IGNORED.isdisjoint(relative.parts) or path.is_symlink() or not path.is_file()
+                or not path.resolve().is_relative_to(source)):
+            continue
+        file_bytes += path.stat().st_size
+        files.append(relative)
+        if len(files) > 7500 or file_bytes > 90_000_000:
+            raise ScannerInputLimitError('ScanCode exceeds its 7,500-file or 90 MB source input limit.')
+    staged_paths = {path.as_posix() for path in files}
+    with tempfile.TemporaryDirectory(prefix='analysis-scancode-') as directory:
+        work = Path(directory)
+        snapshot = work / 'source'
+        snapshot.mkdir()
+        for path in sorted(files):
+            staged = snapshot / path
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source / path, staged)
+        raw = work / 'inventory.json'
+        completed = subprocess.run(
+            [*executable, '--license', '--package', '--strip-root', '--processes', '2', '--timeout', '20',
+             '--json-compact', str(raw), str(snapshot)],
+            cwd=work, text=True, capture_output=True, encoding='utf-8', errors='replace',
+            check=False, timeout=420, stdin=subprocess.DEVNULL,
+        )
+        validate_process(completed, {0})
+        if not raw.is_file() or raw.stat().st_size > MAX_NATIVE_BYTES:
+            raise ScannerEvidenceError('ScanCode did not return a bounded source inventory.')
+        document = json.loads(raw.read_text(encoding='utf-8'))
+        if not isinstance(document.get('files'), list) or not isinstance(document.get('packages'), list):
+            raise ScannerEvidenceError('ScanCode returned incomplete source inventory.')
+        licenses = []
+        for item in document['files']:
+            if item.get('scan_errors'):
+                raise ScannerEvidenceError('ScanCode could not inventory every staged file.')
+            if item.get('type') != 'file':
+                continue
+            path = item['path']
+            if path not in staged_paths:
+                raise ScannerEvidenceError('ScanCode reported a file outside the staged source.')
+            expression = item.get('detected_license_expression_spdx')
+            if isinstance(expression, str) and re.fullmatch(r'[A-Za-z0-9.+() -]{1,300}', expression):
+                licenses.append({'file': path, 'expression': expression})
+        packages = []
+        for package in document['packages']:
+            identity = {key: package.get(key) or '' for key in ('name', 'type', 'version')}
+            if not all(isinstance(value, str) and re.fullmatch(r'[A-Za-z0-9@._/!+~:-]{0,300}', value)
+                       for value in identity.values()) or '://' in identity['version']:
+                continue
+            locations = sorted(set(package.get('datafile_paths') or []) & staged_paths)
+            if locations:
+                packages.append({**identity, 'manifests': locations})
+    licenses.sort(key=lambda item: (item['file'], item['expression']))
+    packages.sort(key=lambda item: (item['type'], item['name'], item['version'], item['manifests']))
+    native.write_text(json.dumps({'licenses': licenses, 'packages': packages, 'files_scanned': len(files)},
+                                 sort_keys=True), encoding='utf-8')
+    return []
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--request', type=Path, required=True)
@@ -2933,7 +3013,7 @@ def main() -> None:
                            'ext-pluto': pluto, 'ext-polaris': polaris}
     native_channels = {'ext-retirejs', 'ext-checkmake', 'ext-dotenv-linter', 'ext-git-secrets', 'ext-nosey-parker',
                        'ext-poutine', 'ext-vacuum', 'ext-frizbee', 'ext-kics', 'ext-syft', 'ext-tflint', 'ext-tfsec',
-                       'ext-grype',
+                       'ext-grype', 'ext-scancode',
                        'ext-editorconfig-checker', 'ext-vale', 'ext-lychee', 'ext-eslint-jsx-a11y', 'ext-talisman',
                        *kubernetes_scanners}
     if channel not in set(PINS) | set(NPM_PINS) | native_channels:
@@ -2981,6 +3061,7 @@ def main() -> None:
         'ext-shellcheck': shellcheck,
         'ext-mypy': mypy, 'ext-pylint': pylint, 'ext-deptry': deptry, 'ext-pytype': pytype, 'ext-syft': syft,
         'ext-grype': grype,
+        'ext-scancode': scancode,
         'ext-basedpyright': basedpyright, 'ext-oxlint': oxlint,
         'ext-biome': biome, 'ext-knip': knip, 'ext-lockfile-lint': lockfile_lint,
         'ext-fawltydeps': fawltydeps, 'ext-picklescan': picklescan,
@@ -3024,6 +3105,7 @@ def main() -> None:
             scan = retire if channel == 'ext-retirejs' else functions[channel]
             findings = scan(executable, args.source, native)
     except (ScannerInputLimitError, ScannerEvidenceError, ScannerProcessError, subprocess.TimeoutExpired,
+            subprocess.CalledProcessError,
             json.JSONDecodeError, OSError) as error:
         if isinstance(error, (ScannerInputLimitError, ScannerEvidenceError)):
             reason = str(error)
@@ -3031,6 +3113,8 @@ def main() -> None:
             reason = f'{stage} {error}.'
         elif isinstance(error, subprocess.TimeoutExpired):
             reason = f'{stage} exceeded its time limit.'
+        elif isinstance(error, subprocess.CalledProcessError):
+            reason = f'{stage} failed before native evidence was available.'
         elif isinstance(error, json.JSONDecodeError):
             reason = f'{stage} returned malformed JSON evidence.'
         else:

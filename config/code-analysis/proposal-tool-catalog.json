@@ -1,6 +1,6 @@
 {
   "schema_version": "3",
-  "catalog_version": "2026.12.32",
+  "catalog_version": "2026.12.35",
   "authority": "One first-class inventory of all analysis channels. Every accepted channel remains available; the default plan is the common baseline plus every capability-applicable extension. Class describes purpose, never importance or publication eligibility. Publication requirements live only in the separate publication manifest.",
   "selection_policy": {
     "strategy": "coverage-maximizing",
@@ -399,7 +399,7 @@
     {"tool":"Dockle","source":"https://github.com/goodwithtech/dockle","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["artifact:shipping-image"],"state":"capability-gated","activation_requirements":"Run against exact shipping-image digest beside Trivy."},
     {"tool":"Syft","channel":"ext-syft","source":"https://github.com/anchore/syft","observed_version":"v1.57.2","license":"Apache-2.0","capabilities":["artifact:dependency-manifest"],"state":"active","activation_evidence":"Checksum-pinned tool catalogs staged source manifests with remote metadata and local machine caches disabled. Component evidence is separate from risk findings. Shipping-image inventory still requires an adapter for reviewed image artifacts."},
     {"tool":"cdxgen","source":"https://github.com/CycloneDX/cdxgen","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["artifact:dependency-manifest"],"state":"activation-planned","activation_requirements":"Pin plugins and retain an independent CycloneDX inventory."},
-    {"tool":"ScanCode Toolkit","source":"https://github.com/nexB/scancode-toolkit","observed_version":"unreviewed","license":"Apache-2.0","capabilities":["repository"],"state":"activation-planned","activation_requirements":"Bound runtime and artifact size for deep license and package discovery."},
+    {"tool":"ScanCode Toolkit","channel":"ext-scancode","source":"https://github.com/aboutcode-org/scancode-toolkit","observed_version":"v33.0.0","license":"Apache-2.0","capabilities":["repository"],"state":"active","activation_evidence":"ScanCode and its license data are pinned and installed in a tool-only environment. Bounded source scans retain file-level SPDX expressions and package manifests beside Syft."},
     {"tool":"cfn-lint","channel":"ext-cfn-lint","source":"https://github.com/aws-cloudformation/cfn-lint","observed_version":"v1.61.0","license":"MIT-0","capabilities":["surface:cloudformation"],"state":"active","activation_evidence":"Pinned JSON adapter, deterministic template applicability, and seeded invalid-resource/clean CloudFormation fixtures."},
     {"tool":"cfn-nag","source":"https://github.com/stelligent/cfn_nag","observed_version":"unreviewed","license":"MIT","capabilities":["artifact:cloudformation"],"state":"capability-gated","activation_requirements":"Run independently of cfn-lint for CloudFormation security rules."},
     {"tool":"ansible-lint","source":"https://github.com/ansible/ansible-lint","observed_version":"unreviewed","license":"GPL-3.0-or-later","capabilities":["artifact:ansible"],"state":"capability-gated","activation_requirements":"Run offline against discovered playbooks with pinned rules."},
