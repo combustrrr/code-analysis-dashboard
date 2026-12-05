@@ -1,0 +1,8 @@
+{
+  "name": "reviewed-pa11y-scanner",
+  "private": true,
+  "dependencies": {
+    "pa11y": "file:pa11y-upstream",
+    "puppeteer": "26.0.0"
+  }
+}

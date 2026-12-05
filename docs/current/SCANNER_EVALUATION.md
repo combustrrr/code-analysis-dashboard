@@ -384,6 +384,13 @@ best-practice rules to staged source. The benchmark checks an erroneous Java
 string comparison and clean Java and Kotlin files. The adapter retains
 rule priorities and source locations without executing the project's build.
 
+## Pa11y
+
+Pa11y `10.0.0` runs HTML_CodeSniffer against the reviewed loopback preview.
+Its browser denies requests outside that origin. The benchmark serves seeded
+and clean HTML documents on loopback. Evidence preserves rule IDs and issue
+types without retaining captured DOM or page content. The adapter checks npm package integrity and applies a reviewed one-import patch to use the MIT-licensed merge dependency.
+
 The harness is the reproducible evidence source. A candidate is rolled back or withheld
 when any threshold fails, a parser loses determinism, credentials become necessary,
 the exact pin cannot be installed, native evidence exceeds its bound, or license review

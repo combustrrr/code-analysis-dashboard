@@ -145,6 +145,18 @@
       "catalog_contract": {"profile":"credentialless-dynamic","layer":"extension","capabilities":["surface:ui","configured:frontend-profile"],"license":"MPL-2.0","source":"https://github.com/dequelabs/axe-core","pin_source":"analysis-ui/package-lock.json","native_format":"channel-evidence-json","sarif":false,"overlap":["ext-lighthouse-ui"],"expected_value":"Browser-executed WCAG violations."}
     },
     {
+      "channel": "ext-pa11y",
+      "name": "Pa11y",
+      "class": "reliability",
+      "surface": "pa11y-browser-accessibility",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/frontend_pa11y.py",
+      "timeout_minutes": 25,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-dynamic","layer":"extension","capabilities":["surface:ui","configured:frontend-profile"],"license":"LGPL-3.0-only","source":"https://github.com/pa11y/pa11y","pin_source":"scripts/code_analysis/scanner_dependencies/pa11y/package-lock.json","native_format":"json-sanitized","sarif":false,"overlap":["ext-axe-accessibility","ext-lighthouse-ui"],"expected_value":"Run HTML_CodeSniffer independently of axe against the reviewed loopback UI and retain WCAG rule IDs and counts."}
+    },
+    {
       "channel": "ext-lighthouse-ui",
       "name": "Lighthouse UI budgets",
       "class": "reliability",
