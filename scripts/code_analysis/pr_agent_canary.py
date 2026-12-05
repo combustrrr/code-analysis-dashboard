@@ -236,7 +236,9 @@ def main() -> int:
         summary = {
             "tool": "PR-Agent", "scanner_version": "0.51.0",
             "mode": "synthetic-provider-bridge-canary" if options.broker else "synthetic-loopback-canary",
-            "model": ReviewEndpoint.model, "provider_calls": ReviewEndpoint.requests, "output_token_limit": OUTPUT_TOKEN_LIMIT,
+            "model": ReviewEndpoint.model, "provider_calls": ReviewEndpoint.requests,
+            "reviewer_output_token_limit": OUTPUT_TOKEN_LIMIT,
+            "fixture_sha256": hashlib.sha256(DIFF.encode("utf-8")).hexdigest(),
             "usage": usage, "billed_cost": None, "over_budget_probe_rejected": True,
             "advisories": advisory_paths,
         }

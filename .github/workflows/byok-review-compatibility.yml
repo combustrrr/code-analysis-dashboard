@@ -65,7 +65,7 @@ jobs:
             canary "$(id -un)" "$RUNNER_TEMP/pr-agent-runtime/bin/python" \
             -m scripts.code_analysis.pr_agent_canary --broker
           wait "$broker"
-          jq -e '.provider_calls == 1 and .prompt_tokens == 37 and .completion_tokens == 13' \
+          jq -e '.provider_calls == 1 and .prompt_tokens == 37 and .completion_tokens == 13 and .forwarded_completion_limit == 1024' \
             pr-agent-provider-receipt.json >/dev/null
           mv -- pr-agent-provider-receipt.json pr-agent-fixture-provider-receipt.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

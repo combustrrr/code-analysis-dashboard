@@ -41,6 +41,7 @@ class ProviderBudgetTests(unittest.TestCase):
         self.assertEqual(wire["n"], 1)
         self.assertEqual(wire["max_completion_tokens"], PROVIDER_OUTPUT_TOKENS)
         self.assertEqual(gate.receipt["estimated_usd"], "0.00030000")
+        self.assertEqual(gate.receipt["forwarded_completion_limit"], 1024)
         with self.assertRaises(BudgetRejected):
             gate.review(b"{}\n")
         forward.assert_called_once()

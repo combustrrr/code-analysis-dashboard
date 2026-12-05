@@ -130,7 +130,11 @@ class Broker:
             raise BudgetRejected("invalid reviewer request frame")
         request = bounded_request(json.loads(raw))
         self.forwarded = 1
-        self.receipt["provider_calls"] = self.forwarded
+        self.receipt.update(
+            provider_calls=self.forwarded,
+            forwarded_completion_limit=request["max_completion_tokens"],
+            input_bytes=sum(len(message["content"].encode("utf-8")) for message in request["messages"]),
+        )
         response = self.complete(request)
         recorded = usage_receipt(response)
         if self.synthetic:
