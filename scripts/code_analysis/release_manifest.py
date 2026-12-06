@@ -20,7 +20,7 @@ def bounded(state):
     """Remove finding-level data from manifest channel progress snapshots.
 
     Full findings remain in the separately sharded, integrity-addressed report
-    assets. The current manifest is an index and polling document, so embedding
+    assets. Scan manifests and the bounded scan index are polling documents, so embedding
     findings or observation IDs here only duplicates data and can exceed the
     Worker's request limit.
     """

@@ -75,12 +75,10 @@ export function validateTargetRegistry(configuration, repository) {
       !Array.isArray(configuration.projects) || configuration.projects.length !== CONFIGURED_TARGETS.length) return false;
   const sharedCatalog=[...(configuration.projects[0]?.enabled_scanners||[])].sort((left,right)=>left.localeCompare(right)).join(',');
   const catalogIdentity=configuration.scanner_catalog;
-  if(catalogIdentity!==undefined){
-    const membership=[...(catalogIdentity?.baseline_channels||[]),...(catalogIdentity?.extension_channels||[])];
-    if(catalogIdentity?.schema_version!=='scanner-catalog-identity-v1'||!/^\d{4}\.\d{1,2}\.\d+$/.test(catalogIdentity.version||'')||
-      !DIGEST.test(catalogIdentity.digest||'')||catalogIdentity.channel_count!==membership.length||new Set(membership).size!==membership.length||
-      [...membership].sort((left,right)=>left.localeCompare(right)).join(',')!==sharedCatalog)return false;
-  }
+  const membership=[...(catalogIdentity?.baseline_channels||[]),...(catalogIdentity?.extension_channels||[])];
+  if(catalogIdentity?.schema_version!=='scanner-catalog-identity-v1'||!/^\d{4}\.\d{1,2}\.\d+$/.test(catalogIdentity.version||'')||
+    !DIGEST.test(catalogIdentity.digest||'')||catalogIdentity.channel_count!==membership.length||new Set(membership).size!==membership.length||
+    [...membership].sort((left,right)=>left.localeCompare(right)).join(',')!==sharedCatalog)return false;
 
   return CONFIGURED_TARGETS.every(expected => {
     const project = configuration.projects.find(value => String(value.id) === expected.id);

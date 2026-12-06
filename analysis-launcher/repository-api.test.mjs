@@ -9,6 +9,7 @@ const json=(value,status=200,headers={})=>new Response(JSON.stringify(value),{st
 const env={APPLICATION_MODE:'repositories',ANALYSIS_REPOSITORY:EXECUTION_REPOSITORY,ANALYSIS_REPOSITORY_ID:String(EXECUTION_REPOSITORY_ID),MAX_LAUNCH_BYTES:2048};
 const workflowDefinition={schema_version:'workflow-definition-v1',sha:'d'.repeat(40),digest:'e'.repeat(64),workflows:{'.github/workflows/code-analysis-coordinator.yml':'f'.repeat(64),'.github/workflows/reusable-source.yml':'1'.repeat(64),'.github/workflows/reusable-source-full.yml':'2'.repeat(64),'.github/workflows/reusable-vendor.yml':'3'.repeat(64)}};
 const testCatalog={schema_version:'scanner-catalog-identity-v1',version:'2026.12.0',digest:'9'.repeat(64),channel_count:2,baseline_channels:['semgrep','snyk'],extension_channels:[]};
+const catalogFor=channels=>({...testCatalog,channel_count:channels.length,baseline_channels:channels.filter(channel=>['semgrep','snyk'].includes(channel)),extension_channels:channels.filter(channel=>!['semgrep','snyk'].includes(channel))});
 const config={schema_version:'analysis-projects-v1',execution_repository:{id:EXECUTION_REPOSITORY_ID,full_name:EXECUTION_REPOSITORY},tooling_sha:'a'.repeat(40),workflow_definition:workflowDefinition,scanner_catalog:testCatalog,projects:CONFIGURED_TARGETS.map(target=>({id:target.id,source_repository:{id:target.repository_id,full_name:target.repository,private:false},relationship:target.relationship,preferred_branch:target.branch,native_feedback_enabled:target.native_feedback,profile:{mode:'portable'},enabled_scanners:['semgrep','snyk'],deferred_channels:{},report_budget_bytes:900000000}))};
 const configBlob={content:Buffer.from(JSON.stringify(config)).toString('base64')};
 const host=(permissions={pull:true,push:true,admin:false})=>({id:EXECUTION_REPOSITORY_ID,full_name:EXECUTION_REPOSITORY,private:false,default_branch:'main',permissions});
@@ -195,7 +196,8 @@ test('read-only collaborators can preview an exact branch revision and trusted c
 
 test('repository secret-protection posture is a selectable isolated vendor lane',async()=>{
   const source=CONFIGURED_TARGETS[0];
-  const configured={...config,scanner_catalog:undefined,projects:config.projects.map(project=>({
+  const enabled=[...config.projects[0].enabled_scanners,'github-secret-protection-posture'];
+  const configured={...config,scanner_catalog:catalogFor(enabled),projects:config.projects.map(project=>({
     ...project,enabled_scanners:[...project.enabled_scanners,'github-secret-protection-posture'],
   }))};
   const registryPath=`repos/${EXECUTION_REPOSITORY}/contents/.github/code-analysis/projects.json?ref=main`;
@@ -230,7 +232,7 @@ test('Configure analysis resolves branch pull request and commit selections for 
 test('analysis choices expose the same selectable scanner catalog across profiles',async()=>{
   const source=CONFIGURED_TARGETS[0];
   const uniform=['semgrep','snyk','hadolint','shipping-image-cves','sbom-license-provenance'];
-  const configured={...config,scanner_catalog:undefined,projects:config.projects.map(project=>({...project,
+  const configured={...config,scanner_catalog:catalogFor(uniform),projects:config.projects.map(project=>({...project,
     enabled_scanners:uniform,deferred_channels:{}}))};
   const registryPath=`repos/${EXECUTION_REPOSITORY}/contents/.github/code-analysis/projects.json?ref=main`;
   const h=helpers({overrides:{[registryPath]:{content:Buffer.from(JSON.stringify(configured)).toString('base64')},
@@ -251,7 +253,8 @@ test('analysis choices expose the same selectable scanner catalog across profile
 
 test('CodeRabbit selection is unavailable outside an open PR and launch validation enforces the restriction',async()=>{
   const source=CONFIGURED_TARGETS[0];
-  const configured={...config,scanner_catalog:undefined,projects:config.projects.map(project=>({...project,enabled_scanners:[...project.enabled_scanners,'coderabbit-ai-advisory']}))};
+  const enabled=[...config.projects[0].enabled_scanners,'coderabbit-ai-advisory'];
+  const configured={...config,scanner_catalog:catalogFor(enabled),projects:config.projects.map(project=>({...project,enabled_scanners:enabled}))};
   const registryPath=`repos/${EXECUTION_REPOSITORY}/contents/.github/code-analysis/projects.json?ref=main`;
   const h=helpers({overrides:{[registryPath]:{content:Buffer.from(JSON.stringify(configured)).toString('base64')},
     [`repos/${source.repository}/branches/Testing`]:{commit:{sha:'a'.repeat(40)}},
@@ -315,7 +318,7 @@ test('confirmation rejects refs that move after the signed preview',async()=>{
   await assert.rejects(()=>repositoryApi(post('/api/project-launch',{project_id:source.id,preview_token:preview.preview_token,requested_channels:['semgrep'],idempotency_key:'11111111-1111-4111-8111-111111111111'}),env,session,h),error=>error.status===409&&error.code==='stale_preview');
 });
 
-test('pull-only collaborator launch persists a pinned v4 envelope and idempotent request identity',async()=>{
+test('pull-only collaborator launch persists a pinned v6 profile and idempotent request identity',async()=>{
   const source=CONFIGURED_TARGETS[0];
   const h=helpers({permissions:{pull:true,push:false,admin:false},overrides:{[`repos/${source.repository}/pulls/7`]:{number:7,title:'Fix',draft:true,head:{ref:'topic',sha:'d'.repeat(40),repo:{id:999,full_name:'fork/repo'}},base:{ref:'Testing',sha:'e'.repeat(40),repo:{full_name:source.repository}}}}});
   const preview=await (await repositoryApi(post('/api/project-preview',{project_id:source.id,selection:{kind:'pr',ref:'7'}}),env,session,h)).json();
@@ -326,7 +329,12 @@ test('pull-only collaborator launch persists a pinned v4 envelope and idempotent
     assert.equal(response.status,202);
     assert.equal((await response.clone().json()).status,'preparing');
     assert.equal((await response.clone().json()).lifecycle,'Preparing');
-    assert.equal(envelope.schema_version,'analysis-request-v4');
+    assert.equal(envelope.schema_version,'analysis-request-v6');
+    assert.equal(envelope.repo_profile.schema_version,'repo-profile-identity-v1');
+    assert.match(envelope.repo_profile.digest,/^[a-f0-9]{64}$/);
+    assert.equal(envelope.analysis_plan.schema_version,'analysis-plan-v1');
+    assert.equal(envelope.analysis_plan.repo_profile_digest,envelope.repo_profile.digest);
+    assert.match(envelope.analysis_plan.digest,/^[a-f0-9]{64}$/);
     assert.equal(envelope.source_sha,'d'.repeat(40));
     assert.equal(envelope.selection.kind,'pr');
     assert.equal(envelope.resolved_selection.kind,'commit');
@@ -355,13 +363,14 @@ test('Fast Path allows a pull-only collaborator and admits every available chann
   assert.equal(intent.selection.ref,source.branch);
   assert.deepEqual(intent.requested_channels,['semgrep','snyk']);
   assert.ok(h.queueCalls.some(call=>call.path==='/queue/status'));
-  assert.deepEqual(h.wakeCalls,[[key,'f'.repeat(40)]]);
+  assert.deepEqual(h.wakeCalls,[[key,'f'.repeat(40),intent.scan_identity.slot_key]]);
 });
 
 test('Fast Path repeats the current users last revision and restores every available scanner',async()=>{
   const source=CONFIGURED_TARGETS[1],key='44444444-4444-4444-8444-444444444445',sha='c'.repeat(40),base='d'.repeat(40);
   const remembered={request_id:'33333333-3333-4333-8333-333333333333',status:'published',intent:{project_id:source.id,actor_id:73,selection:{kind:'pr',ref:'12'},requested_channels:['semgrep']}};
-  const allScannerConfig={...config,scanner_catalog:undefined,projects:config.projects.map(project=>({...project,enabled_scanners:['semgrep','snyk','coderabbit-ai-advisory']}))};
+  const allChannels=['semgrep','snyk','coderabbit-ai-advisory'];
+  const allScannerConfig={...config,scanner_catalog:catalogFor(allChannels),projects:config.projects.map(project=>({...project,enabled_scanners:allChannels}))};
   const h=helpers({queueRecent:[remembered],overrides:{
     [`repos/${EXECUTION_REPOSITORY}/contents/.github/code-analysis/projects.json?ref=main`]:{content:Buffer.from(JSON.stringify(allScannerConfig)).toString('base64')},
     [`repos/${source.repository}/pulls/12`]:{number:12,title:'Remembered PR',draft:false,head:{sha,ref:'feature',repo:{id:source.repository_id,full_name:source.repository}},base:{sha:base,ref:source.branch,repo:{full_name:source.repository}}}

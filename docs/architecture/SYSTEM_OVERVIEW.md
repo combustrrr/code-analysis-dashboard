@@ -73,7 +73,7 @@ sequenceDiagram
   User->>UI: Choose project and Run analysis
   UI->>API: Launch request with idempotency key
   API->>API: Authorize collaborator and resolve exact SHA
-  API->>DO: Admit immutable analysis-request-v4
+  API->>DO: Admit strict analysis-request-v6 with canonical scan identity and bound digests
   DO-->>API: Accepted request and generation
   API-->>UI: 202 Preparing
   API->>GH: Best-effort coordinator wake
@@ -86,7 +86,7 @@ sequenceDiagram
   GH->>DO: Check newest accepted revision and publication fence
   GH->>R2: Upload assets, then atomically replace manifest
   GH->>DO: Complete fenced request
-  UI->>API: Poll activity and current manifest
+  UI->>API: Poll activity, scan index, and exact scan manifest
   API->>R2: Read current evidence
   API-->>UI: Ready or Needs attention
 ```

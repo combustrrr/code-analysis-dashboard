@@ -1,0 +1,69 @@
+{
+  "schema_version": "repo-profile-rules-v1",
+  "version": "2026.12.1",
+  "excluded_directories": [
+    ".git", ".next", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox",
+    ".venv", "build", "coverage", "dist", "node_modules", "vendor", "venv"
+  ],
+  "languages": {
+    "c-cpp": [".c", ".cc", ".cpp", ".cxx", ".h", ".hpp"],
+    "css": [".css", ".scss", ".sass", ".less"],
+    "dotnet": [".cs", ".fs", ".vb"],
+    "go": [".go"],
+    "html": [".html", ".htm", ".xhtml"],
+    "javascript": [".js", ".jsx", ".mjs", ".cjs"],
+    "jvm": [".java", ".kt", ".kts", ".scala"],
+    "php": [".php"],
+    "python": [".py", ".pyi"],
+    "ruby": [".rb"],
+    "rust": [".rs"],
+    "shell": [".sh", ".bash", ".zsh", ".ksh"],
+    "sql": [".sql"],
+    "typescript": [".ts", ".tsx"]
+  },
+  "package_managers": {
+    "cargo": ["Cargo.toml", "Cargo.lock"],
+    "composer": ["composer.json", "composer.lock"],
+    "dotnet": ["packages.lock.json", "Directory.Packages.props"],
+    "go": ["go.mod", "go.sum"],
+    "gradle": ["build.gradle", "build.gradle.kts", "gradle.lockfile"],
+    "maven": ["pom.xml"],
+    "npm": ["package.json", "package-lock.json", "npm-shrinkwrap.json"],
+    "pip": ["pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", "requirements-dev.txt", "requirements-test.txt", "Pipfile", "Pipfile.lock", "poetry.lock", "uv.lock"],
+    "pnpm": ["pnpm-lock.yaml", "pnpm-workspace.yaml"],
+    "rubygems": ["Gemfile", "Gemfile.lock"],
+    "yarn": ["yarn.lock"]
+  },
+  "frameworks": {
+    "Angular": ["@angular/core"],
+    "ASP.NET": ["microsoft.aspnetcore"],
+    "CrewAI": ["crewai"],
+    "Django": ["django"],
+    "FastAPI": ["fastapi"],
+    "Flask": ["flask"],
+    "LangChain": ["langchain"],
+    "LangGraph": ["langgraph"],
+    "Laravel": ["laravel/framework"],
+    "Next.js": ["next"],
+    "React": ["react", "react-dom"],
+    "Ruby on Rails": ["rails"],
+    "Spring": ["spring-boot", "org.springframework"],
+    "Svelte": ["svelte"],
+    "Vue": ["vue"],
+    "Vite": ["vite"]
+  },
+  "tool_configs": {
+    "CodeQL": ["codeql-config.yml", "codeql-config.yaml"],
+    "EditorConfig": [".editorconfig"],
+    "ESLint": [".eslintrc", ".eslintrc.json", ".eslintrc.js", ".eslintrc.cjs", "eslint.config.js", "eslint.config.mjs", "eslint.config.cjs"],
+    "GitHub Dependabot": ["dependabot.yml", "dependabot.yaml"],
+    "Hadolint": [".hadolint.yaml", ".hadolint.yml"],
+    "Prettier": [".prettierrc", ".prettierrc.json", "prettier.config.js", "prettier.config.mjs"],
+    "Pyright": ["pyrightconfig.json"],
+    "Ruff/Python tooling": ["pyproject.toml", "ruff.toml", ".ruff.toml"],
+    "Semgrep": [".semgrep.yml", ".semgrep.yaml"],
+    "Sonar": ["sonar-project.properties"],
+    "Stylelint": [".stylelintrc", ".stylelintrc.json", "stylelint.config.js", "stylelint.config.mjs"],
+    "TypeScript": ["tsconfig.json"]
+  }
+}

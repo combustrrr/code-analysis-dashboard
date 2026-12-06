@@ -2734,12 +2734,14 @@ def kics(executable: list[str], source: Path, native: Path, manifests: list[Path
             shutil.copyfile(path, staged)
             originals.add(relative.as_posix())
         cidfile = work / 'container.id'
+        uid = getattr(os, 'getuid', lambda: 1000)()
+        gid = getattr(os, 'getgid', lambda: 1000)()
         try:
             completed = subprocess.run([
                 *executable, 'run', '--rm', '--pull=never', '--cidfile', str(cidfile),
                 '--network=none', '--read-only', '--tmpfs', '/tmp:rw,noexec,nosuid,size=64m',
                 '--workdir', KICS_WORKDIR,
-                '--user', f'{os.getuid()}:{os.getgid()}', '--cap-drop=ALL',
+                '--user', f'{uid}:{gid}', '--cap-drop=ALL',
                 '--security-opt=no-new-privileges', '--pids-limit=128', '--cpus=2', '--memory=3g',
                 '--env', 'HOME=/tmp', '--mount', f'type=bind,src={snapshot},dst=/scan,readonly',
                 '--mount', f'type=bind,src={output},dst=/reports', KICS_IMAGE,

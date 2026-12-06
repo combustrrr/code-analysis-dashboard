@@ -8,12 +8,6 @@ GHSA advisories are surfaced at the repository level only. They do not include
 file paths or line numbers, so triage requires manual investigation of the
 affected dependency versions.
 
-## Legacy report fallback has CPU/size limits
-
-When the current scanner cannot produce a report, the system falls back to a
-legacy report. That fallback is bounded by CPU time and report size; large or
-long-running analyses may be truncated or skipped.
-
 ## Requests are pinned, not permanently frozen
 
 Every explicit request resolves its selected branch, open pull request, or full commit
@@ -68,13 +62,12 @@ The launcher accepts repository branches, open pull requests, and full commit SH
 It cannot analyze a local working tree, uncommitted changes, or a local filesystem
 path because those inputs do not provide immutable source and target provenance.
 
-## Current manifests fail closed
+## Scan manifests fail closed
 
-The public report API serves a current manifest only when its identity is valid
-and its publication time is verifiable from `checked_at` or the latest history
-entry. The default freshness budget is 24 hours (`MAX_REPORT_AGE_MS`); stale or
-undated manifests return `410` with `expired: true`. The same freshness check
-gates report assets and threat-report fallback reads. Rerun reconciliation or
+The public report API serves a scan manifest only when its canonical scan identity,
+repository, project, and storage scope match. Freshness is review guidance rather
+than an identity boundary. The same identity check
+gates report assets and threat-report reads. Rerun reconciliation or
 analysis to publish a fresh manifest; do not treat an unavailable report as an
 empty result.
 

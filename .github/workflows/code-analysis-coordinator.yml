@@ -11,10 +11,17 @@ on:
         description: Full source SHA consistency hint
         required: true
         type: string
+      scan_slot:
+        description: Repository, branch, and pull-request concurrency slot
+        required: true
+        type: string
   schedule:
     - cron: '*/15 * * * *'
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ inputs.scan_slot || 'recovery' }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 jobs:
   claim:
     runs-on: ubuntu-24.04
@@ -26,6 +33,8 @@ jobs:
       project_id: ${{ steps.contract.outputs.project_id }}
       tooling_sha: ${{ steps.contract.outputs.tooling_sha }}
       profile_mode: ${{ steps.contract.outputs.profile_mode }}
+      scan_key: ${{ steps.contract.outputs.scan_key }}
+      scan_slot: ${{ steps.contract.outputs.scan_slot }}
       target: ${{ steps.contract.outputs.target }}
       generation: ${{ steps.contract.outputs.generation }}
       lease_token: ${{ steps.contract.outputs.lease_token }}
@@ -102,6 +111,9 @@ jobs:
   vendor:
     if: needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true'
     needs: claim
+    concurrency:
+      group: analysis-vendor-${{ needs.claim.outputs.scan_slot }}
+      cancel-in-progress: true
     permissions:
       contents: read
       pull-requests: read
@@ -122,6 +134,9 @@ jobs:
     name: Source scanners · Code Analysis Dashboard profile
     if: always() && needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true' && needs.claim.outputs.profile_mode == 'code-analysis-dashboard'
     needs: claim
+    concurrency:
+      group: analysis-source-${{ needs.claim.outputs.scan_slot }}
+      cancel-in-progress: true
     permissions:
       contents: read
       actions: read
@@ -135,6 +150,9 @@ jobs:
     name: Source scanners · Agentic-Kibana profile
     if: always() && needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true' && needs.claim.outputs.profile_mode == 'agentic-soc'
     needs: claim
+    concurrency:
+      group: analysis-source-${{ needs.claim.outputs.scan_slot }}
+      cancel-in-progress: true
     permissions:
       contents: read
       actions: read
@@ -149,7 +167,7 @@ jobs:
     needs: [claim, vendor, dashboard_profile, agentic_profile]
     runs-on: ubuntu-24.04
     concurrency:
-      group: analysis-publication-${{ needs.claim.outputs.project_id }}
+      group: analysis-publication-${{ needs.claim.outputs.scan_key }}
       cancel-in-progress: false
     timeout-minutes: 30
     environment: production

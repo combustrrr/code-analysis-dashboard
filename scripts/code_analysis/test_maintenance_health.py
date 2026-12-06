@@ -262,7 +262,8 @@ class MaintenanceHealthTests(unittest.TestCase):
         self.assertIn("head_repository.full_name", workflow["jobs"]["evaluate"]["if"])
         self.assertIn("maintenance_health evaluate", serialized)
         self.assertIn("maintenance_health publish", serialized)
-        self.assertIn("maintenance_health assert", serialized)
+        self.assertNotIn("maintenance_health assert", serialized)
+        self.assertIn("maintenance_health publish", serialized)
 
     def test_updater_fails_closed_without_dependabot_alert_access(self):
         workflow = Path(".github/workflows/13-scanner-updates.yml").read_text(encoding="utf-8")

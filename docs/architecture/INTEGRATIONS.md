@@ -175,12 +175,11 @@ deferrals, add any language-specific adapters, and regenerate workflow 11. Exist
 built-in producers primarily cover the current Python/TypeScript profile; other
 languages require appropriate scanner commands/adapters and fixture validation.
 
-Copy the UI, reporting scripts and service configuration into the new dashboard
-repository. Install `config/code-analysis/dashboard-pages.yml` there as
-`.github/workflows/pages.yml`, enable Pages deployment through Actions, and enable the
-observer discovery workflow. The existing GitHub Actions/Release/Pages architecture
-is unchanged. The dashboard receives the observer's actual default branch from
-discovery for its manual-run instructions.
+Copy the UI, strict v6 reporting scripts, and service configuration into the new
+dashboard repository. The coordinated bundle writes the current
+`.github/workflows/pages.yml`; enable Pages deployment through Actions and configure
+its Worker origin and execution repository. Reports remain in scan-qualified R2
+objects and are never copied into the Pages artifact.
 
 Validate a branch and a PR end to end before declaring the new instance operational.
 Check producer identity, failed/zero-result channels, source links, secret redaction,

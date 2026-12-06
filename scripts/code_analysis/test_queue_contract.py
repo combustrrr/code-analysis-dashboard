@@ -15,6 +15,8 @@ from scripts.code_analysis.queue_contract import (
     workflow_definition_status,
 )
 from scripts.code_analysis.scanner_catalog import identity as scanner_catalog_identity
+from scripts.code_analysis.repo_profiler import analysis_plan, from_tree, identity as repo_profile_identity
+from scripts.code_analysis.scan_identity import build as build_scan_identity
 
 
 class QueueContractTests(unittest.TestCase):
@@ -37,9 +39,26 @@ class QueueContractTests(unittest.TestCase):
                       "workflow_definition_sha": definition["sha"],
                       "workflow_definition_digest": definition["digest"],
                       "called_workflows": definition["workflows"]}
-        return {"request_id": request_id, "generation": 4, "lease_token": lease_token,
-                "workflow_provenance": provenance, "intent": {
-            "schema_version": "analysis-request-v4", "request_id": request_id,
+        catalog = scanner_catalog_identity(Path('.'))
+        profile_identity = repo_profile_identity(from_tree([], {}, {'mode': 'portable'}, {
+            'repository_id': 1278177697, 'full_name': 'combustrrr/Agentic-Kibana', 'sha': 'a' * 40,
+        }))
+        capabilities = {**self.capabilities(), 'capabilities': profile_identity['capabilities'],
+                        'evidence': profile_identity['capability_evidence']}
+        inventory = {'schema_version': 'source-capabilities-v1',
+                     'capabilities': capabilities['capabilities'],
+                     'evidence': capabilities['evidence'], 'file_count': 0}
+        capabilities['digest'] = hashlib.sha256(json.dumps(
+            inventory, sort_keys=True, separators=(',', ':'), ensure_ascii=False
+        ).encode()).hexdigest()
+        plan = analysis_plan([{
+            'id': 'semgrep', 'layer': 'baseline', 'status': 'READY',
+            'selected': True, 'required_capabilities': ['repository'],
+            'reason': None, 'producer_lane': 'semgrep', 'evidence_source': 'DETERMINISTIC',
+        }], profile_identity, ['semgrep'], profile_identity['digest'], catalog['digest'])
+        scan_identity = build_scan_identity(1278177697, 'Testing', 0, 'a' * 40)
+        intent = {
+            "schema_version": "analysis-request-v6", "request_id": request_id,
             "idempotency_key": request_id, "actor_id": 73,
             "execution_repository_id": 1360051890,
             "project_id": "1278177697", "source_repository": "combustrrr/Agentic-Kibana",
@@ -48,10 +67,26 @@ class QueueContractTests(unittest.TestCase):
             "profile_mode": "portable", "selection": {"kind": "branch", "ref": "Testing"},
             "resolved_selection": {"repository": "combustrrr/Agentic-Kibana",
                                    "repository_id": 1278177697, "kind": "commit", "ref": "a" * 40},
-            "scanner_catalog": scanner_catalog_identity(Path('.')),
-            "source_capabilities": self.capabilities(),
+            "scanner_catalog": catalog, "repo_profile": profile_identity,
+            "analysis_plan": plan, "source_capabilities": capabilities,
+            "scan_identity": scan_identity,
             "requested_channels": ["semgrep"],
-        }}
+        }
+        intent['analysis_key'] = {
+            'project_id': intent['project_id'],
+            'source_repository_id': intent['source_repository_id'],
+            'target_sha': intent['target_sha'],
+            'tooling_sha': intent['tooling_sha'],
+            'scan_identity_key': scan_identity['key'],
+            'workflow_definition_digest': definition['digest'],
+            'scanner_catalog_digest': catalog['digest'],
+            'repo_profile_digest': profile_identity['digest'],
+            'analysis_plan_digest': plan['digest'],
+            'source_capability_digest': capabilities['digest'],
+            'profile_digest': intent['profile_digest'],
+        }
+        return {"request_id": request_id, "generation": 4, "lease_token": lease_token,
+                "workflow_provenance": provenance, "intent": intent}
 
     @staticmethod
     def capabilities():
@@ -76,6 +111,17 @@ class QueueContractTests(unittest.TestCase):
         self.assertEqual(row["sonar_analysis_mode"], "ci_exact_revision")
         self.assertEqual(row["sonar_main_branch"], "Testing")
 
+    def test_v6_claim_carries_a_digest_bound_profile_and_method_plan(self):
+        claim = self.intent()
+        intent = claim['intent']
+        row = scanner_target(claim)
+        self.assertEqual(row['repo_profile']['digest'], intent['repo_profile']['digest'])
+        self.assertEqual(row['analysis_plan']['digest'], intent['analysis_plan']['digest'])
+
+        claim['intent']['analysis_plan']['phase_2a']['lanes'][0]['selected'] = False
+        with self.assertRaisesRegex(ValueError, 'analysis plan digest'):
+            scanner_target(claim)
+
     def test_incomplete_claim_retains_valid_lease_only_for_terminal_completion(self):
         claim = self.intent()
         claim['lease_token'] = '22222222-2222-4222-8222-222222222222'
@@ -93,12 +139,18 @@ class QueueContractTests(unittest.TestCase):
                                   'lease_token': claim['lease_token'], 'provenance_valid': 'false',
                                   'provenance_status': 'invalid', 'target': '{}'})
 
-    def test_pre_promotion_old_tooling_remains_launchable_without_catalog_identity(self):
-        claim = self.intent()
-        claim['intent']['scanner_catalog'] = None
-        row = scanner_target(claim)
-        self.assertIsNone(row['scanner_catalog'])
-        self.assertEqual(row['execution_channels'], ['semgrep'])
+    def test_non_v6_or_incomplete_identity_is_rejected(self):
+        for mutation in (
+            lambda intent: intent.update(schema_version='analysis-request-v4'),
+            lambda intent: intent.update(schema_version='analysis-request-v5'),
+            lambda intent: intent.pop('scan_identity'),
+            lambda intent: intent.pop('analysis_key'),
+            lambda intent: intent.update(scanner_catalog=None),
+        ):
+            claim = self.intent()
+            mutation(claim['intent'])
+            with self.assertRaises((KeyError, TypeError, ValueError)):
+                scanner_target(claim)
 
     def test_runtime_definition_mismatch_is_explicitly_invalid(self):
         claim = self.intent()
@@ -134,6 +186,13 @@ class QueueContractTests(unittest.TestCase):
                                     source_repository_id=int(project_id))
             claim["intent"]["resolved_selection"].update(repository=repository,
                                                              repository_id=int(project_id))
+            identity = build_scan_identity(int(project_id), 'Testing', 0, 'a' * 40)
+            claim['intent']['scan_identity'] = identity
+            claim['intent']['analysis_key'].update(
+                project_id=project_id,
+                source_repository_id=int(project_id),
+                scan_identity_key=identity['key'],
+            )
             row = scanner_target(claim)
             self.assertEqual(row["sonar_organization"], "combustrrr")
             self.assertEqual(row["sonar_project_key"], sonar_key)

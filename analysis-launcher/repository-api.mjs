@@ -1,6 +1,7 @@
 import {readBody, BodyLimitError, resolveLimit, DEFAULT_LIMITS} from './request-limits.mjs';
 import {canonicalReportTarget, publicReports} from './reports.mjs';
-import {detectedCapabilities,validatePortableProfile} from './profile-policy.mjs';
+import {validatePortableProfile} from './profile-policy.mjs';
+import {analysisPlan,manifestEntries,repoProfile} from './repo-profiler.mjs';
 import {BASELINE_SCANNERS,CONFIGURED_TARGETS, EXECUTION_REPOSITORY, EXECUTION_REPOSITORY_ID, SUPPORTED_SCANNERS, VENDOR_SCANNERS, UNAVAILABLE_SCANNERS, SCANNER_CAPABILITIES, SCANNER_GROUPS, validateTargetRegistry} from './target-registry.mjs';
 import {isCompleteChannelStatus,isNotRunChannelStatus,isReportIncompleteChannelStatus,isReusableChannelStatus} from './status-contract.mjs';
 
@@ -17,6 +18,14 @@ const SETTINGS_FRESH_MS=60000,SETTINGS_STALE_MS=120000,SETTINGS_CACHE_LIMIT=32;
 const stable = value => Array.isArray(value) ? `[${value.map(stable).join(',')}]` : value && typeof value === 'object' ? `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}` : JSON.stringify(value);
 const orderedRequests = assets => (assets||[]).filter(asset=>asset.name?.startsWith('request-')&&asset.name.endsWith('.json')).sort((left,right)=>String(left.created_at||'').localeCompare(String(right.created_at||''))||Number(left.id||0)-Number(right.id||0));
 const coalescedActivityQueue=(id,queue)=>{if(activityQueueFlights.has(id))return activityQueueFlights.get(id);const flight=queue('/queue/status',{request_id:id}).finally(()=>activityQueueFlights.delete(id));activityQueueFlights.set(id,flight);return flight;};
+async function preferredReportResponse(baseUrl,env,repository,project){
+ const indexUrl=new URL('/api/public/scans',baseUrl);indexUrl.search=new URLSearchParams({repository,project_id:String(project)});
+ const indexResponse=await publicReports(new Request(indexUrl),env);if(!indexResponse?.ok)return indexResponse;
+ const index=await indexResponse.json(),scanKey=index.preferred_scan_key;
+ if(!DIGEST.test(scanKey||''))return Response.json({error:'No preferred scan report is published.',code:'report_not_found'},{status:404});
+ const reportUrl=new URL('/api/public/manifest',baseUrl);reportUrl.search=new URLSearchParams({repository,project_id:String(project),scan_key:scanKey});
+ return publicReports(new Request(reportUrl),env);
+}
 
 export function registryReportState(target) {
   if (!target) return {report:null, attention:'No current report is available. Run analysis to create the first evidence set.'};
@@ -43,6 +52,12 @@ export function channelProgress(requested, jobs, runStatus) {
 async function digest(value) {
   const bytes = new TextEncoder().encode(stable(value));
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+export async function buildScanIdentity(repoId, branchName, prNumber, headSha) {
+  const pr=prNumber??0;
+  if(!Number.isSafeInteger(repoId)||repoId<=0||typeof branchName!=='string'||!branchName||branchName.length>255||/[\u0000-\u001f\u007f]/.test(branchName)||!Number.isSafeInteger(pr)||pr<0||!SHA.test(headSha||''))throw new TypeError('Invalid scan identity');
+  const components=[repoId,branchName,pr,headSha.toLowerCase()];
+  return{schema_version:'scan-identity-v1',repo_id:repoId,branch_name:branchName,pr_number:pr,head_sha:components[3],key:await digest(components),slot_key:await digest(components.slice(0,3))};
 }
 function requestIdFromKey(value) {
   return value.toLowerCase();
@@ -77,7 +92,9 @@ export function cachedChannelsForSnapshot(snapshot, manifest) {
   const cached=[];
   const target=canonicalReportTarget(manifest);
   if(target?.analyzed_sha===snapshot.target_sha&&target.tooling_sha===snapshot.tooling_sha&&target.workflow_provenance?.workflow_definition_digest===snapshot.workflow_definition?.digest&&target.profile_digest===snapshot.profile_digest
-    &&stable(target.scanner_catalog||null)===stable(snapshot.scanner_catalog||null)
+    &&stable(target.scanner_catalog)===stable(snapshot.scanner_catalog)
+    &&target.repo_profile?.digest===snapshot.repo_profile?.digest
+    &&target.analysis_plan?.digest===snapshot.analysis_plan?.digest
     &&target.source_capabilities?.digest===snapshot.source_capabilities?.digest){
     cached.push(...(target.channel_statuses||[]).filter(value=>isReusableChannelStatus(value.status)).map(value=>value.channel));
   }
@@ -104,7 +121,7 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     if(admitted.status===409)throw new Failure(409,body.error==='analysis_active'?'This project is already being analyzed. Its newest report will open when ready.':body.error==='active_context_conflict'?'A previous analysis is finishing. Wait a moment, then try again.':'This analysis request was already submitted.',body.error||'idempotency_conflict');
     if(!admitted.ok)throw new Failure(503,body.error==='admission_paused'?(body.reset_notice||'Analysis admission is paused for maintenance.'):'The analysis control plane is temporarily unavailable; no request was accepted.',body.error==='admission_paused'?'admission_paused':'analysis_unavailable');
     let wake_status='scheduled_recovery';
-    try{if(wakeCoordinator){await wakeCoordinator(body.request_id||intent.request_id,intent.source_sha);wake_status='signalled';}}catch{}
+    try{if(wakeCoordinator){await wakeCoordinator(body.request_id||intent.request_id,intent.source_sha,intent.scan_identity.slot_key);wake_status='signalled';}}catch{}
     return{...body,wake_status};
   }
 
@@ -164,10 +181,9 @@ export async function repositoryApi(request, env, session, helpers, executionCon
   }
   async function buildProjectSettings(repository,configuration,appToken,project){
     const checkedAt=new Date().toISOString(),workflowStarted=Date.now(),storageStarted=Date.now();
-    const reportUrl=new URL('/api/public/manifest',url);reportUrl.search=new URLSearchParams({repository:repository.full_name,project_id:String(project.id)});
     const [workflowResult,manifestResult]=await Promise.allSettled([
       github(`repos/${repository.full_name}/actions/workflows/code-analysis-coordinator.yml`,appToken),
-      publicReports(new Request(reportUrl),env).then(async response=>{if(response.status===404)return null;if(!response.ok)throw Object.assign(new Error('storage unavailable'),{code:'STORAGE_UNAVAILABLE'});return response.json();}),
+      preferredReportResponse(url,env,repository.full_name,project.id).then(async response=>{if(response.status===404)return null;if(!response.ok)throw Object.assign(new Error('storage unavailable'),{code:'STORAGE_UNAVAILABLE'});return response.json();}),
     ]);
     const workflow=workflowResult.status==='fulfilled'?workflowResult.value:null,manifest=manifestResult.status==='fulfilled'?manifestResult.value:null,target=manifest?canonicalReportTarget(manifest):null;
     const workflowDiagnostic=workflowResult.status==='fulfilled'?providerDiagnostic(workflow?.state==='active'?'healthy':'degraded',checkedAt,Date.now()-workflowStarted,workflow?.state==='active'?null:'GH_WORKFLOW_DISABLED',workflow?.state==='active'?null:'The analysis workflow is not active.'):safeProviderFailure('github',workflowResult.reason,checkedAt,Date.now()-workflowStarted);
@@ -229,8 +245,21 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     const checkoutRepository=prContext?.head_repository||source.full_name;
     const tree=await github(`repos/${checkoutRepository}/git/trees/${targetSha}?recursive=1`,token);
     if(tree?.truncated||!Array.isArray(tree?.tree)||tree.tree.length>200000)throw new Failure(409,'The immutable source capability inventory is incomplete.','capability_inventory_incomplete');
-    const paths=tree.tree.filter(value=>value?.type==='blob'&&typeof value.path==='string').map(value=>value.path);
-    const capabilityEvidence=detectedCapabilities(paths,project.profile||{});
+    const blobs=tree.tree.filter(value=>value?.type==='blob'&&typeof value.path==='string');
+    const paths=blobs.map(value=>value.path);
+    const manifestText={};
+    await Promise.all(manifestEntries(blobs).map(async entry=>{
+      if(!/^[a-f0-9]{40}$/i.test(entry.sha||''))throw new Failure(502,'A bounded repository manifest has no immutable blob identity.','profile_manifest_unavailable');
+      try{
+        const blob=await github(`repos/${checkoutRepository}/git/blobs/${entry.sha}`,token);
+        if(blob?.encoding!=='base64'||typeof blob.content!=='string'||blob.content.length>1400000)throw new Error('invalid bounded manifest response');
+        const binary=atob(blob.content.replace(/\s/g,'')),bytes=Uint8Array.from(binary,value=>value.charCodeAt(0));
+        manifestText[entry.path]=new TextDecoder().decode(bytes);
+      }catch{throw new Failure(502,'A bounded repository manifest could not be read for profiling.','profile_manifest_unavailable');}
+    }));
+    const profileDocument=repoProfile(blobs,{profile:project.profile||{},manifest_text:manifestText,source:{repository_id:prContext?.head_repository_id||source.id,full_name:checkoutRepository,sha:targetSha.toLowerCase()}});
+    const repoProfileIdentity={schema_version:'repo-profile-identity-v1',profile_schema_version:profileDocument.schema_version,digest:await digest(profileDocument),...Object.fromEntries(Object.entries(profileDocument).filter(([key])=>key!=='schema_version'))};
+    const capabilityEvidence={schema_version:'source-capabilities-v1',capabilities:repoProfileIdentity.capabilities,evidence:repoProfileIdentity.capability_evidence,file_count:repoProfileIdentity.inventory.file_count};
     if(selection.kind==='pr'){
       capabilityEvidence.capabilities=[...new Set([...capabilityEvidence.capabilities,'target:pull-request'])].sort((left,right)=>left.localeCompare(right));
       capabilityEvidence.evidence['target:pull-request']=[`pull-request:${selection.ref}`];
@@ -242,7 +271,11 @@ export async function repositoryApi(request, env, session, helpers, executionCon
       if(channel.id==='coderabbit-ai-advisory'&&selection.kind!=='pr')return {...channel,status:'NOT_APPLICABLE',reason:'CodeRabbit review evidence requires an open pull request.',default_selected:false,selectable:false};
       return channel;
     });
-    return {preview_id:crypto.randomUUID(),previewed_at:new Date().toISOString(),project_id:String(project.id),source_repository:source.full_name,source_repository_id:source.id,selection:{kind:selection.kind,ref:selection.kind === 'commit' ? selection.ref.toLowerCase() : selection.ref},target_sha:targetSha.toLowerCase(),pr_context:prContext || null,tooling_sha:configuration.tooling_sha,workflow_definition:configuration.workflow_definition,scanner_catalog:configuration.scanner_catalog||null,source_capabilities:sourceCapabilities,profile_digest:profileDigest,channels};
+    const planBase={...analysisPlan(channels,repoProfileIdentity),repo_profile_digest:repoProfileIdentity.digest,scanner_catalog_digest:configuration.scanner_catalog.digest};
+    const plan={...planBase,digest:await digest(planBase)};
+    const branchName=prContext?.head_branch||(selection.kind==='branch'?selection.ref:'@detached');
+    const scanIdentity=await buildScanIdentity(prContext?.head_repository_id||source.id,branchName,prContext?.number||0,targetSha);
+    return {preview_id:crypto.randomUUID(),previewed_at:new Date().toISOString(),project_id:String(project.id),source_repository:source.full_name,source_repository_id:source.id,selection:{kind:selection.kind,ref:selection.kind === 'commit' ? selection.ref.toLowerCase() : selection.ref},target_sha:targetSha.toLowerCase(),pr_context:prContext || null,scan_identity:scanIdentity,tooling_sha:configuration.tooling_sha,workflow_definition:configuration.workflow_definition,scanner_catalog:configuration.scanner_catalog,repo_profile:repoProfileIdentity,analysis_plan:plan,source_capabilities:sourceCapabilities,profile_digest:profileDigest,channels};
   }
 
   if (request.method === 'GET' && url.pathname === '/api/projects') {
@@ -255,8 +288,7 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     const activeByProjectPromise=(async()=>{const activeByProject=new Map();let available=true,checked_at=checkedAt,error_code;try{const response=await queue('/queue/recent',{});if(!response.ok)throw new Error('queue_unavailable');const payload=await response.json();checked_at=payload.checked_at||checkedAt;for(const row of payload.requests||[]){if(!['preparing','analyzing'].includes(row.status))continue;const key=String(row.intent?.project_id||''),existing=activeByProject.get(key);if(!existing||row.status==='analyzing')activeByProject.set(key,row);}}catch(error){available=false;error_code=error?.message==='queue_unavailable'?'QUEUE_UNAVAILABLE':'QUEUE_READ_FAILED';}return{activeByProject,available,checked_at,error_code};})();
     const settledProjects=await Promise.allSettled(projectsInRegistry.map(async project => {
       let current_report=null,current_overlay=null,reportAttention=null,publicationError=false,evidenceStatus='not_published',evidenceError;
-      const reportUrl=new URL('/api/public/manifest',url);reportUrl.search=new URLSearchParams({repository:repository.full_name,project_id:project.id});
-      const manifestPromise=(async()=>{const cacheKey=String(project.id);try{const response=await publicReports(new Request(reportUrl),env);if(response.status===404)return{status:'not_published',manifest:null,checked_at:checkedAt};if(!response.ok)throw Object.assign(new Error('REPORT_UNAVAILABLE'),{code:'REPORT_UNAVAILABLE'});const manifest=await response.json(),value={status:'available',manifest,checked_at:checkedAt};reportManifestCache.set(cacheKey,{at:Date.now(),value});return value;}catch(error){const cached=reportManifestCache.get(cacheKey);return{status:'temporarily_unavailable',manifest:cached?.value?.manifest||null,checked_at:cached?.value?.checked_at||checkedAt,error_code:error?.code||'REPORT_UNAVAILABLE',cached:Boolean(cached)};}})();
+      const manifestPromise=(async()=>{const cacheKey=String(project.id);try{const response=await preferredReportResponse(url,env,repository.full_name,project.id);if(response.status===404)return{status:'not_published',manifest:null,checked_at:checkedAt};if(!response.ok)throw Object.assign(new Error('REPORT_UNAVAILABLE'),{code:'REPORT_UNAVAILABLE'});const manifest=await response.json(),value={status:'available',manifest,checked_at:checkedAt};reportManifestCache.set(cacheKey,{at:Date.now(),value});return value;}catch(error){const cached=reportManifestCache.get(cacheKey);return{status:'temporarily_unavailable',manifest:cached?.value?.manifest||null,checked_at:cached?.value?.checked_at||checkedAt,error_code:error?.code||'REPORT_UNAVAILABLE',cached:Boolean(cached)};}})();
       const headKey=`${project.source_repository.full_name}:${project.preferred_branch}`;
       const cachedHead=branchHeadCache.get(headKey);
       const headPromise=cachedHead&&Date.now()-cachedHead.at<60000?Promise.resolve({status:'verified',sha:cachedHead.sha,checked_at:new Date(cachedHead.at).toISOString()}):github(`repos/${project.source_repository.full_name}/branches/${encodeURIComponent(project.preferred_branch)}`,appToken).then(value=>{const sha=value?.commit?.sha||null,timestamp=Date.now();branchHeadCache.set(headKey,{at:timestamp,sha});return{status:'verified',sha,checked_at:new Date(timestamp).toISOString()};}).catch(()=>({status:'temporarily_unavailable',sha:cachedHead?.sha||null,checked_at:cachedHead?new Date(cachedHead.at).toISOString():checkedAt,error_code:'GITHUB_BRANCH_UNAVAILABLE'}));
@@ -338,7 +370,9 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     if(!requestedChannels.length)throw new Failure(409,'The trusted project has no usable default scanner channel.','default_channels_unavailable');
     if(SCANNER_GROUPS.some(group=>group.some(channel=>requestedChannels.includes(channel))&&!group.every(channel=>requestedChannels.includes(channel))))throw new Failure(409,'The trusted default scanner policy contains an incomplete shared lane.','default_channels_unavailable');
     const targetSha=current.target_sha;
-    const intent={schema_version:'analysis-request-v4',request_id:requestId,execution_repository_id:repository.id,project_id:project.id,source_repository:source.full_name,source_repository_id:source.id,selection:current.selection,selection_source:selectionSource,resolved_selection:{repository:source.full_name,repository_id:source.id,kind:'commit',ref:targetSha},source_sha:targetSha,target_sha:targetSha,pr_context:current.pr_context,requested_channels:[...requestedChannels].sort((left,right)=>left.localeCompare(right)),tooling_sha:current.tooling_sha,workflow_definition:current.workflow_definition,scanner_catalog:current.scanner_catalog,source_capabilities:current.source_capabilities,profile_digest:current.profile_digest,profile_mode:project.profile.mode,analysis_key:{project_id:String(project.id),source_repository_id:source.id,target_sha:targetSha,tooling_sha:current.tooling_sha,workflow_definition_digest:current.workflow_definition.digest,scanner_catalog_digest:current.scanner_catalog?.digest||null,source_capability_digest:current.source_capabilities.digest,profile_digest:current.profile_digest},actor_id:actor.id,idempotency_key:idempotencyKey.toLowerCase(),run_again:false,preview_id:crypto.randomUUID(),created_at:new Date().toISOString()};
+    const fastPlanBase={...analysisPlan(current.channels,current.repo_profile,requestedChannels),repo_profile_digest:current.repo_profile.digest,scanner_catalog_digest:current.scanner_catalog.digest};
+    const fastPlan={...fastPlanBase,digest:await digest(fastPlanBase)};
+    const intent={schema_version:'analysis-request-v6',request_id:requestId,execution_repository_id:repository.id,project_id:project.id,source_repository:source.full_name,source_repository_id:source.id,selection:current.selection,selection_source:selectionSource,resolved_selection:{repository:source.full_name,repository_id:source.id,kind:'commit',ref:targetSha},source_sha:targetSha,target_sha:targetSha,pr_context:current.pr_context,scan_identity:current.scan_identity,requested_channels:[...requestedChannels].sort((left,right)=>left.localeCompare(right)),tooling_sha:current.tooling_sha,workflow_definition:current.workflow_definition,scanner_catalog:current.scanner_catalog,repo_profile:current.repo_profile,analysis_plan:fastPlan,source_capabilities:current.source_capabilities,profile_digest:current.profile_digest,profile_mode:project.profile.mode,analysis_key:{project_id:String(project.id),source_repository_id:source.id,target_sha:targetSha,scan_identity_key:current.scan_identity.key,tooling_sha:current.tooling_sha,workflow_definition_digest:current.workflow_definition.digest,scanner_catalog_digest:current.scanner_catalog.digest,repo_profile_digest:current.repo_profile.digest,analysis_plan_digest:fastPlan.digest,source_capability_digest:current.source_capabilities.digest,profile_digest:current.profile_digest},actor_id:actor.id,idempotency_key:idempotencyKey.toLowerCase(),run_again:false,preview_id:crypto.randomUUID(),created_at:new Date().toISOString()};
     const admittedBody=await admit(intent);
     return json({status:'preparing',lifecycle:'Preparing',request_id:admittedBody.request_id||requestId,run_id:null,repository:repository.full_name,source_repository:source.full_name,target_sha:targetSha,selection:current.selection,selection_source:selectionSource,preferred_branch:project.preferred_branch,requested_channels:admittedBody.intent?.requested_channels||[...requestedChannels].sort((left,right)=>left.localeCompare(right)),pr_context:current.pr_context,duplicate:admittedBody.duplicate===true,wake_status:admittedBody.wake_status},202);
   }
@@ -350,7 +384,7 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     const snapshot = await revisionSnapshot(configuration,project,source,input.selection);
     snapshot.cached_channels=[];
     const reportUrl=new URL('/api/public/manifest',url);
-    reportUrl.search=new URLSearchParams({repository:EXECUTION_REPOSITORY,project_id:project.id});
+    reportUrl.search=new URLSearchParams({repository:EXECUTION_REPOSITORY,project_id:project.id,scan_key:snapshot.scan_identity.key});
     try {
       const response=await publicReports(new Request(reportUrl),env);
       if(response.ok){
@@ -362,8 +396,8 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     const {channels,...identity}=snapshot;
     // Capability evidence can be large. Seal only immutable identity fields;
     // confirmation re-fetches the tree and admits its freshly verified evidence.
-    const {scanner_catalog,source_capabilities,...sealedBase}=identity;
-    const sealedIdentity={...sealedBase,workflow_definition:{sha:identity.workflow_definition.sha,digest:identity.workflow_definition.digest},scanner_catalog_digest:scanner_catalog?.digest||null,source_capability_digest:source_capabilities.digest};
+    const {scanner_catalog,repo_profile,analysis_plan,source_capabilities,scan_identity,...sealedBase}=identity;
+    const sealedIdentity={...sealedBase,workflow_definition:{sha:identity.workflow_definition.sha,digest:identity.workflow_definition.digest},scanner_catalog_digest:scanner_catalog.digest,repo_profile_digest:repo_profile.digest,analysis_plan_digest:analysis_plan.digest,source_capability_digest:source_capabilities.digest};
     snapshot.preview_token = await seal({type:'revision-preview',exp:Date.now()+10*60*1000,actor_id:actor.id,snapshot:sealedIdentity},env.SESSION_KEY);
     return json(snapshot);
   }
@@ -391,8 +425,7 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     if (url.pathname === '/api/project-readiness') {
       let observed=new Map(),observedAt=null;
       try {
-        const reportUrl=new URL('/api/public/manifest',url);reportUrl.search=new URLSearchParams({repository:repository.full_name,project_id:project.id});
-        const response=await publicReports(new Request(reportUrl),env);
+        const response=await preferredReportResponse(url,env,repository.full_name,project.id);
         if(response.ok){const manifest=await response.json();const target=canonicalReportTarget(manifest);observed=new Map((target?.channel_statuses||[]).map(value=>[value.channel,value]));observedAt=target?.generated_at||target?.checked_at||null;}
       } catch {}
       const channels = scannerChoices(project).map(value=>{const last=observed.get(value.id),observedStatus=String(last?.status||'unknown').toUpperCase();return {...value,channel:value.id,status:value.status==='READY'?'profile_declared':value.status.toLowerCase(),reason:value.reason||'Declared in the trusted profile; completed evidence is still required.',last_observed:last?{status:observedStatus.toLowerCase(),complete:isCompleteChannelStatus(observedStatus),reason:last.reason||null,findings:Number.isFinite(last.findings)?last.findings:null,checked_at:observedAt}:null};});
@@ -401,11 +434,9 @@ export async function repositoryApi(request, env, session, helpers, executionCon
 
     if (url.pathname === '/api/project-integration') {
       const workflows = await Promise.all(['code-analysis-coordinator.yml'].map(name => github(`repos/${repository.full_name}/actions/workflows/${name}`, appToken)));
-      const reportUrl = new URL('/api/public/manifest', url);
-      reportUrl.search = new URLSearchParams({repository:repository.full_name, project_id:project.id});
       let storage = {compressed_bytes:null,remaining_bytes:null,history_points:0};
       try {
-        const response = await publicReports(new Request(reportUrl), env);
+        const response = await preferredReportResponse(url,env,repository.full_name,project.id);
         if (response.ok) {
           const manifest = await response.json();
           const used = Number(manifest?.metrics?.compressed_bytes || 0);
@@ -454,8 +485,10 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     let queuedState;
     const queued=await coalescedActivityQueue(id,queue);
     if(queued.ok){queuedState=await queued.json();if(['preparing','analyzing'].includes(queuedState.status)){const activity=await activityFromQueue(queuedState);return json(activity,activity.phase==='preparing'?202:200,{'Cache-Control':'private, max-age=5'});}}
+    const scanKey=queuedState?.intent?.scan_identity?.key;
+    if(!DIGEST.test(scanKey||'')){if(queuedState)return json(await activityFromQueue(queuedState),queuedState.status==='preparing'?202:200);return json({phase:'preparing',request_id:id,checked_at:new Date().toISOString(),publication_status:'unavailable'},202);}
     const reportUrl = new URL('/api/public/manifest', url);
-    reportUrl.search = new URLSearchParams({repository:repository.full_name,project_id:project.id});
+    reportUrl.search = new URLSearchParams({repository:repository.full_name,project_id:project.id,scan_key:scanKey});
     const response = await publicReports(new Request(reportUrl), env);
     if (!response.ok){if(queuedState)return json(await activityFromQueue(queuedState),queuedState.status==='preparing'?202:200);return json({phase:'preparing',request_id:id,checked_at:new Date().toISOString(),publication_status:'unavailable'},202);}
     const manifest = await response.json();
@@ -474,7 +507,7 @@ export async function repositoryApi(request, env, session, helpers, executionCon
       else if (recent) return json({phase:'superseded',source_sha:recent.head_sha,request_id:id,checked_at:new Date().toISOString()});
     }
     if (!row){if(queuedState)return json(await activityFromQueue(queuedState),queuedState.status==='preparing'?202:200);return json({phase:'preparing',request_id:id,checked_at:new Date().toISOString()});}
-    const result = {request_id:id,target_id:row.id,source_sha:row.head_sha,analyzed_sha:row.analyzed_sha,phase:'preparing',checked_at:new Date().toISOString()};
+    const result = {request_id:id,target_id:scanKey,source_sha:row.head_sha,analyzed_sha:row.analyzed_sha,phase:'preparing',checked_at:new Date().toISOString()};
     if (row.scan_run_id) {
       const run = await github(`repos/${repository.full_name}/actions/runs/${row.scan_run_id}/attempts/${row.run_attempt}`, appToken);
       if (run.head_sha !== row.execution_sha) return json({
@@ -518,7 +551,7 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     const current = await revisionSnapshot(configuration, project, source, preview.selection);
     const channelChoices=current.channels;
     if (input.requested_channels.some(channel=>!channelChoices.some(value=>value.id===channel&&value.selectable))) throw new Failure(400,'A selected scanner channel is not available in the shared service catalog for this revision.','invalid_channels');
-    if (current.target_sha !== preview.target_sha.toLowerCase() || current.profile_digest !== preview.profile_digest || current.tooling_sha !== preview.tooling_sha || current.workflow_definition.sha!==preview.workflow_definition.sha || current.workflow_definition.digest!==preview.workflow_definition.digest || current.scanner_catalog?.digest!==preview.scanner_catalog_digest || current.source_capabilities.digest!==preview.source_capability_digest || stable(current.pr_context) !== stable(preview.pr_context || null)) throw new Failure(409,'The selected ref, workflow definition, scanner catalog, capabilities, or PR context changed after preview. Refresh the preview before confirming.','stale_preview');
+    if (current.target_sha !== preview.target_sha.toLowerCase() || current.profile_digest !== preview.profile_digest || current.tooling_sha !== preview.tooling_sha || current.workflow_definition.sha!==preview.workflow_definition.sha || current.workflow_definition.digest!==preview.workflow_definition.digest || current.scanner_catalog.digest!==preview.scanner_catalog_digest || current.repo_profile.digest!==preview.repo_profile_digest || current.analysis_plan.digest!==preview.analysis_plan_digest || current.source_capabilities.digest!==preview.source_capability_digest || stable(current.pr_context) !== stable(preview.pr_context || null)) throw new Failure(409,'The selected ref, workflow definition, scanner catalog, repository profile, analysis plan, or PR context changed after preview. Refresh it before confirming.','stale_preview');
     if (input.requested_channels.includes('coderabbit-ai-advisory')&&!current.pr_context) throw new Failure(400,'CodeRabbit review evidence requires an open pull request.','invalid_channels');
     if (signedPreview.exp <= Date.now()) throw new Failure(409,'The revision preview expired. Refresh it before confirming.','preview_expired');
     const targetSha = current.target_sha;
@@ -527,7 +560,9 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     const selection = current.selection;
     const checkoutRepository=current.pr_context?.head_repository||source.full_name;
     const checkoutRepositoryId=current.pr_context?.head_repository_id||source.id;
-    const intent = {schema_version:'analysis-request-v4',request_id:requestId,execution_repository_id:repository.id,project_id:project.id,source_repository:source.full_name,source_repository_id:source.id,selection,resolved_selection:{repository:checkoutRepository,repository_id:checkoutRepositoryId,kind:'commit',ref:targetSha},source_sha:targetSha,target_sha:targetSha,pr_context:current.pr_context,requested_channels:[...input.requested_channels].sort((left,right)=>left.localeCompare(right)),tooling_sha:current.tooling_sha,workflow_definition:current.workflow_definition,scanner_catalog:current.scanner_catalog,source_capabilities:current.source_capabilities,profile_digest:current.profile_digest,profile_mode:project.profile.mode,analysis_key:{project_id:String(project.id),source_repository_id:source.id,target_sha:targetSha,tooling_sha:current.tooling_sha,workflow_definition_digest:current.workflow_definition.digest,scanner_catalog_digest:current.scanner_catalog?.digest||null,source_capability_digest:current.source_capabilities.digest,profile_digest:current.profile_digest},actor_id:actor.id,idempotency_key:input.idempotency_key.toLowerCase(),run_again:input.run_again===true,preview_id:preview.preview_id,created_at:new Date().toISOString()};
+    const selectedPlanBase={...analysisPlan(channelChoices,current.repo_profile,input.requested_channels),repo_profile_digest:current.repo_profile.digest,scanner_catalog_digest:current.scanner_catalog.digest};
+    const selectedPlan={...selectedPlanBase,digest:await digest(selectedPlanBase)};
+    const intent = {schema_version:'analysis-request-v6',request_id:requestId,execution_repository_id:repository.id,project_id:project.id,source_repository:source.full_name,source_repository_id:source.id,selection,resolved_selection:{repository:checkoutRepository,repository_id:checkoutRepositoryId,kind:'commit',ref:targetSha},source_sha:targetSha,target_sha:targetSha,pr_context:current.pr_context,scan_identity:current.scan_identity,requested_channels:[...input.requested_channels].sort((left,right)=>left.localeCompare(right)),tooling_sha:current.tooling_sha,workflow_definition:current.workflow_definition,scanner_catalog:current.scanner_catalog,repo_profile:current.repo_profile,analysis_plan:selectedPlan,source_capabilities:current.source_capabilities,profile_digest:current.profile_digest,profile_mode:project.profile.mode,analysis_key:{project_id:String(project.id),source_repository_id:source.id,target_sha:targetSha,scan_identity_key:current.scan_identity.key,tooling_sha:current.tooling_sha,workflow_definition_digest:current.workflow_definition.digest,scanner_catalog_digest:current.scanner_catalog.digest,repo_profile_digest:current.repo_profile.digest,analysis_plan_digest:selectedPlan.digest,source_capability_digest:current.source_capabilities.digest,profile_digest:current.profile_digest},actor_id:actor.id,idempotency_key:input.idempotency_key.toLowerCase(),run_again:input.run_again===true,preview_id:preview.preview_id,created_at:new Date().toISOString()};
     const admittedBody=await admit(intent);
     return json({status:'preparing',lifecycle:'Preparing',request_id:admittedBody.request_id||requestId,run_id:null,repository:repository.full_name,source_repository:source.full_name,target_sha:targetSha,requested_channels:intent.requested_channels,duplicate:admittedBody.duplicate===true,wake_status:admittedBody.wake_status},202);
   }

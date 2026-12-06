@@ -106,7 +106,7 @@ async function controlRequest(env, key, path, body) {
   const stub = env.AUTH_EXCHANGES.get(env.AUTH_EXCHANGES.idFromName(key));
   return stub.fetch(new Request(`https://control${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
 }
-const helpersFor=env=>({github,json,Failure,seal,unseal,pages,serviceToken:()=>reportToken(env,env.ANALYSIS_REPOSITORY,{contents:'read',actions:'read'}),wakeCoordinator:(requestId,sourceSha)=>wakeCoordinator(env,requestId,sourceSha),queue:async(path,body)=>controlRequest(env,'control-plane',path,body)});
+const helpersFor=env=>({github,json,Failure,seal,unseal,pages,serviceToken:()=>reportToken(env,env.ANALYSIS_REPOSITORY,{contents:'read',actions:'read'}),wakeCoordinator:(requestId,sourceSha,scanSlot)=>wakeCoordinator(env,requestId,sourceSha,scanSlot),queue:async(path,body)=>controlRequest(env,'control-plane',path,body)});
 async function authorizeSessionUncached(env,session,row){
  let user,repository;try{[user,repository]=await Promise.all([viewer(env,session.token,{dashboard:restricted(env),reports:privateReports(env),expectedLogin:session.login,etag:row.authorization?.etag}),access(env,session.token,'pull')]);}catch(error){if(error instanceof Failure&&['viewer_not_authorized','session_identity_changed'].includes(error.code||''))await controlRequest(env,'control-plane','/session/delete',{handle:session.handle});throw error;}
  if(user.id!==session.user_id)throw new Failure(401,'Sign in again; the session identity changed.','session_identity_changed');
@@ -122,10 +122,10 @@ async function bootstrapSession(env,session,row){
  const registry=await registryResponse.json();
  return bootstrapDocument(session.handle,authorized,{id:Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID),full_name:env.ANALYSIS_REPOSITORY},registry);
 }
-async function wakeCoordinator(env,requestId,sourceSha){
+async function wakeCoordinator(env,requestId,sourceSha,scanSlot){
   const token=await reportToken(env,env.ANALYSIS_REPOSITORY,{actions:'write'});
   if(!token)throw new Failure(503,'The analysis service could not start processing yet.','service_installation_unavailable');
-  const response=await fetch(`https://api.github.com/repos/${env.ANALYSIS_REPOSITORY}/actions/workflows/code-analysis-coordinator.yml/dispatches`,{method:'POST',headers:{Accept:'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'code-analysis-launcher',Authorization:`Bearer ${token}`},body:JSON.stringify({ref:'main',inputs:{request_id:requestId,source_sha:sourceSha}})});
+  const response=await fetch(`https://api.github.com/repos/${env.ANALYSIS_REPOSITORY}/actions/workflows/code-analysis-coordinator.yml/dispatches`,{method:'POST',headers:{Accept:'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'code-analysis-launcher',Authorization:`Bearer ${token}`},body:JSON.stringify({ref:'main',inputs:{request_id:requestId,source_sha:sourceSha,scan_slot:scanSlot}})});
   if(response.status!==204)throw new Failure(503,'The analysis service could not start processing yet.','coordinator_wake_failed');
 }
 async function route(request, env, executionContext) {
@@ -144,7 +144,9 @@ async function route(request, env, executionContext) {
     // Keep the complete suffix so repository-qualified keys cannot collide.
     const prefix = url.pathname.startsWith('/api/state/') ? '/api/state/' : '/api/report/';
     const id = url.pathname.slice(prefix.length);
-    if (!id || id.includes('..') || id.startsWith('/') || id.endsWith('/')) throw new Failure(400, 'Invalid storage key.', 'invalid_request');
+    const qualified=/^repositories\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_./-]+$/;
+    const scanReport=/^repositories\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/(?:analysis-state-[1-9][0-9]*\.json|analysis-scans\/(?:[1-9][0-9]*\/index\.json|[a-f0-9]{64}\/(?:manifest\.json|analysis-[a-f0-9]{64}\.json\.gz|audit-[a-f0-9]{64}\.zip)))$/;
+    if (!qualified.test(id) || id.includes('..') || (url.pathname.startsWith('/api/report/') && !scanReport.test(id))) throw new Failure(400, 'A repository-qualified canonical storage key is required.', 'invalid_request');
     
     if (url.pathname.startsWith('/api/state/')) {
       if (!env.ANALYSIS_STATE) throw new Failure(500, 'KV binding not configured.', 'storage_not_configured');
@@ -228,7 +230,7 @@ async function route(request, env, executionContext) {
     if(action!=='complete'||!response.ok)return response;
     const completed=await response.json();
     let next_started=false;
-    if(completed.needs_wake){try{await wakeCoordinator(env,completed.request_id,completed.intent.source_sha);next_started=true;}catch{}}
+    if(completed.needs_wake){try{await wakeCoordinator(env,completed.request_id,completed.intent.source_sha,completed.intent.scan_identity.slot_key);next_started=true;}catch{}}
     return json({...completed,next_started});
   }
   if(url.pathname==='/api/internal/cutover/reset-reports'){

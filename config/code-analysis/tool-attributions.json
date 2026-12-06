@@ -1,0 +1,1646 @@
+{
+  "schema_version": "tool-attributions-v1",
+  "catalog_version": "2026.12.38",
+  "tools": [
+    {
+      "tool_id": "aider",
+      "tool": "Aider",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/Aider-AI/aider",
+      "attribution_notice": "Upstream: Aider (https://github.com/Aider-AI/aider). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "cai",
+      "tool": "CAI",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/aliasrobotics/cai",
+      "attribution_notice": "Upstream: CAI (https://github.com/aliasrobotics/cai). License or terms: MIT."
+    },
+    {
+      "tool_id": "claude-code-action",
+      "tool": "claude-code-action",
+      "channel": null,
+      "license_spdx": "NOASSERTION",
+      "upstream_url": "https://github.com/anthropics/claude-code-action",
+      "attribution_notice": "Upstream: claude-code-action (https://github.com/anthropics/claude-code-action). License or terms: NOASSERTION."
+    },
+    {
+      "tool_id": "claude-code-security-review",
+      "tool": "claude-code-security-review",
+      "channel": null,
+      "license_spdx": "NOASSERTION",
+      "upstream_url": "https://github.com/anthropics/claude-code-security-review",
+      "attribution_notice": "Upstream: claude-code-security-review (https://github.com/anthropics/claude-code-security-review). License or terms: NOASSERTION."
+    },
+    {
+      "tool_id": "cline-headless",
+      "tool": "Cline headless",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/cline/cline",
+      "attribution_notice": "Upstream: Cline headless (https://github.com/cline/cline). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "coderabbit",
+      "tool": "CodeRabbit",
+      "channel": "coderabbit-ai-advisory",
+      "license_spdx": "LicenseRef-Proprietary-Service",
+      "upstream_url": "https://coderabbit.ai/",
+      "attribution_notice": "Upstream: coderabbit-ai-advisory (https://coderabbit.ai/). License or terms: LicenseRef-Proprietary-Service."
+    },
+    {
+      "tool_id": "continue-cli",
+      "tool": "Continue CLI",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/continuedev/continue",
+      "attribution_notice": "Upstream: Continue CLI (https://github.com/continuedev/continue). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "enigma",
+      "tool": "EnIGMA",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/SWE-agent/EnIGMA",
+      "attribution_notice": "Upstream: EnIGMA (https://github.com/SWE-agent/EnIGMA). License or terms: MIT."
+    },
+    {
+      "tool_id": "flounder",
+      "tool": "Flounder",
+      "channel": null,
+      "license_spdx": "NOASSERTION",
+      "upstream_url": "https://github.com/adshao/flounder",
+      "attribution_notice": "Upstream: Flounder (https://github.com/adshao/flounder). License or terms: NOASSERTION."
+    },
+    {
+      "tool_id": "garak",
+      "tool": "garak",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/NVIDIA/garak",
+      "attribution_notice": "Upstream: garak (https://github.com/NVIDIA/garak). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "gemini-cli",
+      "tool": "Gemini CLI",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/google-gemini/gemini-cli",
+      "attribution_notice": "Upstream: Gemini CLI (https://github.com/google-gemini/gemini-cli). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "github-copilot-cli",
+      "tool": "GitHub Copilot CLI",
+      "channel": null,
+      "license_spdx": "LicenseRef-GitHub-Service-Terms",
+      "upstream_url": "https://github.com/github/copilot-cli",
+      "attribution_notice": "Upstream: GitHub Copilot CLI (https://github.com/github/copilot-cli). License or terms: LicenseRef-GitHub-Service-Terms."
+    },
+    {
+      "tool_id": "github-copilot-code-review",
+      "tool": "GitHub Copilot code review",
+      "channel": null,
+      "license_spdx": "LicenseRef-GitHub-Service-Terms",
+      "upstream_url": "https://docs.github.com/en/copilot/using-github-copilot/code-review",
+      "attribution_notice": "Upstream: GitHub Copilot code review (https://docs.github.com/en/copilot/using-github-copilot/code-review). License or terms: LicenseRef-GitHub-Service-Terms."
+    },
+    {
+      "tool_id": "kodus",
+      "tool": "Kodus",
+      "channel": null,
+      "license_spdx": "NOASSERTION",
+      "upstream_url": "https://github.com/kodustech/kodus-ai",
+      "attribution_notice": "Upstream: Kodus (https://github.com/kodustech/kodus-ai). License or terms: NOASSERTION."
+    },
+    {
+      "tool_id": "open-code-review",
+      "tool": "Open Code Review",
+      "channel": null,
+      "license_spdx": "NOASSERTION",
+      "upstream_url": "https://github.com/alibaba/open-code-review",
+      "attribution_notice": "Upstream: Open Code Review (https://github.com/alibaba/open-code-review). License or terms: NOASSERTION."
+    },
+    {
+      "tool_id": "openai-codex-cli",
+      "tool": "OpenAI Codex CLI",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/openai/codex",
+      "attribution_notice": "Upstream: OpenAI Codex CLI (https://github.com/openai/codex). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "openhands",
+      "tool": "OpenHands",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/All-Hands-AI/OpenHands",
+      "attribution_notice": "Upstream: OpenHands (https://github.com/All-Hands-AI/OpenHands). License or terms: MIT."
+    },
+    {
+      "tool_id": "promptfoo",
+      "tool": "promptfoo",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/promptfoo/promptfoo",
+      "attribution_notice": "Upstream: promptfoo (https://github.com/promptfoo/promptfoo). License or terms: MIT."
+    },
+    {
+      "tool_id": "promptmap",
+      "tool": "promptmap",
+      "channel": null,
+      "license_spdx": "GPL-3.0-only",
+      "upstream_url": "https://github.com/utkusen/promptmap",
+      "attribution_notice": "Upstream: promptmap (https://github.com/utkusen/promptmap). License or terms: GPL-3.0-only."
+    },
+    {
+      "tool_id": "pyrit",
+      "tool": "PyRIT",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/Azure/PyRIT",
+      "attribution_notice": "Upstream: PyRIT (https://github.com/Azure/PyRIT). License or terms: MIT."
+    },
+    {
+      "tool_id": "qodo-pr-agent",
+      "tool": "Qodo PR-Agent",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/qodo-ai/pr-agent",
+      "attribution_notice": "Upstream: Qodo PR-Agent (https://github.com/qodo-ai/pr-agent). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "qwen-code",
+      "tool": "Qwen Code",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/QwenLM/qwen-code",
+      "attribution_notice": "Upstream: Qwen Code (https://github.com/QwenLM/qwen-code). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "repoaudit",
+      "tool": "RepoAudit",
+      "channel": null,
+      "license_spdx": "NOASSERTION",
+      "upstream_url": "https://github.com/RepoAudit/RepoAudit",
+      "attribution_notice": "Upstream: RepoAudit (https://github.com/RepoAudit/RepoAudit). License or terms: NOASSERTION."
+    },
+    {
+      "tool_id": "shannon",
+      "tool": "Shannon",
+      "channel": null,
+      "license_spdx": "AGPL-3.0-only",
+      "upstream_url": "https://github.com/KeygraphHQ/shannon",
+      "attribution_notice": "Upstream: Shannon (https://github.com/KeygraphHQ/shannon). License or terms: AGPL-3.0-only."
+    },
+    {
+      "tool_id": "strix",
+      "tool": "Strix",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/usestrix/strix",
+      "attribution_notice": "Upstream: Strix (https://github.com/usestrix/strix). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "swe-agent",
+      "tool": "SWE-agent",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/SWE-agent/SWE-agent",
+      "attribution_notice": "Upstream: SWE-agent (https://github.com/SWE-agent/SWE-agent). License or terms: MIT."
+    },
+    {
+      "tool_id": "vigil",
+      "tool": "Vigil",
+      "channel": null,
+      "license_spdx": "NOASSERTION",
+      "upstream_url": "https://github.com/deadbits/vigil-llm",
+      "attribution_notice": "Upstream: Vigil (https://github.com/deadbits/vigil-llm). License or terms: NOASSERTION."
+    },
+    {
+      "tool_id": "vulnagent",
+      "tool": "VulnAgent",
+      "channel": null,
+      "license_spdx": "NOASSERTION",
+      "upstream_url": "https://github.com/vulnerability-lookup/VulnAgent",
+      "attribution_notice": "Upstream: VulnAgent (https://github.com/vulnerability-lookup/VulnAgent). License or terms: NOASSERTION."
+    },
+    {
+      "tool_id": "xvulnhuntr",
+      "tool": "xvulnhuntr",
+      "channel": null,
+      "license_spdx": "NOASSERTION",
+      "upstream_url": "https://github.com/atredispartners/xvulnhuntr",
+      "attribution_notice": "Upstream: xvulnhuntr (https://github.com/atredispartners/xvulnhuntr). License or terms: NOASSERTION."
+    },
+    {
+      "tool_id": "crewai",
+      "tool": "CrewAI",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/crewAIInc/crewAI",
+      "attribution_notice": "Upstream: CrewAI (https://github.com/crewAIInc/crewAI). License or terms: MIT."
+    },
+    {
+      "tool_id": "goose",
+      "tool": "Goose",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/block/goose",
+      "attribution_notice": "Upstream: Goose (https://github.com/block/goose). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "langgraph",
+      "tool": "LangGraph",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/langchain-ai/langgraph",
+      "attribution_notice": "Upstream: LangGraph (https://github.com/langchain-ai/langgraph). License or terms: MIT."
+    },
+    {
+      "tool_id": "pydanticai",
+      "tool": "PydanticAI",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/pydantic/pydantic-ai",
+      "attribution_notice": "Upstream: PydanticAI (https://github.com/pydantic/pydantic-ai). License or terms: MIT."
+    },
+    {
+      "tool_id": "smolagents",
+      "tool": "smolagents",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/huggingface/smolagents",
+      "attribution_notice": "Upstream: smolagents (https://github.com/huggingface/smolagents). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "actionlint",
+      "tool": "actionlint",
+      "channel": "ext-actionlint",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/rhysd/actionlint",
+      "attribution_notice": "Upstream: actionlint (https://github.com/rhysd/actionlint). License or terms: MIT."
+    },
+    {
+      "tool_id": "agentic-radar",
+      "tool": "Agentic Radar",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/splx-ai/agentic-radar",
+      "attribution_notice": "Upstream: Agentic Radar (https://github.com/splx-ai/agentic-radar). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "ansible-lint",
+      "tool": "ansible-lint",
+      "channel": null,
+      "license_spdx": "GPL-3.0-or-later",
+      "upstream_url": "https://github.com/ansible/ansible-lint",
+      "attribution_notice": "Upstream: ansible-lint (https://github.com/ansible/ansible-lint). License or terms: GPL-3.0-or-later."
+    },
+    {
+      "tool_id": "atheris",
+      "tool": "Atheris",
+      "channel": "atheris",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/google/atheris",
+      "attribution_notice": "Upstream: atheris (https://github.com/google/atheris). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "auditjs",
+      "tool": "auditjs",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/IBM/auditjs",
+      "attribution_notice": "Upstream: auditjs (https://github.com/IBM/auditjs). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "axe-wcag-browser-audit",
+      "tool": "axe WCAG browser audit",
+      "channel": "ext-axe-accessibility",
+      "license_spdx": "MPL-2.0",
+      "upstream_url": "https://github.com/dequelabs/axe-core",
+      "attribution_notice": "Upstream: axe WCAG browser audit (https://github.com/dequelabs/axe-core). License or terms: MPL-2.0."
+    },
+    {
+      "tool_id": "bandit",
+      "tool": "Bandit",
+      "channel": "bandit",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/PyCQA/bandit",
+      "attribution_notice": "Upstream: bandit (https://github.com/PyCQA/bandit). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "basedpyright",
+      "tool": "basedpyright",
+      "channel": "ext-basedpyright",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/DetachHead/basedpyright",
+      "attribution_notice": "Upstream: basedpyright (https://github.com/DetachHead/basedpyright). License or terms: MIT."
+    },
+    {
+      "tool_id": "biome",
+      "tool": "Biome",
+      "channel": "ext-biome",
+      "license_spdx": "MIT OR Apache-2.0",
+      "upstream_url": "https://github.com/biomejs/biome",
+      "attribution_notice": "Upstream: Biome (https://github.com/biomejs/biome). License or terms: MIT OR Apache-2.0."
+    },
+    {
+      "tool_id": "brakeman",
+      "tool": "Brakeman",
+      "channel": null,
+      "license_spdx": "LicenseRef-Brakeman-Public-Use",
+      "upstream_url": "https://github.com/presidentbeef/brakeman",
+      "attribution_notice": "Upstream: Brakeman (https://github.com/presidentbeef/brakeman). License or terms: LicenseRef-Brakeman-Public-Use."
+    },
+    {
+      "tool_id": "bundler-audit",
+      "tool": "bundler-audit",
+      "channel": null,
+      "license_spdx": "GPL-3.0-only",
+      "upstream_url": "https://github.com/rubysec/bundler-audit",
+      "attribution_notice": "Upstream: bundler-audit (https://github.com/rubysec/bundler-audit). License or terms: GPL-3.0-only."
+    },
+    {
+      "tool_id": "cargo-audit",
+      "tool": "cargo-audit",
+      "channel": null,
+      "license_spdx": "Apache-2.0 OR MIT",
+      "upstream_url": "https://github.com/rustsec/rustsec",
+      "attribution_notice": "Upstream: cargo-audit (https://github.com/rustsec/rustsec). License or terms: Apache-2.0 OR MIT."
+    },
+    {
+      "tool_id": "cargo-fuzz",
+      "tool": "cargo-fuzz",
+      "channel": null,
+      "license_spdx": "MIT OR Apache-2.0",
+      "upstream_url": "https://github.com/rust-fuzz/cargo-fuzz",
+      "attribution_notice": "Upstream: cargo-fuzz (https://github.com/rust-fuzz/cargo-fuzz). License or terms: MIT OR Apache-2.0."
+    },
+    {
+      "tool_id": "cdxgen",
+      "tool": "cdxgen",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/CycloneDX/cdxgen",
+      "attribution_notice": "Upstream: cdxgen (https://github.com/CycloneDX/cdxgen). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "cfn-lint",
+      "tool": "cfn-lint",
+      "channel": "ext-cfn-lint",
+      "license_spdx": "MIT-0",
+      "upstream_url": "https://github.com/aws-cloudformation/cfn-lint",
+      "attribution_notice": "Upstream: cfn-lint (https://github.com/aws-cloudformation/cfn-lint). License or terms: MIT-0."
+    },
+    {
+      "tool_id": "cfn-nag",
+      "tool": "cfn-nag",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/stelligent/cfn_nag",
+      "attribution_notice": "Upstream: cfn-nag (https://github.com/stelligent/cfn_nag). License or terms: MIT."
+    },
+    {
+      "tool_id": "checkmake",
+      "tool": "checkmake",
+      "channel": "ext-checkmake",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/checkmake/checkmake",
+      "attribution_notice": "Upstream: checkmake (https://github.com/checkmake/checkmake). License or terms: MIT."
+    },
+    {
+      "tool_id": "checkov",
+      "tool": "Checkov",
+      "channel": "checkov",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/bridgecrewio/checkov",
+      "attribution_notice": "Upstream: checkov (https://github.com/bridgecrewio/checkov). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "clippy",
+      "tool": "Clippy",
+      "channel": null,
+      "license_spdx": "Apache-2.0 OR MIT",
+      "upstream_url": "https://github.com/rust-lang/rust-clippy",
+      "attribution_notice": "Upstream: Clippy (https://github.com/rust-lang/rust-clippy). License or terms: Apache-2.0 OR MIT."
+    },
+    {
+      "tool_id": "clusterfuzzlite",
+      "tool": "ClusterFuzzLite",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/google/clusterfuzzlite",
+      "attribution_notice": "Upstream: ClusterFuzzLite (https://github.com/google/clusterfuzzlite). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "codacy",
+      "tool": "Codacy",
+      "channel": null,
+      "license_spdx": "LicenseRef-Proprietary-Service",
+      "upstream_url": "https://www.codacy.com/",
+      "attribution_notice": "Upstream: Codacy (https://www.codacy.com/). License or terms: LicenseRef-Proprietary-Service."
+    },
+    {
+      "tool_id": "codeql",
+      "tool": "CodeQL",
+      "channel": "codeql",
+      "license_spdx": "LicenseRef-GitHub-CodeQL-Terms",
+      "upstream_url": "https://github.com/github/codeql-action",
+      "attribution_notice": "Upstream: codeql (https://github.com/github/codeql-action). License or terms: LicenseRef-GitHub-CodeQL-Terms."
+    },
+    {
+      "tool_id": "composer-audit",
+      "tool": "composer audit",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/composer/composer",
+      "attribution_notice": "Upstream: composer audit (https://github.com/composer/composer). License or terms: MIT."
+    },
+    {
+      "tool_id": "conftest",
+      "tool": "Conftest",
+      "channel": "ext-conftest",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/open-policy-agent/conftest",
+      "attribution_notice": "Upstream: Conftest (https://github.com/open-policy-agent/conftest). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "cosign-verify",
+      "tool": "cosign verify",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/sigstore/cosign",
+      "attribution_notice": "Upstream: cosign verify (https://github.com/sigstore/cosign). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "coverage-py",
+      "tool": "Coverage.py",
+      "channel": "coverage",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/nedbat/coveragepy",
+      "attribution_notice": "Upstream: coverage (https://github.com/nedbat/coveragepy). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "cppcheck",
+      "tool": "cppcheck",
+      "channel": null,
+      "license_spdx": "GPL-3.0-only",
+      "upstream_url": "https://github.com/danmar/cppcheck",
+      "attribution_notice": "Upstream: cppcheck (https://github.com/danmar/cppcheck). License or terms: GPL-3.0-only."
+    },
+    {
+      "tool_id": "credential-digger",
+      "tool": "Credential Digger",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/SAP/credential-digger",
+      "attribution_notice": "Upstream: Credential Digger (https://github.com/SAP/credential-digger). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "crosshair",
+      "tool": "CrossHair",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/pschanely/CrossHair",
+      "attribution_notice": "Upstream: CrossHair (https://github.com/pschanely/CrossHair). License or terms: MIT."
+    },
+    {
+      "tool_id": "csp-evaluator",
+      "tool": "CSP Evaluator",
+      "channel": "ext-csp-evaluator",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/google/csp-evaluator",
+      "attribution_notice": "Upstream: CSP Evaluator (https://github.com/google/csp-evaluator). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "deepsource",
+      "tool": "DeepSource",
+      "channel": null,
+      "license_spdx": "LicenseRef-Proprietary-Service",
+      "upstream_url": "https://deepsource.com/",
+      "attribution_notice": "Upstream: DeepSource (https://deepsource.com/). License or terms: LicenseRef-Proprietary-Service."
+    },
+    {
+      "tool_id": "depcheck",
+      "tool": "depcheck",
+      "channel": "ext-depcheck",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/depcheck/depcheck",
+      "attribution_notice": "Upstream: depcheck (https://github.com/depcheck/depcheck). License or terms: MIT."
+    },
+    {
+      "tool_id": "dependency-cruiser",
+      "tool": "dependency-cruiser",
+      "channel": "ext-dependency-cruiser",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/sverweij/dependency-cruiser",
+      "attribution_notice": "Upstream: dependency-cruiser (https://github.com/sverweij/dependency-cruiser). License or terms: MIT."
+    },
+    {
+      "tool_id": "deps-dev-api",
+      "tool": "deps.dev API",
+      "channel": null,
+      "license_spdx": "LicenseRef-Google-API-Terms",
+      "upstream_url": "https://deps.dev/",
+      "attribution_notice": "Upstream: deps.dev API (https://deps.dev/). License or terms: LicenseRef-Google-API-Terms."
+    },
+    {
+      "tool_id": "deptry",
+      "tool": "deptry",
+      "channel": "ext-deptry",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/fpgmaas/deptry",
+      "attribution_notice": "Upstream: deptry (https://github.com/fpgmaas/deptry). License or terms: MIT."
+    },
+    {
+      "tool_id": "detect-secrets",
+      "tool": "detect-secrets",
+      "channel": "ext-detect-secrets",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/Yelp/detect-secrets",
+      "attribution_notice": "Upstream: detect-secrets (https://github.com/Yelp/detect-secrets). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "detekt",
+      "tool": "detekt",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/detekt/detekt",
+      "attribution_notice": "Upstream: detekt (https://github.com/detekt/detekt). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "dlint",
+      "tool": "Dlint",
+      "channel": "ext-dlint",
+      "license_spdx": "BSD-3-Clause",
+      "upstream_url": "https://github.com/dlint-py/dlint",
+      "attribution_notice": "Upstream: Dlint (https://github.com/dlint-py/dlint). License or terms: BSD-3-Clause."
+    },
+    {
+      "tool_id": "dockle",
+      "tool": "Dockle",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/goodwithtech/dockle",
+      "attribution_notice": "Upstream: Dockle (https://github.com/goodwithtech/dockle). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "dodgy",
+      "tool": "Dodgy",
+      "channel": "ext-dodgy",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/landscapeio/dodgy",
+      "attribution_notice": "Upstream: Dodgy (https://github.com/landscapeio/dodgy). License or terms: MIT."
+    },
+    {
+      "tool_id": "dotenv-linter",
+      "tool": "dotenv-linter",
+      "channel": "ext-dotenv-linter",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/dotenv-linter/dotenv-linter",
+      "attribution_notice": "Upstream: dotenv-linter (https://github.com/dotenv-linter/dotenv-linter). License or terms: MIT."
+    },
+    {
+      "tool_id": "editorconfig-checker",
+      "tool": "editorconfig-checker",
+      "channel": "ext-editorconfig-checker",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/editorconfig-checker/editorconfig-checker",
+      "attribution_notice": "Upstream: editorconfig-checker (https://github.com/editorconfig-checker/editorconfig-checker). License or terms: MIT."
+    },
+    {
+      "tool_id": "eslint",
+      "tool": "ESLint",
+      "channel": "eslint",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/eslint/eslint",
+      "attribution_notice": "Upstream: eslint (https://github.com/eslint/eslint). License or terms: MIT."
+    },
+    {
+      "tool_id": "eslint-plugin-jsx-a11y",
+      "tool": "eslint-plugin-jsx-a11y",
+      "channel": "ext-eslint-jsx-a11y",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/jsx-eslint/eslint-plugin-jsx-a11y",
+      "attribution_notice": "Upstream: eslint-plugin-jsx-a11y (https://github.com/jsx-eslint/eslint-plugin-jsx-a11y). License or terms: MIT."
+    },
+    {
+      "tool_id": "eslint-plugin-no-unsanitized",
+      "tool": "eslint-plugin-no-unsanitized",
+      "channel": "eslint",
+      "license_spdx": "MPL-2.0",
+      "upstream_url": "https://github.com/mozilla/eslint-plugin-no-unsanitized",
+      "attribution_notice": "Upstream: eslint-plugin-no-unsanitized (https://github.com/mozilla/eslint-plugin-no-unsanitized). License or terms: MPL-2.0."
+    },
+    {
+      "tool_id": "eslint-plugin-security",
+      "tool": "eslint-plugin-security",
+      "channel": "eslint",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/eslint-community/eslint-plugin-security",
+      "attribution_notice": "Upstream: eslint-plugin-security (https://github.com/eslint-community/eslint-plugin-security). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "fawltydeps",
+      "tool": "FawltyDeps",
+      "channel": "ext-fawltydeps",
+      "license_spdx": "MPL-2.0",
+      "upstream_url": "https://github.com/tweag/FawltyDeps",
+      "attribution_notice": "Upstream: FawltyDeps (https://github.com/tweag/FawltyDeps). License or terms: MPL-2.0."
+    },
+    {
+      "tool_id": "fickling",
+      "tool": "Fickling",
+      "channel": "ext-fickling",
+      "license_spdx": "LGPL-3.0-only",
+      "upstream_url": "https://github.com/trailofbits/fickling",
+      "attribution_notice": "Upstream: Fickling (https://github.com/trailofbits/fickling). License or terms: LGPL-3.0-only."
+    },
+    {
+      "tool_id": "find-security-bugs",
+      "tool": "Find Security Bugs",
+      "channel": null,
+      "license_spdx": "LGPL-3.0-only",
+      "upstream_url": "https://github.com/find-sec-bugs/find-sec-bugs",
+      "attribution_notice": "Upstream: Find Security Bugs (https://github.com/find-sec-bugs/find-sec-bugs). License or terms: LGPL-3.0-only."
+    },
+    {
+      "tool_id": "flake8-bugbear",
+      "tool": "flake8-bugbear",
+      "channel": "ext-flake8-bugbear",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/PyCQA/flake8-bugbear",
+      "attribution_notice": "Upstream: flake8-bugbear (https://github.com/PyCQA/flake8-bugbear). License or terms: MIT."
+    },
+    {
+      "tool_id": "flawfinder",
+      "tool": "Flawfinder",
+      "channel": "ext-flawfinder",
+      "license_spdx": "GPL-2.0-or-later",
+      "upstream_url": "https://github.com/david-a-wheeler/flawfinder",
+      "attribution_notice": "Upstream: Flawfinder (https://github.com/david-a-wheeler/flawfinder). License or terms: GPL-2.0-or-later."
+    },
+    {
+      "tool_id": "fossa",
+      "tool": "FOSSA",
+      "channel": null,
+      "license_spdx": "LicenseRef-Proprietary-Service",
+      "upstream_url": "https://fossa.com/",
+      "attribution_notice": "Upstream: FOSSA (https://fossa.com/). License or terms: LicenseRef-Proprietary-Service."
+    },
+    {
+      "tool_id": "frizbee",
+      "tool": "Frizbee",
+      "channel": "ext-frizbee",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/stacklok/frizbee",
+      "attribution_notice": "Upstream: Frizbee (https://github.com/stacklok/frizbee). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "frontend-production-build",
+      "tool": "Frontend production build",
+      "channel": "ext-frontend-build",
+      "license_spdx": "LicenseRef-Repository-Defined-Dependencies",
+      "upstream_url": "https://github.com/combustrrr/code-analysis-dashboard",
+      "attribution_notice": "Upstream: Frontend production build (https://github.com/combustrrr/code-analysis-dashboard). License or terms: LicenseRef-Repository-Defined-Dependencies."
+    },
+    {
+      "tool_id": "frontend-test-suite",
+      "tool": "Frontend test suite",
+      "channel": "ext-frontend-tests",
+      "license_spdx": "LicenseRef-Repository-Defined-Dependencies",
+      "upstream_url": "https://github.com/combustrrr/code-analysis-dashboard",
+      "attribution_notice": "Upstream: Frontend test suite (https://github.com/combustrrr/code-analysis-dashboard). License or terms: LicenseRef-Repository-Defined-Dependencies."
+    },
+    {
+      "tool_id": "ggshield",
+      "tool": "ggshield",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/GitGuardian/ggshield",
+      "attribution_notice": "Upstream: ggshield (https://github.com/GitGuardian/ggshield). License or terms: MIT."
+    },
+    {
+      "tool_id": "giskard",
+      "tool": "Giskard",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/Giskard-AI/giskard",
+      "attribution_notice": "Upstream: Giskard (https://github.com/Giskard-AI/giskard). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "git-secrets",
+      "tool": "git-secrets",
+      "channel": "ext-git-secrets",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/awslabs/git-secrets",
+      "attribution_notice": "Upstream: git-secrets (https://github.com/awslabs/git-secrets). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "github-security-advisories",
+      "tool": "GitHub Security Advisories",
+      "channel": "ext-github-security-advisories",
+      "license_spdx": "LicenseRef-GitHub-API-Terms",
+      "upstream_url": "https://docs.github.com/en/code-security/security-advisories",
+      "attribution_notice": "Upstream: GitHub Security Advisories (https://docs.github.com/en/code-security/security-advisories). License or terms: LicenseRef-GitHub-API-Terms."
+    },
+    {
+      "tool_id": "gitleaks",
+      "tool": "Gitleaks",
+      "channel": "gitleaks",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/gitleaks/gitleaks",
+      "attribution_notice": "Upstream: gitleaks (https://github.com/gitleaks/gitleaks). License or terms: MIT."
+    },
+    {
+      "tool_id": "gitlint",
+      "tool": "gitlint",
+      "channel": "ext-gitlint",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/jorisroovers/gitlint",
+      "attribution_notice": "Upstream: gitlint (https://github.com/jorisroovers/gitlint). License or terms: MIT."
+    },
+    {
+      "tool_id": "gosec",
+      "tool": "gosec",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/securego/gosec",
+      "attribution_notice": "Upstream: gosec (https://github.com/securego/gosec). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "govulncheck",
+      "tool": "govulncheck",
+      "channel": null,
+      "license_spdx": "BSD-3-Clause",
+      "upstream_url": "https://github.com/golang/vuln",
+      "attribution_notice": "Upstream: govulncheck (https://github.com/golang/vuln). License or terms: BSD-3-Clause."
+    },
+    {
+      "tool_id": "grype",
+      "tool": "Grype",
+      "channel": "ext-grype",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/anchore/grype",
+      "attribution_notice": "Upstream: Grype (https://github.com/anchore/grype). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "guarddog",
+      "tool": "GuardDog",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/DataDog/guarddog",
+      "attribution_notice": "Upstream: GuardDog (https://github.com/DataDog/guarddog). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "hadolint",
+      "tool": "Hadolint",
+      "channel": "hadolint",
+      "license_spdx": "GPL-3.0-only",
+      "upstream_url": "https://github.com/hadolint/hadolint",
+      "attribution_notice": "Upstream: hadolint (https://github.com/hadolint/hadolint). License or terms: GPL-3.0-only."
+    },
+    {
+      "tool_id": "html-validate",
+      "tool": "html-validate",
+      "channel": "ext-html-validate",
+      "license_spdx": "MIT",
+      "upstream_url": "https://gitlab.com/html-validate/html-validate",
+      "attribution_notice": "Upstream: html-validate (https://gitlab.com/html-validate/html-validate). License or terms: MIT."
+    },
+    {
+      "tool_id": "htmlhint",
+      "tool": "HTMLHint",
+      "channel": "ext-htmlhint",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/htmlhint/HTMLHint",
+      "attribution_notice": "Upstream: HTMLHint (https://github.com/htmlhint/HTMLHint). License or terms: MIT."
+    },
+    {
+      "tool_id": "hypothesis",
+      "tool": "Hypothesis",
+      "channel": null,
+      "license_spdx": "MPL-2.0",
+      "upstream_url": "https://github.com/HypothesisWorks/hypothesis",
+      "attribution_notice": "Upstream: Hypothesis (https://github.com/HypothesisWorks/hypothesis). License or terms: MPL-2.0."
+    },
+    {
+      "tool_id": "import-linter",
+      "tool": "import-linter",
+      "channel": "ext-import-linter",
+      "license_spdx": "BSD-2-Clause",
+      "upstream_url": "https://github.com/seddonym/import-linter",
+      "attribution_notice": "Upstream: import-linter (https://github.com/seddonym/import-linter). License or terms: BSD-2-Clause."
+    },
+    {
+      "tool_id": "infer",
+      "tool": "Infer",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/facebook/infer",
+      "attribution_notice": "Upstream: Infer (https://github.com/facebook/infer). License or terms: MIT."
+    },
+    {
+      "tool_id": "interrogate",
+      "tool": "Interrogate",
+      "channel": "ext-interrogate",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/econchick/interrogate",
+      "attribution_notice": "Upstream: Interrogate (https://github.com/econchick/interrogate). License or terms: MIT."
+    },
+    {
+      "tool_id": "is-website-vulnerable",
+      "tool": "is-website-vulnerable",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/lirantal/is-website-vulnerable",
+      "attribution_notice": "Upstream: is-website-vulnerable (https://github.com/lirantal/is-website-vulnerable). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "jazzer",
+      "tool": "Jazzer",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/CodeIntelligenceTesting/jazzer",
+      "attribution_notice": "Upstream: Jazzer (https://github.com/CodeIntelligenceTesting/jazzer). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "jscpd",
+      "tool": "jscpd",
+      "channel": "ext-jscpd",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/kucherenko/jscpd",
+      "attribution_notice": "Upstream: jscpd (https://github.com/kucherenko/jscpd). License or terms: MIT."
+    },
+    {
+      "tool_id": "kics",
+      "tool": "KICS",
+      "channel": "ext-kics",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/Checkmarx/kics",
+      "attribution_notice": "Upstream: KICS (https://github.com/Checkmarx/kics). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "knip",
+      "tool": "Knip",
+      "channel": "ext-knip",
+      "license_spdx": "ISC",
+      "upstream_url": "https://github.com/webpro-nl/knip",
+      "attribution_notice": "Upstream: Knip (https://github.com/webpro-nl/knip). License or terms: ISC."
+    },
+    {
+      "tool_id": "ktlint",
+      "tool": "ktlint",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/pinterest/ktlint",
+      "attribution_notice": "Upstream: ktlint (https://github.com/pinterest/ktlint). License or terms: MIT."
+    },
+    {
+      "tool_id": "kube-linter",
+      "tool": "kube-linter",
+      "channel": "ext-kube-linter",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/stackrox/kube-linter",
+      "attribution_notice": "Upstream: kube-linter (https://github.com/stackrox/kube-linter). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "kube-score",
+      "tool": "kube-score",
+      "channel": "ext-kube-score",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/zegl/kube-score",
+      "attribution_notice": "Upstream: kube-score (https://github.com/zegl/kube-score). License or terms: MIT."
+    },
+    {
+      "tool_id": "kubeaudit",
+      "tool": "kubeaudit",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/Shopify/kubeaudit",
+      "attribution_notice": "Upstream: kubeaudit (https://github.com/Shopify/kubeaudit). License or terms: MIT."
+    },
+    {
+      "tool_id": "kubent",
+      "tool": "kubent",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/doitintl/kube-no-trouble",
+      "attribution_notice": "Upstream: kubent (https://github.com/doitintl/kube-no-trouble). License or terms: MIT."
+    },
+    {
+      "tool_id": "kubescape",
+      "tool": "Kubescape",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/kubescape/kubescape",
+      "attribution_notice": "Upstream: Kubescape (https://github.com/kubescape/kubescape). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "legitify",
+      "tool": "Legitify",
+      "channel": null,
+      "license_spdx": "NOASSERTION",
+      "upstream_url": "https://github.com/Legit-Labs/legitify",
+      "attribution_notice": "Upstream: Legitify (https://github.com/Legit-Labs/legitify). License or terms: NOASSERTION."
+    },
+    {
+      "tool_id": "libfuzzer",
+      "tool": "libFuzzer",
+      "channel": null,
+      "license_spdx": "Apache-2.0 WITH LLVM-exception",
+      "upstream_url": "https://github.com/llvm/llvm-project",
+      "attribution_notice": "Upstream: libFuzzer (https://github.com/llvm/llvm-project). License or terms: Apache-2.0 WITH LLVM-exception."
+    },
+    {
+      "tool_id": "lighthouse-ui-budgets",
+      "tool": "Lighthouse UI budgets",
+      "channel": "ext-lighthouse-ui",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/GoogleChrome/lighthouse",
+      "attribution_notice": "Upstream: Lighthouse UI budgets (https://github.com/GoogleChrome/lighthouse). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "lizard",
+      "tool": "Lizard",
+      "channel": "ext-lizard",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/terryyin/lizard",
+      "attribution_notice": "Upstream: Lizard (https://github.com/terryyin/lizard). License or terms: MIT."
+    },
+    {
+      "tool_id": "lockfile-lint",
+      "tool": "lockfile-lint",
+      "channel": "ext-lockfile-lint",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/lirantal/lockfile-lint",
+      "attribution_notice": "Upstream: lockfile-lint (https://github.com/lirantal/lockfile-lint). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "lychee",
+      "tool": "Lychee",
+      "channel": "ext-lychee",
+      "license_spdx": "Apache-2.0 OR MIT",
+      "upstream_url": "https://github.com/lycheeverse/lychee",
+      "attribution_notice": "Upstream: Lychee (https://github.com/lycheeverse/lychee). License or terms: Apache-2.0 OR MIT."
+    },
+    {
+      "tool_id": "madge",
+      "tool": "Madge",
+      "channel": "ext-madge",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/pahen/madge",
+      "attribution_notice": "Upstream: Madge (https://github.com/pahen/madge). License or terms: MIT."
+    },
+    {
+      "tool_id": "markdownlint-cli2",
+      "tool": "markdownlint-cli2",
+      "channel": "ext-markdownlint",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/DavidAnson/markdownlint-cli2",
+      "attribution_notice": "Upstream: markdownlint-cli2 (https://github.com/DavidAnson/markdownlint-cli2). License or terms: MIT."
+    },
+    {
+      "tool_id": "mcp-scan",
+      "tool": "MCP-Scan",
+      "channel": null,
+      "license_spdx": "NOASSERTION",
+      "upstream_url": "https://github.com/invariantlabs-ai/mcp-scan",
+      "attribution_notice": "Upstream: MCP-Scan (https://github.com/invariantlabs-ai/mcp-scan). License or terms: NOASSERTION."
+    },
+    {
+      "tool_id": "modelaudit",
+      "tool": "ModelAudit",
+      "channel": null,
+      "license_spdx": "NOASSERTION",
+      "upstream_url": "https://github.com/protectai/modelaudit",
+      "attribution_notice": "Upstream: ModelAudit (https://github.com/protectai/modelaudit). License or terms: NOASSERTION."
+    },
+    {
+      "tool_id": "modelscan",
+      "tool": "ModelScan",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/protectai/modelscan",
+      "attribution_notice": "Upstream: ModelScan (https://github.com/protectai/modelscan). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "mozilla-http-observatory",
+      "tool": "Mozilla HTTP Observatory",
+      "channel": null,
+      "license_spdx": "MPL-2.0",
+      "upstream_url": "https://github.com/mozilla/http-observatory",
+      "attribution_notice": "Upstream: Mozilla HTTP Observatory (https://github.com/mozilla/http-observatory). License or terms: MPL-2.0."
+    },
+    {
+      "tool_id": "mutmut",
+      "tool": "mutmut",
+      "channel": null,
+      "license_spdx": "BSD-3-Clause",
+      "upstream_url": "https://github.com/boxed/mutmut",
+      "attribution_notice": "Upstream: mutmut (https://github.com/boxed/mutmut). License or terms: BSD-3-Clause."
+    },
+    {
+      "tool_id": "mypy",
+      "tool": "mypy",
+      "channel": "ext-mypy",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/python/mypy",
+      "attribution_notice": "Upstream: mypy (https://github.com/python/mypy). License or terms: MIT."
+    },
+    {
+      "tool_id": "nikto",
+      "tool": "Nikto",
+      "channel": null,
+      "license_spdx": "GPL-2.0-only",
+      "upstream_url": "https://github.com/sullo/nikto",
+      "attribution_notice": "Upstream: Nikto (https://github.com/sullo/nikto). License or terms: GPL-2.0-only."
+    },
+    {
+      "tool_id": "njsscan",
+      "tool": "njsscan",
+      "channel": "owasp-js",
+      "license_spdx": "GPL-3.0-only",
+      "upstream_url": "https://github.com/ajinabraham/njsscan",
+      "attribution_notice": "Upstream: owasp-js (https://github.com/ajinabraham/njsscan). License or terms: GPL-3.0-only."
+    },
+    {
+      "tool_id": "nosey-parker",
+      "tool": "Nosey Parker",
+      "channel": "ext-nosey-parker",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/praetorian-inc/noseyparker",
+      "attribution_notice": "Upstream: Nosey Parker (https://github.com/praetorian-inc/noseyparker). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "npm-audit",
+      "tool": "npm audit",
+      "channel": "ext-npm-audit",
+      "license_spdx": "Artistic-2.0",
+      "upstream_url": "https://github.com/npm/cli",
+      "attribution_notice": "Upstream: npm audit (https://github.com/npm/cli). License or terms: Artistic-2.0."
+    },
+    {
+      "tool_id": "nu-html-checker",
+      "tool": "Nu Html Checker",
+      "channel": "ext-nu-html-checker",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/validator/validator",
+      "attribution_notice": "Upstream: Nu Html Checker (https://github.com/validator/validator). License or terms: MIT."
+    },
+    {
+      "tool_id": "nuclei",
+      "tool": "Nuclei",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/projectdiscovery/nuclei",
+      "attribution_notice": "Upstream: Nuclei (https://github.com/projectdiscovery/nuclei). License or terms: MIT."
+    },
+    {
+      "tool_id": "octoscan",
+      "tool": "octoscan",
+      "channel": null,
+      "license_spdx": "GPL-3.0-only",
+      "upstream_url": "https://github.com/synacktiv/octoscan",
+      "attribution_notice": "Upstream: octoscan (https://github.com/synacktiv/octoscan). License or terms: GPL-3.0-only."
+    },
+    {
+      "tool_id": "openssf-scorecard",
+      "tool": "OpenSSF Scorecard",
+      "channel": "openssf-scorecard",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/ossf/scorecard",
+      "attribution_notice": "Upstream: openssf-scorecard (https://github.com/ossf/scorecard). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "osv-scanner",
+      "tool": "OSV-Scanner",
+      "channel": "osv",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/google/osv-scanner",
+      "attribution_notice": "Upstream: osv (https://github.com/google/osv-scanner). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "owasp-dependency-check",
+      "tool": "OWASP Dependency-Check",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/dependency-check/DependencyCheck",
+      "attribution_notice": "Upstream: OWASP Dependency-Check (https://github.com/dependency-check/DependencyCheck). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "owasp-zap",
+      "tool": "OWASP ZAP",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/zaproxy/zaproxy",
+      "attribution_notice": "Upstream: OWASP ZAP (https://github.com/zaproxy/zaproxy). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "oxlint",
+      "tool": "Oxlint",
+      "channel": "ext-oxlint",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/oxc-project/oxc",
+      "attribution_notice": "Upstream: Oxlint (https://github.com/oxc-project/oxc). License or terms: MIT."
+    },
+    {
+      "tool_id": "pa11y",
+      "tool": "Pa11y",
+      "channel": "ext-pa11y",
+      "license_spdx": "LGPL-3.0-only",
+      "upstream_url": "https://github.com/pa11y/pa11y",
+      "attribution_notice": "Upstream: Pa11y (https://github.com/pa11y/pa11y). License or terms: LGPL-3.0-only."
+    },
+    {
+      "tool_id": "packj",
+      "tool": "Packj",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/ossillate-inc/packj",
+      "attribution_notice": "Upstream: Packj (https://github.com/ossillate-inc/packj). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "phpstan",
+      "tool": "PHPStan",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/phpstan/phpstan",
+      "attribution_notice": "Upstream: PHPStan (https://github.com/phpstan/phpstan). License or terms: MIT."
+    },
+    {
+      "tool_id": "picklescan",
+      "tool": "picklescan",
+      "channel": "ext-picklescan",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/mmaitre314/picklescan",
+      "attribution_notice": "Upstream: picklescan (https://github.com/mmaitre314/picklescan). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "pip-audit",
+      "tool": "pip-audit",
+      "channel": "ext-pip-audit",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/pypa/pip-audit",
+      "attribution_notice": "Upstream: pip-audit (https://github.com/pypa/pip-audit). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "pip-licenses",
+      "tool": "pip-licenses",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/raimon49/pip-licenses",
+      "attribution_notice": "Upstream: pip-licenses (https://github.com/raimon49/pip-licenses). License or terms: MIT."
+    },
+    {
+      "tool_id": "pluto",
+      "tool": "Pluto",
+      "channel": "ext-pluto",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/FairwindsOps/pluto",
+      "attribution_notice": "Upstream: Pluto (https://github.com/FairwindsOps/pluto). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "pmd",
+      "tool": "PMD",
+      "channel": "ext-pmd",
+      "license_spdx": "BSD-3-Clause",
+      "upstream_url": "https://github.com/pmd/pmd",
+      "attribution_notice": "Upstream: PMD (https://github.com/pmd/pmd). License or terms: BSD-3-Clause."
+    },
+    {
+      "tool_id": "polaris",
+      "tool": "Polaris",
+      "channel": "ext-polaris",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/FairwindsOps/polaris",
+      "attribution_notice": "Upstream: Polaris (https://github.com/FairwindsOps/polaris). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "poutine",
+      "tool": "poutine",
+      "channel": "ext-poutine",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/boostsecurityio/poutine",
+      "attribution_notice": "Upstream: poutine (https://github.com/boostsecurityio/poutine). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "psalm",
+      "tool": "Psalm",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/vimeo/psalm",
+      "attribution_notice": "Upstream: Psalm (https://github.com/vimeo/psalm). License or terms: MIT."
+    },
+    {
+      "tool_id": "pylint",
+      "tool": "Pylint",
+      "channel": "ext-pylint",
+      "license_spdx": "GPL-2.0-or-later",
+      "upstream_url": "https://github.com/pylint-dev/pylint",
+      "attribution_notice": "Upstream: Pylint (https://github.com/pylint-dev/pylint). License or terms: GPL-2.0-or-later."
+    },
+    {
+      "tool_id": "pyre",
+      "tool": "Pyre",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/facebook/pyre-check",
+      "attribution_notice": "Upstream: Pyre (https://github.com/facebook/pyre-check). License or terms: MIT."
+    },
+    {
+      "tool_id": "pyright",
+      "tool": "Pyright",
+      "channel": "pyright",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/microsoft/pyright",
+      "attribution_notice": "Upstream: pyright (https://github.com/microsoft/pyright). License or terms: MIT."
+    },
+    {
+      "tool_id": "pysa",
+      "tool": "Pysa",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/facebook/pyre-check",
+      "attribution_notice": "Upstream: Pysa (https://github.com/facebook/pyre-check). License or terms: MIT."
+    },
+    {
+      "tool_id": "pytype",
+      "tool": "pytype",
+      "channel": "ext-pytype",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/google/pytype",
+      "attribution_notice": "Upstream: pytype (https://github.com/google/pytype). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "radon",
+      "tool": "Radon",
+      "channel": "radon",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/rubik/radon",
+      "attribution_notice": "Upstream: radon (https://github.com/rubik/radon). License or terms: MIT."
+    },
+    {
+      "tool_id": "repository-security-posture",
+      "tool": "Repository Security Posture",
+      "channel": "github-secret-protection-posture",
+      "license_spdx": "LicenseRef-GitHub-API-Terms",
+      "upstream_url": "https://docs.github.com/en/code-security/secret-scanning",
+      "attribution_notice": "Upstream: github-secret-protection-posture (https://docs.github.com/en/code-security/secret-scanning). License or terms: LicenseRef-GitHub-API-Terms."
+    },
+    {
+      "tool_id": "restler",
+      "tool": "RESTler",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/microsoft/restler-fuzzer",
+      "attribution_notice": "Upstream: RESTler (https://github.com/microsoft/restler-fuzzer). License or terms: MIT."
+    },
+    {
+      "tool_id": "retire-js",
+      "tool": "Retire.js",
+      "channel": "ext-retirejs",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/RetireJS/retire.js",
+      "attribution_notice": "Upstream: Retire.js (https://github.com/RetireJS/retire.js). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "rubocop",
+      "tool": "RuboCop",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/rubocop/rubocop",
+      "attribution_notice": "Upstream: RuboCop (https://github.com/rubocop/rubocop). License or terms: MIT."
+    },
+    {
+      "tool_id": "ruff",
+      "tool": "Ruff",
+      "channel": "ruff",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/astral-sh/ruff",
+      "attribution_notice": "Upstream: ruff (https://github.com/astral-sh/ruff). License or terms: MIT."
+    },
+    {
+      "tool_id": "safety-cli",
+      "tool": "Safety CLI",
+      "channel": null,
+      "license_spdx": "MIT AND LicenseRef-Provider-Terms",
+      "upstream_url": "https://github.com/pyupio/safety",
+      "attribution_notice": "Upstream: Safety CLI (https://github.com/pyupio/safety). License or terms: MIT AND LicenseRef-Provider-Terms."
+    },
+    {
+      "tool_id": "sbom-policy",
+      "tool": "SBOM Policy",
+      "channel": "sbom-license-provenance",
+      "license_spdx": "LicenseRef-Mixed-SPDX-Compatible",
+      "upstream_url": "https://cyclonedx.org/",
+      "attribution_notice": "Upstream: sbom-license-provenance (https://cyclonedx.org/). License or terms: LicenseRef-Mixed-SPDX-Compatible."
+    },
+    {
+      "tool_id": "scancode-toolkit",
+      "tool": "ScanCode Toolkit",
+      "channel": "ext-scancode",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/aboutcode-org/scancode-toolkit",
+      "attribution_notice": "Upstream: ScanCode Toolkit (https://github.com/aboutcode-org/scancode-toolkit). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "schemathesis",
+      "tool": "Schemathesis",
+      "channel": "schemathesis",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/schemathesis/schemathesis",
+      "attribution_notice": "Upstream: schemathesis (https://github.com/schemathesis/schemathesis). License or terms: MIT."
+    },
+    {
+      "tool_id": "secretlint",
+      "tool": "secretlint",
+      "channel": "ext-secretlint",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/secretlint/secretlint",
+      "attribution_notice": "Upstream: secretlint (https://github.com/secretlint/secretlint). License or terms: MIT."
+    },
+    {
+      "tool_id": "semgrep",
+      "tool": "Semgrep",
+      "channel": "semgrep",
+      "license_spdx": "LGPL-2.1-or-later",
+      "upstream_url": "https://github.com/semgrep/semgrep",
+      "attribution_notice": "Upstream: semgrep (https://github.com/semgrep/semgrep). License or terms: LGPL-2.1-or-later."
+    },
+    {
+      "tool_id": "shellcheck",
+      "tool": "ShellCheck",
+      "channel": "ext-shellcheck",
+      "license_spdx": "GPL-3.0-only",
+      "upstream_url": "https://github.com/koalaman/shellcheck",
+      "attribution_notice": "Upstream: ShellCheck (https://github.com/koalaman/shellcheck). License or terms: GPL-3.0-only."
+    },
+    {
+      "tool_id": "shipping-image-trivy",
+      "tool": "Shipping Image Trivy",
+      "channel": "shipping-image-cves",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/aquasecurity/trivy",
+      "attribution_notice": "Upstream: shipping-image-cves (https://github.com/aquasecurity/trivy). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "size-limit",
+      "tool": "size-limit",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/ai/size-limit",
+      "attribution_notice": "Upstream: size-limit (https://github.com/ai/size-limit). License or terms: MIT."
+    },
+    {
+      "tool_id": "slsa-verifier",
+      "tool": "slsa-verifier",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/slsa-framework/slsa-verifier",
+      "attribution_notice": "Upstream: slsa-verifier (https://github.com/slsa-framework/slsa-verifier). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "snyk",
+      "tool": "Snyk",
+      "channel": "snyk",
+      "license_spdx": "LicenseRef-Proprietary-Service",
+      "upstream_url": "https://snyk.io/product/open-source-security-management/",
+      "attribution_notice": "Upstream: snyk (https://snyk.io/product/open-source-security-management/). License or terms: LicenseRef-Proprietary-Service."
+    },
+    {
+      "tool_id": "socket-dev",
+      "tool": "Socket.dev",
+      "channel": null,
+      "license_spdx": "LicenseRef-Proprietary-Service",
+      "upstream_url": "https://socket.dev/",
+      "attribution_notice": "Upstream: Socket.dev (https://socket.dev/). License or terms: LicenseRef-Proprietary-Service."
+    },
+    {
+      "tool_id": "sonarqube-cloud",
+      "tool": "SonarQube Cloud",
+      "channel": "sonarqube-cloud",
+      "license_spdx": "LicenseRef-Proprietary-Service",
+      "upstream_url": "https://www.sonarsource.com/products/sonarcloud/",
+      "attribution_notice": "Upstream: sonarqube-cloud (https://www.sonarsource.com/products/sonarcloud/). License or terms: LicenseRef-Proprietary-Service."
+    },
+    {
+      "tool_id": "spectral",
+      "tool": "Spectral",
+      "channel": "ext-spectral",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/stoplightio/spectral",
+      "attribution_notice": "Upstream: Spectral (https://github.com/stoplightio/spectral). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "spotbugs",
+      "tool": "SpotBugs",
+      "channel": null,
+      "license_spdx": "LGPL-2.1-only",
+      "upstream_url": "https://github.com/spotbugs/spotbugs",
+      "attribution_notice": "Upstream: SpotBugs (https://github.com/spotbugs/spotbugs). License or terms: LGPL-2.1-only."
+    },
+    {
+      "tool_id": "sqlfluff",
+      "tool": "SQLFluff",
+      "channel": "ext-sqlfluff",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/sqlfluff/sqlfluff",
+      "attribution_notice": "Upstream: SQLFluff (https://github.com/sqlfluff/sqlfluff). License or terms: MIT."
+    },
+    {
+      "tool_id": "staticcheck",
+      "tool": "staticcheck",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/dominikh/go-tools",
+      "attribution_notice": "Upstream: staticcheck (https://github.com/dominikh/go-tools). License or terms: MIT."
+    },
+    {
+      "tool_id": "stylelint",
+      "tool": "stylelint",
+      "channel": "ext-stylelint",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/stylelint/stylelint",
+      "attribution_notice": "Upstream: stylelint (https://github.com/stylelint/stylelint). License or terms: MIT."
+    },
+    {
+      "tool_id": "syft",
+      "tool": "Syft",
+      "channel": "ext-syft",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/anchore/syft",
+      "attribution_notice": "Upstream: Syft (https://github.com/anchore/syft). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "tach",
+      "tool": "Tach",
+      "channel": "ext-tach",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/gauge-sh/tach",
+      "attribution_notice": "Upstream: Tach (https://github.com/gauge-sh/tach). License or terms: MIT."
+    },
+    {
+      "tool_id": "talisman",
+      "tool": "Talisman",
+      "channel": "ext-talisman",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/thoughtworks/talisman",
+      "attribution_notice": "Upstream: Talisman (https://github.com/thoughtworks/talisman). License or terms: MIT."
+    },
+    {
+      "tool_id": "taplo",
+      "tool": "Taplo",
+      "channel": "ext-taplo",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/tamasfe/taplo",
+      "attribution_notice": "Upstream: Taplo (https://github.com/tamasfe/taplo). License or terms: MIT."
+    },
+    {
+      "tool_id": "terrascan",
+      "tool": "Terrascan",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/tenable/terrascan",
+      "attribution_notice": "Upstream: Terrascan (https://github.com/tenable/terrascan). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "tflint",
+      "tool": "TFLint",
+      "channel": "ext-tflint",
+      "license_spdx": "MPL-2.0",
+      "upstream_url": "https://github.com/terraform-linters/tflint",
+      "attribution_notice": "Upstream: TFLint (https://github.com/terraform-linters/tflint). License or terms: MPL-2.0."
+    },
+    {
+      "tool_id": "tfsec",
+      "tool": "tfsec",
+      "channel": "ext-tfsec",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/aquasecurity/tfsec",
+      "attribution_notice": "Upstream: tfsec (https://github.com/aquasecurity/tfsec). License or terms: MIT."
+    },
+    {
+      "tool_id": "trivy",
+      "tool": "Trivy",
+      "channel": "trivy",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/aquasecurity/trivy",
+      "attribution_notice": "Upstream: trivy (https://github.com/aquasecurity/trivy). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "trufflehog",
+      "tool": "TruffleHog",
+      "channel": "owasp-iac-secrets",
+      "license_spdx": "AGPL-3.0-only",
+      "upstream_url": "https://github.com/trufflesecurity/trufflehog",
+      "attribution_notice": "Upstream: owasp-iac-secrets (https://github.com/trufflesecurity/trufflehog). License or terms: AGPL-3.0-only."
+    },
+    {
+      "tool_id": "type-coverage",
+      "tool": "type-coverage",
+      "channel": "ext-type-coverage",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/plantain-00/type-coverage",
+      "attribution_notice": "Upstream: type-coverage (https://github.com/plantain-00/type-coverage). License or terms: MIT."
+    },
+    {
+      "tool_id": "typescript",
+      "tool": "TypeScript",
+      "channel": "typescript",
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/microsoft/TypeScript",
+      "attribution_notice": "Upstream: typescript (https://github.com/microsoft/TypeScript). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "vacuum",
+      "tool": "Vacuum",
+      "channel": "ext-vacuum",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/daveshanley/vacuum",
+      "attribution_notice": "Upstream: Vacuum (https://github.com/daveshanley/vacuum). License or terms: MIT."
+    },
+    {
+      "tool_id": "vale",
+      "tool": "Vale",
+      "channel": "ext-vale",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/vale-cli/vale",
+      "attribution_notice": "Upstream: Vale (https://github.com/vale-cli/vale). License or terms: MIT."
+    },
+    {
+      "tool_id": "vulture",
+      "tool": "Vulture",
+      "channel": "vulture",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/jendrikseipp/vulture",
+      "attribution_notice": "Upstream: vulture (https://github.com/jendrikseipp/vulture). License or terms: MIT."
+    },
+    {
+      "tool_id": "wapiti",
+      "tool": "Wapiti",
+      "channel": null,
+      "license_spdx": "GPL-2.0-or-later",
+      "upstream_url": "https://github.com/wapiti-scanner/wapiti",
+      "attribution_notice": "Upstream: Wapiti (https://github.com/wapiti-scanner/wapiti). License or terms: GPL-2.0-or-later."
+    },
+    {
+      "tool_id": "whispers",
+      "tool": "Whispers",
+      "channel": null,
+      "license_spdx": "Apache-2.0",
+      "upstream_url": "https://github.com/Skyscanner/whispers",
+      "attribution_notice": "Upstream: Whispers (https://github.com/Skyscanner/whispers). License or terms: Apache-2.0."
+    },
+    {
+      "tool_id": "xenon",
+      "tool": "Xenon",
+      "channel": "xenon",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/yunojuno/xenon",
+      "attribution_notice": "Upstream: xenon (https://github.com/yunojuno/xenon). License or terms: MIT."
+    },
+    {
+      "tool_id": "yamllint",
+      "tool": "yamllint",
+      "channel": "ext-yamllint",
+      "license_spdx": "GPL-3.0-only",
+      "upstream_url": "https://github.com/adrienverge/yamllint",
+      "attribution_notice": "Upstream: yamllint (https://github.com/adrienverge/yamllint). License or terms: GPL-3.0-only."
+    },
+    {
+      "tool_id": "zizmor",
+      "tool": "zizmor",
+      "channel": "github-actions-security",
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/woodruffw/zizmor",
+      "attribution_notice": "Upstream: github-actions-security (https://github.com/woodruffw/zizmor). License or terms: MIT."
+    },
+    {
+      "tool_id": "megalinter",
+      "tool": "MegaLinter",
+      "channel": null,
+      "license_spdx": "AGPL-3.0-only",
+      "upstream_url": "https://github.com/oxsecurity/megalinter",
+      "attribution_notice": "Upstream: MegaLinter (https://github.com/oxsecurity/megalinter). License or terms: AGPL-3.0-only."
+    },
+    {
+      "tool_id": "qlty-cli",
+      "tool": "Qlty CLI",
+      "channel": null,
+      "license_spdx": "BSL-1.1",
+      "upstream_url": "https://github.com/qltysh/qlty",
+      "attribution_notice": "Upstream: Qlty CLI (https://github.com/qltysh/qlty). License or terms: BSL-1.1."
+    },
+    {
+      "tool_id": "super-linter",
+      "tool": "Super-Linter",
+      "channel": null,
+      "license_spdx": "MIT",
+      "upstream_url": "https://github.com/super-linter/super-linter",
+      "attribution_notice": "Upstream: Super-Linter (https://github.com/super-linter/super-linter). License or terms: MIT."
+    }
+  ]
+}

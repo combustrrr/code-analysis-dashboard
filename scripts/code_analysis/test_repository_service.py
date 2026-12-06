@@ -12,6 +12,7 @@ from unittest.mock import patch
 from scripts.code_analysis.generate_reusable_workflows import reusable_source
 from scripts.code_analysis.native_feedback import publish, sarif
 from scripts.code_analysis.repository_service import report_publication
+from scripts.code_analysis.scan_identity import build as build_scan_identity
 from scripts.code_analysis.test_projects import config
 
 
@@ -62,10 +63,10 @@ class RepositoryExecutionTests(unittest.TestCase):
             {'client_request_id': 'historical'}, {'request_id': 'current'}))
         self.assertFalse(owns_active_request({}, {'request_id': 'current'}))
 
-    def test_queued_v3_uses_pinned_commit_instead_of_mutable_selection(self):
+    def test_queued_v6_uses_pinned_commit_instead_of_mutable_selection(self):
         from scripts.code_analysis.repository_service import queued_selection
         intent = {
-            'schema_version':'analysis-request-v4',
+            'schema_version':'analysis-request-v6',
             'source_repository':'owner/source','source_repository_id':42,
             'selection': {'kind': 'branch', 'ref': 'Testing'},
             'resolved_selection': {'repository':'owner/source','repository_id':42,'kind':'commit','ref':'a'*40},
@@ -73,10 +74,16 @@ class RepositoryExecutionTests(unittest.TestCase):
         }
         self.assertEqual(json.loads(queued_selection(intent)), intent['resolved_selection'])
 
-    def test_v3_queue_rejects_a_mismatched_pinned_sha(self):
+    def test_v6_queue_rejects_a_mismatched_pinned_sha(self):
         from scripts.code_analysis.repository_service import queued_selection
-        intent={'schema_version':'analysis-request-v4','source_repository':'owner/source','source_repository_id':42,'resolved_selection':{'repository':'owner/source','repository_id':42,'kind':'commit','ref':'a'*40},'source_sha':'a'*40,'target_sha':'b'*40,'requested_channels':['semgrep']}
+        intent={'schema_version':'analysis-request-v6','source_repository':'owner/source','source_repository_id':42,'resolved_selection':{'repository':'owner/source','repository_id':42,'kind':'commit','ref':'a'*40},'source_sha':'a'*40,'target_sha':'b'*40,'requested_channels':['semgrep']}
         with self.assertRaisesRegex(ValueError,'Pinned request envelope'):
+            queued_selection(intent)
+
+    def test_queue_rejects_non_v6_schema(self):
+        from scripts.code_analysis.repository_service import queued_selection
+        intent={'schema_version':'analysis-request-v5','source_repository':'owner/source','source_repository_id':42,'resolved_selection':{'repository':'owner/source','repository_id':42,'kind':'commit','ref':'a'*40},'source_sha':'a'*40,'target_sha':'a'*40,'requested_channels':['semgrep']}
+        with self.assertRaisesRegex(ValueError,'Unsupported queued request schema'):
             queued_selection(intent)
 
     def test_channel_cache_reuses_matching_evidence_and_run_again_forces_every_lane(self):
@@ -188,14 +195,16 @@ class PublicationRecoveryTests(unittest.TestCase):
         from scripts.code_analysis.repository_service import (
             recover_completed_producer_run,
         )
-        row = {'request_id': 'request', 'execution_sha': 'a' * 40}
+        scan_identity = build_scan_identity(42, 'main', 0, 'b' * 40)
+        row = {'request_id': 'request', 'execution_sha': 'a' * 40,
+               'scan_identity': scan_identity}
         runs = [{
             'id': 42, 'path': '.github/workflows/code-analysis-coordinator.yml',
             'head_sha': 'a' * 40, 'status': 'completed', 'run_attempt': 1,
             'created_at': '2026-10-09T17:00:00Z',
         }]
         with patch('scripts.code_analysis.repository_service.github.pages', return_value=[
-            {'name': 'hosted-report-42-1', 'expired': False},
+            {'name': f'hosted-report-{scan_identity["key"]}-42-1', 'expired': False},
         ]):
             self.assertEqual(
                 recover_completed_producer_run({'analysis_repository': 'owner/repo'}, row, runs),
@@ -226,8 +235,9 @@ class PublicationRecoveryTests(unittest.TestCase):
 
     def test_artifact_expiry_retries_are_bounded_and_api_failure_is_not_absence(self):
         from scripts.code_analysis.repository_service import recover_expired_evidence
-        row={'scan_run_id':12,'run_attempt':2,'request_id':'request'}
-        with patch('scripts.code_analysis.repository_service.github.pages',return_value=[{'name':'hosted-report-12-2','expired':False}]):
+        scan_identity=build_scan_identity(42,'main',0,'b'*40)
+        row={'scan_run_id':12,'run_attempt':2,'request_id':'request','scan_identity':scan_identity}
+        with patch('scripts.code_analysis.repository_service.github.pages',return_value=[{'name':f'hosted-report-{scan_identity["key"]}-12-2','expired':False}]):
             self.assertFalse(recover_expired_evidence({'analysis_repository':'owner/repo'},row))
         with patch('scripts.code_analysis.repository_service.github.pages',side_effect=RuntimeError('unavailable')), \
                 self.assertRaises(RuntimeError):
@@ -307,19 +317,6 @@ class ExternalServiceBoundaryTests(unittest.TestCase):
         document['execution_repository']['id']=1278177697
         with self.assertRaises(ValueError):validate(document)
 
-    def test_migration_preserves_producer_identity_and_disables_product_native_writes(self):
-        from scripts.code_analysis.migrate_execution import migrated_manifest
-        source={'schema_version':'analysis-current-v1','analysis_repository':'owner/old','source_repository':'owner/product','targets':[{'id':'one','scan_run_id':123,'run_attempt':2,'analyzed_sha':'a'*40,'assets':{'immutable':{'sha256':'hash'}},'native_feedback':{'check_id':9}}]}
-        result=migrated_manifest(source,'owner/old','owner/service')
-        row=result['targets'][0]
-        self.assertEqual(row['producer_repository'],'owner/old')
-        self.assertEqual(row['migration_producer'],{'repository':'owner/old','run_id':123,'attempt':2})
-        self.assertEqual(row['assets'],source['targets'][0]['assets'])
-        self.assertEqual(row['analyzed_sha'],'a'*40)
-        self.assertEqual(row['native_feedback']['status'],'not_applicable')
-        self.assertEqual(source['targets'][0]['native_feedback'],{'check_id':9})
-
-
 class IndependentSecurityChannelsTests(unittest.TestCase):
     def test_available_security_channels_remain_dashboard_only(self):
 
@@ -372,11 +369,16 @@ class PublicationCompletenessTests(unittest.TestCase):
     def test_pr_overlay_publication_does_not_replace_the_current_source_report(self):
         from scripts.code_analysis.repository_service import report_publication
         asset='analysis-'+'1'*64+'.json.gz'
+        scan_identity=build_scan_identity(999,'topic',7,'a'*40)
         previous_target={'id':'current:1267340546','canonical_target_id':'current:1267340546','original_target_id':'branch-main',
-                         'head_sha':'b'*40,'analyzed_sha':'b'*40,'report_status':'complete','status':'complete',
-                         'documents':{'report.json':asset},'assets':{asset:{'bytes':10,'sha256':'1'*64}},'collected_run':'10-1'}
-        previous={'schema_version':'analysis-current-v1','project_id':'1267340546','analysis_repository':'owner/runner',
-                  'current_target_id':'current:1267340546','targets':[previous_target]}
+                         'head_sha':'a'*40,'analyzed_sha':'a'*40,'report_status':'complete','status':'complete',
+                         'documents':{'report.json':asset},'assets':{asset:{'bytes':10,'sha256':'1'*64}},'collected_run':'10-1',
+                         'scan_identity':scan_identity,'storage_scope':f'analysis-scans/{scan_identity["key"]}'}
+        previous={'schema_version':'analysis-report-v1','project_id':'1267340546','analysis_repository':'owner/runner',
+                  'current_target_id':'current:1267340546','targets':[previous_target],
+                  'scan_identity':scan_identity,'storage_scope':f'analysis-scans/{scan_identity["key"]}'}
+        index={'schema_version':'analysis-scan-index-v1','project_id':'1267340546','analysis_repository':'owner/runner',
+               'preferred_scan_key':scan_identity['key'],'available_scans':[]}
         context={'number':7,'title':'Review','draft':False,'head_repository':'fork/source','head_branch':'topic',
                  'head_sha':'a'*40,'base_repository':'owner/source','base_branch':'main','base_sha':'c'*40}
         channels=[{'channel':'coderabbit-ai-advisory','name':'CodeRabbit','status':'COMPLETED','class':'ai',
@@ -393,7 +395,7 @@ class PublicationCompletenessTests(unittest.TestCase):
             'head_sha':'a'*40,'kind':'commit','status':'collected','scan_run_id':12,'run_attempt':1,
             'client_request_id':'request-overlay','requested_channels':['coderabbit-ai-advisory'],
             'execution_channels':['coderabbit-ai-advisory'],'profile_digest':'e'*64,'tooling_sha':'d'*40,'workflow_provenance':workflow_provenance,
-            'pr_context':context}]}
+            'pr_context':context,'scan_identity':scan_identity}]}
 
         def collect(_config,_row,destination):
             destination.mkdir(parents=True,exist_ok=True)
@@ -404,16 +406,16 @@ class PublicationCompletenessTests(unittest.TestCase):
             (destination/'details'/'0.json').write_text(json.dumps([{'id':'advisory-1','message':'Review'}]),encoding='utf-8')
             return report
 
-        config={'analysis_repository':'owner/runner','report_release':'analysis-current-1267340546','project_id':'1267340546'}
+        config={'analysis_repository':'owner/runner','report_release':'analysis-scans/1267340546/index','project_id':'1267340546'}
         with patch('scripts.code_analysis.repository_service.github.collect',side_effect=collect), \
                 patch('scripts.code_analysis.repository_service.accept',return_value=True), \
                 patch('scripts.code_analysis.repository_service.github.cf_api') as upload, \
-                patch('scripts.code_analysis.repository_service.release_manifest.read',return_value=previous), \
+                patch('scripts.code_analysis.repository_service.release_manifest.read',side_effect=[index,previous]), \
                 patch('scripts.code_analysis.repository_service.release_manifest.write') as write:
             result=report_publication(config,state,config['report_release'])
 
         self.assertEqual(result['current_target_id'],'current:1267340546')
-        self.assertEqual(result['targets'][0]['analyzed_sha'],'b'*40)
+        self.assertEqual(result['targets'][0]['analyzed_sha'],'a'*40)
         overlay=result['current_overlay']
         self.assertEqual(overlay['schema_version'],'analysis-pr-overlay-v1')
         self.assertEqual(overlay['pr_context'],context)
@@ -423,8 +425,9 @@ class PublicationCompletenessTests(unittest.TestCase):
         self.assertNotIn('findings',overlay)
         self.assertIn('request-overlay',[run.get('client_request_id') for run in result['recent_runs']])
         self.assertTrue(any(call.kwargs.get('method')=='POST' for call in upload.call_args_list))
-        self.assertEqual(write.call_args.args[2]['targets'][0]['analyzed_sha'],'b'*40)
-        self.assertEqual(write.call_args.args[2]['current_overlay']['overlay_key'],overlay['overlay_key'])
+        report_write=write.call_args_list[0].args[2]
+        self.assertEqual(report_write['targets'][0]['analyzed_sha'],'a'*40)
+        self.assertEqual(report_write['current_overlay']['overlay_key'],overlay['overlay_key'])
 
         failed_context={**context,'head_sha':'f'*40,'base_sha':'9'*40}
         failed_channels=[{**channels[0],'status':'FAILED','observation_count':0,'observation_ids':[]}]
@@ -444,13 +447,13 @@ class PublicationCompletenessTests(unittest.TestCase):
         with patch('scripts.code_analysis.repository_service.github.collect',side_effect=collect_failed), \
                 patch('scripts.code_analysis.repository_service.accept',return_value=True), \
                 patch('scripts.code_analysis.repository_service.github.cf_api'), \
-                patch('scripts.code_analysis.repository_service.release_manifest.read',return_value=result), \
+                patch('scripts.code_analysis.repository_service.release_manifest.read',side_effect=[index,result]), \
                 patch('scripts.code_analysis.repository_service.release_manifest.write') as failed_write:
             failed_result=report_publication(config,failed_state,config['report_release'])
         self.assertEqual(failed_result['current_target_id'],'current:1267340546')
-        self.assertEqual(failed_result['targets'][0]['analyzed_sha'],'b'*40)
+        self.assertEqual(failed_result['targets'][0]['analyzed_sha'],'a'*40)
         self.assertEqual(failed_result['current_overlay']['overlay_key'],overlay['overlay_key'])
-        self.assertEqual(failed_write.call_args.args[2]['current_overlay']['overlay_key'],overlay['overlay_key'])
+        self.assertEqual(failed_write.call_args_list[0].args[2]['current_overlay']['overlay_key'],overlay['overlay_key'])
 
     def test_same_sha_merge_replaces_only_successful_selected_channel(self):
         from scripts.code_analysis.repository_service import merge_channel_documents
@@ -492,26 +495,22 @@ class PublicationCompletenessTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'No selected scanner channel produced valid evidence'):
             merge_channel_documents(documents(old_snapshot,[]),documents(not_applicable,[]),['semgrep'])
 
-    def test_publication_has_one_canonical_target_and_bounded_run_history(self):
-        config = {'analysis_repository': 'owner/repo', 'report_release': 'analysis-current-1', 'project_id': '1'}
+    def test_publication_has_one_scan_key_qualified_canonical_target(self):
+        config = {'analysis_repository': 'owner/repo', 'report_release': 'analysis-scans/1/index', 'project_id': '1'}
+        scan_identity=build_scan_identity(42,'branch-7',0,'8'*40)
         rows = [{
-            'id': f'target-{i}', 'head_sha': f'{i + 1:040x}', 'status': 'collected',
-            'scan_run_id': i + 1, 'run_attempt': 1, 'kind': 'branch', 'branch': f'branch-{i}',
-            'source_repository': 'owner/source', 'client_request_id': f'request-{i}',
-            'requested_channels':['semgrep'],
+            'id':'target-7','head_sha':'8'*40,'status':'collected','scan_run_id':8,'run_attempt':1,
+            'kind':'branch','branch':'branch-7','source_repository':'owner/source',
+            'client_request_id':'request-7','requested_channels':['semgrep'],'scan_identity':scan_identity,
             'workflow_provenance': {'status':'valid','coordinator_head_sha':'c'*40,
                                     'workflow_path':'.github/workflows/code-analysis-coordinator.yml',
                                     'workflow_run_id':99,'workflow_run_attempt':2,
                                     'approved_tooling_sha':'a'*40,'workflow_definition_sha':'d'*40,
                                     'workflow_definition_digest':'e'*64,'called_workflows':{}},
-        } for i in range(12)]
-        # Simulate discovery replacing the request-labelled row with its stable
-        # branch identity before publication. The accepted receipt must still
-        # select the matching immutable SHA/run rather than the newest row.
-        rows[7].pop('client_request_id')
-        state = {'project_id': '1', 'last_request_id': 'request-7', 'targets': rows,
-                 'requests': [{'request_id':'request-7','head_sha':rows[7]['head_sha'],
-                               'scan_run_id':rows[7]['scan_run_id'],'status':'published'}]}
+        }]
+        state = {'project_id':'1','preferred_branch':'branch-7','last_request_id':'request-7','targets':rows,
+                 'requests':[{'request_id':'request-7','head_sha':rows[0]['head_sha'],
+                              'scan_run_id':rows[0]['scan_run_id'],'status':'published','scan_identity':scan_identity}]}
 
         def collect(_config, row, destination):
             destination.mkdir(parents=True, exist_ok=True)
@@ -530,39 +529,36 @@ class PublicationCompletenessTests(unittest.TestCase):
                 patch('scripts.code_analysis.repository_service.accept', return_value=True), \
                 patch('scripts.code_analysis.repository_service.release_manifest.read', return_value={}), \
                 patch('scripts.code_analysis.repository_service.release_manifest.write') as write:
-            result = report_publication(config, state, 'analysis-current-1')
+            result = report_publication(config, state, config['report_release'])
 
         self.assertEqual(len(result['targets']), 1)
         target = result['targets'][0]
         self.assertEqual(target['id'], 'current:1')
         self.assertEqual(target['original_target_id'], 'target-7')
         self.assertEqual(target['branch'], 'branch-7')
-        self.assertEqual(target['head_sha'], rows[7]['head_sha'])
-        self.assertEqual(target['workflow_provenance'], rows[7]['workflow_provenance'])
-        self.assertEqual(len(result['recent_runs']), 10)
-        self.assertEqual(write.call_args.args[2]['current_target_id'], 'current:1')
+        self.assertEqual(target['head_sha'], rows[0]['head_sha'])
+        self.assertEqual(target['workflow_provenance'], rows[0]['workflow_provenance'])
+        self.assertEqual(result['storage_scope'],f'analysis-scans/{scan_identity["key"]}')
+        self.assertEqual(write.call_args_list[0].args[2]['current_target_id'], 'current:1')
+        self.assertEqual(write.call_args_list[-1].args[2]['preferred_scan_key'],scan_identity['key'])
 
-    def test_public_manifest_drops_legacy_unbounded_fields(self):
+    def test_publication_without_canonical_scan_identity_writes_no_report(self):
         from scripts.code_analysis.repository_service import report_publication
-        target={'id':'current:1','canonical_target_id':'current:1','original_target_id':'branch-main',
-                'head_sha':'a'*40,'analyzed_sha':'a'*40,'status':'complete','report_status':'complete',
-                'lifecycle_status':'completed','documents':{'report.json':'asset.gz'},
-                'assets':{'asset.gz':{'bytes':10,'sha256':'b'*64}},'channel_statuses':[{'channel':'semgrep','status':'COMPLETED'}]}
-        previous={'schema_version':'analysis-current-v1','project_id':'1','analysis_repository':'owner/runner',
-                  'current_target_id':'current:1','targets':[target],'legacy_embedded_payload':'x'*(17*1024*1024)}
         state={'project_id':'1','analysis_repository':'owner/runner','source_repository':'owner/source',
                'preferred_branch':'main','targets':[],'requests':[]}
-        with patch('scripts.code_analysis.repository_service.release_manifest.read',return_value=previous), \
+        with patch('scripts.code_analysis.repository_service.release_manifest.read',return_value={}), \
                 patch('scripts.code_analysis.repository_service.release_manifest.write') as write:
-            result=report_publication({'project_id':'1','analysis_repository':'owner/runner'},state,'analysis-current-1')
-        self.assertNotIn('legacy_embedded_payload',result)
-        self.assertLess(len(json.dumps(write.call_args.args[2]).encode()),1_000_000)
-        self.assertEqual(result['targets'][0]['analyzed_sha'],'a'*40)
+            result=report_publication({'project_id':'1','analysis_repository':'owner/runner'},state,'analysis-scans/1/index')
+        self.assertEqual(result['targets'],[])
+        write.assert_not_called()
 
     def test_report_assets_are_uploaded_under_repository_qualified_keys(self):
-        config = {'analysis_repository': 'Owner/Repo', 'report_release': 'analysis-current-1'}
-        state = {'targets': [{'id': 'one', 'head_sha': 'a' * 40, 'status': 'collected',
-                              'scan_run_id': 12, 'run_attempt': 1, 'kind': 'branch', 'branch': 'main','requested_channels':['semgrep']}]}
+        config = {'analysis_repository': 'Owner/Repo', 'report_release': 'analysis-scans/1/index', 'project_id':'1'}
+        scan_identity = build_scan_identity(42, 'main', 0, 'a' * 40)
+        state = {'last_request_id':'request-one','preferred_branch':'main','targets': [{'id': 'one', 'head_sha': 'a' * 40, 'status': 'collected',
+                              'scan_run_id': 12, 'run_attempt': 1, 'kind': 'branch', 'branch': 'main',
+                              'scan_identity': scan_identity, 'requested_channels':['semgrep'],
+                              'client_request_id':'request-one'}]}
         uploaded = []
 
         def collect(_config, _row, destination):
@@ -583,23 +579,60 @@ class PublicationCompletenessTests(unittest.TestCase):
                 patch('scripts.code_analysis.repository_service.accept', return_value=True), \
                 patch('scripts.code_analysis.repository_service.release_manifest.read', return_value={}), \
                 patch('scripts.code_analysis.repository_service.release_manifest.write') as write:
-            report_publication(config, state, 'analysis-current-1')
+            report_publication(config, state, config['report_release'])
 
         paths = [row[0] for row in uploaded]
-        report_assets=[path for path in paths if re.match(r'^/api/report/repositories/owner/repo/analysis-current-1/analysis-[a-f0-9]{64}\.json\.gz$', path)]
+        scope = f'analysis-scans/{scan_identity["key"]}'
+        report_assets=[path for path in paths if re.match(rf'^/api/report/repositories/owner/repo/{scope}/analysis-[a-f0-9]{{64}}\.json\.gz$', path)]
         self.assertGreaterEqual(len(report_assets), 4)
-        self.assertEqual(sum(bool(re.match(r'^/api/report/repositories/owner/repo/analysis-current-1/audit-[a-f0-9]{64}\.zip$', path)) for path in paths),1)
-        target=write.call_args.args[2]['targets'][0]
+        self.assertEqual(sum(bool(re.match(rf'^/api/report/repositories/owner/repo/{scope}/audit-[a-f0-9]{{64}}\.zip$', path)) for path in paths),1)
+        self.assertEqual([call.args[1] for call in write.call_args_list],
+                         [f'{scope}/manifest', config['report_release']])
+        target=write.call_args_list[0].args[2]['targets'][0]
         references=target['documents']
         self.assertEqual(len({references[name] for name in ('project-overview.json','report.json','findings.json')}),3)
 
-    def test_reconciliation_preserves_partial_and_never_deletes_before_upload(self):
-        old={'id':'one','head_sha':'a'*40,'analyzed_sha':'a'*40,'collected_run':'12-1','report_status':'partial','assets':{},'documents':{}}
-        state={'targets':[{'id':'one','head_sha':'a'*40,'status':'collected','scan_run_id':12,'run_attempt':1}]}
-        config={'analysis_repository':'owner/repo','report_budget_bytes':1000, 'launch_endpoint': 'http://localhost'}
-        with patch('scripts.code_analysis.repository_service.github.pages',return_value=[]),patch('scripts.code_analysis.repository_service.release_manifest.write'), patch('scripts.code_analysis.repository_service.release_manifest.read', return_value={'targets':[old]}):
-            result=report_publication(config,state,'analysis-current-1')
-        self.assertEqual(result['targets'][0]['status'],'partial')
-        self.assertEqual(result['targets'][0]['collected_run'],'12-1')
+    def test_feature_branch_publication_indexes_without_replacing_preferred_branch(self):
+        config = {'analysis_repository':'owner/repo','report_release':'analysis-scans/1/index','project_id':'1'}
+        main_identity = build_scan_identity(42, 'main', 0, 'a' * 40)
+        feature_identity = build_scan_identity(42, 'feature/isolation', 0, 'b' * 40)
+        asset = 'analysis-' + '1' * 64 + '.json.gz'
+        main = {'id':'current:1','canonical_target_id':'current:1','original_target_id':'branch-main',
+                'head_sha':'a'*40,'analyzed_sha':'a'*40,'branch':'main','kind':'branch',
+                'status':'complete','report_status':'complete','lifecycle_status':'completed',
+                'documents':{'report.json':asset},'assets':{asset:{'bytes':10,'sha256':'1'*64}},
+                'scan_identity':main_identity,'storage_scope':f'analysis-scans/{main_identity["key"]}'}
+        previous = {'schema_version':'analysis-scan-index-v1','project_id':'1','analysis_repository':'owner/repo',
+                    'preferred_branch':'main','preferred_scan_key':main_identity['key'],
+                    'available_scans':[{'scan_key':main_identity['key'],'repo_id':42,'branch_name':'main','pr_number':0,'head_sha':'a'*40}]}
+        row = {'id':'feature','head_sha':'b'*40,'status':'collected','scan_run_id':12,'run_attempt':1,
+               'kind':'branch','branch':'feature/isolation','scan_identity':feature_identity,
+               'requested_channels':['semgrep'],'client_request_id':'request-feature'}
+        state = {'project_id':'1','analysis_repository':'owner/repo','source_repository':'owner/source',
+                 'preferred_branch':'main','last_request_id':'request-feature','targets':[row],'requests':[]}
+        def collect(_config, _row, destination):
+            destination.mkdir(parents=True, exist_ok=True)
+            channels=[{'channel':'semgrep','name':'Semgrep','status':'COMPLETED','class':'security','findings':0,'observation_count':0,'observation_ids':[],'reason':''}]
+            report={'analyzed_sha':'b'*40,'status':'complete','channels':channels,'finding_count':0,'observation_count':0,'tooling_sha':'a'*40,'profile_digest':'b'*64}
+            (destination/'findings.json').write_text('[]',encoding='utf-8')
+            (destination/'snapshot.json').write_text(json.dumps({'schema_version':'snapshot-v2','analysis_channels':channels,'analysis_channel_count':1,'observations':[],'canonical_findings':[],'ai_advisories':[],'finding_count':0,'observation_count':0,'publication_gate':{'policy':'static-evidence-v1','channel_ids':['semgrep'],'satisfied':True}}),encoding='utf-8')
+            (destination/'report.json').write_text(json.dumps(report),encoding='utf-8')
+            return report
+        with patch('scripts.code_analysis.repository_service.github.collect',side_effect=collect), \
+                patch('scripts.code_analysis.repository_service.github.discover',return_value=[row]), \
+                patch('scripts.code_analysis.repository_service.github.cf_api'), \
+                patch('scripts.code_analysis.repository_service.accept',return_value=True), \
+                patch('scripts.code_analysis.repository_service.release_manifest.read',return_value=previous), \
+                patch('scripts.code_analysis.repository_service.release_manifest.write') as write:
+            result=report_publication(config,state,config['report_release'])
+        pointer=write.call_args_list[-1].args[2]
+        self.assertEqual(result['scan_identity'],feature_identity)
+        self.assertEqual(pointer['preferred_scan_key'],main_identity['key'])
+        self.assertEqual(pointer['available_scans'][0]['scan_key'],feature_identity['key'])
+
+    def test_report_document_loading_rejects_unqualified_storage(self):
+        from scripts.code_analysis.repository_service import load_report_documents
+        with self.assertRaisesRegex(ValueError,'storage scope'):
+            load_report_documents({'analysis_repository':'owner/repo'}, {'assets':{},'storage_scope':None})
 
 

@@ -8,8 +8,8 @@ and service configuration changes continue through reviewed Git changes.
 
 Authenticated `GET /api/project-settings?project_id=<trusted-id>` returns
 `project-settings-v1`. A manual check adds `refresh=1`. The Worker validates the project
-against the trusted registry before creating GitHub or report-reader paths, reads the
-current manifest once, and sanitizes provider diagnostics. Missing manifests are reported
+against the trusted registry before creating GitHub or report-reader paths, resolves the
+preferred scan from the bounded index, reads that exact manifest, and sanitizes provider diagnostics. Missing manifests are reported
 as `not_published`; provider failures never become healthy or empty evidence.
 
 The isolate keeps at most 32 sanitized provider aggregates. Values are fresh for 60

@@ -153,8 +153,10 @@ candidates remain actionable.
 The monitor is triggered both by completed scanner-update/tooling-rollout workflows and
 by an independent daily schedule. A blocked candidate inside its triage window is
 `in_progress`, never fully healthy, but does not alert yet. An actionable
-`needs_attention` snapshot fails visibly and reconciles a single marker-owned
-`[maintenance-health]` issue. When no actionable breach remains, the monitor closes
+`needs_attention` snapshot reconciles a single marker-owned
+`[maintenance-health]` issue while the monitor run remains green when evaluation,
+snapshot retention, and alert publication all completed successfully. This keeps an
+operational finding distinct from an implementation failure. When no actionable breach remains, the monitor closes
 that issue. Required CI and Scanner compatibility checks remain authoritative;
 monitoring never merges a pull request or weakens branch protection.
 

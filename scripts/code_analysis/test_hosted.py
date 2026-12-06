@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from scripts.code_analysis import github_service as service
 from scripts.code_analysis import hosted as h
+from scripts.code_analysis.scan_identity import build as build_scan_identity
 
 
 def snapshot():
@@ -54,15 +55,22 @@ class IdentityTests(unittest.TestCase):
 
     def test_source_analysis_key_excludes_pr_overlay_context(self):
         old = h.target('owner/repo', 'work', 'a' * 40, pr=1, base_sha='b' * 40)
+        old['scan_identity'] = build_scan_identity(42, 'work', 1, 'a' * 40)
         new = {**old, 'base_sha': 'c' * 40}
         self.assertEqual(h.analysis_key(old, 'd' * 40, {}), h.analysis_key(new, 'd' * 40, {}))
         forked = {**old, 'source_repository': 'fork/repo'}
         self.assertEqual(h.analysis_key(old, 'd' * 40, {}), h.analysis_key(forked, 'd' * 40, {}))
 
-    def test_source_only_reuse_key_excludes_branch_label(self):
+    def test_reuse_key_isolates_branch_labels(self):
         a = h.target('owner/repo', 'a', 'a' * 40)
         b = h.target('owner/repo', 'b', 'a' * 40)
-        self.assertEqual(h.analysis_key(a, 'd' * 40, {}), h.analysis_key(b, 'd' * 40, {}))
+        a['scan_identity'] = build_scan_identity(42, 'a', 0, 'a' * 40)
+        b['scan_identity'] = build_scan_identity(42, 'b', 0, 'a' * 40)
+        self.assertNotEqual(h.analysis_key(a, 'd' * 40, {}), h.analysis_key(b, 'd' * 40, {}))
+
+    def test_analysis_key_rejects_missing_scan_identity(self):
+        with self.assertRaisesRegex(ValueError, 'scan identity'):
+            h.analysis_key(h.target('owner/repo', 'main', 'a' * 40), 'd' * 40, {})
 
     def test_old_completion_cannot_replace_current_head(self):
         old = h.target('owner/repo', 'main', 'a' * 40)
@@ -86,6 +94,7 @@ class ReportTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.identity = h.target('owner/repo', 'main', 'a' * 40)
+        self.identity['scan_identity'] = build_scan_identity(42, 'main', 0, 'a' * 40)
 
     def tearDown(self):
         self.temp.cleanup()
@@ -199,8 +208,8 @@ class ReportTests(unittest.TestCase):
         row = {**self.identity, 'scan_run_id': 123, 'tooling_sha': 'd' * 40, 'run_attempt': 2}
         run = {'path': '.github/workflows/11-source-analysis.yml', 'head_sha': 'd' * 40, 'status': 'completed'}
         with patch.object(service, 'api', return_value=run), patch.object(service, 'pages', return_value=[
-                {'name': 'hosted-report-123-1', 'expired': False},
-                {'name': 'hosted-report-123-2', 'expired': True}]), \
+                {'name': f'hosted-report-{self.identity["scan_identity"]["key"]}-123-1', 'expired': False},
+                {'name': f'hosted-report-{self.identity["scan_identity"]["key"]}-123-2', 'expired': True}]), \
                 self.assertRaisesRegex(ValueError, 'missing or expired'):
             service.collect({'analysis_repository': 'service/host'}, row, self.root)
 

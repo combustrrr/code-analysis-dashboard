@@ -63,7 +63,12 @@ def bundle(config: dict, destination: Path, endpoint: str, dashboard_url: str, c
     target.write_text(workflow, encoding='utf-8')
     target = destination / 'dashboard/.github/workflows/pages.yml'
     target.parent.mkdir(parents=True)
-    target.write_text((root / 'config/code-analysis/dashboard-pages.yml').read_text(), encoding='utf-8')
+    pages = (root / '.github/workflows/pages.yml').read_text(encoding='utf-8')
+    pages = pages.replace('https://code-analysis-launcher.icsarthak9.workers.dev', endpoint.rstrip('/'))
+    pages = pages.replace('combustrrr/code-analysis-dashboard', config['analysis_repository'])
+    pages = '\n'.join(line for line in pages.splitlines()
+                      if 'VITE_DEFAULT_PROJECT_ID:' not in line) + '\n'
+    target.write_text(pages, encoding='utf-8')
 
 
 def main():
