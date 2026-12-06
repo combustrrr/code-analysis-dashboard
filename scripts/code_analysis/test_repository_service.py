@@ -17,6 +17,27 @@ from scripts.code_analysis.test_projects import config
 
 
 class RepositoryExecutionTests(unittest.TestCase):
+    def test_external_queue_reconciliation_is_isolated_to_claimed_project(self):
+        from scripts.code_analysis.repository_service import reconciliation_scope
+        projects = [{'id':'dashboard'}, {'id':'agentic-kibana'}]
+        self.assertEqual(reconciliation_scope(projects, 'dashboard', True),
+                         [{'id':'dashboard'}])
+
+    def test_external_queue_reconciliation_rejects_unknown_project(self):
+        from scripts.code_analysis.repository_service import reconciliation_scope
+        with self.assertRaisesRegex(ValueError, 'not uniquely configured'):
+            reconciliation_scope([{'id':'dashboard'}], 'unknown', True)
+
+    def test_external_queue_reconciliation_rejects_duplicate_project(self):
+        from scripts.code_analysis.repository_service import reconciliation_scope
+        with self.assertRaisesRegex(ValueError, 'not uniquely configured'):
+            reconciliation_scope([{'id':'dashboard'}, {'id':'dashboard'}], 'dashboard', True)
+
+    def test_maintenance_reconciliation_retains_all_projects(self):
+        from scripts.code_analysis.repository_service import reconciliation_scope
+        projects = [{'id':'dashboard'}, {'id':'agentic-kibana'}]
+        self.assertEqual(reconciliation_scope(projects, '', False), projects)
+
     def test_terminal_queue_request_recovers_published_run_without_target_row(self):
         from scripts.code_analysis.repository_service import terminal_queue_request
         receipt = {'request_id':'request-1','execution_channels':['semgrep'],

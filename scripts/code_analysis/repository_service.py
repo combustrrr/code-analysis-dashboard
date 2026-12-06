@@ -732,6 +732,18 @@ def publish_and_persist_recovery(config, state, report_release, state_release, d
         raise
 
 
+def reconciliation_scope(projects, project_id, external_queue):
+    """Limit a durable queue claim to the one project named by its v6 envelope."""
+    configured = list(projects)
+    if not external_queue:
+        return configured
+    selected = [project for project in configured
+                if str(project.get('id', '')) == str(project_id)]
+    if len(selected) != 1:
+        raise ValueError('Queued request project is not uniquely configured')
+    return selected
+
+
 def reconcile_repository(repository, project_id='', selection='', request_id=''):
     _repo, document, execution_sha = load_projects(repository)
     queued_asset = None
@@ -762,12 +774,13 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
     by_nonce = {run['display_title']:run for run in reversed(runs)}
     summaries = []
     stored = {}
-    for project in document['projects']:
+    scoped_projects = reconciliation_scope(document['projects'], project_id, external_queue)
+    for project in scoped_projects:
         rel = 'analysis-state-' + project['id']
         config_tmp = service_config(document, project['id'], template)
         config_tmp['launch_endpoint'] = template.get('launch_endpoint') or document.get('launch_endpoint')
         stored[project['id']] = (rel, release_manifest.read(config_tmp, rel))
-    projects = sorted(document['projects'], key=lambda p: not (str(p['id']) == str(project_id) and selection or any(r.get('manual_refresh') for r in stored[p['id']][1].get('targets', []))))
+    projects = sorted(scoped_projects, key=lambda p: not (str(p['id']) == str(project_id) and selection or any(r.get('manual_refresh') for r in stored[p['id']][1].get('targets', []))))
     for project in projects:
         config = service_config(document, project['id'], template)
         config['source_workflow'] = WORKFLOW
