@@ -5,16 +5,16 @@
     "full_name": "combustrrr/code-analysis-dashboard",
     "private": false
   },
-  "tooling_sha": "3afc037f8493c5984b729941ccf9a984b099391e",
+  "tooling_sha": "9c5b949427aaf219ef2de48dea5aeb0c53bccf33",
   "workflow_definition": {
     "schema_version": "workflow-definition-v1",
-    "sha": "3afc037f8493c5984b729941ccf9a984b099391e",
-    "digest": "aef619a92eba62c4a6c3e220211cab6c3815a17e97b6408c2576b3408cc2f191",
+    "sha": "9c5b949427aaf219ef2de48dea5aeb0c53bccf33",
+    "digest": "91facf4d5b1502431d516c5886a79e2e1185167706a1554c9de469698e62b0b0",
     "workflows": {
-      ".github/workflows/code-analysis-coordinator.yml": "6b428e8b839d293d6df56b760af38c3df1a7fd70f34572eba9d4a406568882e0",
-      ".github/workflows/reusable-source.yml": "62cea740e6c3872e8df130b1c856069e0940d18cff29503e17f5ba54d9ee1baa",
-      ".github/workflows/reusable-source-full.yml": "865b74d334a713d00b992a826e81c526de5ba15fd0ace810c87f66cd6c3fd379",
-      ".github/workflows/reusable-vendor.yml": "1aaaa02f61edce27565e796034ebd57202d80f63b24bbb0ef7e6e5e4acb57a71"
+      ".github/workflows/code-analysis-coordinator.yml": "44729d6bced9fdebb3136a297c945e14fef20af12700896959e11dcbadd1df94",
+      ".github/workflows/reusable-source.yml": "030dc3f7bc329a256e83e5485eb0e1aadad4b156d07ebbf4694d1a2e6dbe56b0",
+      ".github/workflows/reusable-source-full.yml": "aa54c74c2f7600333a607e157a13e61b76ad8d0d18e2d54ee984a678950e265f",
+      ".github/workflows/reusable-vendor.yml": "72376593d036039e6c2b345420d0681f350d0a5958ba89963da814b09fa677cd"
     }
   },
   "projects": [
@@ -467,8 +467,8 @@
   ],
   "scanner_catalog": {
     "schema_version": "scanner-catalog-identity-v1",
-    "version": "2026.12.36",
-    "digest": "d6b7ebfee089d9c9e6bf5593496208bde4000f1e79a9e056eb921d82ca322645",
+    "version": "2026.12.38",
+    "digest": "1ffce2a2f757ba27e5ae83c4c5a806554a8f4d29bd2614962b973e77baa4526a",
     "channel_count": 102,
     "baseline_channels": [
       "checkov",
