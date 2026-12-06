@@ -6,7 +6,7 @@ import {CHANNEL_STATUS_CONTRACT,isCompleteChannelStatus,isNotRunChannelStatus,is
 
 class Failure extends Error { constructor(status,message,code){super(message);this.status=status;this.code=code;} }
 const json=(value,status=200,headers={})=>new Response(JSON.stringify(value),{status,headers});
-const env={APPLICATION_MODE:'repositories',ANALYSIS_REPOSITORY:EXECUTION_REPOSITORY,ANALYSIS_REPOSITORY_ID:String(EXECUTION_REPOSITORY_ID),MAX_LAUNCH_BYTES:2048};
+const env={APPLICATION_MODE:'repositories',ANALYSIS_REPOSITORY:EXECUTION_REPOSITORY,ANALYSIS_REPOSITORY_ID:String(EXECUTION_REPOSITORY_ID),MAX_LAUNCH_BYTES:2048,MAX_PROJECT_LAUNCH_BYTES:32*1024};
 const workflowDefinition={schema_version:'workflow-definition-v1',sha:'d'.repeat(40),digest:'e'.repeat(64),workflows:{'.github/workflows/code-analysis-coordinator.yml':'f'.repeat(64),'.github/workflows/reusable-source.yml':'1'.repeat(64),'.github/workflows/reusable-source-full.yml':'2'.repeat(64),'.github/workflows/reusable-vendor.yml':'3'.repeat(64)}};
 const testCatalog={schema_version:'scanner-catalog-identity-v1',version:'2026.12.0',digest:'9'.repeat(64),channel_count:2,baseline_channels:['semgrep','snyk'],extension_channels:[]};
 const catalogFor=channels=>({...testCatalog,channel_count:channels.length,baseline_channels:channels.filter(channel=>['semgrep','snyk'].includes(channel)),extension_channels:channels.filter(channel=>!['semgrep','snyk'].includes(channel))});
@@ -374,6 +374,40 @@ test('pull-only collaborator launch persists a pinned v6 profile and idempotent 
     assert.equal(envelope.actor_id,73);
   assert.ok(admitCall);
   assert.equal(h.calls.some(call=>call.options.method&&call.options.method!=='GET'),false);
+});
+
+test('confirmed project launch admits the full applicable catalog and still rejects oversized bodies',async()=>{
+  const source=CONFIGURED_TARGETS[0],headSha='7'.repeat(40),baseSha='8'.repeat(40);
+  const paths=['src/app.py','src/app.ts','src/component.tsx','src/Main.java','src/tool.sh','src/native.c','src/style.css','src/index.html','src/query.sql','package.json','package-lock.json','pyproject.toml','requirements.txt','Dockerfile','docker/Dockerfile.worker','.github/workflows/ci.yml','infra/main.tf','openapi.json','model.pkl','Makefile','.env.example','.editorconfig','README.md'];
+  const tree=paths.map((path,index)=>({path,type:'blob',sha:(index+1).toString(16).padStart(40,'0'),size:2}));
+  const allScannerConfig={...config,scanner_catalog:catalogFor(SUPPORTED_SCANNERS),projects:config.projects.map(project=>({...project,
+    profile:{mode:'agentic-soc',python_test_command:['python','-m','pytest'],commands:{atheris:{argv:['python','fuzz.py'],cwd:'.'}},frontend_build_command:['npm','run','build'],frontend_preview_command:['npm','run','preview'],frontend_preview_url:'http://127.0.0.1:4173/',frontend_lighthouse_budgets:{performance:90,accessibility:90,lcp_ms:2500,cls:0.1}},
+    enabled_scanners:[...SUPPORTED_SCANNERS],
+  }))};
+  const registryPath=`repos/${EXECUTION_REPOSITORY}/contents/.github/code-analysis/projects.json?ref=main`;
+  const h=helpers({permissions:{pull:true,push:false,admin:false},overrides:{
+    [registryPath]:{content:Buffer.from(JSON.stringify(allScannerConfig)).toString('base64')},
+    [`repos/${source.repository}/pulls/410`]:{number:410,title:'Full catalog',draft:false,head:{ref:'full-catalog',sha:headSha,repo:{id:source.repository_id,full_name:source.repository}},base:{ref:source.branch,sha:baseSha,repo:{full_name:source.repository}}},
+    [`repos/${source.repository}/git/trees/${headSha}?recursive=1`]:{truncated:false,tree},
+  },graphql:async(_query,variables)=>{
+    const repository={};
+    Object.entries(variables).filter(([key])=>key.startsWith('oid')).forEach(([key,oid],index)=>{repository[`blob${index}`]={oid,byteSize:2,isBinary:false,isTruncated:false,text:'AWSTemplateFormatVersion: 2010-09-09\n'};});
+    return {repository};
+  }});
+  const preview=await (await repositoryApi(post('/api/project-preview',{project_id:source.id,selection:{kind:'pr',ref:'410'}}),env,session,h)).json();
+  const requested=preview.channels.filter(channel=>channel.selectable).map(channel=>channel.id);
+  assert.equal(requested.length,SUPPORTED_SCANNERS.length);
+  assert.ok(requested.length>=95);
+  const input={project_id:source.id,preview_token:preview.preview_token,requested_channels:requested,idempotency_key:'99999999-9999-4999-8999-999999999999'};
+  assert.ok(new TextEncoder().encode(JSON.stringify(input)).byteLength>env.MAX_LAUNCH_BYTES);
+  const response=await repositoryApi(post('/api/project-launch',input),env,session,h);
+  assert.equal(response.status,202);
+  assert.deepEqual(h.queueCalls.find(call=>call.path==='/queue/admit').body.request.requested_channels,[...SUPPORTED_SCANNERS].sort((left,right)=>left.localeCompare(right)));
+
+  await assert.rejects(
+    ()=>repositoryApi(post('/api/project-launch',{...input,padding:'x'.repeat(env.MAX_PROJECT_LAUNCH_BYTES)}),env,session,h),
+    error=>error.status===413&&error.code==='request_too_large'&&error.message.includes(String(env.MAX_PROJECT_LAUNCH_BYTES)),
+  );
 });
 
 test('Fast Path allows a pull-only collaborator and admits every available channel',async()=>{

@@ -28,5 +28,19 @@ test('resolveLimit prefers valid configured values and fails closed to defaults'
   assert.equal(resolveLimit('-5', 16), 16);
   assert.equal(resolveLimit('0', 16), 16);
   assert.equal(DEFAULT_LIMITS.launch, 2048);
+  assert.equal(DEFAULT_LIMITS.projectLaunch, 32 * 1024);
   assert.equal(DEFAULT_LIMITS.stateWrite, 25 * 1024 * 1024);
+});
+test('confirmed project launch ceiling admits a future 158-channel strict-v6 request', async () => {
+  const payload = JSON.stringify({
+    project_id: '1360051890',
+    preview_token: 'p'.repeat(4096),
+    requested_channels: Array.from({length:158},(_,index)=>`scanner-${String(index + 1).padStart(3,'0')}-${'x'.repeat(64)}`),
+    idempotency_key: '11111111-1111-4111-8111-111111111111',
+    run_again: false,
+  });
+  assert.ok(new TextEncoder().encode(payload).byteLength > DEFAULT_LIMITS.launch);
+  assert.ok(new TextEncoder().encode(payload).byteLength < DEFAULT_LIMITS.projectLaunch);
+  const body = await readBody(new Request('https://worker.example/api/project-launch', {method:'POST',body:payload}), DEFAULT_LIMITS.projectLaunch);
+  assert.equal(new TextDecoder().decode(body),payload);
 });

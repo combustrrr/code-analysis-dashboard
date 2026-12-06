@@ -218,10 +218,10 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     return {project, source};
   }
 
-  async function requestBody() {
+  async function requestBody(maxBytes = resolveLimit(env.MAX_LAUNCH_BYTES, DEFAULT_LIMITS.launch)) {
     if (!(request.headers.get('Content-Type') || '').startsWith('application/json')) throw new Failure(415, 'JSON required.', 'unsupported_media_type');
     let bytes;
-    try { bytes = await readBody(request, resolveLimit(env.MAX_LAUNCH_BYTES, DEFAULT_LIMITS.launch)); }
+    try { bytes = await readBody(request, maxBytes); }
     catch (error) {
       if (error instanceof BodyLimitError) throw new Failure(413, error.message, 'request_too_large');
       throw error;
@@ -549,7 +549,7 @@ export async function repositoryApi(request, env, session, helpers, executionCon
   }
 
   if (request.method === 'POST' && url.pathname === '/api/project-launch') {
-    const input = await requestBody();
+    const input = await requestBody(resolveLimit(env.MAX_PROJECT_LAUNCH_BYTES, DEFAULT_LIMITS.projectLaunch));
     const {repository,configuration} = await context('pull');
     const {project,source} = await projectFor(configuration,input.project_id);
     if (typeof input.preview_token !== 'string' || input.preview_token.length > 4096) throw new Failure(400,'A valid revision preview is required before confirmation.','preview_required');
