@@ -272,7 +272,7 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     }
     const profileDocument=repoProfile(blobs,{profile:project.profile||{},manifest_text:manifestText,source:{repository_id:prContext?.head_repository_id||source.id,full_name:checkoutRepository,sha:targetSha.toLowerCase()}});
     const repoProfileIdentity={schema_version:'repo-profile-identity-v1',profile_schema_version:profileDocument.schema_version,digest:await digest(profileDocument),...Object.fromEntries(Object.entries(profileDocument).filter(([key])=>key!=='schema_version'))};
-    const capabilityEvidence={schema_version:'source-capabilities-v1',capabilities:repoProfileIdentity.capabilities,evidence:repoProfileIdentity.capability_evidence,file_count:repoProfileIdentity.inventory.file_count};
+    const capabilityEvidence={schema_version:'source-capabilities-v1',capabilities:[...repoProfileIdentity.capabilities],evidence:Object.fromEntries(Object.entries(repoProfileIdentity.capability_evidence).map(([name,paths])=>[name,[...paths]])),file_count:repoProfileIdentity.inventory.file_count};
     if(selection.kind==='pr'){
       capabilityEvidence.capabilities=[...new Set([...capabilityEvidence.capabilities,'target:pull-request'])].sort((left,right)=>left.localeCompare(right));
       capabilityEvidence.evidence['target:pull-request']=[`pull-request:${selection.ref}`];

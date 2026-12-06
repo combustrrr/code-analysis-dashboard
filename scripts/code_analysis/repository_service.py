@@ -389,10 +389,11 @@ def build_pr_overlay(documents, report, row):
             'status':'complete'}
 
 
-def report_publication(config, state, report_release, document=None):
+def report_publication(config, state, report_release, document=None, required_request_id=''):
     """Publish one canonical scan report and update its bounded scan index."""
     index = release_manifest.read(config, report_release)
-    requested_id = state.get('last_request_id')
+    requested_id = required_request_id or state.get('last_request_id')
+    require_canonical_publication = bool(required_request_id)
     requests = state.get('requests', []) if isinstance(state.get('requests'), list) else []
     requested_receipt = next((row for row in reversed(requests)
                               if isinstance(row, dict) and row.get('request_id') == requested_id), None)
@@ -591,7 +592,7 @@ def report_publication(config, state, report_release, document=None):
         overlay_request = bool(requested_row and requested_row.get('pr_context')
                                and requested_row.get('execution_channels', requested_row.get('requested_channels'))
                                    == ['coderabbit-ai-advisory'])
-        if requested_id and not overlay_request:
+        if require_canonical_publication and not overlay_request:
             if not isinstance(active_scan_key, str) or not re.fullmatch(r'[0-9a-f]{64}', active_scan_key):
                 raise ValueError('Requested analysis-request-v6 publication is missing its canonical scan identity')
             selected_scan_key = (((requested or {}).get('scan_identity') or {}).get('key'))
@@ -696,7 +697,7 @@ def report_publication(config, state, report_release, document=None):
         result['report_storage_history'] = history[-60:]
         result['checked_at'] = now()
         if storage_scope is None:
-            if requested_id and not overlay_request:
+            if require_canonical_publication and not overlay_request:
                 raise RuntimeError('Canonical scan publication did not produce a selectable scan index')
             return result
         release_manifest.write(config, f'{result["storage_scope"]}/manifest', result)
@@ -721,10 +722,11 @@ def report_publication(config, state, report_release, document=None):
     return result
 
 
-def publish_and_persist_recovery(config, state, report_release, state_release, document=None):
+def publish_and_persist_recovery(config, state, report_release, state_release, document=None,
+                                 required_request_id=''):
     """Persist bounded recovery mutations before a publication failure escapes."""
     try:
-        return report_publication(config, state, report_release, document)
+        return report_publication(config, state, report_release, document, required_request_id)
     except (ValueError, RuntimeError):
         release_manifest.write(config, state_release, state)
         raise
@@ -901,7 +903,10 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
             selected_row = next((r for r in state['targets'] if r.get('client_request_id') == receipt['request_id'] and r['head_sha'] == receipt['head_sha']), None)
             if selected_row and selected_row.get('scan_run_id'):
                 receipt.update({k:selected_row[k] for k in ('scan_run_id','run_attempt','execution_sha','status','error','execution_channels','remaining_channels','dispatch_id') if k in selected_row})
-        published = publish_and_persist_recovery(config,state,current,release,document)
+        required_request_id = (request_id if queued_asset is not None
+                               and str(project['id']) == str(project_id) else '')
+        published = publish_and_persist_recovery(
+            config, state, current, release, document, required_request_id)
         summaries.append(published['metrics'])
         # Keep the analysis durable until every selected lane reaches a terminal state.
         if queued_asset is not None and str(project['id'])==str(project_id):
