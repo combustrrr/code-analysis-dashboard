@@ -17,6 +17,7 @@ from scripts.code_analysis.audit_bundle import build_audit_bundle
 from scripts.code_analysis.hosted import accept, analysis_key, now, reconcile
 from scripts.code_analysis.project_overview import build_project_overview
 from scripts.code_analysis.projects import service_config, validate
+from scripts.code_analysis.queue_contract import scanner_target
 from scripts.code_analysis.report_assets import shard, verify_asset
 from scripts.code_analysis.status_contract import (
     is_complete,
@@ -139,6 +140,14 @@ def queued_selection(intent):
             or not intent.get('requested_channels')):
         raise ValueError('Pinned request envelope is invalid')
     return json.dumps(selection)
+
+
+def queued_target(intent):
+    """Rebuild the canonical target while the checkout stays pinned separately."""
+    return scanner_target({
+        'intent': intent,
+        'workflow_provenance': intent.get('workflow_provenance'),
+    })
 
 
 def load_projects(repository):
@@ -802,7 +811,7 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
         rows = github.inventory(config, old)  # Fail closed on incomplete pagination.
         selected = None
         if selection and str(project['id']) == str(project_id):
-            selected = github.resolve_selection(config, selection, rows)
+            selected = queued_target(intent) if external_queue else github.resolve_selection(config, selection, rows)
             if not any(r['id'] == selected['id'] for r in rows):
                 manual = old.get('manual_target', {})
                 rows = [r for r in rows if r['id'] != manual.get('id')]
@@ -822,6 +831,7 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
             state['last_request_id'] = request_id
             accepted = next(r for r in state['targets'] if r['id'] == selected['id'])
             accepted['client_request_id'] = request_id
+            accepted.pop('error', None)
             accepted['requested_selection'] = intent.get('selection', selected) if queued_asset is not None else selected
             if queued_asset is not None and intent.get('schema_version') == 'analysis-request-v6':
                 accepted.update(requested_channels=intent['requested_channels'],pr_context=intent.get('pr_context'),

@@ -122,6 +122,18 @@ class RepositoryExecutionTests(unittest.TestCase):
         }
         self.assertEqual(json.loads(queued_selection(intent)), intent['resolved_selection'])
 
+    def test_queued_target_preserves_canonical_branch_identity(self):
+        from scripts.code_analysis.repository_service import queued_target
+        intent = {'workflow_provenance': {'status': 'valid'}}
+        canonical = {'id': 'branch-target', 'kind': 'branch', 'branch': 'main'}
+        with patch('scripts.code_analysis.repository_service.scanner_target',
+                   return_value=canonical) as build:
+            self.assertEqual(queued_target(intent), canonical)
+        build.assert_called_once_with({
+            'intent': intent,
+            'workflow_provenance': intent['workflow_provenance'],
+        })
+
     def test_v6_queue_rejects_a_mismatched_pinned_sha(self):
         from scripts.code_analysis.repository_service import queued_selection
         intent={'schema_version':'analysis-request-v6','source_repository':'owner/source','source_repository_id':42,'resolved_selection':{'repository':'owner/source','repository_id':42,'kind':'commit','ref':'a'*40},'source_sha':'a'*40,'target_sha':'b'*40,'requested_channels':['semgrep']}
