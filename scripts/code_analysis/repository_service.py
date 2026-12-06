@@ -44,6 +44,21 @@ def owns_active_request(row, intent):
     return bool(request_id and request_id == intent.get('request_id'))
 
 
+def bind_requested_analysis_key(row, tooling_sha, config):
+    """Bind an analysis key only after a durable request supplies scan identity."""
+    if not (row.get('client_request_id') or row.get('request_id')):
+        # Discovery is inventory, not authorization to execute. In particular,
+        # never infer a canonical identity for an unrequested branch or PR.
+        row.pop('analysis_key', None)
+        return False
+    key = analysis_key(row, tooling_sha, config)
+    if row.get('analysis_key') != key:
+        row.update(analysis_key=key, status='queued')
+        row.pop('request_id', None)
+        row.pop('scan_run_id', None)
+    return True
+
+
 def terminal_queue_request(state, published, request_id):
     """Recover a terminal queue owner even when inventory dropped its target row."""
     active = next((row for row in state.get('targets', [])
@@ -806,10 +821,8 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
             state['requests'] = [r for r in state.get('requests', []) if r['request_id'] != request_id][-99:] + [{'request_id':request_id,'target_id':selected['id'],'head_sha':selected['head_sha'],'requested_channels':accepted.get('requested_channels',project['enabled_scanners']),'execution_channels':accepted.get('execution_channels',accepted.get('requested_channels',[])),'remaining_channels':accepted.get('remaining_channels',[]),'reused_channels':accepted.get('reused_channels',[]),'completed_channels':accepted.get('completed_channels',[]),'failed_channels':[],'selection':accepted.get('requested_selection'),'pr_context':accepted.get('pr_context'),'scanner_catalog':accepted.get('scanner_catalog'),'repo_profile':accepted.get('repo_profile'),'analysis_plan':accepted.get('analysis_plan'),'source_capabilities':accepted.get('source_capabilities'),'scan_identity':accepted.get('scan_identity'),'channel_statuses':accepted.get('channel_statuses',[]),'status':'reused' if accepted.get('status')=='cached' else 'queued'}]
         state['targets'].sort(key=lambda row: not row.get('manual_refresh',False))
         for row in state['targets']:
-            key = analysis_key(row, document['tooling_sha'], config)
-            if row.get('analysis_key') != key:
-                row.update(analysis_key=key,status='queued')
-                row.pop('request_id',None); row.pop('scan_run_id',None)
+            if not bind_requested_analysis_key(row, document['tooling_sha'], config):
+                continue
             if row.get('request_id'):
                 run = (by_id.get(row.get('scan_run_id'))
                        or by_nonce.get('Source analysis ' + row.get('dispatch_id',row['request_id']))
