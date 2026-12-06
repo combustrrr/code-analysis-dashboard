@@ -28,9 +28,13 @@ source setup or App installation.
 ## Operational guards
 
 - **Per-endpoint request body limits** fail closed (`request-limits.mjs`):
-  `/api/launch` 2 KiB, application API JSON 64 KiB, KV state writes 25 MiB,
-  report manifest JSON 16 MiB, report assets 100 MiB, webhooks 1 MiB.
-  Overrides: `MAX_LAUNCH_BYTES`, `MAX_APPLICATION_JSON_BYTES`, `MAX_STATE_BYTES`,
+  preview and fast-launch inputs 2 KiB, confirmed `/api/project-launch` inputs
+  32 KiB, application API JSON 64 KiB, KV state writes 25 MiB, report manifest
+  JSON 16 MiB, report assets 100 MiB, webhooks 1 MiB. The confirmed-launch
+  ceiling accommodates the full scanner catalog and strict v6 identity digests
+  without making the general launch-input boundary broader.
+  Overrides: `MAX_LAUNCH_BYTES`, `MAX_PROJECT_LAUNCH_BYTES`,
+  `MAX_APPLICATION_JSON_BYTES`, `MAX_STATE_BYTES`,
   `MAX_MANIFEST_JSON_BYTES`, `MAX_ASSET_BYTES`, `MAX_MANIFEST_COMPRESSED_BYTES`,
   `MAX_WEBHOOK_BYTES`. A declared `Content-Length` above the cap rejects before
   any bytes are buffered; streamed bodies are counted and cancelled at the cap.
