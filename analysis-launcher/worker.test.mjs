@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import worker,{seal,unseal} from './worker.mjs';
+import worker,{githubGraphql,seal,unseal} from './worker.mjs';
 import {AuthExchangeStore} from './auth-exchange.mjs';
 import {authorizationFresh} from './auth-routes.mjs';
 
@@ -14,6 +14,8 @@ const queueRequest=(id,extra={})=>{const request={schema_version:'analysis-reque
 const claimRequest=(extra={})=>({coordinator_head_sha:'d'.repeat(40),workflow_path:'.github/workflows/code-analysis-coordinator.yml',workflow_run_id:123,workflow_run_attempt:1,...extra});
 const random=()=>Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
 const env={APPLICATION_MODE:'repositories',ANALYSIS_REPOSITORY:'combustrrr/code-analysis-dashboard',ANALYSIS_REPOSITORY_ID:'1360051890',DASHBOARD_ORIGIN:'https://combustrrr.github.io',DASHBOARD_BASE_PATH:'/code-analysis-dashboard/',GITHUB_CLIENT_ID:'client',GITHUB_CLIENT_SECRET:'secret',SESSION_KEY:Buffer.alloc(32,7).toString('base64url'),AUTH_EXCHANGES:binding(),WORKER_API_TOKEN:'worker-token',REPORT_ACCESS:'collaborators',DASHBOARD_ACCESS:'collaborators'};
+
+test('bounded repository GraphQL reads never retry a Worker subrequest',async t=>{const calls=t.mock.method(globalThis,'fetch',async()=>new Response(JSON.stringify({message:'temporary'}),{status:503,headers:{'Content-Type':'application/json'}}));await assert.rejects(githubGraphql('query Profile($owner:String!){repository(owner:$owner,name:"repo"){id}}',{owner:'owner'},'token'),error=>error?.code==='github_unavailable');assert.equal(calls.mock.calls.length,1);});
 
 test('encrypted grants preserve confidentiality, integrity, expiry and purpose',async()=>{const grant=await seal({type:'grant',token:'secret-token',exp:Date.now()+60000},env.SESSION_KEY);assert.ok(!grant.includes('secret-token'));assert.equal((await unseal(grant,env.SESSION_KEY,'grant')).token,'secret-token');await assert.rejects(unseal(grant+'x',env.SESSION_KEY,'grant'));await assert.rejects(unseal(grant,env.SESSION_KEY,'oauth'));await assert.rejects(unseal(await seal({type:'grant',exp:1},env.SESSION_KEY),env.SESSION_KEY,'grant'));});
 

@@ -20,8 +20,8 @@ test('browser and frontend evidence lanes are registered launch channels',()=>{
   }
 });
 
-function helpers({permissions,overrides={},wakeCoordinator,queueRecent=[]}={}) {
-  const calls=[],queueCalls=[],wakeCalls=[];
+function helpers({permissions,overrides={},wakeCoordinator,queueRecent=[],graphql}={}) {
+  const calls=[],graphqlCalls=[],queueCalls=[],wakeCalls=[];
   const serviceToken=async()=> 'central-app-read-token';
   const github=async(path,token,options={})=>{
     calls.push({path,token,options});
@@ -34,7 +34,8 @@ function helpers({permissions,overrides={},wakeCoordinator,queueRecent=[]}={}) {
     if(source)return {id:source.repository_id,full_name:source.repository,private:false,default_branch:source.branch,permissions:{pull:true}};
     throw new Error(`Unexpected GitHub request: ${path}`);
   };
-  return {calls,queueCalls,wakeCalls,Failure,json,github,serviceToken,pages:async()=>[],wakeCoordinator:async(...args)=>{wakeCalls.push(args);if(wakeCoordinator)return wakeCoordinator(...args);},queue:async(path,body)=>{queueCalls.push({path,body});if(path==='/queue/status')return json({error:'not_found'},404);if(path==='/queue/recent')return json({requests:queueRecent});return json({...body.request,intent:body.request,status:'preparing'},201);},seal:async value=>Buffer.from(JSON.stringify(value)).toString('base64url'),unseal:async value=>{const result=JSON.parse(Buffer.from(value,'base64url').toString());if(result.exp<=Date.now())throw new Error('expired');return result;}};
+  const githubGraphql=async(query,variables,token)=>{graphqlCalls.push({query,variables,token});if(!graphql)throw new Error('Unexpected GitHub GraphQL request');return graphql(query,variables,token,graphqlCalls.length);};
+  return {calls,graphqlCalls,queueCalls,wakeCalls,Failure,json,github,githubGraphql,serviceToken,pages:async()=>[],wakeCoordinator:async(...args)=>{wakeCalls.push(args);if(wakeCoordinator)return wakeCoordinator(...args);},queue:async(path,body)=>{queueCalls.push({path,body});if(path==='/queue/status')return json({error:'not_found'},404);if(path==='/queue/recent')return json({requests:queueRecent});return json({...body.request,intent:body.request,status:'preparing'},201);},seal:async value=>Buffer.from(JSON.stringify(value)).toString('base64url'),unseal:async value=>{const result=JSON.parse(Buffer.from(value,'base64url').toString());if(result.exp<=Date.now())throw new Error('expired');return result;}};
 }
 
 const session={token:'user-token',handle:'a'.repeat(43),capabilities:{read:true,write:true,admin:false}};
@@ -192,6 +193,30 @@ test('read-only collaborators can preview an exact branch revision and trusted c
   assert.equal(result.channels.find(channel=>channel.id==='snyk').default_selected,true);
   assert.ok(result.preview_token);
   assert.ok(h.calls.every(call=>!call.options.method));
+});
+
+test('repository profiling reads 64 manifests in two bounded GraphQL subrequests',async()=>{
+  const source=CONFIGURED_TARGETS[0],sha='b'.repeat(40);
+  const entries=Array.from({length:70},(_,index)=>({type:'blob',path:`config/manifest-${String(index).padStart(2,'0')}.json`,sha:index.toString(16).padStart(40,'0'),size:2}));
+  const h=helpers({permissions:{pull:true,push:false,admin:false},overrides:{
+    [`repos/${source.repository}/branches/Testing`]:{commit:{sha}},
+    [`repos/${source.repository}/git/trees/${sha}?recursive=1`]:{truncated:false,tree:entries},
+  },graphql:(_query,variables,_token,count)=>{
+    assert.ok(count<=2,'profile exceeded its strict GraphQL subrequest budget');
+    const repository={};
+    Object.entries(variables).filter(([key])=>key.startsWith('oid')).forEach(([key,oid],index)=>{
+      assert.equal(key,`oid${index}`);
+      repository[`blob${index}`]={oid,byteSize:2,isBinary:false,isTruncated:false,text:'{}'};
+    });
+    return {repository};
+  }});
+  const response=await repositoryApi(post('/api/project-preview',{project_id:source.id,selection:{kind:'branch',ref:'Testing'}}),env,session,h);
+  const result=await response.json();
+  assert.equal(response.status,200);
+  assert.equal(result.repo_profile.inventory.file_count,70);
+  assert.equal(h.graphqlCalls.length,2);
+  assert.deepEqual(h.graphqlCalls.map(call=>Object.keys(call.variables).filter(key=>key.startsWith('oid')).length),[32,32]);
+  assert.equal(h.calls.some(call=>call.path.includes('/git/blobs/')),false);
 });
 
 test('repository secret-protection posture is a selectable isolated vendor lane',async()=>{

@@ -14,6 +14,7 @@ const settingsAggregateCache = new Map();
 const settingsAggregateFlights = new Map();
 const activityQueueFlights = new Map();
 const SETTINGS_FRESH_MS=60000,SETTINGS_STALE_MS=120000,SETTINGS_CACHE_LIMIT=32;
+const PROFILE_BLOB_BATCH_SIZE=32;
 
 const stable = value => Array.isArray(value) ? `[${value.map(stable).join(',')}]` : value && typeof value === 'object' ? `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}` : JSON.stringify(value);
 const orderedRequests = assets => (assets||[]).filter(asset=>asset.name?.startsWith('request-')&&asset.name.endsWith('.json')).sort((left,right)=>String(left.created_at||'').localeCompare(String(right.created_at||''))||Number(left.id||0)-Number(right.id||0));
@@ -110,7 +111,7 @@ export function cachedChannelsForSnapshot(snapshot, manifest) {
 }
 
 export async function repositoryApi(request, env, session, helpers, executionContext) {
-  const {github,json,Failure,pages,serviceToken,seal,unseal,queue,wakeCoordinator} = helpers;
+  const {github,githubGraphql,json,Failure,pages,serviceToken,seal,unseal,queue,wakeCoordinator} = helpers;
   const url = new URL(request.url);
   const token = session?.token;
   const requestedRepository = url.searchParams.get('repository');
@@ -248,15 +249,27 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     const blobs=tree.tree.filter(value=>value?.type==='blob'&&typeof value.path==='string');
     const paths=blobs.map(value=>value.path);
     const manifestText={};
-    await Promise.all(manifestEntries(blobs).map(async entry=>{
-      if(!/^[a-f0-9]{40}$/i.test(entry.sha||''))throw new Failure(502,'A bounded repository manifest has no immutable blob identity.','profile_manifest_unavailable');
-      try{
-        const blob=await github(`repos/${checkoutRepository}/git/blobs/${entry.sha}`,token);
-        if(blob?.encoding!=='base64'||typeof blob.content!=='string'||blob.content.length>1400000)throw new Error('invalid bounded manifest response');
-        const binary=atob(blob.content.replace(/\s/g,'')),bytes=Uint8Array.from(binary,value=>value.charCodeAt(0));
-        manifestText[entry.path]=new TextDecoder().decode(bytes);
-      }catch{throw new Failure(502,'A bounded repository manifest could not be read for profiling.','profile_manifest_unavailable');}
-    }));
+    const manifests=manifestEntries(blobs);
+    if(manifests.some(entry=>!SHA.test(entry.sha||'')))throw new Failure(502,'A bounded repository manifest has no immutable blob identity.','profile_manifest_unavailable');
+    if(manifests.length&&!githubGraphql)throw new Failure(503,'The bounded repository profile reader is unavailable.','profile_manifest_unavailable');
+    const [owner,name]=checkoutRepository.split('/');
+    for(let offset=0;offset<manifests.length;offset+=PROFILE_BLOB_BATCH_SIZE){
+      const batch=manifests.slice(offset,offset+PROFILE_BLOB_BATCH_SIZE),declarations=['$owner:String!','$name:String!'],variables={owner,name};
+      const fields=batch.map((entry,index)=>{const key=`oid${index}`;declarations.push(`$${key}:GitObjectID!`);variables[key]=entry.sha;return `blob${index}:object(oid:$${key}){... on Blob{oid byteSize isBinary isTruncated text}}`;});
+      const query=`query RepositoryProfileBlobs(${declarations.join(',')}){repository(owner:$owner,name:$name){${fields.join(' ')}}}`;
+      let repository;
+      try{repository=(await githubGraphql(query,variables,token))?.repository;}
+      catch(error){
+        if(error instanceof Failure&&['github_rate_limited','github_unauthorized'].includes(error.code))throw error;
+        throw new Failure(502,'A bounded repository manifest batch could not be read for profiling.','profile_manifest_unavailable');
+      }
+      if(!repository)throw new Failure(502,'The bounded repository manifest batch identity is unavailable.','profile_manifest_unavailable');
+      for(const [index,entry] of batch.entries()){
+        const blob=repository[`blob${index}`];
+        if(blob?.oid?.toLowerCase()!==entry.sha.toLowerCase()||blob.byteSize!==Number(entry.size||0)||blob.isBinary!==false||blob.isTruncated!==false||typeof blob.text!=='string')throw new Failure(502,'A bounded repository manifest batch returned incomplete immutable content.','profile_manifest_unavailable');
+        manifestText[entry.path]=blob.text;
+      }
+    }
     const profileDocument=repoProfile(blobs,{profile:project.profile||{},manifest_text:manifestText,source:{repository_id:prContext?.head_repository_id||source.id,full_name:checkoutRepository,sha:targetSha.toLowerCase()}});
     const repoProfileIdentity={schema_version:'repo-profile-identity-v1',profile_schema_version:profileDocument.schema_version,digest:await digest(profileDocument),...Object.fromEntries(Object.entries(profileDocument).filter(([key])=>key!=='schema_version'))};
     const capabilityEvidence={schema_version:'source-capabilities-v1',capabilities:repoProfileIdentity.capabilities,evidence:repoProfileIdentity.capability_evidence,file_count:repoProfileIdentity.inventory.file_count};

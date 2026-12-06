@@ -20,3 +20,4 @@ analysis-ui/.test-public/
 .verification/
 .kilo/
 .superdesign/
+.playwright-cli/

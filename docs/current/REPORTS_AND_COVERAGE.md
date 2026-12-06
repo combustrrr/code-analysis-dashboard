@@ -20,3 +20,9 @@ submits analysis, modifies a configured source repository, or publishes source f
 ## Current workspace contract
 
 The project analyst loading sequence, `project-overview-v1`, and sanitized collaborator audit ZIP are documented in [PROJECT_ANALYST_WORKSPACE.md](PROJECT_ANALYST_WORKSPACE.md). Audit ZIPs are prebuilt during publication and remain in private R2; the Worker never assembles them on demand or exposes a browser-supplied object key.
+
+A completed strict `analysis-request-v6` publication is successful only after both
+the immutable `analysis-scans/<scan_key>/manifest` and the project scan index are
+written. The index is the authoritative selector inventory for branch and pull-request
+reports. A requested canonical scan that cannot produce its exact manifest and index
+fails the publication job; it is never represented as a successful `published=0` run.

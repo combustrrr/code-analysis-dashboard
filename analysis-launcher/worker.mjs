@@ -54,6 +54,30 @@ async function github(path, token, init = {}) {
     response.status === 401 ? 'github_unauthorized' : response.status === 404 ? 'github_forbidden' : response.status === 429 || secondary ? 'github_rate_limited' : 'github_unavailable');
   return response.status === 204 ? null : response.json();
 }
+export async function githubGraphql(query, variables, token) {
+  if (typeof query !== 'string' || query.length > 20000 || !/^\s*query\b/.test(query)
+      || !variables || typeof variables !== 'object' || Array.isArray(variables)
+      || JSON.stringify(variables).length > 20000) {
+    throw new Failure(400, 'Invalid bounded GitHub GraphQL query.', 'invalid_request');
+  }
+  let response;
+  try {
+    response = await fetch('https://api.github.com/graphql', {
+      method: 'POST', signal: AbortSignal.timeout(8000),
+      headers: {Accept:'application/vnd.github+json','Content-Type':'application/json','User-Agent':'code-analysis-launcher',Authorization:`Bearer ${token}`},
+      body: JSON.stringify({query,variables}),
+    });
+  } catch { throw new Failure(503,'GitHub did not respond before the profiling timeout.','github_unavailable'); }
+  const secondary = await secondaryRateLimit(response);
+  if (!response.ok) throw new Failure(response.status===401?401:response.status===429||secondary?429:503,
+    'GitHub could not authorize or complete the repository profile query.',
+    response.status===401?'github_unauthorized':response.status===429||secondary?'github_rate_limited':'github_unavailable');
+  const payload=await response.json();
+  if (!payload || !payload.data || (Array.isArray(payload.errors) && payload.errors.length)) {
+    throw new Failure(503,'GitHub returned an incomplete repository profile query.','github_unavailable');
+  }
+  return payload.data;
+}
 async function access(env, token, permission = 'pull') {
   const repo = await github(`repos/${env.ANALYSIS_REPOSITORY}`, token);
   if (env.APPLICATION_MODE === 'repositories' && (repo.id !== Number(env.ANALYSIS_REPOSITORY_ID || EXECUTION_REPOSITORY_ID) || repo.full_name?.toLowerCase() !== EXECUTION_REPOSITORY.toLowerCase())) throw new Failure(409, 'Configured execution repository identity mismatch.', 'repository_identity');
@@ -106,7 +130,7 @@ async function controlRequest(env, key, path, body) {
   const stub = env.AUTH_EXCHANGES.get(env.AUTH_EXCHANGES.idFromName(key));
   return stub.fetch(new Request(`https://control${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
 }
-const helpersFor=env=>({github,json,Failure,seal,unseal,pages,serviceToken:()=>reportToken(env,env.ANALYSIS_REPOSITORY,{contents:'read',actions:'read'}),wakeCoordinator:(requestId,sourceSha,scanSlot)=>wakeCoordinator(env,requestId,sourceSha,scanSlot),queue:async(path,body)=>controlRequest(env,'control-plane',path,body)});
+const helpersFor=env=>({github,githubGraphql,json,Failure,seal,unseal,pages,serviceToken:()=>reportToken(env,env.ANALYSIS_REPOSITORY,{contents:'read',actions:'read'}),wakeCoordinator:(requestId,sourceSha,scanSlot)=>wakeCoordinator(env,requestId,sourceSha,scanSlot),queue:async(path,body)=>controlRequest(env,'control-plane',path,body)});
 async function authorizeSessionUncached(env,session,row){
  let user,repository;try{[user,repository]=await Promise.all([viewer(env,session.token,{dashboard:restricted(env),reports:privateReports(env),expectedLogin:session.login,etag:row.authorization?.etag}),access(env,session.token,'pull')]);}catch(error){if(error instanceof Failure&&['viewer_not_authorized','session_identity_changed'].includes(error.code||''))await controlRequest(env,'control-plane','/session/delete',{handle:session.handle});throw error;}
  if(user.id!==session.user_id)throw new Failure(401,'Sign in again; the session identity changed.','session_identity_changed');
