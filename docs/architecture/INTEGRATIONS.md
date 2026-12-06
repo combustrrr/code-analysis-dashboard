@@ -273,8 +273,10 @@ selected pull request; branch analysis does not manufacture review evidence.
 
 The ChatGPT Codex GitHub connector is the primary AI reviewer for non-draft pull
 requests targeting `main`. Automatic review starts when an eligible pull request opens
-or becomes ready; `@codex review` requests a manual pass. The resulting review receipt
-names the reviewed commit, and a material head change requires a fresh receipt.
+or becomes ready; `@codex review` requests a manual pass. A review with findings names
+the reviewed commit. A no-findings pass completes with a pull-request thumbs-up; retain
+the current head SHA, trigger, and completion time as its evidence. A material head
+change requires a fresh review.
 
 Codex receives the pull-request diff, repository context, applicable root `AGENTS.md`
 review routing, comments, and check state through the installed connector. No OpenAI API

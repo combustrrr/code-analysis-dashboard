@@ -201,9 +201,10 @@ merge.
   zero-coverage measure on a documentation-only diff is not a failed quality gate.
 - Obtain the configured Codex Code Review for maintainer-authored, non-draft pull requests
   targeting `main`. Automatic review is expected when the pull request is opened or marked
-  ready; if it does not start, post the exact `@codex review` command. Wait for a review
-  receipt bound to the current head SHA. After a material head change, request a fresh
-  review and do not rely on findings for an older revision.
+  ready; if it does not start, post the exact `@codex review` command. Wait for either a
+  review receipt bound to the current head SHA or, when Codex has no findings, its
+  pull-request thumbs-up completion after the current-head trigger. After a material head
+  change, request a fresh review and do not rely on findings for an older revision.
 - During the bounded provider comparison in issue #425, CodeRabbit may be requested as an
   optional second opinion. Its skipped, unavailable, or rate-limited state is not approval
   and does not replace a completed Codex review or any deterministic check.

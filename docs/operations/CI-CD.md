@@ -32,9 +32,10 @@ canonical branch publication.
 For maintainer-authored, non-draft pull requests targeting `main`, Codex is the primary
 AI reviewer. The installed ChatGPT Codex connector starts automatic review when a pull
 request is opened or marked ready; use the exact `@codex review` command when a manual
-exact-head pass is needed. Wait for the receipt naming the current head SHA and resolve or
-disposition its findings before merge. If the hosted service remains unavailable after
-the explicit request, record that state rather than calling it a pass; use the
+exact-head pass is needed. Wait for either the receipt naming the current head SHA or the
+pull-request thumbs-up that Codex uses when the current-head review has no findings, and
+resolve or disposition any findings before merge. If the hosted service remains
+unavailable after the explicit request, record that state rather than calling it a pass; use the
 risk-appropriate independent or deliberate self-review without granting new credentials
 or bypassing required checks. CodeRabbit remains an optional second opinion and a
 separate dashboard advisory-evidence producer during the comparison tracked in #425.
