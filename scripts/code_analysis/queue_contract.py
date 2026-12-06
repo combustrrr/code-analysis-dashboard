@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import gzip
 import hashlib
 import json
 import os
 import re
+import zlib
 from pathlib import Path
 
 from scripts.code_analysis.executable_surface import runtime_status
@@ -25,6 +28,74 @@ SONAR_PROJECTS = {
     "1360051890": ("combustrrr", "combustrrr_code-analysis-dashboard-ci-v4"),
 }
 SONAR_MANAGED_MAIN_BRANCH = {"1278177697", "1360051890"}
+QUEUE_INTENT_ENVELOPE_SCHEMA = "analysis-request-envelope-v1"
+MAX_QUEUE_INTENT_BYTES = 512 * 1024
+MAX_COMPRESSED_QUEUE_INTENT_BYTES = 128 * 1024
+MAX_BASE64_QUEUE_INTENT_CHARS = ((MAX_COMPRESSED_QUEUE_INTENT_BYTES + 2) // 3) * 4
+MAX_COORDINATOR_TARGET_BYTES = 64 * 1024
+
+
+def encode_queue_intent(intent: dict) -> dict:
+    """Encode one strict v6 request for a bounded workflow handoff."""
+    if not isinstance(intent, dict) or intent.get("schema_version") != "analysis-request-v6":
+        raise ValueError("only analysis-request-v6 may enter the workflow handoff")
+    raw = json.dumps(intent, sort_keys=True, separators=(",", ":"),
+                     ensure_ascii=False).encode("utf-8")
+    if len(raw) > MAX_QUEUE_INTENT_BYTES:
+        raise ValueError("analysis-request-v6 exceeds the workflow handoff limit")
+    compressed = gzip.compress(raw, compresslevel=9, mtime=0)
+    if len(compressed) > MAX_COMPRESSED_QUEUE_INTENT_BYTES:
+        raise ValueError("compressed analysis-request-v6 exceeds the workflow handoff limit")
+    return {
+        "schema_version": QUEUE_INTENT_ENVELOPE_SCHEMA,
+        "encoding": "gzip+base64",
+        "uncompressed_bytes": len(raw),
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "payload": base64.b64encode(compressed).decode("ascii"),
+    }
+
+
+def decode_queue_intent(value: object) -> dict:
+    """Decode a bounded handoff and reject corruption or non-v6 content."""
+    if (not isinstance(value, dict)
+            or set(value) != {"schema_version", "encoding", "uncompressed_bytes", "sha256", "payload"}
+            or value.get("schema_version") != QUEUE_INTENT_ENVELOPE_SCHEMA
+            or value.get("encoding") != "gzip+base64"):
+        raise ValueError("queue intent handoff is unavailable")
+    expected_size = value.get("uncompressed_bytes")
+    digest = value.get("sha256")
+    payload = value.get("payload")
+    if (type(expected_size) is not int or not 0 < expected_size <= MAX_QUEUE_INTENT_BYTES
+            or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+            or not isinstance(payload, str) or len(payload) > MAX_BASE64_QUEUE_INTENT_CHARS):
+        raise ValueError("queue intent handoff metadata is invalid")
+    try:
+        compressed = base64.b64decode(payload, validate=True)
+    except (ValueError, TypeError) as error:
+        raise ValueError("queue intent handoff payload is invalid") from error
+    if not compressed or len(compressed) > MAX_COMPRESSED_QUEUE_INTENT_BYTES:
+        raise ValueError("compressed queue intent handoff exceeds its limit")
+    try:
+        stream = zlib.decompressobj(16 + zlib.MAX_WBITS)
+        raw = stream.decompress(compressed, MAX_QUEUE_INTENT_BYTES + 1)
+        if stream.unconsumed_tail or len(raw) > MAX_QUEUE_INTENT_BYTES:
+            raise ValueError("queue intent handoff exceeds its decompression limit")
+        raw += stream.flush(MAX_QUEUE_INTENT_BYTES + 1 - len(raw))
+    except zlib.error as error:
+        raise ValueError("queue intent handoff compression is invalid") from error
+    if not stream.eof or stream.unused_data:
+        raise ValueError("queue intent handoff compression is not canonical")
+    if len(raw) != expected_size or len(raw) > MAX_QUEUE_INTENT_BYTES:
+        raise ValueError("queue intent handoff size is invalid")
+    if hashlib.sha256(raw).hexdigest() != digest:
+        raise ValueError("queue intent handoff digest is invalid")
+    try:
+        intent = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValueError("queue intent handoff JSON is invalid") from error
+    if not isinstance(intent, dict) or intent.get("schema_version") != "analysis-request-v6":
+        raise ValueError("queue intent handoff is not analysis-request-v6")
+    return intent
 
 
 def scanner_target(claim: dict) -> dict:
@@ -164,12 +235,11 @@ def scanner_target(claim: dict) -> dict:
     row.update(project_id=intent["project_id"], tooling_sha=intent["tooling_sha"],
                scan_identity=scan_identity, scan_key=scan_identity["key"],
                profile_digest=intent["profile_digest"], profile_mode=intent["profile_mode"],
-               scanner_catalog=catalog, repo_profile=repo_profile, analysis_plan=analysis_plan,
-               source_capabilities=capabilities,
                requested_channels=intent.get("requested_channels", []),
                execution_channels=intent.get("requested_channels", []),
                dispatch_id=expected_dispatch_id(intent["request_id"], intent.get("requested_channels", [])),
-               workflow_provenance=workflow_provenance, queue_intent=queue_intent)
+               workflow_provenance=workflow_provenance,
+               queue_intent_envelope=encode_queue_intent(queue_intent))
     sonar_organization, sonar_project_key = SONAR_PROJECTS[str(intent["project_id"])]
     row.update(sonar_organization=sonar_organization, sonar_project_key=sonar_project_key,
                sonar_main_branch=branch if str(intent["project_id"]) in SONAR_MANAGED_MAIN_BRANCH else "",
@@ -242,7 +312,20 @@ def main() -> None:
     provenance = workflow_definition_status(claim, Path.cwd(), execution_sha)
     row["execution_sha"] = execution_sha
     row["workflow_provenance"] = provenance
-    row["queue_intent"]["workflow_provenance"] = provenance
+    try:
+        queue_intent = decode_queue_intent(row["queue_intent_envelope"])
+        queue_intent["workflow_provenance"] = provenance
+        row["queue_intent_envelope"] = encode_queue_intent(queue_intent)
+        target_json = json.dumps(row, separators=(",", ":"))
+        if len(target_json.encode("utf-8")) > MAX_COORDINATOR_TARGET_BYTES:
+            raise ValueError("coordinator target exceeds the bounded workflow handoff limit")
+    except ValueError:
+        if not output:
+            raise
+        write_outputs(output, {**lease_outputs, "provenance_valid": "false",
+                              "provenance_status": "invalid", "target": "{}"})
+        print("::warning::The claimed request cannot fit the bounded workflow handoff.")
+        return
     if output:
         write_outputs(output, {**lease_outputs, "project_id": str(row["project_id"]),
                               "tooling_sha": row["tooling_sha"],
@@ -250,7 +333,7 @@ def main() -> None:
                               "scan_slot": row["scan_identity"]["slot_key"],
                               "provenance_valid": "true" if provenance["status"] == "valid" else "false",
                               "provenance_status": provenance["status"], "profile_mode": row["profile_mode"],
-                              "target": json.dumps(row, separators=(",", ":"))})
+                              "target": target_json})
     else:
         print(json.dumps(row, separators=(",", ":")))
 

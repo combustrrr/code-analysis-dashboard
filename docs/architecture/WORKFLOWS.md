@@ -1,13 +1,21 @@
 # Production workflow architecture
 
-The dashboard has one analysis entry point. The signed-in application admits an
-immutable `analysis-request-v6` record, including canonical scan identity, repository-profile, method-plan, and bound digests
-digests, to the Durable Object and sends a best-effort
+The dashboard has one analysis entry point. The signed-in application builds an
+immutable `analysis-request-v6` record, including canonical scan identity,
+repository-profile, method-plan, and bound digests, writes it to the Durable Object,
+and sends a best-effort
 wake to `code-analysis-coordinator.yml`. Every request carries a deterministic
 `scan-identity-v1` tuple and full/slot digests. The coordinator claims that request, starts
 the applicable scanner lanes in parallel, publishes once behind a per-scan fence,
 and records the terminal state. A 15-minute schedule is recovery only; it never creates
 analysis work.
+
+The Durable Object retains the complete v6 JSON document. The coordinator's internal
+job handoff carries that same document once inside a deterministic, digest-checked,
+size-bounded `analysis-request-envelope-v1` gzip/base64 wrapper. Routing fields required
+by Actions expressions remain outside the wrapper. Producers reject corrupt, oversized,
+non-v6, or non-canonical wrappers before source execution; the wrapper is transport, not
+a legacy request format or an identity reconstruction path.
 
 ```text
 Run analysis button

@@ -90,11 +90,10 @@ def expected_dispatch_id(request_id: str, channels: list[str]) -> str:
 
 
 def validate_durable_request(row: dict) -> dict:
+    from scripts.code_analysis.queue_contract import decode_queue_intent
     host = os.environ['GITHUB_REPOSITORY']
     request_id = os.environ['REQUEST_ID']
-    intent = row.get('queue_intent')
-    if not isinstance(intent, dict):
-        raise TypeError('Explicit Durable Object request is unavailable')
+    intent = decode_queue_intent(row.get('queue_intent_envelope'))
     if (intent.get('schema_version') != 'analysis-request-v6' or intent.get('request_id') != request_id
             or intent.get('execution_repository_id') != api_object(f'repos/{host}')['id']
             or intent.get('source_sha') != row.get('head_sha') or intent.get('target_sha') != intent.get('source_sha')
@@ -102,10 +101,6 @@ def validate_durable_request(row: dict) -> dict:
             or intent.get('project_id') != row.get('project_id')
             or intent.get('requested_channels') != row.get('requested_channels')
             or intent.get('profile_digest') != row.get('profile_digest')
-            or intent.get('scanner_catalog') != row.get('scanner_catalog')
-            or intent.get('repo_profile') != row.get('repo_profile')
-            or intent.get('analysis_plan') != row.get('analysis_plan')
-            or intent.get('source_capabilities') != row.get('source_capabilities')
             or validate_scan_identity(intent.get('scan_identity')) != row.get('scan_identity')
             or row.get('dispatch_id') != expected_dispatch_id(request_id,row.get('execution_channels') or intent.get('requested_channels',[]))):
         raise ValueError('Producer dispatch does not match the accepted request envelope')
