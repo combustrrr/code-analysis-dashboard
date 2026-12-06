@@ -29,8 +29,10 @@ contributors follow the same policy.
 - Security reporting, license/contribution terms, support promises, and immutable ADR
   history remain in their legally or historically appropriate documents. Those are
   intentional exceptions, not alternate change procedures.
-- Agent-specific instruction files are not maintained. Automated contributors discover
-  this policy through the repository and documentation indexes used by humans.
+- A root `AGENTS.md` may exist only as a short, provider-neutral routing surface for
+  automated contributors and reviewers. It must point here, may contain narrow review
+  rules that apply this policy, and must not define a separate lifecycle or duplicate
+  this procedure.
 
 When two documents appear to prescribe the same repository-change procedure, consolidate
 the rule here and replace the duplicate with a link.
@@ -197,10 +199,15 @@ merge.
   for the exact pull-request head. Resolve findings or record a technically supported
   disposition. SonarQube Cloud is static analysis, not reviewer approval; an informational
   zero-coverage measure on a documentation-only diff is not a failed quality gate.
-- Obtain the configured CodeRabbit review for maintainer-authored, non-draft pull requests
-  targeting `main`. If automatic review is skipped and the bot offers **Trigger review**,
-  request it manually and wait for the exact-head result. After a material head change,
-  request incremental or full review again.
+- Obtain the configured Codex Code Review for maintainer-authored, non-draft pull requests
+  targeting `main`. Automatic review is expected when the pull request is opened or marked
+  ready; if it does not start, post the exact `@codex review` command. Wait for either a
+  review receipt bound to the current head SHA or, when Codex has no findings, its
+  pull-request thumbs-up completion after the current-head trigger. After a material head
+  change, request a fresh review and do not rely on findings for an older revision.
+- During the bounded provider comparison in issue #425, CodeRabbit may be requested as an
+  optional second opinion. Its skipped, unavailable, or rate-limited state is not approval
+  and does not replace a completed Codex review or any deterministic check.
 - Treat `passed`, `failed`, `completed with findings`, `skipped`, `unavailable`, and
   `quota/subscription blocked` as different states. A skipped or unavailable reviewer is
   not approval. If an optional service remains unavailable after an explicit attempt,

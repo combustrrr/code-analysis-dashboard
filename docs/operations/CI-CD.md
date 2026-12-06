@@ -29,12 +29,16 @@ request. Completed same-repository reviews are retained as pull-request overlays
 regardless of target branch, and the `overlay_only` boundary keeps them out of
 canonical branch publication.
 
-For maintainer-authored, non-draft pull requests targeting `main`, manual review is
-required when CodeRabbit offers it after skipping automatic review. Wait for the exact
-head review and resolve or disposition its findings before merge. If the hosted service
-remains unavailable after the explicit request, record that state rather than calling it
-a pass; use the risk-appropriate independent or deliberate self-review without granting
-new credentials or bypassing required checks.
+For maintainer-authored, non-draft pull requests targeting `main`, Codex is the primary
+AI reviewer. The installed ChatGPT Codex connector starts automatic review when a pull
+request is opened or marked ready; use the exact `@codex review` command when a manual
+exact-head pass is needed. Wait for either the receipt naming the current head SHA or the
+pull-request thumbs-up that Codex uses when the current-head review has no findings, and
+resolve or disposition any findings before merge. If the hosted service remains
+unavailable after the explicit request, record that state rather than calling it a pass; use the
+risk-appropriate independent or deliberate self-review without granting new credentials
+or bypassing required checks. CodeRabbit remains an optional second opinion and a
+separate dashboard advisory-evidence producer during the comparison tracked in #425.
 
 ## Continuous integration
 
@@ -96,11 +100,11 @@ update fails partway. If evidence reports incomplete restoration, inspect and re
 both settings before relying on the new-code policy. Values must remain between 1 and 90
 days.
 
-CodeRabbit is an open-pull-request reviewer rather than a branch-commit scanner. Every
-material commit receives CI feedback when pushed; once those commits are proposed to
-`main`, obtain CodeRabbit's exact-head review manually if its automatic hosted trigger is
-skipped. Do not represent a branch push as CodeRabbit-reviewed before an actual PR review
-exists.
+Codex and CodeRabbit are open-pull-request reviewers rather than branch-commit scanners.
+Every material commit receives CI feedback when pushed; once those commits are proposed
+to `main`, obtain the configured Codex exact-head review. Do not represent a branch push
+as AI-reviewed before an actual PR review exists. CodeRabbit review evidence remains
+optional and is retained separately from canonical branch publication.
 
 ### Feedback stages
 
@@ -108,7 +112,7 @@ exists.
 | --- | --- | --- |
 | Local change | Focused tests and the documented repository baseline | Developer feedback before push; not hosted evidence |
 | Branch push | `CI`; `Scanner compatibility` when scanner surfaces changed | Exact pushed-commit compatibility without credentials |
-| Pull request | Required CI/compatibility/dependency checks, Sonar automatic analysis, CodeRabbit review | Proposed-merge evidence for the exact head |
+| Pull request | Required CI/compatibility/dependency checks, Sonar automatic analysis, Codex review; optional CodeRabbit second opinion | Proposed-merge evidence for the exact head |
 | Protected `main` | CI, Sonar automatic analysis, applicable Scorecard/tooling workflows | Post-merge release/deployment readiness evidence |
 | CD | Scoped Pages, Worker, tooling, or release workflow | Destination-specific validation and deployment evidence |
 

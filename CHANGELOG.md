@@ -12,9 +12,10 @@ uses Semantic Versioning.
   reuse-before-build decisions, documentation ownership, verification, rollout,
   rollback, cross-issue findings, and handover-ready change records, with one normative
   source shared by human and automated contributors.
-- Required exact-head SonarQube Cloud result inspection and CodeRabbit consultation on
-  maintainer-authored pull requests, with skipped, unavailable, and quota-blocked states
-  kept distinct from completed review.
+- Required exact-head SonarQube Cloud result inspection and Codex Code Review on
+  maintainer-authored pull requests, with CodeRabbit retained as an optional second
+  opinion and skipped, unavailable, stale, and quota-blocked states kept distinct from
+  completed review.
 - Added credentialless CI feedback for every branch push, scanner compatibility on
   scanner-relevant commits, and a protected manual workflow that verifies the SonarQube
   Cloud rolling new-code policy without running a conflicting second analysis method.
