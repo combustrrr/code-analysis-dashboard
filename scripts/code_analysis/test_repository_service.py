@@ -593,7 +593,26 @@ class PublicationCompletenessTests(unittest.TestCase):
                 patch('scripts.code_analysis.repository_service.release_manifest.read',return_value={}), \
                 patch('scripts.code_analysis.repository_service.release_manifest.write') as write:
             with self.assertRaisesRegex(RuntimeError,'Canonical scan publication failed: artifact rejected'):
-                report_publication({'project_id':'1','analysis_repository':'owner/repo'},state,'analysis-scans/1/index')
+                report_publication({'project_id':'1','analysis_repository':'owner/repo'},state,
+                                   'analysis-scans/1/index',required_request_id='request-main')
+        write.assert_not_called()
+
+    def test_historical_request_on_unclaimed_project_does_not_block_active_project_publication(self):
+        from scripts.code_analysis.repository_service import report_publication
+        scan_identity = build_scan_identity(42, 'main', 0, 'a' * 40)
+        stale = {'id':'main','head_sha':'a'*40,'status':'superseded','kind':'branch','branch':'main',
+                 'scan_identity':scan_identity,'client_request_id':'historical-request',
+                 'error':'Automatic discovery no longer launches scans; submit an explicit request.'}
+        state = {'project_id':'other','preferred_branch':'main','last_request_id':'historical-request',
+                 'targets':[stale],
+                 'requests':[{'request_id':'historical-request','head_sha':'a'*40,
+                              'status':'failed','scan_identity':scan_identity}]}
+        with patch('scripts.code_analysis.repository_service.release_manifest.read',return_value={}), \
+                patch('scripts.code_analysis.repository_service.release_manifest.write') as write:
+            result = report_publication(
+                {'project_id':'other','analysis_repository':'owner/repo'}, state,
+                'analysis-scans/other/index')
+        self.assertEqual(result['targets'], [])
         write.assert_not_called()
 
     def test_cached_and_collected_v6_reuse_still_update_the_selectable_scan_index(self):
@@ -630,7 +649,7 @@ class PublicationCompletenessTests(unittest.TestCase):
     def test_publication_failure_persists_bounded_recovery_intent_before_raising(self):
         from scripts.code_analysis.repository_service import publish_and_persist_recovery
         state = {'targets':[{'id':'main','status':'collected'}]}
-        def fail(_config, mutable, _report_release, _document):
+        def fail(_config, mutable, _report_release, _document, _required_request_id):
             mutable['targets'][0].update(status='queued',evidence_retries=1,recovery_reason='replacement queued')
             raise RuntimeError('publication failed')
         with patch('scripts.code_analysis.repository_service.report_publication',side_effect=fail), \
