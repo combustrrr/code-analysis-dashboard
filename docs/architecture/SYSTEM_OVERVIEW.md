@@ -169,6 +169,8 @@ matches the recorded workflow-definition digest.
 - Authorization and identity ambiguity fail closed.
 - A failed scanner does not erase healthy sibling evidence.
 - A failed publication retains the previous valid current report.
+- A requested canonical publication is complete only after its immutable scan manifest
+  and selector index are both written; an empty publication fails the durable request.
 - Missing, oversized, or corrupt assets are reported as unavailable, not as zero findings.
 - A failed best-effort wake leaves the accepted request recoverable by reconciliation.
 - Rate limits and transient GitHub failures are bounded and surfaced; they do not trigger

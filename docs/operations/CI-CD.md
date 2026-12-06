@@ -142,6 +142,12 @@ The publisher computes analysis keys only for inventory rows bound to a durable 
 An unrequested discovered branch or PR remains visible inventory but cannot execute;
 a requested row missing canonical v6 scan identity fails closed instead of receiving an
 inferred identity.
+For every requested canonical scan, publication also fails closed unless the validated
+target matches the request's exact scan key and both its immutable manifest and the
+selectable scan index are written. The coordinator consequently records the durable
+request as failed when artifact collection or index publication fails; a zero-target
+publisher result cannot be reported as successful completion. CodeRabbit-only overlays
+remain isolated from this canonical-report rule and cannot replace a branch report.
 
 Documentation-only changes run CI but do not trigger a production deployment.
 

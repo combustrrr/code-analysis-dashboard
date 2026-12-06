@@ -393,9 +393,13 @@ def report_publication(config, state, report_release, document=None):
     """Publish one canonical scan report and update its bounded scan index."""
     index = release_manifest.read(config, report_release)
     requested_id = state.get('last_request_id')
+    requests = state.get('requests', []) if isinstance(state.get('requests'), list) else []
+    requested_receipt = next((row for row in reversed(requests)
+                              if isinstance(row, dict) and row.get('request_id') == requested_id), None)
     requested_row = next((row for row in state.get('targets', [])
                           if requested_id and requested_id in {row.get('client_request_id'), row.get('request_id')}), None)
-    active_scan_key = ((requested_row or {}).get('scan_identity') or {}).get('key')
+    active_scan_key = (((requested_row or {}).get('scan_identity')
+                        or (requested_receipt or {}).get('scan_identity') or {}).get('key'))
     previous = (release_manifest.read(config, f'analysis-scans/{active_scan_key}/manifest')
                 if isinstance(active_scan_key, str) and re.fullmatch(r'[0-9a-f]{64}', active_scan_key)
                 else {})
@@ -419,7 +423,6 @@ def report_publication(config, state, report_release, document=None):
         result['current_overlay'] = previous['current_overlay']
     if state.get('publication_error') or previous.get('publication_error'):
         result['publication_error'] = state.get('publication_error') or previous.get('publication_error')
-    requests = state.get('requests', []) if isinstance(state.get('requests'), list) else []
     result['requests'] = [{key: row[key] for key in (
         'request_id', 'target_id', 'head_sha', 'requested_channels', 'execution_channels',
         'remaining_channels', 'reused_channels', 'completed_channels', 'failed_channels',
@@ -566,8 +569,6 @@ def report_publication(config, state, report_release, document=None):
         # Publication identity is owned by the accepted request receipt.  A
         # discovery row can retain an older canonical target id, so resolve the
         # replacement through both the request id and its immutable SHA/run.
-        requested_receipt = next((row for row in reversed(requests)
-                                  if row.get('request_id') == requested_id), None)
         requested = next((entry for entry in valid
                           if requested_id and (
                               requested_id in {entry.get('client_request_id'), entry.get('request_id')}
@@ -583,6 +584,18 @@ def report_publication(config, state, report_release, document=None):
                     int(entry.get('run_attempt') or 0))
 
         selected = requested or (max(valid, key=newest) if valid else None) or prior_current
+        overlay_request = bool(requested_row and requested_row.get('pr_context')
+                               and requested_row.get('execution_channels', requested_row.get('requested_channels'))
+                                   == ['coderabbit-ai-advisory'])
+        if requested_id and not overlay_request:
+            if not isinstance(active_scan_key, str) or not re.fullmatch(r'[0-9a-f]{64}', active_scan_key):
+                raise ValueError('Requested analysis-request-v6 publication is missing its canonical scan identity')
+            selected_scan_key = (((requested or {}).get('scan_identity') or {}).get('key'))
+            if requested is None or selected_scan_key != active_scan_key:
+                failed = next((entry for entry in entries
+                               if requested_id in {entry.get('client_request_id'), entry.get('request_id')}), None)
+                reason = (failed or {}).get('error') or 'requested scan did not produce a validated canonical report'
+                raise RuntimeError(f'Canonical scan publication failed: {reason}')
         if selected is not None:
             canonical = {**selected, 'id': canonical_id,
                          'canonical_target_id': canonical_id,
@@ -662,12 +675,12 @@ def report_publication(config, state, report_release, document=None):
                              'queued':sum(r.get('status')=='queued' for r in result['targets']),
                              'scanning':sum(r.get('status')=='scanning' for r in result['targets']),
                              'published':sum(r.get('lifecycle_status') in {'completed','completed_partial'} for r in result['targets']),
-                             'failed':sum(r.get('lifecycle_status') == 'failed' for r in result['targets']),
+                             'failed':sum(r.get('lifecycle_status') == 'failed' for r in entries),
                              # Include bounded, non-secret publication diagnostics
                              # in the job summary so a failed handoff is not
                              # indistinguishable from an empty report.
                              'report_errors':[{'target_id':r.get('id'),'reason':r.get('error')}
-                                              for r in result['targets'] if r.get('error')][:20]}
+                                              for r in entries if r.get('error')][:20]}
         # Track a small bounded history of compressed storage usage for free-tier monitoring.
         history = previous.get('report_storage_history', [])
         try:
@@ -679,6 +692,8 @@ def report_publication(config, state, report_release, document=None):
         result['report_storage_history'] = history[-60:]
         result['checked_at'] = now()
         if storage_scope is None:
+            if requested_id and not overlay_request:
+                raise RuntimeError('Canonical scan publication did not produce a selectable scan index')
             return result
         release_manifest.write(config, f'{result["storage_scope"]}/manifest', result)
         current_scan_key = result['scan_identity']['key']

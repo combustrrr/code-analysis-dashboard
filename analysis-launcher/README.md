@@ -41,6 +41,10 @@ source setup or App installation.
 - **Installation token hygiene**: cached GitHub App installation tokens are
   invalidated when GitHub answers 401/403, and the rejected call is retried
   once with a freshly minted token before failing closed.
+- **Bounded repository profiling**: manifest candidates remain capped at 64 and
+  their contents are fetched through two read-only GitHub GraphQL batches of at
+  most 32 blobs. Profiling therefore does not consume one Worker subrequest per
+  manifest; missing, binary, truncated, or size-mismatched blobs fail closed.
 - **Diagnostics**: failures log a fixed-shape `error_code` (never free-form
   upstream text) when `SAFE_API_LOGS=true`, and error responses carry
   `request_id` for correlation with the `X-Request-ID` response header.

@@ -579,6 +579,22 @@ class PublicationCompletenessTests(unittest.TestCase):
         self.assertEqual(result['targets'],[])
         write.assert_not_called()
 
+    def test_requested_v6_publication_fails_closed_instead_of_reporting_published_zero(self):
+        from scripts.code_analysis.repository_service import report_publication
+        scan_identity = build_scan_identity(42, 'main', 0, 'a' * 40)
+        row = {'id':'main','head_sha':'a'*40,'status':'collected','scan_run_id':12,'run_attempt':1,
+               'kind':'branch','branch':'main','scan_identity':scan_identity,
+               'requested_channels':['semgrep'],'client_request_id':'request-main'}
+        state = {'project_id':'1','preferred_branch':'main','last_request_id':'request-main','targets':[row],
+                 'requests':[{'request_id':'request-main','head_sha':'a'*40,'scan_run_id':12,
+                              'status':'scanning','scan_identity':scan_identity}]}
+        with patch('scripts.code_analysis.repository_service.github.collect',side_effect=RuntimeError('artifact rejected')), \
+                patch('scripts.code_analysis.repository_service.release_manifest.read',return_value={}), \
+                patch('scripts.code_analysis.repository_service.release_manifest.write') as write:
+            with self.assertRaisesRegex(RuntimeError,'Canonical scan publication failed: artifact rejected'):
+                report_publication({'project_id':'1','analysis_repository':'owner/repo'},state,'analysis-scans/1/index')
+        write.assert_not_called()
+
     def test_report_assets_are_uploaded_under_repository_qualified_keys(self):
         config = {'analysis_repository': 'Owner/Repo', 'report_release': 'analysis-scans/1/index', 'project_id':'1'}
         scan_identity = build_scan_identity(42, 'main', 0, 'a' * 40)
