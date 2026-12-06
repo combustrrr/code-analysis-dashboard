@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {repositoryApi,channelProgress,cachedChannelsForSnapshot,registryReportState} from './repository-api.mjs';
 import {CONFIGURED_TARGETS, EXECUTION_REPOSITORY, EXECUTION_REPOSITORY_ID, SUPPORTED_SCANNERS} from './target-registry.mjs';
 import {CHANNEL_STATUS_CONTRACT,isCompleteChannelStatus,isNotRunChannelStatus,isReportIncompleteChannelStatus,isReusableChannelStatus} from './status-contract.mjs';
@@ -402,7 +404,21 @@ test('confirmed project launch admits the full applicable catalog and still reje
   assert.ok(new TextEncoder().encode(JSON.stringify(input)).byteLength>env.MAX_LAUNCH_BYTES);
   const response=await repositoryApi(post('/api/project-launch',input),env,session,h);
   assert.equal(response.status,202);
-  assert.deepEqual(h.queueCalls.find(call=>call.path==='/queue/admit').body.request.requested_channels,[...SUPPORTED_SCANNERS].sort((left,right)=>left.localeCompare(right)));
+  const admitted=h.queueCalls.find(call=>call.path==='/queue/admit').body.request;
+  assert.deepEqual(admitted.requested_channels,[...SUPPORTED_SCANNERS].sort((left,right)=>left.localeCompare(right)));
+  assert.equal(Object.hasOwn(admitted.repo_profile.capability_evidence,'target:pull-request'),false);
+  assert.deepEqual(admitted.source_capabilities.evidence['target:pull-request'],['pull-request:410']);
+  const validation=spawnSync('python',['-c',[
+    'import json, sys',
+    'from scripts.code_analysis.queue_contract import scanner_target',
+    'intent = json.load(sys.stdin)',
+    'try:',
+    '    scanner_target({"intent": intent})',
+    'except Exception as error:',
+    '    print(f"{type(error).__name__}: {error}", file=sys.stderr)',
+    '    raise',
+  ].join('\n')],{cwd:fileURLToPath(new URL('../',import.meta.url)),input:JSON.stringify(admitted),encoding:'utf8'});
+  assert.equal(validation.status,0,validation.stderr);
 
   await assert.rejects(
     ()=>repositoryApi(post('/api/project-launch',{...input,padding:'x'.repeat(env.MAX_PROJECT_LAUNCH_BYTES)}),env,session,h),
