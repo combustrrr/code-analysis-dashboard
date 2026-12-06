@@ -132,6 +132,12 @@ from an unvalidated commit.
 The protected PR advances `tooling_sha` and the independently recorded
 `workflow_definition` revision/digest as one compatible pair. Runtime compares the local
 coordinator and reusable definitions with that approved identity before scanner jobs run.
+The coordinator also caps its internal target JSON at 64 KiB. The complete strict v6
+request is transported once in a standard-library gzip/base64 envelope with an explicit
+uncompressed length and SHA-256 digest, preventing large repository-profile evidence
+from exceeding the runner process-environment limit. Envelope validation failure is a
+terminal request failure; operators must not bypass it by dropping identity or digest
+fields.
 
 Documentation-only changes run CI but do not trigger a production deployment.
 

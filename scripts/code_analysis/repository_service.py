@@ -691,11 +691,10 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
     _repo, document, execution_sha = load_projects(repository)
     queued_asset = None
     intent = {}
-    external_queue = bool(os.environ.get('QUEUE_INTENT'))
+    external_queue = bool(os.environ.get('QUEUE_INTENT_ENVELOPE'))
     if external_queue:
-        intent = json.loads(os.environ['QUEUE_INTENT'])
-        if not isinstance(intent, dict):
-            raise TypeError('QUEUE_INTENT must be a JSON object')
+        from scripts.code_analysis.queue_contract import decode_queue_intent
+        intent = decode_queue_intent(json.loads(os.environ['QUEUE_INTENT_ENVELOPE']))
         project_id = intent.get('project_id', '')
         selection = queued_selection(intent)
         request_id = intent.get('request_id', '')

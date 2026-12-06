@@ -10,6 +10,10 @@ from unittest.mock import patch
 
 from scripts.code_analysis.executable_surface import identity
 from scripts.code_analysis.queue_contract import (
+    MAX_COORDINATOR_TARGET_BYTES,
+    MAX_QUEUE_INTENT_BYTES,
+    decode_queue_intent,
+    encode_queue_intent,
     main,
     scanner_target,
     workflow_definition_status,
@@ -104,7 +108,11 @@ class QueueContractTests(unittest.TestCase):
         row = scanner_target(claim)
         self.assertEqual(row["head_sha"], "a" * 40)
         self.assertEqual(row["source_repository"], "combustrrr/Agentic-Kibana")
-        self.assertEqual(row["queue_intent"]["workflow_provenance"], claim["workflow_provenance"])
+        decoded = decode_queue_intent(row["queue_intent_envelope"])
+        self.assertEqual(decoded["workflow_provenance"], claim["workflow_provenance"])
+        self.assertNotIn("queue_intent", row)
+        self.assertNotIn("repo_profile", row)
+        self.assertNotIn("analysis_plan", row)
         self.assertEqual(row["execution_channels"], ["semgrep"])
         self.assertEqual(row["sonar_organization"], "combustrrr")
         self.assertEqual(row["sonar_project_key"], "combustrrr_Agentic-Kibana-ci-v3")
@@ -115,12 +123,79 @@ class QueueContractTests(unittest.TestCase):
         claim = self.intent()
         intent = claim['intent']
         row = scanner_target(claim)
-        self.assertEqual(row['repo_profile']['digest'], intent['repo_profile']['digest'])
-        self.assertEqual(row['analysis_plan']['digest'], intent['analysis_plan']['digest'])
+        decoded = decode_queue_intent(row['queue_intent_envelope'])
+        self.assertEqual(decoded['repo_profile']['digest'], intent['repo_profile']['digest'])
+        self.assertEqual(decoded['analysis_plan']['digest'], intent['analysis_plan']['digest'])
 
         claim['intent']['analysis_plan']['phase_2a']['lanes'][0]['selected'] = False
         with self.assertRaisesRegex(ValueError, 'analysis plan digest'):
             scanner_target(claim)
+
+    def test_queue_intent_handoff_is_deterministic_bounded_and_digest_checked(self):
+        intent = self.intent()['intent']
+        first = encode_queue_intent(intent)
+        self.assertEqual(first, encode_queue_intent(intent))
+        self.assertEqual(decode_queue_intent(first), intent)
+
+        damaged = first.copy()
+        damaged['sha256'] = '0' * 64
+        with self.assertRaisesRegex(ValueError, 'digest'):
+            decode_queue_intent(damaged)
+
+        trailing = first.copy()
+        trailing['payload'] += 'AAAA'
+        with self.assertRaisesRegex(ValueError, 'canonical|invalid'):
+            decode_queue_intent(trailing)
+
+        legacy = first.copy()
+        legacy['schema_version'] = 'analysis-request-v5'
+        with self.assertRaisesRegex(ValueError, 'unavailable'):
+            decode_queue_intent(legacy)
+
+        oversized = {'schema_version': 'analysis-request-v6',
+                     'padding': 'x' * MAX_QUEUE_INTENT_BYTES}
+        with self.assertRaisesRegex(ValueError, 'exceeds'):
+            encode_queue_intent(oversized)
+
+    def test_emitted_coordinator_target_stays_below_runner_environment_limit(self):
+        claim = self.intent()
+        claim['lease_token'] = '22222222-2222-4222-8222-222222222222'
+        with tempfile.TemporaryDirectory() as temporary:
+            claim_path = Path(temporary) / 'claim.json'
+            claim_path.write_text(json.dumps(claim), encoding='utf-8')
+            output = Path(temporary) / 'github-output'
+            with patch.object(sys, 'argv', ['queue_contract', str(claim_path)]), patch.dict(
+                os.environ, GITHUB_OUTPUT=str(output), GITHUB_SHA=self.head
+            ), patch('builtins.print'):
+                main()
+            fields = dict(line.split('=', 1) for line in output.read_text(encoding='utf-8').splitlines())
+        target_bytes = len(fields['target'].encode('utf-8'))
+        self.assertLessEqual(target_bytes, MAX_COORDINATOR_TARGET_BYTES)
+        emitted = json.loads(fields['target'])
+        self.assertEqual(decode_queue_intent(emitted['queue_intent_envelope'])['request_id'],
+                         claim['request_id'])
+
+    def test_oversized_coordinator_handoff_is_terminally_rejected(self):
+        claim = self.intent()
+        claim['lease_token'] = '22222222-2222-4222-8222-222222222222'
+        claim['intent']['opaque_test_padding'] = ''.join(
+            hashlib.sha256(str(index).encode()).hexdigest() for index in range(1_600)
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            claim_path = Path(temporary) / 'claim.json'
+            claim_path.write_text(json.dumps(claim), encoding='utf-8')
+            output = Path(temporary) / 'github-output'
+            with patch.object(sys, 'argv', ['queue_contract', str(claim_path)]), patch.dict(
+                os.environ, GITHUB_OUTPUT=str(output), GITHUB_SHA=self.head
+            ), patch('builtins.print'):
+                main()
+            fields = dict(line.split('=', 1) for line in output.read_text(encoding='utf-8').splitlines())
+        self.assertEqual(fields['request_id'], claim['request_id'])
+        self.assertEqual(fields['generation'], str(claim['generation']))
+        self.assertEqual(fields['lease_token'], claim['lease_token'])
+        self.assertEqual(fields['provenance_valid'], 'false')
+        self.assertEqual(fields['provenance_status'], 'invalid')
+        self.assertEqual(fields['target'], '{}')
 
     def test_incomplete_claim_retains_valid_lease_only_for_terminal_completion(self):
         claim = self.intent()

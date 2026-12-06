@@ -198,7 +198,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
-          QUEUE_INTENT: ${{ toJSON(fromJSON(needs.claim.outputs.target).queue_intent) }}
+          QUEUE_INTENT_ENVELOPE: ${{ toJSON(fromJSON(needs.claim.outputs.target).queue_intent_envelope) }}
         run: python -m scripts.code_analysis.repository_service
   complete:
     if: always() && needs.claim.outputs.claimed == 'true'
