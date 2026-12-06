@@ -7,6 +7,7 @@ import os
 import urllib.request
 import uuid
 import base64
+from itertools import chain
 from pathlib import Path
 
 from scripts.code_analysis.network_access import open_url
@@ -55,7 +56,7 @@ def preferred_intents(document: dict, execution_sha: str) -> list[dict]:
                  if row.get('type') == 'blob' and isinstance(row.get('path'), str)]
         paths = [row['path'] for row in blobs]
         profile_rules = repo_profile_rules()
-        manifest_names = set(sum(profile_rules['package_managers'].values(), []))
+        manifest_names = set(chain.from_iterable(profile_rules['package_managers'].values()))
         candidates = sorted(
             (row for row in blobs
              if (Path(row['path']).name in manifest_names

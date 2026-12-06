@@ -23,14 +23,18 @@ export function manifestEntries(entries){
 
 function infrastructure(paths,texts){
   const result={dockerfiles:[],compose:[],kubernetes:[],terraform:[],cloudformation:[],helm:[]};
+  const hasYamlValue=(text,key,prefix='')=>String(text).split('\n').some(line=>{
+    const normalized=line.endsWith('\r')?line.slice(0,-1):line,trimmed=normalized.trimStart(),marker=`${key}:`;
+    return trimmed.startsWith(marker)&&(!prefix||trimmed.slice(marker.length).trimStart().startsWith(prefix));
+  });
   for(const path of paths){
     const name=basename(path),lower=path.toLowerCase(),text=String(texts[path]||'');
     if(name==='Dockerfile'||name.startsWith('Dockerfile.'))result.dockerfiles.push(path);
     if(/(^|\/)(docker-compose|compose)\.ya?ml$/i.test(path))result.compose.push(path);
     if(/\.tf(?:\.json)?$/i.test(path))result.terraform.push(path);
     if(/(^|\/)Chart\.ya?ml$/i.test(path)||lower.includes('/charts/'))result.helm.push(path);
-    if(/\.ya?ml$/i.test(path)&&(/^\s*(apiVersion|kind):\s*/m.test(text)||/(^|\/)(k8s|kubernetes|manifests)\//i.test(path)))result.kubernetes.push(path);
-    if((/\.ya?ml$|\.json$/i.test(path))&&(text.includes('AWSTemplateFormatVersion')||/^\s*Type:\s*AWS::/m.test(text)))result.cloudformation.push(path);
+    if(/\.ya?ml$/i.test(path)&&((hasYamlValue(text,'apiVersion')||hasYamlValue(text,'kind'))||/(^|\/)(k8s|kubernetes|manifests)\//i.test(path)))result.kubernetes.push(path);
+    if((/\.ya?ml$|\.json$/i.test(path))&&(text.includes('AWSTemplateFormatVersion')||hasYamlValue(text,'Type','AWS::')))result.cloudformation.push(path);
   }
   return Object.fromEntries(Object.entries(result).map(([key,value])=>[key,evidence(value)]));
 }

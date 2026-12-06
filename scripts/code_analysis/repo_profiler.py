@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from itertools import chain
 from pathlib import Path
 from typing import Any
 
@@ -146,7 +147,7 @@ def from_checkout(source: Path, profile: dict | None = None, source_identity: di
     rule_set = rules(root)
     entries: list[dict[str, Any]] = []
     manifest_text: dict[str, str] = {}
-    manifest_names = set(sum(rule_set["package_managers"].values(), []))
+    manifest_names = set(chain.from_iterable(rule_set["package_managers"].values()))
     for path in base.rglob("*"):
         relative = path.relative_to(base).as_posix()
         if ".git" in Path(relative).parts or not path.is_file() or path.is_symlink():
