@@ -417,3 +417,11 @@ and policies generated at build or runtime need a separate input path.
 The fixture repeats a policy with rule 301 and compares it with a restrictive
 held-out policy. Input limits are 256 documents, 1 MB per document, 128 policies,
 and 16 KiB per policy. Each engine run has a 30-second timeout.
+
+## Pytype per-file timeout recovery
+
+Pytype first runs the full checker on each staged Python file. A file with two
+full-check timeouts or missing native reports is retried in upstream quick mode. Quick
+mode approximates type inference. The native report names every file checked this
+way, preserves its diagnostics, and identifies any files that remain unchecked.
+An unchecked file produces an operational failure with retained partial evidence.

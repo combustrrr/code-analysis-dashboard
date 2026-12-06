@@ -967,7 +967,7 @@
       "surface": "python-types",
       "mode": "source",
       "adapter": "scripts/code_analysis/adapters/portfolio_scanners.py",
-      "timeout_minutes": 20,
+      "timeout_minutes": 25,
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:python"],"license":"Apache-2.0","source":"https://github.com/google/pytype","pin_source":"scripts/code_analysis/adapters/portfolio_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["pyright","ext-mypy","ext-basedpyright"],"expected_value":"Apply Pytype's independent Python type inference and checking to staged source with local stub resolution."}
