@@ -144,7 +144,9 @@ async function route(request, env, executionContext) {
     // Keep the complete suffix so repository-qualified keys cannot collide.
     const prefix = url.pathname.startsWith('/api/state/') ? '/api/state/' : '/api/report/';
     const id = url.pathname.slice(prefix.length);
-    if (!id || id.includes('..') || id.startsWith('/') || id.endsWith('/')) throw new Failure(400, 'Invalid storage key.', 'invalid_request');
+    const qualified=/^repositories\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_./-]+$/;
+    const scanReport=/^repositories\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/(?:analysis-state-[1-9][0-9]*\.json|analysis-scans\/(?:[1-9][0-9]*\/index\.json|[a-f0-9]{64}\/(?:manifest\.json|analysis-[a-f0-9]{64}\.json\.gz|audit-[a-f0-9]{64}\.zip)))$/;
+    if (!qualified.test(id) || id.includes('..') || (url.pathname.startsWith('/api/report/') && !scanReport.test(id))) throw new Failure(400, 'A repository-qualified canonical storage key is required.', 'invalid_request');
     
     if (url.pathname.startsWith('/api/state/')) {
       if (!env.ANALYSIS_STATE) throw new Failure(500, 'KV binding not configured.', 'storage_not_configured');

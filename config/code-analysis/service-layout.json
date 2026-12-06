@@ -56,7 +56,6 @@
       "scripts/code_analysis/maintenance_health.py",
       ".github/workflows/code-analysis-coordinator.yml",
       ".github/workflows/11-source-analysis.yml",
-      "config/code-analysis/dashboard-pages.yml",
       "analysis-launcher/worker.mjs",
       "analysis-launcher/wrangler.jsonc",
       "scripts/deployment/register_github_app.py"

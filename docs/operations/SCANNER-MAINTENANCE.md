@@ -280,7 +280,7 @@ configured sources use 1500 seconds, within the generated 40-minute coverage
 job boundary, so their progressing test suites can finish and retain current-run
 coverage rather than being cut off at the former 900-second default.
 
-The current-report manifest is a bounded index. Channel progress entries retain
+The project scan index is bounded, while each immutable scan manifest retains channel progress
 status, counts, scanner identity, and artifact provenance, while finding bodies
 and observation identifiers live only in the integrity-addressed report shards.
 This avoids duplicating multi-megabyte evidence in polling history and keeps

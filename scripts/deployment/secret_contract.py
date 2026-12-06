@@ -42,7 +42,8 @@ def load_manifest(path: Path = MANIFEST) -> dict:
 
 def _tracked_text_files(root: Path) -> list[Path]:
     result = subprocess.run(["git", "ls-files", "-z"], cwd=root, check=True, capture_output=True)
-    return [root / item.decode("utf-8") for item in result.stdout.split(b"\0") if item and (root / item.decode("utf-8")).suffix.lower() in TEXT_SUFFIXES]
+    paths = [root / item.decode("utf-8") for item in result.stdout.split(b"\0") if item]
+    return [path for path in paths if path.is_file() and path.suffix.lower() in TEXT_SUFFIXES]
 
 
 def _excluded(relative: str, manifest: dict) -> bool:

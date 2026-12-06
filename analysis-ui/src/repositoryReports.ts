@@ -4,14 +4,17 @@ import {parseAppRoute} from './appRoutes';
 type ManifestAsset={sha256:string;bytes:number};
 type ManifestTarget={id:string;collected_run:number;documents?:Record<string,string>;assets:Record<string,ManifestAsset>;[key:string]:unknown};
 type RepositoryManifest={targets:ManifestTarget[];current_overlay?:ManifestTarget;metrics?:unknown;[key:string]:unknown};
+type ScanIndex={schema_version:'analysis-scan-index-v1';preferred_scan_key?:string;available_scans:Array<{scan_key:string;[key:string]:unknown}>;[key:string]:unknown};
 const manifests = new Map<string, {at:number; value:RepositoryManifest}>();
 const manifestRequests = new Map<string, Promise<RepositoryManifest>>();
+const indexes = new Map<string,{at:number;value:ScanIndex}>();
+const indexRequests = new Map<string,Promise<ScanIndex>>();
 const shards = new Map<string, Promise<Record<string, unknown>>>();
 let cacheGeneration=0;
 export const applicationEndpoint = import.meta.env.VITE_LAUNCH_ENDPOINT as string | undefined;
 const fixtureBuild = import.meta.env.MODE === 'fixtures';
 const MANIFEST_CACHE_MS=60*1000;
-export function refreshRepositoryReports(){cacheGeneration++;manifests.clear();manifestRequests.clear();shards.clear();}
+export function refreshRepositoryReports(){cacheGeneration++;manifests.clear();manifestRequests.clear();indexes.clear();indexRequests.clear();shards.clear();}
 let reportBearer: string | undefined;
 export function setReportSession(token?:string) {
  if(token!==reportBearer){refreshRepositoryReports();reportBearer=token;}
@@ -38,9 +41,17 @@ export async function repositoryJson<T>(path:string,signal?:AbortSignal):Promise
   }
    const {repository,project}=selection();
   const base=`${applicationEndpoint}/api/public/`;
-  const selectedScanKey=/^[a-f0-9]{64}$/.test(selection().target||'')?selection().target!:null;
-  const query=new URLSearchParams({repository:repository!,project_id:project!});
-  if(selectedScanKey)query.set('scan_key',selectedScanKey);
+   const projectQuery=new URLSearchParams({repository:repository!,project_id:project!});
+   const indexKey=projectQuery.toString();let indexEntry=indexes.get(indexKey);
+   if(!indexEntry||Date.now()-indexEntry.at>MANIFEST_CACHE_MS){
+    signal?.throwIfAborted();let request=indexRequests.get(indexKey);const started=cacheGeneration;
+    if(!request){request=(async()=>await (await response(base+'scans?'+projectQuery)).json() as ScanIndex)();indexRequests.set(indexKey,request);request.finally(()=>{if(indexRequests.get(indexKey)===request)indexRequests.delete(indexKey);}).catch(()=>{});}
+    const value=await request;signal?.throwIfAborted();if(value.schema_version!=='analysis-scan-index-v1'||!Array.isArray(value.available_scans))throw new Error('Scan index is incompatible.');indexEntry={at:Date.now(),value};if(started===cacheGeneration)indexes.set(indexKey,indexEntry);
+   }
+   const routedScanKey=/^[a-f0-9]{64}$/.test(selection().target||'')?selection().target!:null;
+   const selectedScanKey=routedScanKey||indexEntry.value.preferred_scan_key||null;
+   if(!selectedScanKey){if(path==='data/index.json')return {...indexEntry.value,launch_endpoint:applicationEndpoint,publishing_repository:repository,repository_assets:true,targets:[]} as T;throw new Error('No scan report is published for this project.');}
+   const query=new URLSearchParams(projectQuery);query.set('scan_key',selectedScanKey);
   const key=query.toString();
  let entry=manifests.get(key);
  if(!entry||Date.now()-entry.at>MANIFEST_CACHE_MS){
@@ -54,8 +65,8 @@ export async function repositoryJson<T>(path:string,signal?:AbortSignal):Promise
  }
   const manifest=entry.value;
   const targetPath=(t:ManifestTarget)=>`repository-reports/${t.id}/${t.collected_run}`;
-  if(path==='data/index.json')return {...manifest,launch_endpoint:applicationEndpoint,publishing_repository:repository,repository_assets:true,
-    metrics:undefined,report_storage:manifest.metrics,targets:manifest.targets.map(t=>({...t,id:selectedScanKey||t.id,export_target_id:t.id,scan_key:selectedScanKey||undefined,report:t.documents?targetPath(t):undefined}))} as T;
+   if(path==='data/index.json')return {...manifest,...indexEntry.value,launch_endpoint:applicationEndpoint,publishing_repository:repository,repository_assets:true,
+     metrics:undefined,report_storage:manifest.metrics,targets:manifest.targets.map(t=>({...t,id:selectedScanKey,export_target_id:t.id,scan_key:selectedScanKey,report:t.documents?targetPath(t):undefined}))} as T;
    const overlayPrefix='data/current-overlay/';
    const isOverlay=path.startsWith(overlayPrefix);
    const selectedTarget=isOverlay?manifest.current_overlay:manifest.targets.find(t=>path.startsWith('data/'+targetPath(t)+'/'));

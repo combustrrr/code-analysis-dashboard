@@ -5,16 +5,30 @@ import {EXECUTION_REPOSITORY, EXECUTION_REPOSITORY_ID, validateTargetRegistry} f
 const apiCache=new Map();
 const projectConfigCache=new Map();
 const GITHUB_METADATA_CACHE_MS=5*60*1000;
+const HEX64=/^[a-f0-9]{64}$/;
+const sha256=async value=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value))))].map(byte=>byte.toString(16).padStart(2,'0')).join('');
+async function validScanIdentity(value,key){
+ if(!value||value.schema_version!=='scan-identity-v1'||!Number.isSafeInteger(value.repo_id)||value.repo_id<=0||typeof value.branch_name!=='string'||!value.branch_name||value.branch_name.length>255||/[\u0000-\u001f\u007f]/.test(value.branch_name)||!Number.isSafeInteger(value.pr_number)||value.pr_number<0||!/^[a-f0-9]{40}$/.test(value.head_sha||'')||value.key!==key||!HEX64.test(value.slot_key||''))return false;
+ const components=[value.repo_id,value.branch_name,value.pr_number,value.head_sha];return await sha256(components)===value.key&&await sha256(components.slice(0,3))===value.slot_key;
+}
+async function validScanIndexRow(value){
+ if(!value||!HEX64.test(value.scan_key||'')||!Number.isSafeInteger(value.repo_id)||value.repo_id<=0||typeof value.branch_name!=='string'||!value.branch_name||!Number.isSafeInteger(value.pr_number)||value.pr_number<0||!/^[a-f0-9]{40}$/.test(value.head_sha||''))return false;
+ return await sha256([value.repo_id,value.branch_name,value.pr_number,value.head_sha])===value.scan_key;
+}
 // Public reports are resolved through verified public repositories and managed releases.
 const REPO = /^[\w.-]+\/[\w.-]+$/;
 export function repositoryStoragePrefix(repository) {
   if (!REPO.test(repository || '')) throw new Error('Invalid repository');
   return `repositories/${repository.toLowerCase()}`;
 }
-export function reportStorageKey(repository, project, asset, storageScope=null) {
-  if(storageScope!==null&&!/^analysis-scans\/[a-f0-9]{64}$/.test(storageScope))throw new Error('Invalid scan storage scope');
-  const base = storageScope ? `${repositoryStoragePrefix(repository)}/${storageScope}` : `${repositoryStoragePrefix(repository)}/analysis-current-${project}`;
-  return asset ? `${base}/${asset}` : storageScope ? `${base}/manifest.json` : `${base}.json`;
+export function reportStorageKey(repository, scanKey, asset) {
+  if(!/^[a-f0-9]{64}$/.test(scanKey||''))throw new Error('Invalid scan identity');
+  const base=`${repositoryStoragePrefix(repository)}/analysis-scans/${scanKey}`;
+  return asset?`${base}/${asset}`:`${base}/manifest.json`;
+}
+export function reportIndexStorageKey(repository,project){
+ if(!/^[1-9][0-9]*$/.test(project||''))throw new Error('Invalid project identity');
+ return `${repositoryStoragePrefix(repository)}/analysis-scans/${project}/index.json`;
 }// Report age is review guidance, not a validity boundary. Immutable evidence
 // remains reviewable until a validated replacement is published.
 const DEFAULT_REPORT_STALE_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -40,11 +54,12 @@ export function canonicalReportTarget(manifest) {
 }
 export async function publicReports(request,env) {
   const url = new URL(request.url);
-  if (request.method !== 'GET' || !['/api/public/manifest','/api/public/asset','/api/public/threat-report'].includes(url.pathname)) return null;
+  if (request.method !== 'GET' || !['/api/public/scans','/api/public/manifest','/api/public/asset','/api/public/threat-report'].includes(url.pathname)) return null;
   const repository = url.searchParams.get('repository');
   const project = url.searchParams.get('project_id');
   const requestedScanKey=url.searchParams.get('scan_key');
   if (!REPO.test(repository || '') || (env.APPLICATION_MODE === 'repositories' && (repository.toLowerCase() !== EXECUTION_REPOSITORY.toLowerCase() || env.ANALYSIS_REPOSITORY?.toLowerCase() !== EXECUTION_REPOSITORY.toLowerCase() || Number(env.ANALYSIS_REPOSITORY_ID) !== EXECUTION_REPOSITORY_ID)) || !/^[1-9][0-9]*$/.test(project || '')) return Response.json({error:'Invalid repository or project.'},{status:400});
+  if(url.pathname.endsWith('/scans')?requestedScanKey!==null:!/^[a-f0-9]{64}$/.test(requestedScanKey||''))return Response.json({error:'A canonical scan identity is required.'},{status:400});
   const headers = {Accept:'application/vnd.github+json','User-Agent':'code-analysis-reports'};
   async function mintToken() {
   try { return await reportToken(env, repository); }
@@ -95,13 +110,18 @@ export async function publicReports(request,env) {
     if(!config.projects.some(p=>String(p.id)===project)) return Response.json({error:'Report project is unavailable.'},{status:404,headers:{'Cache-Control':'no-store'}});
     
     if (!env.ANALYSIS_REPORTS) throw new ReportFailure('Storage binding not configured.', 500, 'storage_not_configured');
-    if(requestedScanKey!==null&&!/^[a-f0-9]{64}$/.test(requestedScanKey))return Response.json({error:'Invalid scan identity.'},{status:400});
-    const requestedScope=requestedScanKey?`analysis-scans/${requestedScanKey}`:null;
-    let manifestObj = await env.ANALYSIS_REPORTS.get(reportStorageKey(repo.full_name, project, null, requestedScope));
-    if (!requestedScope&&(!manifestObj || typeof manifestObj.json !== 'function')) manifestObj = await env.ANALYSIS_REPORTS.get(`analysis-current-${project}.json`);
+    if(url.pathname.endsWith('/scans')){
+      const indexObj=await env.ANALYSIS_REPORTS.get(reportIndexStorageKey(repo.full_name,project));
+      if(!indexObj||typeof indexObj.json!=='function')throw new ReportFailure('Scan index not found in storage.',404,'scan_index_not_found');
+      const index=await indexObj.json();
+      if(index.schema_version!=='analysis-scan-index-v1'||index.project_id!==project||index.analysis_repository?.toLowerCase()!==repo.full_name.toLowerCase()||!Array.isArray(index.available_scans)||!(await Promise.all(index.available_scans.map(validScanIndexRow))).every(Boolean)||index.preferred_scan_key!==undefined&&!index.available_scans.some(row=>row.scan_key===index.preferred_scan_key))throw new ReportFailure('Scan index identity could not be verified.',502,'scan_index_identity');
+      return Response.json(index,{headers:{'Cache-Control':'public, max-age=300'}});
+    }
+    const requestedScope=`analysis-scans/${requestedScanKey}`;
+    const manifestObj = await env.ANALYSIS_REPORTS.get(reportStorageKey(repo.full_name,requestedScanKey));
     if (!manifestObj) throw new ReportFailure('Report not found in storage.', 502, 'report_not_found');
     const manifest = await manifestObj.json();
-    if(manifest.schema_version !== 'analysis-current-v1' || manifest.project_id !== project || manifest.analysis_repository?.toLowerCase() !== repo.full_name.toLowerCase() || requestedScanKey&&manifest.scan_identity?.key!==requestedScanKey) throw new ReportFailure('Report identity could not be verified.', 502, 'report_identity');
+    if(manifest.schema_version !== 'analysis-report-v1' || manifest.project_id !== project || manifest.analysis_repository?.toLowerCase() !== repo.full_name.toLowerCase() || !await validScanIdentity(manifest.scan_identity,requestedScanKey) || manifest.storage_scope!==requestedScope) throw new ReportFailure('Report identity could not be verified.', 502, 'report_identity');
     const staleAfter = resolveLimit(env.REPORT_STALE_AFTER_MS || env.MAX_REPORT_AGE_MS, DEFAULT_REPORT_STALE_AFTER_MS);
     const freshness=reportFreshness(manifest,staleAfter);
     if(url.pathname.endsWith('/manifest')) return Response.json({...manifest,report_freshness:freshness},{headers:{'Cache-Control':'public, max-age=300'}});
@@ -119,8 +139,7 @@ export async function publicReports(request,env) {
     const target=overlay ? manifest.current_overlay : canonicalReportTarget(manifest);
     if(!target || (overlay && target.status!=='complete') || !/^analysis-[a-f0-9]{64}\.json\.gz$/.test(name || '') || !target.assets?.[name]) return Response.json({error:'Asset is not part of the current report.'},{status:404});
     
-    const storageScope=manifest.storage_scope||target.storage_scope||null;
-    let assetObj = await env.ANALYSIS_REPORTS.get(reportStorageKey(repo.full_name, project, name, storageScope));
+    const assetObj = await env.ANALYSIS_REPORTS.get(reportStorageKey(repo.full_name,requestedScanKey,name));
     if(!assetObj) throw new ReportFailure('Report asset missing or exceeds the delivery limit.', 502, 'report_asset_missing');
     return new Response(assetObj.body,{headers:{'Content-Type':'application/gzip','Cache-Control':'public, max-age=300','X-Content-Type-Options':'nosniff'}});
   } catch(error) {
@@ -135,16 +154,15 @@ export async function auditReportExport(request,env){
  const url=new URL(request.url),project=url.searchParams.get('project_id'),targetId=url.searchParams.get('target_id'),scanKey=url.searchParams.get('scan_key');
  if(request.method!=='GET'||url.searchParams.get('format')!=='audit-zip'||!/^[1-9][0-9]*$/.test(project||'')||!targetId||targetId.length>160||/[\u0000-\u001f\u007f\\/]/.test(targetId)||targetId.includes('..')||/%2e|%2f|%5c/i.test(targetId))return Response.json({error:'Invalid audit export request.',code:'invalid_export_request'},{status:400});
  if(!env.ANALYSIS_REPORTS)return Response.json({error:'Evidence storage is unavailable.',code:'storage_not_configured'},{status:503});
- if(scanKey!==null&&!/^[a-f0-9]{64}$/.test(scanKey))return Response.json({error:'Invalid audit export request.',code:'invalid_export_request'},{status:400});
- const requestedScope=scanKey?`analysis-scans/${scanKey}`:null;
- let manifestObject=await env.ANALYSIS_REPORTS.get(reportStorageKey(env.ANALYSIS_REPOSITORY,project,null,requestedScope));
- if(!requestedScope&&(!manifestObject||typeof manifestObject.json!=='function'))manifestObject=await env.ANALYSIS_REPORTS.get(`analysis-current-${project}.json`);
+ if(!/^[a-f0-9]{64}$/.test(scanKey||''))return Response.json({error:'Invalid audit export request.',code:'invalid_export_request'},{status:400});
+ const requestedScope=`analysis-scans/${scanKey}`;
+ const manifestObject=await env.ANALYSIS_REPORTS.get(reportStorageKey(env.ANALYSIS_REPOSITORY,scanKey));
  if(!manifestObject)return Response.json({error:'Current report is unavailable.',code:'report_not_found'},{status:404});
  const manifest=await manifestObject.json(),target=canonicalReportTarget(manifest);
- if(manifest.schema_version!=='analysis-current-v1'||manifest.project_id!==project||scanKey&&manifest.scan_identity?.key!==scanKey||!target||![target.id,target.original_target_id].includes(targetId)||!target.audit_bundle?.asset)return Response.json({error:'Selected audit bundle is unavailable.',code:'audit_bundle_not_found'},{status:404});
+ if(manifest.schema_version!=='analysis-report-v1'||manifest.project_id!==project||!await validScanIdentity(manifest.scan_identity,scanKey)||manifest.storage_scope!==requestedScope||!target||![target.id,target.original_target_id].includes(targetId)||!target.audit_bundle?.asset)return Response.json({error:'Selected audit bundle is unavailable.',code:'audit_bundle_not_found'},{status:404});
  const asset=target.audit_bundle.asset;
  if(!/^audit-[a-f0-9]{64}\.zip$/.test(asset)||target.audit_bundle.sha256!==asset.slice(6,-4))return Response.json({error:'Audit bundle identity could not be verified.',code:'audit_bundle_identity'},{status:502});
- const storageScope=manifest.storage_scope||target.storage_scope||null,key=reportStorageKey(env.ANALYSIS_REPOSITORY,project,asset,storageScope),head=typeof env.ANALYSIS_REPORTS.head==='function'?await env.ANALYSIS_REPORTS.head(key):null;
+ const key=reportStorageKey(env.ANALYSIS_REPOSITORY,scanKey,asset),head=typeof env.ANALYSIS_REPORTS.head==='function'?await env.ANALYSIS_REPORTS.head(key):null;
  const size=Number(head?.size||target.audit_bundle.bytes),etag=head?.httpEtag||`"${target.audit_bundle.sha256}"`;
  if(request.headers.get('If-None-Match')===etag)return new Response(null,{status:304,headers:{ETag:etag,'Cache-Control':'private, no-store'}});
  let range,rangeHeader=request.headers.get('Range');

@@ -29,7 +29,7 @@ offers branch or pull-request selection as a fallback. It initially selects ever
 available channel while allowing explicit customization by producer group. Selecting vendor channels requires
 an explicit usage confirmation before preview and submission. The immutable-SHA review is
 the final confirmation boundary. The Worker
-checks collaborator access and transactionally persists an immutable `analysis-request-v5` envelope in the SQLite-backed Durable Object with source
+checks collaborator access and transactionally persists a strict immutable `analysis-request-v6` envelope in the SQLite-backed Durable Object with source
 and fork identities, original/resolved selection, pinned SHA, optional PR context,
 requested channels, tooling/profile digests, a deterministic `repo-profile-identity-v1`,
 an `analysis-plan-v1`, actor, and idempotency key. A 202 means

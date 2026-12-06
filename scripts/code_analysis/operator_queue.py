@@ -102,7 +102,7 @@ def preferred_intents(document: dict, execution_sha: str) -> list[dict]:
         profile_digest = stable_digest(project["profile"])
         scan_identity = build_scan_identity(source["id"], branch, 0, target_sha)
         intent = {
-            "schema_version": "analysis-request-v5", "request_id": request_id,
+            "schema_version": "analysis-request-v6", "request_id": request_id,
             "execution_repository_id": document["execution_repository"]["id"], "project_id": str(project["id"]),
             "source_repository": source["full_name"], "source_repository_id": source["id"],
             "selection": {"kind": "branch", "ref": branch},
@@ -113,7 +113,7 @@ def preferred_intents(document: dict, execution_sha: str) -> list[dict]:
             "scanner_catalog": document.get("scanner_catalog"), "repo_profile": repository_profile,
             "analysis_plan": plan, "source_capabilities": source_capabilities,
             "profile_mode": project["profile"]["mode"],
-            "analysis_key": {"project_id": str(project["id"]), "source_repository_id": source["id"], "target_sha": target_sha, "scan_identity_key": scan_identity["key"], "tooling_sha": document["tooling_sha"], "workflow_definition_digest": document["workflow_definition"]["digest"], "scanner_catalog_digest": (document.get("scanner_catalog") or {}).get("digest"), "repo_profile_digest": repository_profile["digest"], "analysis_plan_digest": plan["digest"], "source_capability_digest": source_capabilities["digest"], "profile_digest": profile_digest},
+            "analysis_key": {"project_id": str(project["id"]), "source_repository_id": source["id"], "target_sha": target_sha, "scan_identity_key": scan_identity["key"], "tooling_sha": document["tooling_sha"], "workflow_definition_digest": document["workflow_definition"]["digest"], "scanner_catalog_digest": document["scanner_catalog"]["digest"], "repo_profile_digest": repository_profile["digest"], "analysis_plan_digest": plan["digest"], "source_capability_digest": source_capabilities["digest"], "profile_digest": profile_digest},
             "actor_id": 0, "idempotency_key": request_id, "run_again": True,
             "preview_id": str(uuid.uuid4()), "created_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat().replace("+00:00", "Z"),
             "requested_execution_sha": execution_sha,

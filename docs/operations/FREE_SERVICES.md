@@ -64,7 +64,7 @@ To ensure R2 usage never exceeds free-tier limits:
 - Enable a lifecycle rule on the analysis bucket to permanently delete objects older than 1 day under the prefix `temp-runs/`.
 - The Worker rejects asset uploads over `MAX_ASSET_BYTES` (default 100 MB) and manifest writes with `metrics.compressed_bytes` over `MAX_MANIFEST_COMPRESSED_BYTES` (default 900 MB). Adjust via wrangler.jsonc vars if needed.
 - Workflows upload only scanner artifacts (SARIF/JSON/logs) and never caches or large binary blobs. The generator and conversion scripts route uploads to `temp-runs/`.
-- Publication writes one current manifest per project (`analysis-current-<project>.json`) and compressed report shards under `analysis-current-<project>/`. Old shards can be garbage-collected via lifecycle policies when rotated, but current manifest should remain available.
+- Publication writes one bounded scan index per project at `analysis-scans/<project>/index.json` and immutable manifests/assets under `analysis-scans/<scan_key>/`. Lifecycle policies may remove scans outside the retained index window.
 
 The entries above describe configured boundaries or possible future programs; they
 do not establish an entitlement, reserved capacity, or successful live integration.

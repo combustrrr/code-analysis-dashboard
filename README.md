@@ -130,7 +130,7 @@ analysis. Administrators may explicitly run the preferred-branch batch when both
 trusted projects need refreshing; it is not scheduled automatically. Scheduled
 coordinator reconciliation recovers already accepted durable requests and never
 discovers a branch or pull request. Each immutable
-`analysis-request-v5` envelope pins the configured project, selected revision SHA,
+`analysis-request-v6` envelope pins the configured project, complete canonical scan identity, selected revision SHA,
 tooling SHA, workflow-definition revision/digest and called-workflow hashes, profile
 digest, deterministic repository-profile and method-plan digests, selected channels,
 actor, and idempotency key. Before admission, the Worker profiles the immutable Git tree

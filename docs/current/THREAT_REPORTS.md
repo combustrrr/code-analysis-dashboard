@@ -57,9 +57,9 @@ diagnostic jobs are read-only, reconciliation has no checks or security-events w
 authority, and connected self-analysis follows the same no-source-feedback rule as the
 observer projects.
 
-Reports are current-only: the Worker serves the current manifest and current
-assets, subject to identity and freshness checks. Superseded, stale, undated, or
-unpublished targets are not reconstructed and are not represented as zero findings.
+Reports are scan-key-only: the Worker serves only the selected immutable manifest and
+its assets after exact identity checks. Missing or unpublished targets are not
+reconstructed and are not represented as zero findings.
 Targets must be a repository branch, open pull request, or full 40-character commit
 SHA; local working trees and uncommitted changes are unsupported.
 
@@ -79,6 +79,5 @@ action can consume this budget. If a deterministic request asset already exists 
 analysis request release, the Worker returns it as queued instead of uploading a
 duplicate. A reset clears only the evaluation lock; it does not delete report evidence.
 
-Older reports may receive a bounded `legacy-runtime` fallback. It is explicitly marked
-non-immutable and must not be treated as equivalent to a publication-time report. If
-the Worker limits are exceeded, rerun the analysis.
+Threat reports are served only from the exact immutable scan manifest. If a scan did
+not publish the required asset, rerun that scan; the Worker does not synthesize one.

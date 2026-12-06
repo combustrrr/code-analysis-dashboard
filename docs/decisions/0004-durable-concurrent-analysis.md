@@ -13,7 +13,8 @@ to replace the current report.
 
 ## Decision
 
-The Worker durably admits `analysis-request-v4` before a best-effort coordinator wake.
+The Worker durably admits only `analysis-request-v6`, including the complete canonical
+scan identity and every required digest binding, before a best-effort coordinator wake.
 Channel claims use generation and opaque lease-token fencing. Independent scanner lanes
 run concurrently. Matching active requests merge missing channels. Publication alone is
 serialized per project and must confirm that the request is still the newest accepted

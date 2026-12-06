@@ -1,6 +1,6 @@
 # Read-only analysis workflow
 
-> Replacement contract: the local implementation now uses `analysis-request-v5`, concurrent
+> Current contract: the local implementation uses strict `analysis-request-v6`, concurrent
 > Durable Object channel leases with generation/token fencing and heartbeat renewal, and a
 > best-effort coordinator wake after durable admission. This code is not production
 > state until the big-bang cutover runbook has been executed and commissioned.
@@ -20,7 +20,7 @@ execution; the configured branch is not treated as a permanent revision pin.
 
 1. Open the deployed dashboard and sign in with an authorized collaborator account.
 2. Open **Projects** and choose one of the configured source targets. Selection opens its
-   current report and is read-only; it does not submit a workflow or change configuration.
+   preferred scan report and is read-only; it does not submit a workflow or change configuration.
 3. Authorized collaborators on the fixed execution repository may separately choose
    **Fast analysis** or **Configure analysis**. Project selection and report inspection remain read-only;
    repository administration is required to change the trusted project registry.
@@ -42,8 +42,7 @@ execution; the configured branch is not treated as a permanent revision pin.
    and profile; overlay identity uses project, PR, head repository/SHA, base SHA, tooling,
    workflow-definition digest, and profile. Matching channel
    evidence is reused unless **Run again** is selected. A same-SHA success replaces only
-   its selected channels; a different SHA replaces the one current report only after its
-   first valid channel result. Check source SHA, channel status, workflow run/attempt,
+   its selected channels; a different SHA publishes a separate immutable scan. Check source SHA, channel status, workflow run/attempt,
    tooling, coordinator head/workflow/run/attempt, called-workflow hashes, and explicit
    unavailable/deferred/not-applicable status before interpreting
    finding counts. Only `COMPLETED`, `COMPLETED_OPTIONAL`, `CONFIGURED_COMPLETE`,
@@ -153,8 +152,8 @@ retained as `CONFIGURED_PARTIAL`, never as a clean result.
 
 | Data | Storage | Retention/behavior |
 |---|---|---|
-| Current report manifest and compressed report shards | Cloudflare R2, under repository-qualified `repositories/<owner>/<repo>/...` keys | Current report is served through the authenticated Worker API; the Pages UI contains no report data |
-| Current PR overlay manifest entry and compressed overlay shard | Same current-report release and R2 namespace; separately referenced by the v1 manifest | One overlay is retained; its asset is never merged into the source-only report and is fetched only when referenced |
+| Scan index, immutable report manifests, and compressed report shards | Cloudflare R2, under repository-qualified `repositories/<owner>/<repo>/analysis-scans/...` keys | The index selects a preferred scan; every report and asset read requires its scan key; the Pages UI contains no report data |
+| PR overlay manifest entry and compressed overlay shard | Same immutable scan namespace; separately referenced by the report manifest | The overlay is never merged into another scan and is fetched only when referenced |
 | Temporary producer handoff artifacts, when R2 handoff is enabled | Cloudflare R2 `temp-runs/<workflow_run_id>/<attempt>/...` | One-day lifecycle; artifacts are validated against source SHA, target, run, attempt, and tooling provenance before publication |
 | Scanner job output | GitHub Actions artifacts | Workflow artifact retention is bounded (currently 7 days); these are producer evidence, not the current report store |
 | Analysis and lease/control state | Cloudflare Durable Object | Project/SHA deduplication, independently fenced channel claims, heartbeat recovery, newest-accepted publication fencing, and explicit cutover pause/reset |

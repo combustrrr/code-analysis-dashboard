@@ -60,14 +60,9 @@ def target(repository: str, branch: str, sha: str, *, pr: int | None = None,
 
 
 def analysis_key(row: dict, tooling_sha: str, config: dict) -> str:
-    if row.get("scan_identity") is not None:
-        identity = validate_scan_identity(row["scan_identity"])
-        components = [identity["repo_id"], identity["branch_name"],
-                      identity["pr_number"], identity["head_sha"]]
-    else:
-        # Discovery-only rows predate durable admission. They cannot publish
-        # until an accepted request attaches the verified numeric repository ID.
-        components = [row["repository"], row["branch"], row.get("pr") or 0, row["head_sha"]]
+    identity = validate_scan_identity(row.get("scan_identity"))
+    components = [identity["repo_id"], identity["branch_name"],
+                  identity["pr_number"], identity["head_sha"]]
     return digest([*components, tooling_sha, config])
 
 

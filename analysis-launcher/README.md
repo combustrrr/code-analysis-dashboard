@@ -34,10 +34,8 @@ source setup or App installation.
   `MAX_MANIFEST_JSON_BYTES`, `MAX_ASSET_BYTES`, `MAX_MANIFEST_COMPRESSED_BYTES`,
   `MAX_WEBHOOK_BYTES`. A declared `Content-Length` above the cap rejects before
   any bytes are buffered; streamed bodies are counted and cancelled at the cap.
-- **Report freshness**: the current manifest must be republished within
-  `MAX_REPORT_AGE_MS` (24 h default; reconciliation republishes hourly).
-  Stale or undated manifests answer `410` with `expired: true`; rerun
-  analysis to publish a fresh report.
+- **Report freshness**: immutable scan manifests remain reviewable. The Worker adds
+  freshness guidance using `REPORT_STALE_AFTER_MS` without changing report identity.
 - Threat Reports are served only from immutable stored assets. If the published
   asset is absent, the live endpoint fails closed instead of synthesizing legacy content.
 - **Installation token hygiene**: cached GitHub App installation tokens are
@@ -70,10 +68,9 @@ the Worker does not request a repository OAuth scope or support another mode.
   job with `security-events: write`; generated source and diagnostic jobs cannot
   publish SARIF. Observer projects do not upload findings to their source. Only the
   connected self-analysis project also has native feedback disabled; no configured target receives findings, checks, or SARIF.
-- Reports are current-only. The Worker serves the current manifest and its current
-  assets after freshness and identity checks; superseded, stale, undated, or
-  unpublished targets are not reconstructed or served as empty results. Rerun
-  analysis to publish a fresh report.
+- Reports are scan-key-only. The Worker first serves a bounded project scan index,
+  then requires the selected 64-character scan key for manifest, asset, and export
+  reads. Missing reports are not reconstructed or served as empty results.
 - Analysis targets are repository branches, open pull requests, or full 40-character
   commit SHAs. A local working tree, uncommitted changes, or an arbitrary local path
   is not a supported target because it has no immutable repository provenance.

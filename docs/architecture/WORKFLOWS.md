@@ -1,7 +1,7 @@
 # Production workflow architecture
 
 The dashboard has one analysis entry point. The signed-in application admits an
-immutable `analysis-request-v5` record, including repository-profile and method-plan
+immutable `analysis-request-v6` record, including canonical scan identity, repository-profile, method-plan, and bound digests
 digests, to the Durable Object and sends a best-effort
 wake to `code-analysis-coordinator.yml`. Every request carries a deterministic
 `scan-identity-v1` tuple and full/slot digests. The coordinator claims that request, starts

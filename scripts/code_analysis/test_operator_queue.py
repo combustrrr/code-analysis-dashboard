@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from scripts.code_analysis.operator_queue import preferred_intents
 from scripts.code_analysis.capabilities import detect_paths
-from scripts.code_analysis.scanner_catalog import applicable, contract_by_channel
+from scripts.code_analysis.scanner_catalog import applicable, contract_by_channel, identity as scanner_catalog_identity
 from scripts.code_analysis.executable_surface import WORKFLOW_PATHS
 
 
@@ -18,6 +18,7 @@ class OperatorQueueTests(unittest.TestCase):
             'workflow_definition': {'schema_version': 'workflow-definition-v1', 'sha': 'a' * 40,
                                     'digest': 'b' * 64, 'workflows': {path: 'c' * 64 for path in WORKFLOW_PATHS}},
             'execution_repository': {'id': 1},
+            'scanner_catalog': scanner_catalog_identity(Path('.')),
             'projects': [{'id': '7', 'source_repository': {'id': 9, 'full_name': 'owner/source'},
                           'preferred_branch': 'main', 'profile': {'mode': 'portable'},
                           'enabled_scanners': ['semgrep', 'ext-shellcheck'], 'deferred_channels': {}}],
@@ -62,6 +63,7 @@ class OperatorQueueTests(unittest.TestCase):
             "workflow_definition": {"schema_version": "workflow-definition-v1", "sha": "a" * 40,
                                     "digest": "b" * 64, "workflows": {path: "c" * 64 for path in WORKFLOW_PATHS}},
             "execution_repository": {"id": 1},
+            "scanner_catalog": scanner_catalog_identity(Path('.')),
             "projects": [{
                 "id": "7",
                 "source_repository": {"id": 9, "full_name": "owner/source"},
@@ -124,7 +126,7 @@ class OperatorQueueTests(unittest.TestCase):
                         and applicable(contracts[channel], capabilities)}
             self.assertEqual(set(intent['requested_channels']), expected)
             self.assertTrue(set(document['scanner_catalog']['baseline_channels']) <= expected)
-            self.assertEqual(intent['schema_version'], 'analysis-request-v5')
+            self.assertEqual(intent['schema_version'], 'analysis-request-v6')
             self.assertEqual(intent['repo_profile']['schema_version'], 'repo-profile-identity-v1')
             self.assertEqual(intent['analysis_plan']['schema_version'], 'analysis-plan-v1')
         self.assertTrue(all(intent['scanner_catalog'] == document['scanner_catalog'] for intent in intents))

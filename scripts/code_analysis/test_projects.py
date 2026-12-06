@@ -11,17 +11,21 @@ from scripts.code_analysis.projects import (
     validate,
 )
 from scripts.code_analysis.report_assets import shard, verify_asset
+from scripts.code_analysis.scanner_catalog import identity as scanner_catalog_identity
 
 
 def config():
+    catalog = scanner_catalog_identity()
     return {'schema_version': 'analysis-projects-v1',
             'execution_repository': {'id': 1, 'full_name': 'owner/runner', 'private': False},
             'tooling_sha': 'a' * 40,
             'workflow_definition': {'schema_version': 'workflow-definition-v1', 'sha': 'a' * 40,
                                     'digest': 'b' * 64, 'workflows': {path: 'c' * 64 for path in WORKFLOW_PATHS}},
+            'scanner_catalog': catalog,
             'projects': [{'id': '2', 'source_repository': {'id': 2, 'full_name': 'source/project', 'private': False},
                           'relationship': 'observer', 'preferred_branch': 'main', 'profile': {'mode': 'portable'},
-                          'enabled_scanners': ['semgrep'], 'deferred_channels': {}}]}
+                          'enabled_scanners': catalog['baseline_channels'] + catalog['extension_channels'],
+                          'deferred_channels': {}}]}
 
 
 class ProjectTests(unittest.TestCase):
@@ -39,7 +43,6 @@ class ProjectTests(unittest.TestCase):
         builtins = {channel for channels in GROUPS.values() for channel in channels}
         effective = builtins | {row['channel'] for row in registry(service)}
         accepted = set(document['projects'][0]['enabled_scanners'])
-        from scripts.code_analysis.scanner_catalog import identity as scanner_catalog_identity
         self.assertLessEqual(accepted, effective)
         if document['scanner_catalog'] == scanner_catalog_identity():
             self.assertEqual(accepted, effective)
@@ -54,10 +57,11 @@ class ProjectTests(unittest.TestCase):
         second = copy.deepcopy(document['projects'][0])
         second.update(id='3', source_repository={'id': 3, 'full_name': 'source/second', 'private': False})
         document['projects'].append(second)
-        document['projects'][1]['enabled_scanners'].append('snyk')
+        complete = document['projects'][0]['enabled_scanners'][:]
+        document['projects'][1]['enabled_scanners'] = complete[:-1]
         with self.assertRaisesRegex(ValueError, 'same service-wide scanner catalog'):
             validate(document)
-        document['projects'][1]['enabled_scanners'] = ['semgrep']
+        document['projects'][1]['enabled_scanners'] = complete
         document['projects'][1]['deferred_channels'] = {'snyk': 'project-specific restriction'}
         with self.assertRaisesRegex(ValueError, 'Project-specific scanner deferrals are prohibited'):
             validate(document)

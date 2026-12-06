@@ -36,10 +36,8 @@ def validate(document: dict) -> dict:
     if not SHA.fullmatch(result.get('tooling_sha', '')):
         raise ValueError('Shared tooling must use an immutable revision')
     result['workflow_definition'] = validate_workflow_definition(result.get('workflow_definition'))
-    catalog_identity = None
-    if result.get('scanner_catalog') is not None:
-        catalog_identity = validate_scanner_catalog(result['scanner_catalog'])
-        result['scanner_catalog'] = catalog_identity
+    catalog_identity = validate_scanner_catalog(result.get('scanner_catalog'))
+    result['scanner_catalog'] = catalog_identity
     projects = result.get('projects')
     if not isinstance(projects, list) or not projects:
         raise ValueError('At least one project is required')
@@ -112,7 +110,7 @@ def service_config(document: dict, project_id: str, template: dict) -> dict:
             'project_id': project_id, 'analysis_repository': execution,
             'publishing_repository': execution,
             'state_release': f'analysis-state-{project_id}',
-            'report_release': f'analysis-current-{project_id}'}
+            'report_release': f'analysis-scans/{project_id}/index'}
 
 
 def native_feedback_allowed(document: dict, project_id: str, report: dict) -> bool:

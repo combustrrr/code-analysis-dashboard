@@ -168,7 +168,7 @@ test('view access requires login and clears on logout',async({page,context})=>{
   if(['/api/logout','/api/auth/logout'].includes(u.pathname))return route.fulfill({headers,json:{ok:true}});
     if(u.pathname==='/api/session')return route.fulfill({headers,status:allowed?200:403,json:allowed?{login:'combustrrr'}:{error:'Account not authorized',code:'viewer_not_authorized'}});
   if(u.pathname==='/api/projects')return route.fulfill({headers,status:allowed?200:403,json:allowed?registry:{error:'Account not authorized',code:'viewer_not_authorized'}});
-  if(u.pathname==='/api/public/manifest'){reports++;return route.fulfill({headers,json:{schema_version:'analysis-current-v1',analysis_repository:execution,project_id:'1278177697',targets:[]}});}
+   if(u.pathname==='/api/public/scans'){reports++;return route.fulfill({headers,json:{schema_version:'analysis-scan-index-v1',analysis_repository:execution,project_id:'1278177697',available_scans:[]}});}
   throw new Error(`Unexpected request ${u.pathname}`);
  });
   await page.goto('/#/projects');
@@ -249,7 +249,7 @@ test('a protected report denial is confirmed before revoking a valid dashboard s
   if(url.pathname==='/api/auth/redeem')return route.fulfill({headers,json:{token:'stable-session',login:'developer'}});
   if(url.pathname==='/api/session'){sessionChecks++;return route.fulfill({headers,json:{login:'developer'}});}
   if(url.pathname==='/api/projects')return route.fulfill({headers,json:{execution_repository:{id:1360051890,full_name:'combustrrr/code-analysis-dashboard'},can_launch:false,can_configure:false,projects:[{id:'1278177697',source_repository:'combustrrr/Agentic-Kibana',source_repository_id:1278177697,relationship:'observer',preferred_branch:'Testing',native_feedback_enabled:false,current_report:{status:'complete',analyzed_sha:'a'.repeat(40),generated_at:'2026-10-26T00:00:00Z',scanner_summary:{completed:1,total:1,incomplete:0}}}]}});
-  if(url.pathname==='/api/public/manifest')return route.fulfill({headers,status:403,json:{code:'viewer_not_authorized',error:'This report request could not confirm viewer access.'}});
+   if(['/api/public/scans','/api/public/manifest'].includes(url.pathname))return route.fulfill({headers,status:403,json:{code:'viewer_not_authorized',error:'This report request could not confirm viewer access.'}});
   if(['/api/logout','/api/auth/logout'].includes(url.pathname))return route.fulfill({headers,json:{ok:true}});
   throw new Error(`Unexpected request ${url.pathname}`);
  });
@@ -289,6 +289,7 @@ test('a mismatched target registry is shown as an error, not an empty project li
 test('visible tabs recheck collaborator access and clear the session when revoked',async({page,context})=>{
  test.skip(!process.env.TEST_DASHBOARD_ACCESS,'Requires access-test build');
  await page.clock.install();
+ const sha='d'.repeat(40),scanKey=createHash('sha256').update(JSON.stringify([1278177697,'Testing',0,sha])).digest('hex');
  const headers={'Access-Control-Allow-Origin':'http://127.0.0.1:4178','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'GET, POST, OPTIONS'};
  let sessionChecks=0;
  await context.route('https://launcher.example/**',async route=>{
@@ -303,7 +304,8 @@ test('visible tabs recheck collaborator access and clear the session when revoke
     return route.fulfill({headers,status:sessionChecks===1?200:403,json:sessionChecks===1?{login:'developer'}:{code:'viewer_not_authorized'}});
    }
    if(url.pathname==='/api/projects')return route.fulfill({headers,json:{execution_repository:{id:1360051890,full_name:'combustrrr/code-analysis-dashboard'},can_launch:false,can_configure:false,projects:[{id:'1278177697',source_repository:'combustrrr/Agentic-Kibana',source_repository_id:1278177697,relationship:'observer',preferred_branch:'Testing',native_feedback_enabled:false,current_report:{status:'partial'}}]}});
-   if(url.pathname==='/api/public/manifest')return route.fulfill({headers,json:{schema_version:'analysis-current-v1',analysis_repository:'combustrrr/code-analysis-dashboard',project_id:'1278177697',preferred_branch:'Testing',targets:[]}});
+    if(url.pathname==='/api/public/scans')return route.fulfill({headers,json:{schema_version:'analysis-scan-index-v1',analysis_repository:'combustrrr/code-analysis-dashboard',project_id:'1278177697',preferred_branch:'Testing',preferred_scan_key:scanKey,available_scans:[{scan_key:scanKey,repo_id:1278177697,branch_name:'Testing',pr_number:0,head_sha:sha}]}});
+    if(url.pathname==='/api/public/manifest')return route.fulfill({headers,json:{schema_version:'analysis-report-v1',analysis_repository:'combustrrr/code-analysis-dashboard',project_id:'1278177697',preferred_branch:'Testing',targets:[{id:'current:1278177697',label:'Testing',repository:'combustrrr/Agentic-Kibana',source_repository:'combustrrr/Agentic-Kibana',head_sha:sha,kind:'branch',branch:'Testing',status:'partial',collected_run:1,assets:{}}]}});
   throw new Error(`Unexpected request ${url.pathname}`);
  });
   await page.goto('/#/projects');
@@ -401,9 +403,9 @@ test('authorization restores a validated configured-project route',async({page,c
      requestOrder.push('projects');
      return route.fulfill({headers,json:{execution_repository:{id:1360051890,full_name:'combustrrr/code-analysis-dashboard'},can_launch:false,can_configure:false,projects:[{id:'1278177697',source_repository:'combustrrr/Agentic-Kibana',source_repository_id:1278177697,relationship:'observer',preferred_branch:'Testing',native_feedback_enabled:false}]}});
     }
-    if(url.pathname==='/api/public/manifest'){
+    if(url.pathname==='/api/public/scans'){
      requestOrder.push('manifest');
-     return route.fulfill({headers,json:{schema_version:'analysis-current-v1',analysis_repository:'combustrrr/code-analysis-dashboard',project_id:'1278177697',checked_at:new Date().toISOString(),preferred_branch:'Testing',targets:[]}});
+      return route.fulfill({headers,json:{schema_version:'analysis-scan-index-v1',analysis_repository:'combustrrr/code-analysis-dashboard',project_id:'1278177697',checked_at:new Date().toISOString(),preferred_branch:'Testing',available_scans:[]}});
     }
   throw new Error(`Unexpected request ${url.pathname}`);
  });
@@ -430,7 +432,7 @@ test('a stale project URL falls back to the current project register after sign-
   if(url.pathname==='/api/auth/redeem')return route.fulfill({headers,json:{token:'stale-project-session',login:'developer'}});
   if(url.pathname==='/api/session')return route.fulfill({headers,json:{login:'developer'}});
   if(url.pathname==='/api/projects')return route.fulfill({headers,json:{execution_repository:{id:1360051890,full_name:'combustrrr/code-analysis-dashboard'},can_launch:false,can_configure:false,projects:[{id:'1267340546',source_repository:'ARYDESTROYER/Kavach-AgenticSOC',source_repository_id:1267340546,relationship:'observer',preferred_branch:'Testing',native_feedback_enabled:false}]}});
-  if(url.pathname==='/api/public/manifest'){reportRequests++;return route.fulfill({headers,json:{targets:[]}});}
+   if(url.pathname==='/api/public/scans'){reportRequests++;return route.fulfill({headers,json:{schema_version:'analysis-scan-index-v1',available_scans:[]}});}
   throw new Error(`Unexpected request ${url.pathname}`);
  });
  await page.goto('/#/projects/1278177697/issues');
@@ -491,9 +493,11 @@ test('GitHub rate-limit and permission ambiguity retain the tab session for retr
 test('authorized user follows one repository project from selection through publication',async({page,context})=>{
  test.skip(!process.env.TEST_DASHBOARD_ACCESS,'Requires access-test build');
  const execution='combustrrr/code-analysis-dashboard';const source='combustrrr/Agentic-Kibana';const project='1278177697';const sha='d'.repeat(40);
+ const scanKey=createHash('sha256').update(JSON.stringify([1278177697,'Testing',0,sha])).digest('hex');
  const headers={'Access-Control-Allow-Origin':'http://127.0.0.1:4178','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'GET, POST, OPTIONS'};
   const report={analyzed_sha:sha,generated_at:new Date().toISOString(),status:'partial',finding_count:0,observation_count:0,channels:[],severities:{},producer_runs:[],publication_gate:{satisfied:false}};
-  const assetName='published-report.json.gz';const compressedReport=gzipSync(Buffer.from(JSON.stringify({'report.json':report,'findings.json':[]})));
+  const projectOverview={schema_version:'project-overview-v1',analyzed_sha:sha,generated_at:report.generated_at,findings:{total:0,observations:0,critical:0,high:0,located:0},coverage:{completed:0,total:0,publication_gate_satisfied:false,incomplete_channels:[]},distributions:{severity:[],category:[],scanner:[],rule:[],directory:[],scanner_overlap:[]},priority_findings:[],investigation_clusters:[]};
+  const assetName='published-report.json.gz';const compressedReport=gzipSync(Buffer.from(JSON.stringify({'report.json':report,'findings.json':[],'project-overview.json':projectOverview})));
   const assets={[assetName]:{sha256:createHash('sha256').update(compressedReport).digest('hex'),bytes:compressedReport.byteLength}};
   const overlayAssetName='published-overlay.json.gz';const overlay={schema_version:'analysis-pr-overlay-v1',overlay_key:'overlay-seven',head_sha:sha,checked_at:new Date().toISOString(),pr_context:{number:7,title:'PR overlay test',head_repository:'fork/Agentic-Kibana',head_branch:'topic',base_repository:source,base_branch:'Testing',base_sha:'e'.repeat(40)},channel:{status:'COMPLETED_OPTIONAL'},advisories:[{stable_id:'advisory-1',severity:'MEDIUM',message:'Review fixture advisory'}]};
   const compressedOverlay=gzipSync(Buffer.from(JSON.stringify({'pr-overlay.json':overlay})));
@@ -510,7 +514,8 @@ test('authorized user follows one repository project from selection through publ
      {id:'1278177697',source_repository:source,source_repository_id:1278177697,relationship:'observer',preferred_branch:'Testing',native_feedback_enabled:false,lifecycle:'Preparing',current_report:{status:'partial'}},
      {id:'1360051890',source_repository:execution,source_repository_id:1360051890,relationship:'connected',preferred_branch:'main',native_feedback_enabled:false,lifecycle:'Needs attention',attention_reason:'The current report contains no scanner results. Run analysis to publish scanner evidence.',readiness_summary:{profile_mode:'portable',configured_channels:24,selectable_channels:24,vendor_channels:2,deferred_channels:0,unavailable_channels:0},current_report:{status:'complete',generated_at:'2026-10-10T00:00:00Z',scanner_summary:{completed:0,total:0,incomplete:0}}},
     ]}});
-   if(url.pathname==='/api/public/manifest')return route.fulfill({headers,json:{schema_version:'analysis-current-v1',analysis_repository:execution,project_id:project,checked_at:new Date().toISOString(),preferred_branch:'Testing',current_overlay:{schema_version:'analysis-pr-overlay-v1',overlay_key:'overlay-seven',status:'complete',head_sha:sha,checked_at:overlay.checked_at,pr_context:overlay.pr_context,channel:overlay.channel,documents:{'pr-overlay.json':overlayAssetName},assets:{[overlayAssetName]:{sha256:createHash('sha256').update(compressedOverlay).digest('hex'),bytes:compressedOverlay.byteLength}}},targets:published?[{id:'published-target',label:'Testing',repository:source,source_repository:source,head_sha:sha,kind:'branch',branch:'Testing',checked_at:new Date().toISOString(),status:'partial',collected_run:43,documents:{'report.json':assetName,'findings.json':assetName},assets}]:[]}});
+    if(url.pathname==='/api/public/scans')return route.fulfill({headers,json:{schema_version:'analysis-scan-index-v1',analysis_repository:execution,project_id:project,preferred_branch:'Testing',preferred_scan_key:scanKey,available_scans:[{scan_key:scanKey,repo_id:1278177697,branch_name:'Testing',pr_number:0,head_sha:sha}]}});
+    if(url.pathname==='/api/public/manifest')return route.fulfill({headers,json:{schema_version:'analysis-report-v1',analysis_repository:execution,project_id:project,checked_at:new Date().toISOString(),preferred_branch:'Testing',current_overlay:{schema_version:'analysis-pr-overlay-v1',overlay_key:'overlay-seven',status:'complete',head_sha:sha,checked_at:overlay.checked_at,pr_context:overlay.pr_context,channel:overlay.channel,documents:{'pr-overlay.json':overlayAssetName},assets:{[overlayAssetName]:{sha256:createHash('sha256').update(compressedOverlay).digest('hex'),bytes:compressedOverlay.byteLength}}},targets:published?[{id:'published-target',label:'Testing',repository:source,source_repository:source,head_sha:sha,kind:'branch',branch:'Testing',checked_at:new Date().toISOString(),status:'partial',collected_run:43,documents:{'report.json':assetName,'findings.json':assetName,'project-overview.json':assetName},assets}]:[]}});
    if(url.pathname==='/api/public/asset')return route.fulfill({headers,body:url.searchParams.get('overlay')==='current'?compressedOverlay:compressedReport});
   if(url.pathname==='/api/project-targets')return route.fulfill({headers,json:{repository:source,branches:[{name:'Testing',sha}],prs:[]}});
    const channels=[{id:'semgrep',channel:'semgrep',mode:'configured',group:'semgrep',status:'profile_declared',reason:'',default_selected:true,selectable:true,last_observed:{status:'completed',complete:true,reason:null,findings:3,checked_at:new Date().toISOString()}},{id:'snyk',channel:'snyk',mode:'vendor',group:'snyk',status:'profile_declared',reason:'May use vendor quota.',default_selected:false,selectable:true,last_observed:{status:'configured_complete',complete:true,reason:null,findings:0,checked_at:new Date().toISOString()}},{id:'owasp-go',channel:'owasp-go',mode:'configured',group:'owasp-go',status:'DEFERRED',reason:'No Go module is present.',default_selected:false,selectable:false,last_observed:null}];
@@ -524,7 +529,7 @@ test('authorized user follows one repository project from selection through publ
   }
   if(url.pathname==='/api/project-activity'){
    activityReads++;const isPublished=activityReads>1;published=isPublished;
-   return route.fulfill({headers,json:{phase:isPublished?'published':'scanning',queue_position:isPublished?null:2,target_id:isPublished?'published-target':undefined,source_sha:sha,analyzed_sha:isPublished?sha:undefined,completeness:isPublished?'partial':undefined,producer:{url:`https://github.com/${execution}/actions/runs/43/attempts/2`,attempt:2,status:isPublished?'completed':'in_progress'}}});
+   return route.fulfill({headers,json:{phase:isPublished?'published':'scanning',queue_position:isPublished?null:2,target_id:isPublished?scanKey:undefined,source_sha:sha,analyzed_sha:isPublished?sha:undefined,completeness:isPublished?'partial':undefined,producer:{url:`https://github.com/${execution}/actions/runs/43/attempts/2`,attempt:2,status:isPublished?'completed':'in_progress'}}});
   }
   throw new Error(`Unexpected request ${url.pathname}`);
   });
@@ -593,7 +598,7 @@ test('authorized user follows one repository project from selection through publ
  await expect(page.locator('.project-navigation')).toHaveCount(1);
  await expect(page.getByText('No report available yet. Run analysis to publish the first report.')).toHaveCount(0);
  await page.getByRole('link',{name:'View live progress'}).click();
- await expect(page).toHaveURL(/\/report\?target=published-target/);
+ await expect(page).toHaveURL(new RegExp(`/report\\?target=${scanKey}`));
  await expect(page.getByLabel('Selected analysis revision')).toContainText(sha.slice(0,12));
  await page.getByRole('tab',{name:'Overview'}).click();
  const [gridBox,priorityBox]=await Promise.all([page.locator('.insights-grid').boundingBox(),page.locator('.priority-panel').boundingBox()]);

@@ -4,37 +4,22 @@ Uses the job's scoped GH_TOKEN. Source code is never executed by this controller
 """
 from __future__ import annotations
 
-import argparse
-import gzip
 import io
 import json
 import os
 import re
 import subprocess
 import tempfile
-import uuid
 import zipfile
 from pathlib import Path
 from typing import Any, Literal, cast, overload
-from urllib.parse import quote, urlsplit
+from urllib.parse import urlsplit
 
-from scripts.code_analysis.hosted import (
-    accept,
-    analysis_key,
-    digest,
-    load,
-    now,
-    reconcile,
-    target,
-    write,
-)
+from scripts.code_analysis.hosted import accept, analysis_key, load, target
 from scripts.code_analysis.network_access import open_url
 
 GH_TIMEOUT_SECONDS = 120
 
-
-class SupersededReport(ValueError):
-    """A newer upstream identity appeared while a producer report downloaded."""
 
 def _storage_repository(config: dict) -> str | None:
     repository = config.get('analysis_repository') or config.get('publishing_repository')
@@ -42,23 +27,22 @@ def _storage_repository(config: dict) -> str | None:
 
 
 def storage_path(config: dict, kind: str, key: str) -> str:
-    """Return a repository-qualified path while retaining the legacy route shape."""
+    """Return the only supported repository-qualified storage path."""
     repository = _storage_repository(config)
-    prefix = f'/api/{kind}/repositories/{repository}/' if repository else f'/api/{kind}/'
-    return prefix + key
+    if repository is None:
+        raise ValueError('analysis repository identity is required for storage access')
+    return f'/api/{kind}/repositories/{repository}/' + key
 
 
 def hosted_report_artifact(row: dict, run_id: int | str, attempt: int | str) -> str:
     scan_key = (row.get('scan_identity') or {}).get('key')
-    prefix = f'hosted-report-{scan_key}' if scan_key else 'hosted-report'
-    return f'{prefix}-{run_id}-{attempt}'
+    if not isinstance(scan_key, str) or not re.fullmatch(r'[0-9a-f]{64}', scan_key):
+        raise ValueError('canonical scan identity is required for hosted report artifacts')
+    return f'hosted-report-{scan_key}-{run_id}-{attempt}'
 
 
 def read_storage(config: dict, kind: str, key: str) -> bytes:
-    qualified = cf_api(config, storage_path(config, kind, key))
-    if qualified not in (b'{}', '{}'):
-        return qualified
-    return cf_api(config, f'/api/{kind}/{key}')
+    return cf_api(config, storage_path(config, kind, key))
 
 
 def object_payload(value: object, context: str) -> dict[str, Any]:
@@ -170,19 +154,6 @@ def cf_api(config: dict, path: str, method: str = 'GET', data: bytes | None = No
 
 
 
-def release(repository: str, tag: str, *, create: bool = False) -> dict | None:
-    found = next((r for r in pages(f'repos/{repository}/releases') if r['tag_name'] == tag), None)
-    if found is None and create:
-        found = api_object(f'repos/{repository}/releases', {'tag_name': tag, 'name': tag, 'body': '{}', 'make_latest': 'false'})
-    return found
-
-def save_state(repository: str, rel: dict, state: dict) -> None:
-    body = json.dumps(state, separators=(',', ':'))
-    if len(body.encode()) > 120_000:
-        raise ValueError('current target manifest exceeds release-body capacity')
-    api(f"repos/{repository}/releases/{rel['id']}", {'body': body}, 'PATCH')
-
-
 def request_refresh(state: dict, selected: str) -> None:
     matches = [row for row in state['targets'] if row['id'] == selected or row['label'] == selected
                or (row['kind'] == 'pr' and f"PR #{row['pr']}" == selected)]
@@ -272,104 +243,6 @@ def resolve_selection(config: dict, selected: str, rows: list[dict]) -> dict:
     raise ValueError('Select an active branch, PR #number, full 40-character commit SHA, or matching upstream GitHub URL')
 
 
-def scan(config: dict, refresh_target: str | None = None) -> None:
-    host = config['analysis_repository']
-    state = json.loads(read_storage(config, 'state', 'current-analysis-state.json'))
-    # No mutation until full discovery succeeds.
-    discovered = inventory(config, state)
-    selected: dict[str, Any] | None = None
-    if refresh_target:
-        selected = resolve_selection(config, refresh_target, discovered)
-        if not any(r['id'] == selected['id'] for r in discovered if r != state.get('manual_target')):
-            old_manual = state.get('manual_target')
-            if old_manual:
-                discovered = [r for r in discovered if r['id'] != old_manual['id']]
-            state['manual_target'] = selected
-            discovered.append(selected)
-    state = reconcile(state, discovered, now())
-    if refresh_target and selected is not None:
-        request_refresh(state, selected['id'])
-    # Explicit operator retries precede automatic backfill without removing any
-    # active targets. The request persists if both analysis slots are occupied.
-    state['targets'].sort(key=lambda row: not row.get('manual_refresh', False))
-    info = api_object(f'repos/{host}')
-    branch = info['default_branch']
-    tooling = api_object(f"repos/{host}/commits/{quote(branch, safe='')}")['sha']
-    runs = pages(f'repos/{host}/actions/workflows/11-source-analysis.yml/runs', 'workflow_runs')
-    by_title = {r['display_title']: r for r in reversed(runs)}
-    by_id = {r['id']: r for r in runs}
-    running = sum(r['status'] != 'completed' for r in runs)
-    publication = release(config['publishing_repository'], 'current-reports')
-    retained = {r.get('collected_run') for r in json.loads(publication['body'] or '{}').get('targets', [])} if publication else set()
-    artifact_cache, expired_runs = {}, set()
-    for row in state['targets']:
-        key = analysis_key(row, tooling, config)
-        if row.get('analysis_key') != key:
-            row.update(analysis_key=key, status='queued')
-            row.pop('request_id', None)
-            row.pop('scan_run_id', None)
-        if row.get('request_id'):
-            run = by_id.get(row.get('scan_run_id')) or by_title.get('Source analysis ' + row['request_id'])
-            if run:
-                row['scan_run_id'] = run['id']
-                row['run_attempt'] = run['run_attempt']
-                # The workflow conclusion includes optional scanner failures. A
-                # completed run is collectible when its exact producer handoff
-                # exists; the collector performs the stricter schema/evidence
-                # checks. Do not discard a valid partial report just because one
-                # scanner job failed.
-                row['status'] = 'scanning' if run['status'] != 'completed' else 'collected'
-                row['run_conclusion'] = run['conclusion']
-            # A durable published report survives artifact expiry. If handoff
-            # expired before publication, make the target discoverable for retry.
-            if run and run['status'] == 'completed' and f"{run['id']}-{run['run_attempt']}" not in retained:
-                if run['id'] not in artifact_cache:
-                    artifact_cache[run['id']] = pages(f"repos/{host}/actions/runs/{run['id']}/artifacts", 'artifacts')
-                expected = hosted_report_artifact(row, run['id'], run['run_attempt'])
-                matches = [a for a in artifact_cache[run['id']] if a.get('name') == expected]
-                usable = [a for a in matches if not a.get('expired')]
-                # Do not leave a completed run stuck in collection forever when
-                # its exact durable handoff was never produced.
-                if len(usable) != 1:
-                    expired_runs.add(run['id'])
-                    row.pop('request_id', None)
-                    row.pop('scan_run_id', None)
-                    row.pop('run_attempt', None)
-                    row.update(status='queued', retry_reason=('Report handoff expired before durable publication'
-                                                              if matches else 'Report handoff was not produced'))
-                else:
-                    continue
-            else:
-                # Never repeat a dispatch whose outcome is uncertain.
-                continue
-        # Reuse only a completed source-only analysis with identical identity/config.
-        reusable = None if row.get('manual_refresh') else next((x for x in state['targets'] if x['id'] != row['id']
-                         and x.get('analysis_key') == key and x.get('status') == 'collected'
-                         and x.get('scan_run_id') not in expired_runs), None)
-        if reusable:
-            row.update(scan_run_id=reusable['scan_run_id'], run_attempt=reusable['run_attempt'],
-                       tooling_sha=reusable['tooling_sha'], status='collected')
-            continue
-        request_id = uuid.uuid4().hex
-        row.update(request_id=request_id, status='dispatching', tooling_sha=tooling)
-        row.pop('manual_refresh', None)
-        cf_api(config, storage_path(config, 'state', 'current-analysis-state.json'), method='POST', data=json.dumps(state, separators=(',', ':')).encode())  # Intent persists before side effects.
-        dispatch_response = api(f'repos/{host}/actions/workflows/11-source-analysis.yml/dispatches',
-            {'ref': branch, 'return_run_details': True, 'inputs': {'target': json.dumps(row), 'tooling_sha': tooling,
-                                      'request_id': request_id}})
-        dispatched = (object_payload(dispatch_response, 'workflow dispatch response')
-                      if dispatch_response is not None else None)
-        if dispatched and dispatched.get('workflow_run_id'):
-            row.update(scan_run_id=dispatched['workflow_run_id'], run_attempt=1)
-        row['status'] = 'scanning'
-        running += 1
-    state.update(launch_endpoint=config.get('launch_endpoint'), source_repository=config['source_repository'], preferred_branch=config['preferred_branch'], analysis_repository=host,
-                 analysis_default_branch=branch)
-    cf_api(config, storage_path(config, 'state', 'current-analysis-state.json'), method='POST', data=json.dumps(state, separators=(',', ':')).encode())
-    print(json.dumps({'targets': len(state['targets']), 'running': running,
-                      'queued': sum(r['status'] == 'queued' for r in state['targets'])}))
-
-
 def extract_zip(data: bytes, destination: Path) -> None:
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         total = 0
@@ -449,9 +322,7 @@ def collect(config: dict, row: dict, destination: Path) -> dict:
     )
     profile_digest = row.get('profile_digest')
     if not isinstance(profile_digest, str) or not re.fullmatch(r'[0-9a-f]{64}', profile_digest):
-        # Legacy collection has no versioned profile digest. Preserve the
-        # absence explicitly instead of fabricating successful annotation evidence.
-        profile_digest = digest({'legacy_analysis_key': row.get('analysis_key', '')})
+        raise ValueError('hosted report profile digest is missing')
     report_target = object_payload(report.get('target'), 'hosted report target')
     source_repository = report_target.get('source_repository')
     if not isinstance(source_repository, str):
@@ -464,136 +335,3 @@ def collect(config: dict, row: dict, destination: Path) -> dict:
     )
     report = apply_annotations(destination, envelope)
     return report
-
-
-def publish(config: dict, output: Path) -> None:
-    host, repo = config['analysis_repository'], config['publishing_repository']
-    
-    scan_state = json.loads(read_storage(config, 'state', 'current-analysis-state.json'))
-    if not scan_state:
-        raise ValueError('analysis discovery state has not been initialized')
-    
-    previous = json.loads(read_storage(config, 'report', 'current-reports.json'))
-    state = reconcile(previous, inventory(config, scan_state), now())
-    state.update(launch_endpoint=config.get('launch_endpoint'), source_repository=config['source_repository'], preferred_branch=config['preferred_branch'], analysis_repository=host,
-                 analysis_default_branch=scan_state.get('analysis_default_branch'),
-                 publishing_repository=repo)
-    runs = {r['id']: r for r in scan_state['targets']}
-    # Workflow completion notifications may be suppressed or delayed. Resolve the
-    # unique persisted dispatch nonce, then collect that exact run and attempt.
-    producers = pages(f'repos/{host}/actions/workflows/11-source-analysis.yml/runs', 'workflow_runs')
-    by_title = {r['display_title']: r for r in reversed(producers)}
-    by_id = {r['id']: r for r in producers}
-    for row in runs.values():
-        producer = by_id.get(row.get('scan_run_id')) or by_title.get('Source analysis ' + row.get('request_id', ''))
-        if producer and producer['head_sha'] == row.get('tooling_sha'):
-            row.update(scan_run_id=producer['id'], run_attempt=producer['run_attempt'],
-                       status='collected' if producer['status'] == 'completed' else 'scanning')
-    existing = {} # Not loading existing assets to avoid complexity
-    uploaded = set(existing)
-    with tempfile.TemporaryDirectory(prefix='dashboard-publish-') as temporary:
-        work = Path(temporary)
-        for row in state['targets']:
-            scan_row = runs.get(row['id'], {})
-            same = scan_row.get('head_sha') == row['head_sha'] and scan_row.get('base_sha') == row.get('base_sha')
-            if same:
-                for field in ('scan_run_id', 'run_attempt', 'tooling_sha'):
-                    if field in scan_row:
-                        row[field] = scan_row[field]
-            if same and scan_row.get('scan_run_id') and scan_row.get('status') == 'collected':
-                key = str(scan_row['scan_run_id']) + '-' + str(scan_row['run_attempt'])
-                if row.get('collected_run') != key:
-                    try:
-                        report_dir = work / row['id']
-                        report = collect(config, scan_row, report_dir)
-                        # Recheck before making results visible; collection may take minutes.
-                        latest = next((r for r in inventory(config, scan_state) if r['id'] == row['id']), None)
-                        if latest is None or not accept(latest, report):
-                            # Preserve/materialize the previous report below. Aborting
-                            # this loop would leave its manifest URL missing on Pages.
-                            if latest is not None:
-                                row.update(latest, checked_at=now())
-                            raise SupersededReport('target changed during collection; previous report retained')
-                        content = {p.relative_to(report_dir).as_posix(): load(p) for p in report_dir.rglob('*.json')}
-                        packed = gzip.compress(json.dumps(content, separators=(',', ':')).encode(), mtime=0)
-                        name = 'report-' + digest(content) + '.json.gz'
-                        bundle = work / name
-                        bundle.write_bytes(packed)
-                        if name not in uploaded:
-                            cf_api(config, storage_path(config, 'report', f'current-reports/{name}'), method='POST', data=bundle.read_bytes(), content_type='application/gzip')
-                            uploaded.add(name)
-                        row.update(report='reports/' + name[7:-8], asset=name, collected_run=key,
-                                   analyzed_sha=report['analyzed_sha'], status=report['status'])
-                        row.pop('error', None)
-                    except SupersededReport as exc:
-                        row.update(status='stale', error=str(exc))
-                    except (ValueError, RuntimeError) as exc:
-                        row.update(status='failed', error=str(exc))
-            elif same:
-                row['status'] = scan_row.get('status', 'queued')
-                if row['status'] == 'dispatching':
-                    row['status'] = 'queued'
-            if row.get('asset'):
-                name = row['asset']
-                bundle = work / name
-                if not bundle.exists():
-                    try:
-                        bundle.write_bytes(read_storage(config, 'report', f'current-reports/{name}'))
-                    except Exception as e:  # noqa: BLE001 -- storage backends expose heterogeneous failures.
-                        raise ValueError(f'manifest references a missing retained report: {e}')
-                unpacked = gzip.decompress(bundle.read_bytes())
-                if len(unpacked) > config['site_limit_bytes']:
-                    raise ValueError('retained report exceeds site limit')
-                documents = json.loads(unpacked)
-                if documents.get('report.json', {}).get('source_boundary') != 'isolated-tooling-v1':
-                    row.update(status='failed', error='Retained report predates the isolated source/tooling boundary; rescan required')
-                    for field in ('report', 'asset', 'collected_run'):
-                        row.pop(field, None)
-                    continue
-                for name, value in documents.items():
-                    path = output / 'data' / row['report'] / name
-                    if not path.resolve().is_relative_to(output.resolve()):
-                        raise ValueError('unsafe retained report path')
-                    write(path, value)
-        write(output / 'data' / 'index.json', state)
-        # Keep one small shell and fetch compressed data on demand. Pages serves the
-        # bytes; the browser decompresses explicitly, without a server-side API.
-        for path in (output / 'data').rglob('*.json'):
-            path.with_suffix('.json.gz').write_bytes(gzip.compress(path.read_bytes(), mtime=0))
-            path.unlink()
-        size = sum(p.stat().st_size for p in output.rglob('*') if p.is_file())
-        state['metrics'] = {'site_bytes': size, 'site_limit_bytes': config['site_limit_bytes'],
-                            'queued': sum(r['status'] == 'queued' for r in state['targets']),
-                            'scanning': sum(r['status'] == 'scanning' for r in state['targets'])}
-        (output / 'data/index.json.gz').write_bytes(gzip.compress(json.dumps(state, separators=(',', ':')).encode(), mtime=0))
-        size = sum(p.stat().st_size for p in output.rglob('*') if p.is_file())
-        if size >= config['site_limit_bytes']:
-            raise ValueError(f'site capacity exceeded: {size} bytes; previous deployment retained')
-        # Commit only after every referenced file is materialized and validated.
-        cf_api(config, storage_path(config, 'report', 'current-reports.json'), method='POST', data=json.dumps(state, separators=(',', ':')).encode())
-        print(json.dumps({'site_bytes': size, 'targets': len(state['targets'])}))
-
-
-def cleanup(config: dict) -> None:
-    """Retain the command for workflow compatibility; publication owns cleanup."""
-    del config
-
-
-def main() -> None:
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('command', choices=['scan', 'publish', 'cleanup'])
-    p.add_argument('--config', type=Path, default=Path('config/code-analysis/service.json'))
-    p.add_argument('--output', type=Path, default=Path('analysis-ui/dist'))
-    p.add_argument('--refresh-target', help='Explicit current target ID, branch name, or PR #number to rescan')
-    a = p.parse_args()
-    config = load(a.config)
-    if a.command == 'scan':
-        scan(config, a.refresh_target)
-    elif a.command == 'publish':
-        publish(config, a.output)
-    else:
-        cleanup(config)
-
-
-if __name__ == '__main__':
-    main()

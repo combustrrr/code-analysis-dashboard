@@ -10,11 +10,11 @@ export default function ReportsTab({target}:{target:Target}){
  const current=parseAppRoute(),projectId=('projectId' in current?current.projectId:'')||'';
  const[downloading,setDownloading]=useState(false);
  const downloadAudit=async()=>{
-  if(!applicationEndpoint)return;
+   if(!applicationEndpoint||!target.scan_key){message.error('Canonical scan identity is unavailable.');return;}
   setDownloading(true);
   try{
    const query=new URLSearchParams({project_id:projectId,target_id:target.export_target_id||target.id,format:'audit-zip'});
-   if(target.scan_key)query.set('scan_key',target.scan_key);
+    query.set('scan_key',target.scan_key);
    const response=await reportFetch(`${applicationEndpoint}/api/report-export?${query}`);
    if(!response.ok){let value:{error?:string}={};try{value=await response.json()}catch{}throw new Error(value.error||'Audit bundle download failed.')}
    const blob=await response.blob(),url=URL.createObjectURL(blob),anchor=document.createElement('a');

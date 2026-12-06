@@ -95,7 +95,7 @@ def validate_durable_request(row: dict) -> dict:
     intent = row.get('queue_intent')
     if not isinstance(intent, dict):
         raise TypeError('Explicit Durable Object request is unavailable')
-    if (intent.get('schema_version') not in {'analysis-request-v4', 'analysis-request-v5'} or intent.get('request_id') != request_id
+    if (intent.get('schema_version') != 'analysis-request-v6' or intent.get('request_id') != request_id
             or intent.get('execution_repository_id') != api_object(f'repos/{host}')['id']
             or intent.get('source_sha') != row.get('head_sha') or intent.get('target_sha') != intent.get('source_sha')
             or intent.get('tooling_sha') != os.environ['TOOLING_SHA']
@@ -144,7 +144,7 @@ def main():
     runtime_config = service_config(projects, str(intent['project_id']), template)
     runtime_capabilities = detect(Path('.source'), runtime_config['profile']) if Path('.source').exists() else None
     runtime_profile = None
-    if Path('.source').exists() and intent.get('schema_version') == 'analysis-request-v5':
+    if Path('.source').exists():
         from scripts.code_analysis.repo_profiler import from_checkout, identity as repo_profile_identity
         admitted_profile = intent.get('repo_profile')
         if not isinstance(admitted_profile, dict):

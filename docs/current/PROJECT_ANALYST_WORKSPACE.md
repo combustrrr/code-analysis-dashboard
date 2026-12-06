@@ -15,13 +15,13 @@ The visual hierarchy uses a compact management-dashboard grid without changing e
 
 ## Evidence loading
 
-Publication retains `analysis-current-v1` and its content-addressed gzip assets. New publications also contain optional `project-overview.json` with schema `project-overview-v1`.
+Publication uses an immutable `analysis-report-v1` manifest and content-addressed gzip assets under the required scan key. `analysis-scan-index-v1` exposes only bounded branch/PR discovery metadata and the preferred scan key. Every publication contains `project-overview.json` with schema `project-overview-v1`.
 
 1. The project shell loads only the manifest.
-2. Overview loads `project-overview.json` and derives its shell metrics from that compact document. It does not request `report.json`. Older reports fall back to `findings.json` plus `report.json` for compatibility.
-3. Issues loads `findings-catalog.json` and the first immutable 500-row `findings-pages/<page>.json` document. The analyst explicitly loads the remaining pages before report-wide search and filters become available, preventing an incomplete filter result from being presented as complete. Older reports fall back to `findings.json`.
+2. Overview loads the required `project-overview.json` and derives its shell metrics from that compact document. Missing or incompatible documents fail closed.
+3. Issues loads the required `findings-catalog.json` and the first immutable 500-row `findings-pages/<page>.json` document. The analyst explicitly loads the remaining pages before report-wide search and filters become available, preventing an incomplete filter result from being presented as complete.
 4. Issue detail loads its existing 100-finding detail page and then its separate source document when available.
-5. Coverage loads the compact `coverage.json` channel projection. Older reports fall back to `report.json`. Reports uses the overview metadata and loads export code only after navigation.
+5. Coverage loads the required compact `coverage.json` channel projection. Reports uses the overview metadata and loads export code only after navigation.
 
 `project-overview.json`, `coverage.json`, `findings-catalog.json`, every findings page, every locator bucket, `report.json`, and `findings.json` have independent content-addressed gzip delivery boundaries. Deep-linked findings use one of 16 `finding-locators/<hex>.json` buckets to resolve the existing detail shard without downloading the complete catalog. Existing manifests remain valid, but they retain their original packing until the project is republished.
 
@@ -45,7 +45,7 @@ The Durable Object permits five newly accepted audit downloads per opaque sessio
 
 ## Deployment order
 
-Deploy the backward-compatible Cloudflare Worker before publishing Pages. Verify `/api/public/config` and an authenticated bootstrap/report request against the Worker, then push the Pages assets and confirm that their hashed entry chunks load without console errors. New Pages code treats missing overview and audit-bundle references as compatibility states, so it remains safe while older current reports await republication.
+Deploy the strict v6 Cloudflare Worker, workflows, and Pages application as one coordinated cutover. Verify `/api/public/config`, `/api/public/scans`, and an authenticated scan-key-qualified report request, then confirm that hashed entry chunks load without console errors. Missing overview or audit-bundle references are invalid publication states, not compatibility states.
 
 Issue-detail navigation uses element anchors rather than restoring an absolute window
 offset. Opening a desktop finding focuses and reveals the detail canvas below the sticky
@@ -57,4 +57,6 @@ from moving the analyst's viewport.
 
 ## Compatibility and removal
 
-Older manifests without `project-overview-v1` remain reviewable through client derivation. Older targets without `audit_bundle` show the existing report exports and do not advertise an unavailable ZIP. Remove the overview fallback only after every retained current report has been republished with the new document.
+Every v6 scan manifest must include `project-overview-v1` before the workspace presents
+overview, issue, or report evidence. Missing documents fail closed and require a new
+scan. Targets without an `audit_bundle` do not advertise an unavailable ZIP.
