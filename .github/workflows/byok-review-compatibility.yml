@@ -1,0 +1,54 @@
+name: BYOK reviewer compatibility
+on:
+  pull_request:
+    paths:
+      - scripts/code_analysis/pr_agent_canary.py
+      - scripts/code_analysis/pr_agent_runtime.py
+      - scripts/code_analysis/scanner_dependencies/pr-agent/requirements-linux-x86_64-py312.txt
+      - .github/workflows/byok-review-compatibility.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pr-agent:
+    name: PR-Agent synthetic review and usage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Install pinned reviewer and prepare tokenizer cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/pr-agent-runtime"
+          "$RUNNER_TEMP/pr-agent-runtime/bin/python" -I -m pip --isolated install \
+            --disable-pip-version-check --no-input --only-binary=:all: --require-hashes --no-deps \
+            --index-url https://pypi.org/simple --report "$RUNNER_TEMP/pr-agent-install.json" \
+            --requirement scripts/code_analysis/scanner_dependencies/pr-agent/requirements-linux-x86_64-py312.txt
+          jq -e '[.install[] | {
+            package: .metadata.name, version: .metadata.version, sha256: .download_info.archive_info.hashes.sha256
+          }] | select(length > 0 and all(.[]; .sha256 | test("^[a-f0-9]{64}$")))' \
+            "$RUNNER_TEMP/pr-agent-install.json" > pr-agent-native-dependencies.json
+          "$RUNNER_TEMP/pr-agent-runtime/bin/python" -m scripts.code_analysis.pr_agent_runtime
+          "$RUNNER_TEMP/pr-agent-runtime/bin/python" -I -m pip check
+          python -m scripts.code_analysis.pr_agent_canary --prepare
+      - name: Review synthetic diff with loopback networking only
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo unshare --net -- bash -c 'ip link set lo up; user="$1"; shift; exec runuser -u "$user" -- "$@"' \
+            canary "$(id -un)" "$RUNNER_TEMP/pr-agent-runtime/bin/python" \
+            -m scripts.code_analysis.pr_agent_canary
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pr-agent-keyless-canary
+          path: |
+            pr-agent-canary.json
+            pr-agent-native-dependencies.json
+          if-no-files-found: error
+          retention-days: 7

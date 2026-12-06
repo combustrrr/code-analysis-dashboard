@@ -166,6 +166,12 @@ Before enabling a reviewer, verify these controls.
    available. Label estimated cost and unavailable cost explicitly. Reconcile the
    account or project against provider usage by key before enabling recurring runs.
 
+The locked PR-Agent runtime supports plain-diff review. It applies a
+hash-verified local patch that disables the hosted description renderer, removes
+the unused GPL-licensed HTML converter from the installed dependency set, and
+updates the installation record. The hosted test verifies the remaining
+dependency graph and exercises the pinned native review command.
+
 The standard secret-name audit verifies optional AI Environment separation without
 reading secret values. Revoke the provider key first if misuse is suspected, then
 remove or rotate that reviewer's Environment secret and reconcile its provider usage.
