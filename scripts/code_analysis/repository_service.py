@@ -753,6 +753,13 @@ def reconciliation_scope(projects, project_id, external_queue):
     return selected
 
 
+def selected_target_rows(rows, selected, external_queue):
+    """Keep an admitted pinned target separate from a newer same-ID inventory row."""
+    if external_queue or not any(row['id'] == selected['id'] for row in rows):
+        return [row for row in rows if row['id'] != selected['id']] + [selected], True
+    return rows, False
+
+
 def reconcile_repository(repository, project_id='', selection='', request_id=''):
     _repo, document, execution_sha = load_projects(repository)
     queued_asset = None
@@ -812,9 +819,10 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
         selected = None
         if selection and str(project['id']) == str(project_id):
             selected = queued_target(intent) if external_queue else github.resolve_selection(config, selection, rows)
-            if not any(r['id'] == selected['id'] for r in rows):
+            rows, retained_selected = selected_target_rows(rows, selected, external_queue)
+            if retained_selected:
                 manual = old.get('manual_target', {})
-                rows = [r for r in rows if r['id'] != manual.get('id')]
+                rows = [r for r in rows if r['id'] not in {manual.get('id'), selected['id']}]
                 old['manual_target'] = selected
                 rows.append(selected)
         state = reconcile(old, rows, now())
