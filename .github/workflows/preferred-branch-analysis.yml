@@ -56,6 +56,8 @@ jobs:
           test "$status" == 200 || test "$status" == 201
             request_id=$(jq -r '.request_id' <<< "$response")
             source_sha=$(jq -r '.intent.source_sha' <<< "$response")
+            scan_slot=$(jq -r '.intent.scan_identity.slot_key' <<< "$response")
             gh api --method POST "repos/${EXECUTION_REPOSITORY}/actions/workflows/code-analysis-coordinator.yml/dispatches" \
-              -f ref=main -f "inputs[request_id]=${request_id}" -f "inputs[source_sha]=${source_sha}"
+              -f ref=main -f "inputs[request_id]=${request_id}" -f "inputs[source_sha]=${source_sha}" \
+              -f "inputs[scan_slot]=${scan_slot}"
           done

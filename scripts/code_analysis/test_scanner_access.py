@@ -43,6 +43,15 @@ class ScannerAccessTests(unittest.TestCase):
         self.assertIn("profile_mode == 'code-analysis-dashboard'", workflow['jobs']['dashboard_profile']['if'])
         self.assertIn("profile_mode == 'agentic-soc'", workflow['jobs']['agentic_profile']['if'])
 
+    def test_report_artifacts_are_bound_to_the_four_part_scan_identity(self):
+        for path in ('.github/workflows/reusable-source.yml',
+                     '.github/workflows/reusable-source-full.yml'):
+            workflow = yaml.safe_load(Path(path).read_text(encoding='utf-8'))
+            report = workflow['jobs']['report']
+            upload = next(step for step in report['steps']
+                          if step.get('uses', '').startswith('actions/upload-artifact@'))
+            self.assertIn('fromJSON(inputs.target).scan_identity.key', upload['with']['name'])
+
     def test_vendor_diagnostics_cannot_publish_a_target_report(self):
         workflow = yaml.safe_load(diagnostics())
         self.assertEqual(set(workflow['jobs']), {'identity'})
@@ -104,7 +113,8 @@ class ScannerAccessTests(unittest.TestCase):
         self.assertNotIn('secret-scanning-alert-numbers', yaml.safe_dump(posture))
         self.assertIn("--jq 'length'", yaml.safe_dump(posture))
         upload = next(step for step in posture['steps'] if step.get('uses', '').startswith('actions/upload-artifact@'))['with']
-        self.assertEqual(upload['name'], 'vendor-security-posture-${{ inputs.request_id }}')
+        self.assertIn('fromJSON(inputs.target).scan_identity.key', upload['name'])
+        self.assertTrue(upload['name'].endswith('-${{ inputs.request_id }}'))
         self.assertEqual(upload['path'], 'repository-security-posture-status.json')
         coordinator = yaml.safe_load(Path('.github/workflows/code-analysis-coordinator.yml').read_text())
         self.assertEqual(coordinator['jobs']['vendor']['secrets']['SECURITY_POSTURE_TOKEN'],

@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 from urllib.parse import quote
@@ -187,8 +188,9 @@ def recover_completed_producer_run(config, row, runs):
 
 def load_report_documents(config, entry):
     documents = {}
+    storage_scope = entry.get('storage_scope') or config['report_release']
     for name, metadata in entry.get('assets', {}).items():
-        content = github.read_storage(config, 'report', f"{config['report_release']}/{name}")
+        content = github.read_storage(config, 'report', f"{storage_scope}/{name}")
         documents.update(verify_asset(name, content, metadata))
     return documents
 
@@ -405,7 +407,8 @@ def report_publication(config, state, report_release, document=None):
         'request_id', 'target_id', 'head_sha', 'requested_channels', 'execution_channels',
         'remaining_channels', 'reused_channels', 'completed_channels', 'failed_channels',
         'status', 'scan_run_id', 'run_attempt', 'execution_sha', 'error', 'channel_statuses',
-        'overlay_id', 'scanner_catalog', 'repo_profile', 'analysis_plan', 'source_capabilities') if key in row}
+        'overlay_id', 'scanner_catalog', 'repo_profile', 'analysis_plan', 'source_capabilities',
+        'scan_identity') if key in row}
         for row in requests[-20:] if isinstance(row, dict)]
     pending = {}
     pending_exports = {}
@@ -422,7 +425,7 @@ def report_publication(config, state, report_release, document=None):
             for key in ('documents', 'assets', 'audit_bundle', 'analyzed_sha', 'collected_run', 'report_status',
                         'tooling_sha', 'workflow_provenance', 'scanner_catalog', 'repo_profile', 'analysis_plan', 'source_capabilities',
                         'execution_capabilities', 'profile_digest', 'requested_channels', 'execution_channels',
-                        'reused_channels', 'channel_statuses'):
+                        'reused_channels', 'channel_statuses', 'scan_identity', 'storage_scope'):
                 if key in old:
                     entry[key] = old[key]
             if row.get('status') == 'collected' and old.get('collected_run') == f"{row.get('scan_run_id')}-{row.get('run_attempt')}":
@@ -449,6 +452,7 @@ def report_publication(config, state, report_release, document=None):
                             documents[p.relative_to(destination).as_posix()] = p.read_text(encoding='utf-8')
                     report.update(profile_digest=row.get('profile_digest'),workflow_provenance=row.get('workflow_provenance'),requested_channels=row.get('requested_channels'),
                                   execution_channels=row.get('execution_channels',row.get('requested_channels')),
+                                   scan_identity=row.get('scan_identity'),
                                    scanner_catalog=row.get('scanner_catalog'),
                                    repo_profile=row.get('repo_profile'),analysis_plan=row.get('analysis_plan'),
                                    source_capabilities=row.get('source_capabilities'),
@@ -508,6 +512,7 @@ def report_publication(config, state, report_release, document=None):
                                  tooling_sha=report.get('tooling_sha'),workflow_provenance=report.get('workflow_provenance'),profile_digest=report.get('profile_digest'),
                                  scanner_catalog=report.get('scanner_catalog'),repo_profile=report.get('repo_profile'),
                                  analysis_plan=report.get('analysis_plan'),source_capabilities=report.get('source_capabilities'),
+                                 scan_identity=report.get('scan_identity'),
                                  execution_capabilities=report.get('execution_capabilities'),
                                  requested_channels=report.get('requested_channels'),execution_channels=report.get('execution_channels'),
                                  reused_channels=report.get('reused_channels'),
@@ -569,6 +574,24 @@ def report_publication(config, state, report_release, document=None):
                 canonical['status'] = canonical['report_status']
             result['targets'] = [canonical]
             result['current_target_id'] = canonical_id
+            scan_key = (canonical.get('scan_identity') or {}).get('key')
+            if isinstance(scan_key, str) and re.fullmatch(r'[0-9a-f]{64}', scan_key):
+                result['scan_identity'] = canonical['scan_identity']
+                result['storage_scope'] = f'analysis-scans/{scan_key}'
+                canonical['storage_scope'] = result['storage_scope']
+                scan_summary = {
+                    'scan_key': scan_key,
+                    'repo_id': canonical['scan_identity']['repo_id'],
+                    'branch_name': canonical['scan_identity']['branch_name'],
+                    'pr_number': canonical['scan_identity']['pr_number'],
+                    'head_sha': canonical['scan_identity']['head_sha'],
+                    'status': canonical.get('report_status') or canonical.get('status'),
+                    'checked_at': result.get('checked_at') or canonical.get('generated_at') or now(),
+                }
+                previous_scans = previous.get('available_scans', [])
+                available = [row for row in previous_scans
+                             if isinstance(row, dict) and row.get('scan_key') != scan_key]
+                result['available_scans'] = ([scan_summary] + available)[:50]
             overlay=result.get('current_overlay')
             if (overlay and selected is not prior_current
                     and overlay.get('head_sha')!=selected.get('analyzed_sha')):
@@ -601,15 +624,16 @@ def report_publication(config, state, report_release, document=None):
         referenced.update((result.get('current_overlay') or {}).get('assets',{}))
         referenced_exports={row.get('audit_bundle',{}).get('asset'):row.get('audit_bundle',{}) for row in result['targets'] if row.get('audit_bundle',{}).get('asset')}
         size = sum(meta['bytes'] for meta in referenced.values())+sum(meta.get('bytes',0) for meta in referenced_exports.values())
+        storage_scope = result.get('storage_scope') or report_release
         for name in referenced:
             if name in pending:
                 path = Path(directory) / name
                 path.write_bytes(pending[name])
-                github.cf_api(config, github.storage_path(config, 'report', f'{config["report_release"]}/{name}'),
+                github.cf_api(config, github.storage_path(config, 'report', f'{storage_scope}/{name}'),
                               method='POST', data=path.read_bytes(), content_type='application/gzip')
         for name in referenced_exports:
             if name in pending_exports:
-                github.cf_api(config,github.storage_path(config,'report',f'{config["report_release"]}/{name}'),
+                github.cf_api(config,github.storage_path(config,'report',f'{storage_scope}/{name}'),
                               method='POST',data=pending_exports[name],content_type='application/zip')
         result['metrics'] = {'compressed_bytes':size,
                              'queued':sum(r.get('status')=='queued' for r in result['targets']),
@@ -631,15 +655,25 @@ def report_publication(config, state, report_release, document=None):
         history.append({'at': now(), 'compressed_bytes': size})
         result['report_storage_history'] = history[-60:]
         result['checked_at'] = now()
-        release_manifest.write(config, report_release, result)
-        previous_assets={name for row in previous_targets for name in row.get('assets',{})}
-        previous_assets.update(row.get('audit_bundle',{}).get('asset') for row in previous_targets if row.get('audit_bundle',{}).get('asset'))
-        previous_assets.update((previous.get('current_overlay') or {}).get('assets',{}))
-        for name in previous_assets-(set(referenced)|set(referenced_exports)):
-            try:
-                github.cf_api(config,github.storage_path(config,'report',f'{config["report_release"]}/{name}'),method='DELETE')
-            except (ValueError,RuntimeError):
-                pass  # The committed manifest no longer references these assets.
+        if result.get('storage_scope'):
+            # Commit immutable evidence before updating the compatibility index.
+            release_manifest.write(config, f'{result["storage_scope"]}/manifest', result)
+        pointer = result
+        current_branch = (result.get('scan_identity') or {}).get('branch_name')
+        preferred_branch = result.get('preferred_branch')
+        if (current_branch and preferred_branch and current_branch != preferred_branch
+                and previous.get('targets')):
+            # A feature branch or PR becomes selectable without replacing the
+            # preferred-branch report shown by the legacy current route.
+            pointer = {**result,
+                       'targets': previous['targets'],
+                       'current_target_id': previous.get('current_target_id')}
+            for key in ('scan_identity', 'storage_scope'):
+                if key in previous:
+                    pointer[key] = previous[key]
+                else:
+                    pointer.pop(key, None)
+        release_manifest.write(config, report_release, pointer)
     return result
 
 
@@ -721,6 +755,7 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
                                 tooling_sha=intent['tooling_sha'],workflow_provenance=intent.get('workflow_provenance'),profile_digest=intent['profile_digest'],
                                 scanner_catalog=intent.get('scanner_catalog'),repo_profile=intent.get('repo_profile'),
                                 analysis_plan=intent.get('analysis_plan'),source_capabilities=intent.get('source_capabilities'),
+                                scan_identity=intent.get('scan_identity'),
                                 analysis_key_components=intent['analysis_key'],run_again=intent.get('run_again',False))
                 accepted['analysis_key'] = analysis_key(accepted, intent['tooling_sha'], config)
                 requested=accepted['requested_channels']
@@ -753,7 +788,7 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
                     accepted['channel_statuses']=[{**cached_by_id[channel],'evidence_reused':True} for channel in reused]
                 if not execution:
                     accepted.update(status='cached',lifecycle_status='completed',execution_channels=[],remaining_channels=[],reused_channels=list(requested))
-            state['requests'] = [r for r in state.get('requests', []) if r['request_id'] != request_id][-99:] + [{'request_id':request_id,'target_id':selected['id'],'head_sha':selected['head_sha'],'requested_channels':accepted.get('requested_channels',project['enabled_scanners']),'execution_channels':accepted.get('execution_channels',accepted.get('requested_channels',[])),'remaining_channels':accepted.get('remaining_channels',[]),'reused_channels':accepted.get('reused_channels',[]),'completed_channels':accepted.get('completed_channels',[]),'failed_channels':[],'selection':accepted.get('requested_selection'),'pr_context':accepted.get('pr_context'),'scanner_catalog':accepted.get('scanner_catalog'),'repo_profile':accepted.get('repo_profile'),'analysis_plan':accepted.get('analysis_plan'),'source_capabilities':accepted.get('source_capabilities'),'channel_statuses':accepted.get('channel_statuses',[]),'status':'reused' if accepted.get('status')=='cached' else 'queued'}]
+            state['requests'] = [r for r in state.get('requests', []) if r['request_id'] != request_id][-99:] + [{'request_id':request_id,'target_id':selected['id'],'head_sha':selected['head_sha'],'requested_channels':accepted.get('requested_channels',project['enabled_scanners']),'execution_channels':accepted.get('execution_channels',accepted.get('requested_channels',[])),'remaining_channels':accepted.get('remaining_channels',[]),'reused_channels':accepted.get('reused_channels',[]),'completed_channels':accepted.get('completed_channels',[]),'failed_channels':[],'selection':accepted.get('requested_selection'),'pr_context':accepted.get('pr_context'),'scanner_catalog':accepted.get('scanner_catalog'),'repo_profile':accepted.get('repo_profile'),'analysis_plan':accepted.get('analysis_plan'),'source_capabilities':accepted.get('source_capabilities'),'scan_identity':accepted.get('scan_identity'),'channel_statuses':accepted.get('channel_statuses',[]),'status':'reused' if accepted.get('status')=='cached' else 'queued'}]
         state['targets'].sort(key=lambda row: not row.get('manual_refresh',False))
         for row in state['targets']:
             key = analysis_key(row, document['tooling_sha'], config)
@@ -794,6 +829,7 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
                        tooling_sha=document['tooling_sha'], execution_sha=execution_sha,
                        scanner_catalog=row.get('scanner_catalog'),repo_profile=row.get('repo_profile'),
                        analysis_plan=row.get('analysis_plan'),source_capabilities=row.get('source_capabilities'),
+                       scan_identity=row.get('scan_identity'),
                        requested_channels=row.get('requested_channels',project['enabled_scanners']),
                        execution_channels=execution_channels,dispatch_id=dispatch_id,
                        reused_channels=row.get('reused_channels',[]))
@@ -858,8 +894,9 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
                         overlay=published.get('current_overlay',{})
                         if overlay.get('client_request_id')==request_id and overlay.get('head_sha')==receipt.get('head_sha'):
                             receipt['overlay_id']=overlay.get('overlay_key')
-                    published['requests']=state['requests']
-                    release_manifest.write(config,current,published)
+                    index_manifest = release_manifest.read(config, current)
+                    index_manifest['requests'] = state['requests']
+                    release_manifest.write(config, current, index_manifest)
                 if not external_queue and not active_request.get('remaining_channels') and active_request.get('status') in {'collected','cached'}:
                     queued_asset=None
         release_manifest.write(config,release,state)  # Persist bounded evidence recovery intents.

@@ -3,8 +3,9 @@
 The dashboard has one analysis entry point. The signed-in application admits an
 immutable `analysis-request-v5` record, including repository-profile and method-plan
 digests, to the Durable Object and sends a best-effort
-wake to `code-analysis-coordinator.yml`. The coordinator claims that request, starts
-the applicable scanner lanes in parallel, publishes once behind a per-project fence,
+wake to `code-analysis-coordinator.yml`. Every request carries a deterministic
+`scan-identity-v1` tuple and full/slot digests. The coordinator claims that request, starts
+the applicable scanner lanes in parallel, publishes once behind a per-scan fence,
 and records the terminal state. A 15-minute schedule is recovery only; it never creates
 analysis work.
 
@@ -15,7 +16,7 @@ Run analysis button
        -> vendor lane         (only selected vendor scanners)
        -> dashboard-profile lane    (Code Analysis Dashboard project profile)
        -> agentic-soc-profile lane  (agentic-soc project profile)
-       -> per-project publication fence
+       -> per-scan publication fence
   -> Ready / Needs attention in the application
 ```
 
@@ -64,9 +65,10 @@ workflows are generated with `python -m scripts.code_analysis.generate_reusable_
 ## Concurrency and recovery
 
 - Durable admission happens before the Worker attempts a GitHub dispatch.
-- Each request/SHA receives independent channel leases with generation and token fencing.
+- Each `(repo_id, branch_name, pr_number, head_sha)` receives independent channel leases,
+  cache identity, artifacts, report storage, and report selection with generation and token fencing.
 - Scanner lanes run concurrently; there is no global analysis FIFO.
-- Publication alone is serialized per project so two attempts cannot overwrite one another.
+- Publication is serialized only for the exact immutable scan key; unrelated branches and PRs publish independently.
 - An older accepted revision cannot replace a newer accepted revision.
 - The recovery schedule claims only already accepted work if the immediate wake failed.
 - The optional preferred-branch batch is manual and does not silently create periodic scans.

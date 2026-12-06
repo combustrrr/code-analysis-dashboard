@@ -360,7 +360,7 @@ test('Fast Path allows a pull-only collaborator and admits every available chann
   assert.equal(intent.selection.ref,source.branch);
   assert.deepEqual(intent.requested_channels,['semgrep','snyk']);
   assert.ok(h.queueCalls.some(call=>call.path==='/queue/status'));
-  assert.deepEqual(h.wakeCalls,[[key,'f'.repeat(40)]]);
+  assert.deepEqual(h.wakeCalls,[[key,'f'.repeat(40),intent.scan_identity.slot_key]]);
 });
 
 test('Fast Path repeats the current users last revision and restores every available scanner',async()=>{

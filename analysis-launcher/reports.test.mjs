@@ -227,4 +227,25 @@ test('public report transient reads stop at the retry bound', async () => {
 test('report storage keys are repository-qualified without changing public routes', () => {
   assert.equal(reportStorageKey('Owner/Repo', '1'), 'repositories/owner/repo/analysis-current-1.json');
   assert.equal(reportStorageKey('Owner/Repo', '1', 'analysis-' + 'a'.repeat(64) + '.json.gz'), 'repositories/owner/repo/analysis-current-1/analysis-' + 'a'.repeat(64) + '.json.gz');
+  const scope='analysis-scans/'+'b'.repeat(64);
+  assert.equal(reportStorageKey('Owner/Repo','1',null,scope),`repositories/owner/repo/${scope}/manifest.json`);
+  assert.equal(reportStorageKey('Owner/Repo','1','analysis-'+'a'.repeat(64)+'.json.gz',scope),`repositories/owner/repo/${scope}/analysis-${'a'.repeat(64)}.json.gz`);
+});
+
+test('branch and pull-request scan manifests remain independently addressable',async()=>{
+  const original=globalThis.fetch,mainKey='1'.repeat(64),prKey='2'.repeat(64);
+  globalThis.fetch=async url=>{
+    if(String(url).endsWith('/repos/owner/isolated'))return Response.json({id:88,full_name:'owner/isolated',private:false,default_branch:'main'});
+    if(String(url).includes('/contents/.github/code-analysis/projects.json'))return reportConfigFile();
+    throw new Error('Unexpected request');
+  };
+  const manifest=key=>({schema_version:'analysis-current-v1',project_id:'1',analysis_repository:'owner/isolated',checked_at:new Date().toISOString(),scan_identity:{key},targets:[]});
+  const reports={get:async key=>key.endsWith(`analysis-scans/${mainKey}/manifest.json`)?{json:async()=>manifest(mainKey)}:key.endsWith(`analysis-scans/${prKey}/manifest.json`)?{json:async()=>manifest(prKey)}:null};
+  try{
+    for(const key of [mainKey,prKey]){
+      const response=await publicReports(new Request(`https://worker.example/api/public/manifest?repository=owner/isolated&project_id=1&scan_key=${key}`),{ANALYSIS_REPORTS:reports});
+      assert.equal(response.status,200);
+      assert.equal((await response.json()).scan_identity.key,key);
+    }
+  }finally{globalThis.fetch=original;}
 });

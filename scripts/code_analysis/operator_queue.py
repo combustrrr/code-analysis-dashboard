@@ -11,6 +11,7 @@ from pathlib import Path
 
 from scripts.code_analysis.network_access import open_url
 from scripts.code_analysis.capabilities import identity as capability_identity
+from scripts.code_analysis.scan_identity import build as build_scan_identity
 from scripts.code_analysis.scanner_catalog import applicable, contract_by_channel
 from scripts.code_analysis.repo_profiler import (
     MAX_MANIFESTS, MAX_MANIFEST_BYTES, analysis_plan, from_tree,
@@ -99,6 +100,7 @@ def preferred_intents(document: dict, execution_sha: str) -> list[dict]:
         plan = analysis_plan(channel_rows, repository_profile, channels, repository_profile['digest'],
                              (document.get('scanner_catalog') or {}).get('digest'))
         profile_digest = stable_digest(project["profile"])
+        scan_identity = build_scan_identity(source["id"], branch, 0, target_sha)
         intent = {
             "schema_version": "analysis-request-v5", "request_id": request_id,
             "execution_repository_id": document["execution_repository"]["id"], "project_id": str(project["id"]),
@@ -106,11 +108,12 @@ def preferred_intents(document: dict, execution_sha: str) -> list[dict]:
             "selection": {"kind": "branch", "ref": branch},
             "resolved_selection": {"repository": source["full_name"], "repository_id": source["id"], "kind": "commit", "ref": target_sha},
             "source_sha": target_sha, "target_sha": target_sha, "pr_context": None, "requested_channels": channels,
+            "scan_identity": scan_identity,
             "tooling_sha": document["tooling_sha"], "workflow_definition": document["workflow_definition"], "profile_digest": profile_digest,
             "scanner_catalog": document.get("scanner_catalog"), "repo_profile": repository_profile,
             "analysis_plan": plan, "source_capabilities": source_capabilities,
             "profile_mode": project["profile"]["mode"],
-            "analysis_key": {"project_id": str(project["id"]), "source_repository_id": source["id"], "target_sha": target_sha, "tooling_sha": document["tooling_sha"], "workflow_definition_digest": document["workflow_definition"]["digest"], "scanner_catalog_digest": (document.get("scanner_catalog") or {}).get("digest"), "repo_profile_digest": repository_profile["digest"], "analysis_plan_digest": plan["digest"], "source_capability_digest": source_capabilities["digest"], "profile_digest": profile_digest},
+            "analysis_key": {"project_id": str(project["id"]), "source_repository_id": source["id"], "target_sha": target_sha, "scan_identity_key": scan_identity["key"], "tooling_sha": document["tooling_sha"], "workflow_definition_digest": document["workflow_definition"]["digest"], "scanner_catalog_digest": (document.get("scanner_catalog") or {}).get("digest"), "repo_profile_digest": repository_profile["digest"], "analysis_plan_digest": plan["digest"], "source_capability_digest": source_capabilities["digest"], "profile_digest": profile_digest},
             "actor_id": 0, "idempotency_key": request_id, "run_again": True,
             "preview_id": str(uuid.uuid4()), "created_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat().replace("+00:00", "Z"),
             "requested_execution_sha": execution_sha,

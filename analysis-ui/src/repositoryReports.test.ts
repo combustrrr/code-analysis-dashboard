@@ -26,6 +26,19 @@ describe('repository report loading',()=>{
   expect(second.preferred_branch).toBe('main');
  });
 
+ it('loads and identifies an explicitly selected branch or PR scan',async()=>{
+  const scanKey='a'.repeat(64);
+  vi.stubEnv('VITE_LAUNCH_ENDPOINT','https://launcher.example');
+  vi.stubGlobal('location',new URL(`https://dashboard.example/#/projects/1267340546?target=${scanKey}`));
+  const fetchMock=vi.fn(async()=>Response.json({targets:[{id:'current:1267340546',collected_run:7,documents:{'report.json':'asset'},assets:{}}],preferred_branch:'main'}));
+  vi.stubGlobal('fetch',fetchMock);
+  const reports=await import('./repositoryReports');
+  const index=await reports.repositoryJson<{targets:{id:string;export_target_id:string;scan_key:string}[]}>('data/index.json');
+  const requested=new URL(String(fetchMock.mock.calls[0][0]));
+  expect(requested.searchParams.get('scan_key')).toBe(scanKey);
+  expect(index.targets[0]).toMatchObject({id:scanKey,export_target_id:'current:1267340546',scan_key:scanKey});
+ });
+
  it('does not turn an unrelated report failure into a global sign-out',async()=>{
   vi.stubEnv('VITE_LAUNCH_ENDPOINT','https://launcher.example');
   vi.stubGlobal('location',new URL('https://dashboard.example/#/projects/1267340546'));

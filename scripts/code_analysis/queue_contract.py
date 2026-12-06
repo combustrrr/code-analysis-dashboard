@@ -10,6 +10,7 @@ from pathlib import Path
 
 from scripts.code_analysis.executable_surface import runtime_status
 from scripts.code_analysis.hosted import target
+from scripts.code_analysis.scan_identity import build as build_scan_identity, validate as validate_scan_identity
 from scripts.code_analysis.scanner_catalog import (
     validate_identity as validate_scanner_catalog,
 )
@@ -135,6 +136,14 @@ def scanner_target(claim: dict) -> dict:
         raise ValueError("resolved repository identity mismatch")
     kind = selection.get("kind")
     branch = context.get("head_branch") or selection.get("ref") or intent["target_sha"]
+    expected_repo_id = context.get("head_repository_id") or intent["source_repository_id"]
+    expected_pr = context.get("number") if kind == "pr" else 0
+    expected_identity = build_scan_identity(expected_repo_id, branch, expected_pr, intent["source_sha"])
+    supplied_identity = intent.get("scan_identity")
+    scan_identity = (validate_scan_identity(supplied_identity)
+                     if supplied_identity is not None else expected_identity)
+    if scan_identity != expected_identity:
+        raise ValueError("scan identity does not match the selected revision")
     row = target(intent["source_repository"], branch, intent["source_sha"],
                  pr=context.get("number") if kind == "pr" else None,
                  source_repository=resolved.get("repository"),
@@ -142,8 +151,10 @@ def scanner_target(claim: dict) -> dict:
                  base_branch=context.get("base_branch") if kind == "pr" else None,
                  kind=kind)
     workflow_provenance = claim.get("workflow_provenance")
-    queue_intent = {**intent, "workflow_provenance": workflow_provenance}
+    queue_intent = {**intent, "scan_identity": scan_identity,
+                    "workflow_provenance": workflow_provenance}
     row.update(project_id=intent["project_id"], tooling_sha=intent["tooling_sha"],
+               scan_identity=scan_identity, scan_key=scan_identity["key"],
                profile_digest=intent["profile_digest"], profile_mode=intent["profile_mode"],
                scanner_catalog=catalog, repo_profile=repo_profile, analysis_plan=analysis_plan,
                source_capabilities=capabilities,
@@ -227,6 +238,8 @@ def main() -> None:
     if output:
         write_outputs(output, {**lease_outputs, "project_id": str(row["project_id"]),
                               "tooling_sha": row["tooling_sha"],
+                              "scan_key": row["scan_identity"]["key"],
+                              "scan_slot": row["scan_identity"]["slot_key"],
                               "provenance_valid": "true" if provenance["status"] == "valid" else "false",
                               "provenance_status": provenance["status"], "profile_mode": row["profile_mode"],
                               "target": json.dumps(row, separators=(",", ":"))})

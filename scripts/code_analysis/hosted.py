@@ -14,6 +14,7 @@ from urllib.parse import quote
 from scripts.code_analysis.dashboard import validate_snapshot
 from scripts.code_analysis.project_overview import build_project_overview
 from scripts.code_analysis.status_contract import is_not_run, is_report_incomplete
+from scripts.code_analysis.scan_identity import validate as validate_scan_identity
 from scripts.code_analysis.workspace_documents import build_workspace_documents
 
 SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -59,8 +60,15 @@ def target(repository: str, branch: str, sha: str, *, pr: int | None = None,
 
 
 def analysis_key(row: dict, tooling_sha: str, config: dict) -> str:
-    # Source evidence is independent of branch/PR labels and cross-fork checkout URLs.
-    return digest([row["repository"], row["head_sha"], tooling_sha, config])
+    if row.get("scan_identity") is not None:
+        identity = validate_scan_identity(row["scan_identity"])
+        components = [identity["repo_id"], identity["branch_name"],
+                      identity["pr_number"], identity["head_sha"]]
+    else:
+        # Discovery-only rows predate durable admission. They cannot publish
+        # until an accepted request attaches the verified numeric repository ID.
+        components = [row["repository"], row["branch"], row.get("pr") or 0, row["head_sha"]]
+    return digest([*components, tooling_sha, config])
 
 
 def reconcile(previous: dict, discovered: list[dict], checked_at: str) -> dict:

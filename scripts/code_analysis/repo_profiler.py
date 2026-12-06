@@ -18,7 +18,9 @@ MAX_MANIFEST_BYTES = 1_000_000
 
 def rules(root: Path = ROOT) -> dict[str, Any]:
     path = root / "config/code-analysis/repo-profile-rules.json"
-    raw = path.read_bytes()
+    # The reviewed rules identity is repository-content based, not dependent on
+    # a checkout's Windows line-ending conversion.
+    raw = path.read_bytes().replace(b"\r\n", b"\n")
     value = json.loads(raw)
     if value.get("schema_version") != "repo-profile-rules-v1":
         raise ValueError("repository profile rules are incompatible")

@@ -38,7 +38,9 @@ export async function repositoryJson<T>(path:string,signal?:AbortSignal):Promise
   }
    const {repository,project}=selection();
   const base=`${applicationEndpoint}/api/public/`;
+  const selectedScanKey=/^[a-f0-9]{64}$/.test(selection().target||'')?selection().target!:null;
   const query=new URLSearchParams({repository:repository!,project_id:project!});
+  if(selectedScanKey)query.set('scan_key',selectedScanKey);
   const key=query.toString();
  let entry=manifests.get(key);
  if(!entry||Date.now()-entry.at>MANIFEST_CACHE_MS){
@@ -53,7 +55,7 @@ export async function repositoryJson<T>(path:string,signal?:AbortSignal):Promise
   const manifest=entry.value;
   const targetPath=(t:ManifestTarget)=>`repository-reports/${t.id}/${t.collected_run}`;
   if(path==='data/index.json')return {...manifest,launch_endpoint:applicationEndpoint,publishing_repository:repository,repository_assets:true,
-    metrics:undefined,report_storage:manifest.metrics,targets:manifest.targets.map(t=>({...t,report:t.documents?targetPath(t):undefined}))} as T;
+    metrics:undefined,report_storage:manifest.metrics,targets:manifest.targets.map(t=>({...t,id:selectedScanKey||t.id,export_target_id:t.id,scan_key:selectedScanKey||undefined,report:t.documents?targetPath(t):undefined}))} as T;
    const overlayPrefix='data/current-overlay/';
    const isOverlay=path.startsWith(overlayPrefix);
    const selectedTarget=isOverlay?manifest.current_overlay:manifest.targets.find(t=>path.startsWith('data/'+targetPath(t)+'/'));

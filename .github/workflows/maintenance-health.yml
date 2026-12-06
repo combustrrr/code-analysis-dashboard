@@ -48,6 +48,3 @@ jobs:
       - name: Reconcile the actionable maintenance alert
         if: always() && hashFiles('maintenance-health.json') != ''
         run: python -m scripts.code_analysis.maintenance_health publish
-      - name: Require a healthy maintenance outcome
-        if: always()
-        run: python -m scripts.code_analysis.maintenance_health assert

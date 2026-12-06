@@ -12,6 +12,7 @@ from unittest.mock import patch
 from scripts.code_analysis.generate_reusable_workflows import reusable_source
 from scripts.code_analysis.native_feedback import publish, sarif
 from scripts.code_analysis.repository_service import report_publication
+from scripts.code_analysis.scan_identity import build as build_scan_identity
 from scripts.code_analysis.test_projects import config
 
 
@@ -561,8 +562,10 @@ class PublicationCompletenessTests(unittest.TestCase):
 
     def test_report_assets_are_uploaded_under_repository_qualified_keys(self):
         config = {'analysis_repository': 'Owner/Repo', 'report_release': 'analysis-current-1'}
+        scan_identity = build_scan_identity(42, 'main', 0, 'a' * 40)
         state = {'targets': [{'id': 'one', 'head_sha': 'a' * 40, 'status': 'collected',
-                              'scan_run_id': 12, 'run_attempt': 1, 'kind': 'branch', 'branch': 'main','requested_channels':['semgrep']}]}
+                              'scan_run_id': 12, 'run_attempt': 1, 'kind': 'branch', 'branch': 'main',
+                              'scan_identity': scan_identity, 'requested_channels':['semgrep']}]}
         uploaded = []
 
         def collect(_config, _row, destination):
@@ -586,12 +589,53 @@ class PublicationCompletenessTests(unittest.TestCase):
             report_publication(config, state, 'analysis-current-1')
 
         paths = [row[0] for row in uploaded]
-        report_assets=[path for path in paths if re.match(r'^/api/report/repositories/owner/repo/analysis-current-1/analysis-[a-f0-9]{64}\.json\.gz$', path)]
+        scope = f'analysis-scans/{scan_identity["key"]}'
+        report_assets=[path for path in paths if re.match(rf'^/api/report/repositories/owner/repo/{scope}/analysis-[a-f0-9]{{64}}\.json\.gz$', path)]
         self.assertGreaterEqual(len(report_assets), 4)
-        self.assertEqual(sum(bool(re.match(r'^/api/report/repositories/owner/repo/analysis-current-1/audit-[a-f0-9]{64}\.zip$', path)) for path in paths),1)
+        self.assertEqual(sum(bool(re.match(rf'^/api/report/repositories/owner/repo/{scope}/audit-[a-f0-9]{{64}}\.zip$', path)) for path in paths),1)
+        self.assertEqual([call.args[1] for call in write.call_args_list],
+                         [f'{scope}/manifest', 'analysis-current-1'])
         target=write.call_args.args[2]['targets'][0]
         references=target['documents']
         self.assertEqual(len({references[name] for name in ('project-overview.json','report.json','findings.json')}),3)
+
+    def test_feature_branch_publication_indexes_without_replacing_preferred_branch(self):
+        config = {'analysis_repository':'owner/repo','report_release':'analysis-current-1','project_id':'1'}
+        main_identity = build_scan_identity(42, 'main', 0, 'a' * 40)
+        feature_identity = build_scan_identity(42, 'feature/isolation', 0, 'b' * 40)
+        asset = 'analysis-' + '1' * 64 + '.json.gz'
+        main = {'id':'current:1','canonical_target_id':'current:1','original_target_id':'branch-main',
+                'head_sha':'a'*40,'analyzed_sha':'a'*40,'branch':'main','kind':'branch',
+                'status':'complete','report_status':'complete','lifecycle_status':'completed',
+                'documents':{'report.json':asset},'assets':{asset:{'bytes':10,'sha256':'1'*64}},
+                'scan_identity':main_identity,'storage_scope':f'analysis-scans/{main_identity["key"]}'}
+        previous = {'schema_version':'analysis-current-v1','project_id':'1','analysis_repository':'owner/repo',
+                    'preferred_branch':'main','current_target_id':'current:1','targets':[main],
+                    'scan_identity':main_identity,'storage_scope':main['storage_scope'],'available_scans':[]}
+        row = {'id':'feature','head_sha':'b'*40,'status':'collected','scan_run_id':12,'run_attempt':1,
+               'kind':'branch','branch':'feature/isolation','scan_identity':feature_identity,
+               'requested_channels':['semgrep']}
+        state = {'project_id':'1','analysis_repository':'owner/repo','source_repository':'owner/source',
+                 'preferred_branch':'main','targets':[row],'requests':[]}
+        def collect(_config, _row, destination):
+            destination.mkdir(parents=True, exist_ok=True)
+            channels=[{'channel':'semgrep','name':'Semgrep','status':'COMPLETED','class':'security','findings':0,'observation_count':0,'observation_ids':[],'reason':''}]
+            report={'analyzed_sha':'b'*40,'status':'complete','channels':channels,'finding_count':0,'observation_count':0,'tooling_sha':'a'*40,'profile_digest':'b'*64}
+            (destination/'findings.json').write_text('[]',encoding='utf-8')
+            (destination/'snapshot.json').write_text(json.dumps({'schema_version':'snapshot-v2','analysis_channels':channels,'analysis_channel_count':1,'observations':[],'canonical_findings':[],'ai_advisories':[],'finding_count':0,'observation_count':0,'publication_gate':{'policy':'static-evidence-v1','channel_ids':['semgrep'],'satisfied':True}}),encoding='utf-8')
+            (destination/'report.json').write_text(json.dumps(report),encoding='utf-8')
+            return report
+        with patch('scripts.code_analysis.repository_service.github.collect',side_effect=collect), \
+                patch('scripts.code_analysis.repository_service.github.discover',return_value=[row]), \
+                patch('scripts.code_analysis.repository_service.github.cf_api'), \
+                patch('scripts.code_analysis.repository_service.accept',return_value=True), \
+                patch('scripts.code_analysis.repository_service.release_manifest.read',return_value=previous), \
+                patch('scripts.code_analysis.repository_service.release_manifest.write') as write:
+            result=report_publication(config,state,'analysis-current-1')
+        pointer=write.call_args_list[-1].args[2]
+        self.assertEqual(result['scan_identity'],feature_identity)
+        self.assertEqual(pointer['targets'][0]['scan_identity'],main_identity)
+        self.assertEqual(pointer['available_scans'][0]['scan_key'],feature_identity['key'])
 
     def test_reconciliation_preserves_partial_and_never_deletes_before_upload(self):
         old={'id':'one','head_sha':'a'*40,'analyzed_sha':'a'*40,'collected_run':'12-1','report_status':'partial','assets':{},'documents':{}}

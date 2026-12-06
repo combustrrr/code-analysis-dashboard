@@ -48,6 +48,12 @@ def storage_path(config: dict, kind: str, key: str) -> str:
     return prefix + key
 
 
+def hosted_report_artifact(row: dict, run_id: int | str, attempt: int | str) -> str:
+    scan_key = (row.get('scan_identity') or {}).get('key')
+    prefix = f'hosted-report-{scan_key}' if scan_key else 'hosted-report'
+    return f'{prefix}-{run_id}-{attempt}'
+
+
 def read_storage(config: dict, kind: str, key: str) -> bytes:
     qualified = cf_api(config, storage_path(config, kind, key))
     if qualified not in (b'{}', '{}'):
@@ -319,7 +325,7 @@ def scan(config: dict, refresh_target: str | None = None) -> None:
             if run and run['status'] == 'completed' and f"{run['id']}-{run['run_attempt']}" not in retained:
                 if run['id'] not in artifact_cache:
                     artifact_cache[run['id']] = pages(f"repos/{host}/actions/runs/{run['id']}/artifacts", 'artifacts')
-                expected = f"hosted-report-{run['id']}-{run['run_attempt']}"
+                expected = hosted_report_artifact(row, run['id'], run['run_attempt'])
                 matches = [a for a in artifact_cache[run['id']] if a.get('name') == expected]
                 usable = [a for a in matches if not a.get('expired')]
                 # Do not leave a completed run stuck in collection forever when
@@ -404,7 +410,7 @@ def collect(config: dict, row: dict, destination: Path) -> dict:
             or (run['status'] != 'completed' and not current_coordinator)):
         raise ValueError('producer workflow identity mismatch')
     artifacts = pages(f'repos/{host}/actions/runs/{run_id}/artifacts', 'artifacts')
-    expected = f"hosted-report-{run_id}-{row['run_attempt']}"
+    expected = hosted_report_artifact(row, run_id, row['run_attempt'])
     candidates = [a for a in artifacts if a.get('name') == expected and not a.get('expired')]
     if len(candidates) != 1:
         # Keep the diagnostic actionable without logging artifact contents or

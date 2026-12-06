@@ -82,7 +82,8 @@ class SonarStatusTests(unittest.TestCase):
         self.assertIn('retain_sonar_exit_code.py', reconcile['run'])
         self.assertIn('SONAR_SCANNER_EXIT_CODE', reconcile['run'])
         upload = next(step for step in finalizer['steps'] if step.get('uses', '').startswith('actions/upload-artifact@'))
-        self.assertEqual(upload['with']['name'], 'vendor-sonar-${{ inputs.request_id }}')
+        self.assertIn('fromJSON(inputs.target).scan_identity.key', upload['with']['name'])
+        self.assertTrue(upload['with']['name'].endswith('-${{ inputs.request_id }}'))
 
 
 if __name__ == '__main__':

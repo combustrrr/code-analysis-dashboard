@@ -11,6 +11,7 @@ from scripts.code_analysis.github_service import api_object, extract_zip, gh, pa
 from scripts.code_analysis.hosted import load, target, write
 from scripts.code_analysis.hosted_pipeline import assemble
 from scripts.code_analysis.process_access import required_executable
+from scripts.code_analysis.scan_identity import validate as validate_scan_identity
 from scripts.code_analysis.scanner_catalog import (
     applicable,
     contract_by_channel,
@@ -105,6 +106,7 @@ def validate_durable_request(row: dict) -> dict:
             or intent.get('repo_profile') != row.get('repo_profile')
             or intent.get('analysis_plan') != row.get('analysis_plan')
             or intent.get('source_capabilities') != row.get('source_capabilities')
+            or validate_scan_identity(intent.get('scan_identity')) != row.get('scan_identity')
             or row.get('dispatch_id') != expected_dispatch_id(request_id,row.get('execution_channels') or intent.get('requested_channels',[]))):
         raise ValueError('Producer dispatch does not match the accepted request envelope')
     selection = intent.get('resolved_selection', {})
@@ -173,7 +175,8 @@ def main():
                      scanner_catalog=approved_catalog,repo_profile=intent.get('repo_profile'),
                      analysis_plan=intent.get('analysis_plan'),source_capabilities=intent.get('source_capabilities'),
                      execution_capabilities=runtime_capabilities,
-                     source_repository_id=intent.get('source_repository_id'))
+                     source_repository_id=intent.get('source_repository_id'),
+                     scan_identity=intent.get('scan_identity'))
     if not a.assemble:
         from scripts.code_analysis.applicability import selection
         jobs, _, languages = selection(runtime_config, Path('.source'), row.get('execution_channels') or row.get('requested_channels'))
@@ -209,7 +212,8 @@ def main():
             artifact_bytes += artifact.get('size_in_bytes', 0)
             extract_zip(download_artifact_with_retry(host, artifact['id']), destination)
     write(root / 'producer-status.json', {'scanner_family': 'Producer', 'run_id': run, 'run_attempt': attempt,
-                                        'source_repository': row['source_repository'], 'source_sha': row['head_sha']})
+                                        'source_repository': row['source_repository'], 'source_sha': row['head_sha'],
+                                        'scan_identity': row['scan_identity']})
     from scripts.code_analysis.applicability import selection
     selected_jobs, excluded, _ = selection(runtime_config, Path('.source'), row.get('execution_channels') or row.get('requested_channels'))
     from scripts.code_analysis.applicability import GROUPS
@@ -234,6 +238,7 @@ def main():
     report.update(tooling_sha=os.environ['TOOLING_SHA'], producer_run_attempt=attempt,
                   producer_artifact_bytes=artifact_bytes, source_boundary='isolated-tooling-v1',
                   request_id=intent['request_id'],requested_selection=intent.get('selection'),
+                  scan_identity=intent.get('scan_identity'),
                   pr_context=intent.get('pr_context'),requested_channels=intent.get('requested_channels'),
                   execution_channels=row.get('execution_channels') or intent.get('requested_channels'),
                   reused_channels=row.get('reused_channels',[]),profile_digest=intent.get('profile_digest'))

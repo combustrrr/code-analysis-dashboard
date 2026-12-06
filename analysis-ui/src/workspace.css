@@ -768,3 +768,6 @@ textarea {
 
 .workspace-project-skeleton i:first-child { min-height: 150px; }
 .workspace-project-skeleton i:last-child { min-height: 320px; }
+.branch-pr-selector{display:flex;align-items:center;gap:.75rem;margin:0 0 1rem;padding:.75rem 1rem;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.branch-pr-selector label{font-weight:700;white-space:nowrap}.branch-pr-selector .ant-select{min-width:min(34rem,70vw)}
+@media(max-width:640px){.branch-pr-selector{align-items:stretch;flex-direction:column}.branch-pr-selector .ant-select{min-width:0;width:100%}}

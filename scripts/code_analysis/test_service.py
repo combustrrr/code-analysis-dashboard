@@ -1197,4 +1197,14 @@ class MonitoringTests(unittest.TestCase):
         self.assertIsNone(status["finding_count"])
         self.assertTrue(status["partial_reasons"])
 
+    def test_pull_request_workflows_cancel_stale_runs_by_workflow_and_ref(self):
+        expected = "group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}"
+        for name in ("ci.yml", "14-scanner-compatibility.yml",
+                     "dependency-review.yml", "worker-deploy.yml"):
+            workflow = Path(".github/workflows", name).read_text(encoding="utf-8")
+            self.assertIn(expected, workflow, name)
+            self.assertIn("github.event.repository.default_branch", workflow, name)
+        coordinator = Path(".github/workflows/code-analysis-coordinator.yml").read_text(encoding="utf-8")
+        self.assertIn("${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ inputs.scan_slot || 'recovery' }}", coordinator)
+
 if __name__=="__main__": unittest.main()

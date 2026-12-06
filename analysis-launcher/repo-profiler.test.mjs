@@ -6,7 +6,8 @@ import {agentContext,manifestEntries,repoProfile,REPO_PROFILE_RULES} from './rep
 
 test('embedded repository profile rules match the reviewed rules document',async()=>{
   const bytes=await readFile(new URL('../config/code-analysis/repo-profile-rules.json',import.meta.url));
-  assert.equal(createHash('sha256').update(bytes).digest('hex'),REPO_PROFILE_RULES.digest);
+  const canonical=bytes.toString('utf8').replace(/\r\n/g,'\n');
+  assert.equal(createHash('sha256').update(canonical).digest('hex'),REPO_PROFILE_RULES.digest);
 });
 
 test('repository profile reports deterministic byte ratios and architecture evidence',()=>{

@@ -13,14 +13,18 @@ coupled data freshness to UI deployment.
 
 ## Decision
 
-Store current report manifests, compressed report shards, PR overlays, and temporary
-producer artifacts in Cloudflare R2 under repository-qualified keys. The Worker serves
+Store an immutable manifest and compressed report shards for every four-part scan
+identity `(repo_id, branch_name, pr_number, head_sha)` under
+`analysis-scans/<scan_key>/`, plus a bounded compatibility index for the preferred
+branch. Store PR overlays and temporary producer artifacts under separately qualified
+keys. The Worker serves
 authorized report reads. Application assets remain on GitHub Pages.
 
 ## Consequences
 
 - Report publication is independent of UI deployment.
 - Large reports can be sharded with explicit per-asset and per-project limits.
+- Branch and PR publications cannot overwrite one another or replace the preferred-branch view.
 - Replacement uploads assets before atomically changing manifest references.
 - Operators must manage lifecycle, capacity, qualified keys, and legacy-read migration.
 - GitHub Actions artifacts remain separate execution evidence and are not made private by

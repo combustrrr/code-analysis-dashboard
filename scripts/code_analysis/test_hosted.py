@@ -59,10 +59,10 @@ class IdentityTests(unittest.TestCase):
         forked = {**old, 'source_repository': 'fork/repo'}
         self.assertEqual(h.analysis_key(old, 'd' * 40, {}), h.analysis_key(forked, 'd' * 40, {}))
 
-    def test_source_only_reuse_key_excludes_branch_label(self):
+    def test_reuse_key_isolates_branch_labels(self):
         a = h.target('owner/repo', 'a', 'a' * 40)
         b = h.target('owner/repo', 'b', 'a' * 40)
-        self.assertEqual(h.analysis_key(a, 'd' * 40, {}), h.analysis_key(b, 'd' * 40, {}))
+        self.assertNotEqual(h.analysis_key(a, 'd' * 40, {}), h.analysis_key(b, 'd' * 40, {}))
 
     def test_old_completion_cannot_replace_current_head(self):
         old = h.target('owner/repo', 'main', 'a' * 40)
