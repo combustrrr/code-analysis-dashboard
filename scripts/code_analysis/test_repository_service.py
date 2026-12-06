@@ -38,6 +38,27 @@ class RepositoryExecutionTests(unittest.TestCase):
         projects = [{'id':'dashboard'}, {'id':'agentic-kibana'}]
         self.assertEqual(reconciliation_scope(projects, '', False), projects)
 
+    def test_external_queue_keeps_pinned_target_separate_from_moved_branch(self):
+        from scripts.code_analysis.repository_service import selected_target_rows
+        moved = {'id':'branch-main','kind':'branch','branch':'main','head_sha':'b'*40}
+        sibling = {'id':'branch-feature','kind':'branch','branch':'feature','head_sha':'c'*40}
+        pinned = {'id':'branch-main','kind':'branch','branch':'main','head_sha':'a'*40}
+
+        rows, retained = selected_target_rows([moved, sibling], pinned, True)
+
+        self.assertTrue(retained)
+        self.assertEqual(rows, [sibling, pinned])
+
+    def test_maintenance_keeps_current_inventory_row_for_existing_target(self):
+        from scripts.code_analysis.repository_service import selected_target_rows
+        current = {'id':'branch-main','kind':'branch','branch':'main','head_sha':'b'*40}
+        selected = {'id':'branch-main','kind':'branch','branch':'main','head_sha':'a'*40}
+
+        rows, retained = selected_target_rows([current], selected, False)
+
+        self.assertFalse(retained)
+        self.assertEqual(rows, [current])
+
     def test_terminal_queue_request_recovers_published_run_without_target_row(self):
         from scripts.code_analysis.repository_service import terminal_queue_request
         receipt = {'request_id':'request-1','execution_channels':['semgrep'],
@@ -121,6 +142,18 @@ class RepositoryExecutionTests(unittest.TestCase):
             'source_sha':'a'*40,'target_sha':'a'*40,'requested_channels':['semgrep'],
         }
         self.assertEqual(json.loads(queued_selection(intent)), intent['resolved_selection'])
+
+    def test_queued_target_preserves_canonical_branch_identity(self):
+        from scripts.code_analysis.repository_service import queued_target
+        intent = {'workflow_provenance': {'status': 'valid'}}
+        canonical = {'id': 'branch-target', 'kind': 'branch', 'branch': 'main'}
+        with patch('scripts.code_analysis.repository_service.scanner_target',
+                   return_value=canonical) as build:
+            self.assertEqual(queued_target(intent), canonical)
+        build.assert_called_once_with({
+            'intent': intent,
+            'workflow_provenance': intent['workflow_provenance'],
+        })
 
     def test_v6_queue_rejects_a_mismatched_pinned_sha(self):
         from scripts.code_analysis.repository_service import queued_selection

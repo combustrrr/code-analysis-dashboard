@@ -106,6 +106,9 @@ class QueueContractTests(unittest.TestCase):
     def test_claim_becomes_pinned_target_with_embedded_envelope(self):
         claim = self.intent()
         row = scanner_target(claim)
+        self.assertEqual(row["kind"], "branch")
+        self.assertEqual(row["branch"], "Testing")
+        self.assertEqual(row["id"], "82ae4ef624596f4586a5627c")
         self.assertEqual(row["head_sha"], "a" * 40)
         self.assertEqual(row["source_repository"], "combustrrr/Agentic-Kibana")
         decoded = decode_queue_intent(row["queue_intent_envelope"])
@@ -118,6 +121,50 @@ class QueueContractTests(unittest.TestCase):
         self.assertEqual(row["sonar_project_key"], "combustrrr_Agentic-Kibana-ci-v3")
         self.assertEqual(row["sonar_analysis_mode"], "ci_exact_revision")
         self.assertEqual(row["sonar_main_branch"], "Testing")
+
+    def test_pr_claim_preserves_canonical_pr_identity_while_checkout_is_pinned(self):
+        claim = self.intent()
+        intent = claim['intent']
+        intent['selection'] = {'kind': 'pr', 'ref': '410'}
+        intent['pr_context'] = {
+            'number': 410,
+            'head_repository': intent['source_repository'],
+            'head_repository_id': intent['source_repository_id'],
+            'head_branch': 'feat/scanner-portfolio-kotlin',
+            'base_repository': intent['source_repository'],
+            'base_branch': 'main',
+            'base_sha': 'd' * 40,
+        }
+        identity = build_scan_identity(
+            intent['source_repository_id'], intent['pr_context']['head_branch'],
+            intent['pr_context']['number'], intent['source_sha'])
+        intent['scan_identity'] = identity
+        intent['analysis_key']['scan_identity_key'] = identity['key']
+
+        row = scanner_target(claim)
+
+        self.assertEqual(row['kind'], 'pr')
+        self.assertEqual(row['pr'], 410)
+        self.assertEqual(row['branch'], 'feat/scanner-portfolio-kotlin')
+        self.assertEqual(row['base_branch'], 'main')
+        self.assertEqual(row['base_sha'], 'd' * 40)
+        self.assertEqual(row['scan_identity'], identity)
+
+    def test_commit_claim_preserves_detached_commit_identity(self):
+        claim = self.intent()
+        intent = claim['intent']
+        intent['selection'] = {'kind': 'commit', 'ref': intent['source_sha']}
+        identity = build_scan_identity(
+            intent['source_repository_id'], intent['source_sha'], 0, intent['source_sha'])
+        intent['scan_identity'] = identity
+        intent['analysis_key']['scan_identity_key'] = identity['key']
+
+        row = scanner_target(claim)
+
+        self.assertEqual(row['kind'], 'commit')
+        self.assertEqual(row['branch'], intent['source_sha'])
+        self.assertIsNone(row['pr'])
+        self.assertEqual(row['scan_identity'], identity)
 
     def test_v6_claim_carries_a_digest_bound_profile_and_method_plan(self):
         claim = self.intent()
