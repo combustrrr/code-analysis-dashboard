@@ -63,6 +63,33 @@ class RepositoryExecutionTests(unittest.TestCase):
             {'client_request_id': 'historical'}, {'request_id': 'current'}))
         self.assertFalse(owns_active_request({}, {'request_id': 'current'}))
 
+    def test_unrequested_inventory_is_not_given_an_inferred_analysis_identity(self):
+        from scripts.code_analysis.repository_service import bind_requested_analysis_key
+        row = {'id':'inventory-only','head_sha':'a'*40,'analysis_key':'stale',
+               'status':'superseded'}
+        self.assertFalse(bind_requested_analysis_key(row, 'b'*40, {}))
+        self.assertNotIn('analysis_key', row)
+        self.assertEqual(row['status'], 'superseded')
+
+    def test_requested_target_without_v6_scan_identity_is_rejected(self):
+        from scripts.code_analysis.repository_service import bind_requested_analysis_key
+        row = {'id':'requested','head_sha':'a'*40,'client_request_id':'request-1'}
+        with self.assertRaisesRegex(ValueError, 'scan identity'):
+            bind_requested_analysis_key(row, 'b'*40, {})
+
+    def test_requested_target_binds_exact_canonical_analysis_key(self):
+        from scripts.code_analysis.hosted import analysis_key
+        from scripts.code_analysis.repository_service import bind_requested_analysis_key
+        row = {'id':'requested','head_sha':'a'*40,'client_request_id':'request-1',
+               'request_id':'old-dispatch','scan_run_id':9,
+               'scan_identity':build_scan_identity(42,'main',0,'a'*40)}
+        expected = analysis_key(row, 'b'*40, {})
+        self.assertTrue(bind_requested_analysis_key(row, 'b'*40, {}))
+        self.assertEqual(row['analysis_key'], expected)
+        self.assertEqual(row['status'], 'queued')
+        self.assertNotIn('request_id', row)
+        self.assertNotIn('scan_run_id', row)
+
     def test_queued_v6_uses_pinned_commit_instead_of_mutable_selection(self):
         from scripts.code_analysis.repository_service import queued_selection
         intent = {

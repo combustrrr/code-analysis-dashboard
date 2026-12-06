@@ -16,6 +16,10 @@ size-bounded `analysis-request-envelope-v1` gzip/base64 wrapper. Routing fields 
 by Actions expressions remain outside the wrapper. Producers reject corrupt, oversized,
 non-v6, or non-canonical wrappers before source execution; the wrapper is transport, not
 a legacy request format or an identity reconstruction path.
+Repository branch and PR discovery remains non-executable inventory: only a durable v6
+request may bind canonical scan identity and an analysis key to one selected row.
+Publication rejects a requested row without that identity while retaining unrelated
+unrequested inventory without inventing identity for it.
 
 ```text
 Run analysis button

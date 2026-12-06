@@ -138,6 +138,10 @@ uncompressed length and SHA-256 digest, preventing large repository-profile evid
 from exceeding the runner process-environment limit. Envelope validation failure is a
 terminal request failure; operators must not bypass it by dropping identity or digest
 fields.
+The publisher computes analysis keys only for inventory rows bound to a durable request.
+An unrequested discovered branch or PR remains visible inventory but cannot execute;
+a requested row missing canonical v6 scan identity fails closed instead of receiving an
+inferred identity.
 
 Documentation-only changes run CI but do not trigger a production deployment.
 
