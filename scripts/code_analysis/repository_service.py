@@ -450,6 +450,10 @@ def report_publication(config, state, report_release, document=None):
                     entry[key] = old[key]
             if row.get('status') == 'collected' and old.get('collected_run') == f"{row.get('scan_run_id')}-{row.get('run_attempt')}":
                 entry['status'] = old.get('report_status', 'partial')
+                entry['lifecycle_status'] = 'completed_partial' if entry['status'] == 'partial' else 'completed'
+            if row.get('status') == 'cached' and old.get('documents') and old.get('assets'):
+                entry['status'] = old.get('report_status', old.get('status', 'partial'))
+                entry['lifecycle_status'] = 'completed_partial' if entry['status'] == 'partial' else 'completed'
             if entry.get('analyzed_sha') and entry['analyzed_sha'] != row['head_sha']:
                 entry['status'] = 'stale'
             run_key = f"{row.get('scan_run_id')}-{row.get('run_attempt')}"
@@ -717,6 +721,15 @@ def report_publication(config, state, report_release, document=None):
     return result
 
 
+def publish_and_persist_recovery(config, state, report_release, state_release, document=None):
+    """Persist bounded recovery mutations before a publication failure escapes."""
+    try:
+        return report_publication(config, state, report_release, document)
+    except (ValueError, RuntimeError):
+        release_manifest.write(config, state_release, state)
+        raise
+
+
 def reconcile_repository(repository, project_id='', selection='', request_id=''):
     _repo, document, execution_sha = load_projects(repository)
     queued_asset = None
@@ -888,7 +901,7 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
             selected_row = next((r for r in state['targets'] if r.get('client_request_id') == receipt['request_id'] and r['head_sha'] == receipt['head_sha']), None)
             if selected_row and selected_row.get('scan_run_id'):
                 receipt.update({k:selected_row[k] for k in ('scan_run_id','run_attempt','execution_sha','status','error','execution_channels','remaining_channels','dispatch_id') if k in selected_row})
-        published = report_publication(config,state,current,document)
+        published = publish_and_persist_recovery(config,state,current,release,document)
         summaries.append(published['metrics'])
         # Keep the analysis durable until every selected lane reaches a terminal state.
         if queued_asset is not None and str(project['id'])==str(project_id):

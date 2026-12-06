@@ -54,25 +54,21 @@ async function github(path, token, init = {}) {
     response.status === 401 ? 'github_unauthorized' : response.status === 404 ? 'github_forbidden' : response.status === 429 || secondary ? 'github_rate_limited' : 'github_unavailable');
   return response.status === 204 ? null : response.json();
 }
-async function githubGraphql(query, variables, token) {
+export async function githubGraphql(query, variables, token) {
   if (typeof query !== 'string' || query.length > 20000 || !/^\s*query\b/.test(query)
       || !variables || typeof variables !== 'object' || Array.isArray(variables)
       || JSON.stringify(variables).length > 20000) {
     throw new Failure(400, 'Invalid bounded GitHub GraphQL query.', 'invalid_request');
   }
-  let response, secondary=false;
-  for (let attempt = 0; ; attempt++) {
-    try {
-      response = await fetch('https://api.github.com/graphql', {
-        method: 'POST', signal: AbortSignal.timeout(8000),
-        headers: {Accept:'application/vnd.github+json','Content-Type':'application/json','User-Agent':'code-analysis-launcher',Authorization:`Bearer ${token}`},
-        body: JSON.stringify({query,variables}),
-      });
-    } catch { throw new Failure(503,'GitHub did not respond before the profiling timeout.','github_unavailable'); }
-    secondary = await secondaryRateLimit(response);
-    if (attempt >= MAX_GITHUB_READ_RETRIES || (!transientReadStatus(response.status) && !secondary)) break;
-    await sleep(retryAfterMs(response));
-  }
+  let response;
+  try {
+    response = await fetch('https://api.github.com/graphql', {
+      method: 'POST', signal: AbortSignal.timeout(8000),
+      headers: {Accept:'application/vnd.github+json','Content-Type':'application/json','User-Agent':'code-analysis-launcher',Authorization:`Bearer ${token}`},
+      body: JSON.stringify({query,variables}),
+    });
+  } catch { throw new Failure(503,'GitHub did not respond before the profiling timeout.','github_unavailable'); }
+  const secondary = await secondaryRateLimit(response);
   if (!response.ok) throw new Failure(response.status===401?401:response.status===429||secondary?429:503,
     'GitHub could not authorize or complete the repository profile query.',
     response.status===401?'github_unauthorized':response.status===429||secondary?'github_rate_limited':'github_unavailable');

@@ -589,11 +589,56 @@ class PublicationCompletenessTests(unittest.TestCase):
                  'requests':[{'request_id':'request-main','head_sha':'a'*40,'scan_run_id':12,
                               'status':'scanning','scan_identity':scan_identity}]}
         with patch('scripts.code_analysis.repository_service.github.collect',side_effect=RuntimeError('artifact rejected')), \
+                patch('scripts.code_analysis.repository_service.recover_expired_evidence',return_value=False), \
                 patch('scripts.code_analysis.repository_service.release_manifest.read',return_value={}), \
                 patch('scripts.code_analysis.repository_service.release_manifest.write') as write:
             with self.assertRaisesRegex(RuntimeError,'Canonical scan publication failed: artifact rejected'):
                 report_publication({'project_id':'1','analysis_repository':'owner/repo'},state,'analysis-scans/1/index')
         write.assert_not_called()
+
+    def test_cached_and_collected_v6_reuse_still_update_the_selectable_scan_index(self):
+        scan_identity = build_scan_identity(42, 'main', 0, 'a' * 40)
+        asset = 'analysis-' + '1' * 64 + '.json.gz'
+        previous_target = {'id':'current:1','canonical_target_id':'current:1','original_target_id':'main',
+                           'head_sha':'a'*40,'analyzed_sha':'a'*40,'status':'complete','report_status':'complete',
+                           'lifecycle_status':'completed','collected_run':'12-1','documents':{'report.json':asset},
+                           'assets':{asset:{'bytes':10,'sha256':'1'*64}},'scan_identity':scan_identity,
+                           'storage_scope':f'analysis-scans/{scan_identity["key"]}'}
+        previous = {'schema_version':'analysis-report-v1','project_id':'1','analysis_repository':'owner/repo',
+                    'current_target_id':'current:1','targets':[previous_target],'scan_identity':scan_identity,
+                    'storage_scope':f'analysis-scans/{scan_identity["key"]}'}
+        index = {'schema_version':'analysis-scan-index-v1','project_id':'1','analysis_repository':'owner/repo',
+                 'preferred_branch':'main','preferred_scan_key':scan_identity['key'],'available_scans':[]}
+        for status in ('cached','collected'):
+            with self.subTest(status=status):
+                row = {'id':'main','head_sha':'a'*40,'status':status,'scan_run_id':12,'run_attempt':1,
+                       'kind':'branch','branch':'main','scan_identity':scan_identity,
+                       'requested_channels':['semgrep'],'client_request_id':'request-main'}
+                state = {'project_id':'1','preferred_branch':'main','last_request_id':'request-main','targets':[row],
+                         'requests':[{'request_id':'request-main','head_sha':'a'*40,'scan_run_id':12,
+                                      'status':'reused','scan_identity':scan_identity}]}
+                with patch('scripts.code_analysis.repository_service.github.collect') as collect, \
+                        patch('scripts.code_analysis.repository_service.release_manifest.read',side_effect=[index,previous]), \
+                        patch('scripts.code_analysis.repository_service.release_manifest.write') as write:
+                    result = report_publication({'project_id':'1','analysis_repository':'owner/repo'},state,'analysis-scans/1/index')
+                collect.assert_not_called()
+                self.assertEqual(result['targets'][0]['lifecycle_status'],'completed')
+                self.assertEqual([call.args[1] for call in write.call_args_list],
+                                 [f'analysis-scans/{scan_identity["key"]}/manifest','analysis-scans/1/index'])
+                self.assertEqual(write.call_args_list[-1].args[2]['latest_scan_key'],scan_identity['key'])
+
+    def test_publication_failure_persists_bounded_recovery_intent_before_raising(self):
+        from scripts.code_analysis.repository_service import publish_and_persist_recovery
+        state = {'targets':[{'id':'main','status':'collected'}]}
+        def fail(_config, mutable, _report_release, _document):
+            mutable['targets'][0].update(status='queued',evidence_retries=1,recovery_reason='replacement queued')
+            raise RuntimeError('publication failed')
+        with patch('scripts.code_analysis.repository_service.report_publication',side_effect=fail), \
+                patch('scripts.code_analysis.repository_service.release_manifest.write') as write:
+            with self.assertRaisesRegex(RuntimeError,'publication failed'):
+                publish_and_persist_recovery({},state,'analysis-scans/1/index','state-release',{})
+        write.assert_called_once_with({},'state-release',state)
+        self.assertEqual(state['targets'][0]['evidence_retries'],1)
 
     def test_report_assets_are_uploaded_under_repository_qualified_keys(self):
         config = {'analysis_repository': 'Owner/Repo', 'report_release': 'analysis-scans/1/index', 'project_id':'1'}
