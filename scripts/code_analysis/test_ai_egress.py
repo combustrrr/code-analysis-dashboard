@@ -81,6 +81,7 @@ class AIEgressGuardTests(unittest.TestCase):
     def test_env_and_private_key_files_are_removed_whole(self):
         env_secret = "env-" + "A1b2C3d4E5f6G7h8I9j0"
         private_material = private_key_fixture()
+        docker_auth = "YWxpY2U6cGFzc3dvcmQ="
         context = valid_context()
         context["code_windows"].extend([
             {"file_path": ".env.production", "start_line": 1, "end_line": 1,
@@ -89,6 +90,8 @@ class AIEgressGuardTests(unittest.TestCase):
              "content": private_material},
             {"file_path": ".npmrc", "start_line": 1, "end_line": 1,
              "content": "registry credential material"},
+            {"file_path": ".docker/config.json", "start_line": 1, "end_line": 1,
+             "content": '{"auth":"' + docker_auth + '"}'},
         ])
         decision = self.guard.inspect(context)
         serialized = self.guard.serialize(decision).decode("utf-8")
@@ -98,6 +101,7 @@ class AIEgressGuardTests(unittest.TestCase):
         self.assertEqual(len(payload["code_windows"]), 1)
         self.assertNotIn(env_secret, serialized)
         self.assertNotIn(private_material, serialized)
+        self.assertNotIn(docker_auth, serialized)
         actions = {item["action"] for item in decision.evidence["blocked_egress_items"]}
         self.assertIn("removed", actions)
 

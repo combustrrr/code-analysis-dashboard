@@ -288,6 +288,8 @@ def _sensitive_file(path: str) -> str | None:
     name = normalized.rsplit("/", 1)[-1]
     if name == ".env" or name.startswith(".env."):
         return "environment_file"
+    if normalized == ".docker/config.json" or normalized.endswith("/.docker/config.json"):
+        return "credential_file"
     if name in {
         "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "credentials",
         "credentials.json", ".git-credentials", ".netrc", ".npmrc", ".pypirc",
