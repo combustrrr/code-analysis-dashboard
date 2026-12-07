@@ -10,6 +10,8 @@ publication, and generated workflow inputs.
 | Scanner catalog | `proposal-tool-catalog.json` |
 | Repository recognition rules | `repo-profile-rules.json` |
 | Scanner and agent attribution catalog | `tool-attributions.json` |
+| Strict AI finding output | `ai-finding-v1.schema.json` |
+| Strict pre-egress agent context | `agent-context-v1.schema.json` |
 | Reviewed SPDX identifier allowlist | `spdx-license-ids.json` |
 | Scheduled maintenance SLO and outcome policy | `maintenance-policy.json` |
 | Extension contract | `scanner-extension.example.json` |
@@ -19,6 +21,10 @@ publication, and generated workflow inputs.
 
 Change configuration together with its consumers and tests. Do not store credentials
 or detected secret values in this directory.
+
+`ai-finding-v1` is the only accepted contract for future provider-generated findings.
+`agent-context-v1` is an exact allowlist, not a generic prompt envelope. Both contracts
+fail closed on unknown fields. See [AI evidence and egress](../../docs/architecture/AI_EVIDENCE_AND_EGRESS.md).
 
 Every proposal and deployed channel records `license_spdx`, `upstream_url`, and
 `attribution_notice`. Regenerate the portfolio audit after catalog changes with

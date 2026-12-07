@@ -17,6 +17,12 @@ The generated PDF includes every retained finding, source locations, scanner
 attribution, remediation guidance, coverage limitations, and immutable report
 provenance. Opening these sections or downloading an artifact is read-only and never
 submits analysis, modifies a configured source repository, or publishes source feedback.
+
+Provider-generated AI findings are not a live production channel in Phase 2A. A future
+agent may enter report data only after exact `ai-finding-v1` validation, one bounded
+retry, retained-text DLP, and stable advisory fingerprinting. Invalid responses are
+quarantined without raw values and never appear as findings. Existing CodeRabbit review
+evidence remains a separate exact-head `AI_ADVISORY` channel.
 ## Current workspace contract
 
 The project analyst loading sequence, `project-overview-v1`, and sanitized collaborator audit ZIP are documented in [PROJECT_ANALYST_WORKSPACE.md](PROJECT_ANALYST_WORKSPACE.md). Audit ZIPs are prebuilt during publication and remain in private R2; the Worker never assembles them on demand or exposes a browser-supplied object key.

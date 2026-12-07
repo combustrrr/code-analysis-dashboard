@@ -12,6 +12,7 @@ current structure.
 | [ADR-0004](0004-durable-concurrent-analysis.md) | Accepted | Use durable admission, parallel scanner lanes, and fenced publication |
 | [ADR-0005](0005-r2-current-report-storage.md) | Accepted | Store current report assets in Cloudflare R2 |
 | [ADR-0006](0006-github-oauth-and-server-sessions.md) | Accepted | Use GitHub OAuth with opaque server-side sessions |
+| [ADR-0007](0007-deterministic-ai-evidence-and-egress.md) | Accepted | Validate AI evidence and sanitize context at provider-neutral boundaries |
 
 Use [ADR-0000](0000-template.md) as the template for new decisions. Follow the process
 in [documentation governance](../governance/DOCUMENTATION.md).

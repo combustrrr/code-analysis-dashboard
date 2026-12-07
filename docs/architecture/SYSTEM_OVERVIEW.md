@@ -2,7 +2,7 @@
 
 Status: **Authoritative for the deployed architecture**
 
-Last reviewed: 2026-12-02
+Last reviewed: 2026-12-07
 
 This document explains the stable structure of the Code Analysis Dashboard. It
 describes responsibilities and trust boundaries, not individual deployment events.
@@ -101,6 +101,7 @@ sequenceDiagram
 | Vendor job | Read credentialless source snapshot and its own vendor secret | Repository checkout credentials, publication credentials |
 | Publisher | Read producer artifacts and write validated report objects | Execute source-controlled commands |
 | Public report API | Return authorized, bounded, sanitized evidence | Detected secret values or session material |
+| Future AI provider adapter | Receive only serialized `agent-context-v1` after deterministic DLP; return only `ai-finding-v1` | Raw repository context, secret-bearing files, unknown fields, unvalidated output, or deterministic finding authority |
 
 ## Credential ownership
 
@@ -175,6 +176,10 @@ matches the recorded workflow-definition digest.
 - A failed best-effort wake leaves the accepted request recoverable by reconciliation.
 - Rate limits and transient GitHub failures are bounded and surfaced; they do not trigger
   unbounded retry loops.
+- Invalid AI output gets one bounded retry and is then quarantined without retaining the
+  rejected values. It never reaches report or UI finding records.
+- Pre-egress AI context fails closed on unknown fields, oversized payloads, or sensitive
+  canonical identity. Redacted content never falls back to the original value.
 
 ## Code map
 
@@ -190,6 +195,7 @@ matches the recorded workflow-definition digest.
 | Governed executable-surface inventory | `scripts/code_analysis/executable_surface.py` |
 | Scanner workflow generators | `scripts/code_analysis/generate_source_workflow.py` and `generate_reusable_workflows.py` |
 | Evidence assembly and publication | `scripts/code_analysis/` |
+| AI finding and egress boundaries | `scripts/code_analysis/ai_contracts.py`, `scripts/code_analysis/ai_egress.py`, and the schemas in `config/code-analysis/` |
 | Exact-run workflow annotations | `scripts/code_analysis/workflow_annotations.py` |
 | Scanner contracts and templates | `config/code-analysis/` |
 | Maintenance outcome policy and evaluator | `config/code-analysis/maintenance-policy.json` and `scripts/code_analysis/maintenance_health.py` |
@@ -199,6 +205,7 @@ matches the recorded workflow-definition digest.
 
 - [Workflow architecture](WORKFLOWS.md)
 - [Data handling inventory](DATA_HANDLING_INVENTORY.md)
+- [AI evidence and egress](AI_EVIDENCE_AND_EGRESS.md)
 - [Integration catalog](INTEGRATIONS.md)
 - [Repository layout](repository-layout.md)
 - [Authenticated launching](../current/AUTHENTICATED_LAUNCHING.md)

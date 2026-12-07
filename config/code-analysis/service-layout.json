@@ -7,6 +7,8 @@
       "config/code-analysis/required-channels.json",
       "config/code-analysis/proposal-tool-catalog.json",
       "config/code-analysis/maintenance-policy.json",
+      "config/code-analysis/ai-finding-v1.schema.json",
+      "config/code-analysis/agent-context-v1.schema.json",
       "config/code-analysis/service.json",
       "config/code-analysis/threat-guidance.json"
     ],
@@ -19,6 +21,8 @@
     ],
     "domain": [
       "scripts/code_analysis/monitoring.py",
+      "scripts/code_analysis/ai_contracts.py",
+      "scripts/code_analysis/ai_egress.py",
       "scripts/code_analysis/hosted.py",
       "scripts/code_analysis/threat_report.py"
     ],
@@ -65,6 +69,8 @@
       "scripts/code_analysis/validate_canary.py",
       "scripts/code_analysis/benchmark_monitoring.py",
       "scripts/code_analysis/test_service.py",
+      "scripts/code_analysis/test_ai_contracts.py",
+      "scripts/code_analysis/test_ai_egress.py",
       "scripts/code_analysis/test_hosted.py",
       "scripts/code_analysis/generate_source_workflow.py",
       "scripts/code_analysis/test_extensions.py",

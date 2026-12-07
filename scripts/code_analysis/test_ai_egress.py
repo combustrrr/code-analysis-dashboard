@@ -1,0 +1,175 @@
+import base64
+import json
+import unittest
+
+from scripts.code_analysis.ai_egress import (
+    REDACTION,
+    AIEgressGuard,
+    EgressBlockedError,
+    sanitize_retained_text,
+)
+
+
+def valid_context() -> dict:
+    return {
+        "schema_version": "agent-context-v1",
+        "request_id": "req-001",
+        "repo_id": 1234,
+        "repository": "combustrrr/code-analysis-dashboard",
+        "branch_name": "feature/phase-2a",
+        "pr_number": 410,
+        "head_sha": "a" * 40,
+        "agent_id": "security-reviewer",
+        "task": "finding_review",
+        "findings": [{
+            "finding_id": "deterministic:123",
+            "rule_id": "B101",
+            "category": "SECURITY",
+            "severity": "HIGH",
+            "file_path": "src/handler.py",
+            "start_line": 10,
+            "end_line": 12,
+            "title": "Validate this data flow",
+            "evidence_hash": "b" * 64,
+        }],
+        "code_windows": [{
+            "file_path": "src/handler.py",
+            "start_line": 8,
+            "end_line": 14,
+            "content": "def handler(request):\n    return parse(request.body)",
+        }],
+        "logs": [{"source": "bandit", "message": "B101 at src/handler.py:10"}],
+    }
+
+
+class AIEgressGuardTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.guard = AIEgressGuard()
+
+    def test_clean_allowlisted_payload_is_serializable_without_mutation(self):
+        context = valid_context()
+        decision = self.guard.inspect(context)
+        self.assertEqual(decision.status, "allowed")
+        self.assertEqual(decision.payload, context)
+        self.assertEqual(decision.evidence["blocked_egress_items"], [])
+        self.assertEqual(json.loads(self.guard.serialize(decision)), context)
+
+    def test_unknown_top_level_and_nested_fields_are_blocked(self):
+        cases = []
+        top = valid_context()
+        top["provider_options"] = {"unsafe": True}
+        cases.append(top)
+        nested = valid_context()
+        nested["code_windows"][0]["raw_environment"] = "not allowed"
+        cases.append(nested)
+        for context in cases:
+            with self.subTest(keys=context.keys()):
+                decision = self.guard.inspect(context)
+                self.assertEqual(decision.status, "blocked")
+                self.assertIsNone(decision.payload)
+                self.assertEqual(decision.evidence["reason"], "context_schema_invalid")
+                with self.assertRaisesRegex(EgressBlockedError, "context_schema_invalid"):
+                    self.guard.serialize(decision)
+
+    def test_env_and_private_key_files_are_removed_whole(self):
+        env_secret = "env-" + "A1b2C3d4E5f6G7h8I9j0"
+        private_material = "-----BEGIN PRIVATE KEY-----\nmaterial\n-----END PRIVATE KEY-----"
+        context = valid_context()
+        context["code_windows"].extend([
+            {"file_path": ".env.production", "start_line": 1, "end_line": 1,
+             "content": "API_KEY=" + env_secret},
+            {"file_path": "certs/service.pem", "start_line": 1, "end_line": 3,
+             "content": private_material},
+            {"file_path": ".npmrc", "start_line": 1, "end_line": 1,
+             "content": "registry credential material"},
+        ])
+        decision = self.guard.inspect(context)
+        serialized = self.guard.serialize(decision).decode("utf-8")
+        self.assertEqual(decision.status, "redacted")
+        self.assertIsNotNone(decision.payload)
+        payload = decision.payload or {}
+        self.assertEqual(len(payload["code_windows"]), 1)
+        self.assertNotIn(env_secret, serialized)
+        self.assertNotIn(private_material, serialized)
+        actions = {item["action"] for item in decision.evidence["blocked_egress_items"]}
+        self.assertIn("removed", actions)
+
+    def test_adversarial_secrets_and_pii_never_reach_prompt_or_evidence(self):
+        token = "gh" + "p_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4"
+        password = "correct-" + "horse-battery-staple-9381"
+        high_entropy = "Q7vZ2mK9xP4rT8wN3cL6sH1j"
+        email = "owner" + "@example.invalid"
+        phone = "+1 (202) 555-0147"
+        private_key = "-----BEGIN PRIVATE KEY-----\nabc123\n-----END PRIVATE KEY-----"
+        encoded = base64.b64encode(("api_key=" + token).encode()).decode()
+        percent = "Authorization%3A%20Bearer%20" + token
+        split = "ghp_" + "' + '" + "A1b2C3d4E5f6G7h8I9j0K1l2"
+        context = valid_context()
+        context["code_windows"][0]["content"] = "\n".join([
+            "token = " + token,
+            "password=" + password,
+            "opaque=" + high_entropy,
+            "contact=" + email,
+            "phone=" + phone,
+            private_key,
+            "encoded=" + encoded,
+            "percent=" + percent,
+            "split='" + split + "'",
+        ])
+        context["logs"][0]["message"] = "Authorization: Bearer " + token
+        decision = self.guard.inspect(context)
+        retained = json.dumps({"payload": decision.payload, "evidence": decision.evidence},
+                              sort_keys=True)
+        self.assertEqual(decision.status, "redacted")
+        self.assertIn(REDACTION, retained)
+        for value in (token, password, high_entropy, email, phone, private_key, encoded, percent):
+            self.assertNotIn(value, retained)
+        detectors = {item["detector"] for item in
+                     decision.evidence["blocked_egress_items"]}
+        self.assertTrue({"known_token", "labelled_credential", "high_entropy", "email",
+                         "phone", "private_key", "encoded_secret", "authorization"}
+                        <= detectors)
+
+    def test_sensitive_canonical_identity_blocks_instead_of_mutating(self):
+        token = "gh" + "p_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4"
+        context = valid_context()
+        context["branch_name"] = "feature/" + token
+        decision = self.guard.inspect(context)
+        self.assertEqual(decision.status, "blocked")
+        self.assertIsNone(decision.payload)
+        self.assertNotIn(token, json.dumps(decision.evidence))
+        self.assertEqual(decision.evidence["reason"], "sensitive_identity")
+
+    def test_sensitive_finding_identity_and_invalid_line_range_block(self):
+        token = "gh" + "p_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4"
+        sensitive = valid_context()
+        sensitive["findings"][0]["finding_id"] = "finding-" + token
+        decision = self.guard.inspect(sensitive)
+        self.assertEqual(decision.status, "blocked")
+        self.assertNotIn(token, json.dumps(decision.evidence))
+        invalid_range = valid_context()
+        invalid_range["code_windows"][0]["end_line"] = 1
+        decision = self.guard.inspect(invalid_range)
+        self.assertEqual(decision.status, "blocked")
+        self.assertEqual(decision.evidence["reason"], "context_semantic_invalid")
+
+    def test_output_and_log_retention_use_the_same_zero_leakage_sanitizer(self):
+        token = "sk-" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4"
+        output = "model echoed token=" + token + " to admin@example.invalid"
+        sanitized = sanitize_retained_text(output)
+        self.assertNotIn(token, sanitized.text)
+        self.assertNotIn("admin@example.invalid", sanitized.text)
+        self.assertIn("known_token", sanitized.detectors)
+        self.assertIn("email", sanitized.detectors)
+
+    def test_oversized_context_and_retained_text_fail_closed(self):
+        guard = AIEgressGuard(max_context_bytes=32)
+        decision = guard.inspect(valid_context())
+        self.assertEqual(decision.status, "blocked")
+        self.assertEqual(decision.evidence["reason"], "context_too_large")
+        with self.assertRaisesRegex(EgressBlockedError, "retained_text_too_large"):
+            sanitize_retained_text("x" * 20, max_bytes=8)
+
+
+if __name__ == "__main__":
+    unittest.main()
