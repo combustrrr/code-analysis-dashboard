@@ -6,6 +6,7 @@ from scripts.code_analysis.ai_egress import (
     REDACTION,
     AIEgressGuard,
     EgressBlockedError,
+    EgressDecision,
     sanitize_retained_text,
 )
 
@@ -190,6 +191,16 @@ class AIEgressGuardTests(unittest.TestCase):
         self.assertIn("next_setting=true", retained.text)
         self.assertIn("labelled_credential", retained.detectors)
 
+    def test_compound_and_quoted_credential_labels_are_redacted(self):
+        passphrase = "correct horse battery staple"
+        retained = sanitize_retained_text(
+            f'DB_PASSWORD="{passphrase}"\n"service_auth_token": "{passphrase}"'
+        )
+        self.assertNotIn(passphrase, retained.text)
+        self.assertNotIn("horse battery staple", retained.text)
+        self.assertEqual(retained.text.count(REDACTION), 2)
+        self.assertIn("labelled_credential", retained.detectors)
+
     def test_nested_percent_encoding_is_bounded_and_fails_closed(self):
         nested = "%" + "25" * 500
         context = valid_context()
@@ -217,6 +228,21 @@ class AIEgressGuardTests(unittest.TestCase):
             sanitize_retained_text("x" * 20, max_bytes=8)
         with self.assertRaisesRegex(EgressBlockedError, "retained_text_invalid_unicode"):
             sanitize_retained_text("\ud800")
+
+    def test_serialization_revalidates_mutated_or_constructed_payloads(self):
+        token = "gh" + "p_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4"
+        decision = self.guard.inspect(valid_context())
+        payload = decision.payload or {}
+        payload["code_windows"][0]["content"] = "token=" + token
+        serialized = self.guard.serialize(decision).decode("utf-8")
+        self.assertNotIn(token, serialized)
+        self.assertIn(REDACTION, serialized)
+
+        forged_payload = valid_context()
+        forged_payload["provider_options"] = {"unsafe": True}
+        forged = EgressDecision("allowed", forged_payload, {})
+        with self.assertRaisesRegex(EgressBlockedError, "context_schema_invalid"):
+            self.guard.serialize(forged)
 
 
 if __name__ == "__main__":

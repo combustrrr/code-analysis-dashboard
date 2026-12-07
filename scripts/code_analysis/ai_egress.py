@@ -47,9 +47,9 @@ _KNOWN_TOKEN = re.compile(
     r"(?i)\b(?:gh[pousr]_[A-Za-z0-9_]{20,255}|github_pat_[A-Za-z0-9_]{20,255}|"
     r"sk-(?:proj-)?[A-Za-z0-9_-]{20,255}|AKIA[0-9A-Z]{16})\b"
 )
-_LABELLED_SECRET_PREFIX = re.compile(
-    r"(?im)\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|"
-    r"password|passwd|secret|token)\b\s*[:=]\s*"
+_LABELLED_ASSIGNMENT = re.compile(
+    r"(?im)(?<![A-Za-z0-9])['\"]?"
+    r"(?P<label>[A-Za-z][A-Za-z0-9_-]{0,127})['\"]?[ \t]*[:=][ \t]*"
 )
 _SIGNED_QUERY = re.compile(
     r"(?i)([?&](?:x-amz-signature|signature|sig|token|access_token)=)[^&#\s]+"
@@ -136,7 +136,26 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
     pieces: list[str] = []
     cursor = 0
     count = 0
-    while match := _LABELLED_SECRET_PREFIX.search(value, cursor):
+    search_cursor = 0
+    while match := _LABELLED_ASSIGNMENT.search(value, search_cursor):
+        label_parts = tuple(
+            part for part in re.split(r"[_-]+", match.group("label").lower()) if part
+        )
+        credential_label = (
+            bool(label_parts)
+            and (
+                label_parts[-1] in {"password", "passwd", "secret", "token", "apikey"}
+                or label_parts[-2:] in {
+                    ("api", "key"),
+                    ("access", "token"),
+                    ("auth", "token"),
+                    ("client", "secret"),
+                }
+            )
+        )
+        if not credential_label:
+            search_cursor = match.end()
+            continue
         pieces.append(value[cursor:match.start()])
         pieces.append(match.group(0))
         value_start = match.end()
@@ -161,6 +180,7 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
                 value_end += 1
         pieces.append(REDACTION)
         cursor = value_end
+        search_cursor = cursor
         count += 1
     pieces.append(value[cursor:])
     return "".join(pieces), count
@@ -196,8 +216,11 @@ def _contains_sensitive(value: str) -> bool:
         seen.add(normalized)
         if any(pattern.search(normalized) for pattern in (
                 _PRIVATE_KEY_BEGIN, _AUTHORIZATION, _COOKIE, _URL_CREDENTIAL,
-                _KNOWN_TOKEN, _LABELLED_SECRET_PREFIX, _SIGNED_QUERY, _EMAIL,
+                _KNOWN_TOKEN, _SIGNED_QUERY, _EMAIL,
                 _SSN, _PHONE, _SPLIT_TOKEN)):
+            return True
+        _, labelled_secret_count = _redact_labelled_secrets(normalized)
+        if labelled_secret_count:
             return True
         if any(_looks_high_entropy(candidate)
                for candidate in _CANDIDATE.findall(normalized)):
@@ -308,23 +331,24 @@ class AIEgressGuard:
         if len(encoded) > self.max_context_bytes:
             return EgressDecision("blocked", None, self._evidence(
                 "blocked", [], "context_too_large"))
-        errors = list(self._validator.iter_errors(cast(Any, context)))
+        clean = json.loads(encoded.decode("utf-8"))
+        errors = list(self._validator.iter_errors(cast(Any, clean)))
         if errors:
             return EgressDecision("blocked", None, self._evidence(
                 "blocked", [], "context_schema_invalid"))
-        if not isinstance(context, dict):
+        if not isinstance(clean, dict):
             return EgressDecision("blocked", None, self._evidence(
                 "blocked", [], "context_schema_invalid"))
 
         # Canonical identity cannot be mutated. Any secret/PII here blocks all egress.
         identity_fields = ("request_id", "repo_id", "repository", "branch_name", "agent_id")
         for field in identity_fields:
-            if _contains_sensitive(str(context[field])):
+            if _contains_sensitive(str(clean[field])):
                 item = {"path": f"$.{field}", "detector": "sensitive_identity",
                         "action": "blocked"}
                 return EgressDecision("blocked", None, self._evidence(
                     "blocked", [item], "sensitive_identity"))
-        for index, finding in enumerate(context["findings"]):
+        for index, finding in enumerate(clean["findings"]):
             for field in ("finding_id", "rule_id", "category"):
                 if _contains_sensitive(str(finding[field])):
                     item = {"path": f"$.findings[{index}].{field}",
@@ -334,12 +358,11 @@ class AIEgressGuard:
             if finding["end_line"] < finding["start_line"]:
                 return EgressDecision("blocked", None, self._evidence(
                     "blocked", [], "context_semantic_invalid"))
-        for window in context["code_windows"]:
+        for window in clean["code_windows"]:
             if window["end_line"] < window["start_line"]:
                 return EgressDecision("blocked", None, self._evidence(
                     "blocked", [], "context_semantic_invalid"))
 
-        clean = json.loads(encoded.decode("utf-8"))
         items: list[dict[str, str]] = []
 
         def scrub(value: str, path: str) -> str:
@@ -376,5 +399,8 @@ class AIEgressGuard:
         """Serialize only an inspected, allowed/redacted context for provider transport."""
         if decision.status not in {"allowed", "redacted"} or decision.payload is None:
             raise EgressBlockedError(decision.evidence.get("reason", "policy_denied"))
-        return json.dumps(decision.payload, ensure_ascii=False, separators=(",", ":"),
+        rechecked = self.inspect(decision.payload)
+        if rechecked.status not in {"allowed", "redacted"} or rechecked.payload is None:
+            raise EgressBlockedError(rechecked.evidence.get("reason", "policy_denied"))
+        return json.dumps(rechecked.payload, ensure_ascii=False, separators=(",", ":"),
                           allow_nan=False, sort_keys=True).encode("utf-8")
