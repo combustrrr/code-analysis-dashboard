@@ -20,6 +20,9 @@ Repository branch and PR discovery remains non-executable inventory: only a dura
 request may bind canonical scan identity and an analysis key to one selected row.
 Publication rejects a requested row without that identity while retaining unrelated
 unrequested inventory without inventing identity for it.
+For a pull request, the coordinator handoff retains the validated nested PR context and
+restores `target:pull-request` only when its positive PR number, branch, and head SHA match
+the canonical `scan-identity-v1`; branch and detached-commit targets cannot gain it.
 
 ```text
 Run analysis button

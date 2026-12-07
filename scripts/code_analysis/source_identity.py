@@ -111,6 +111,36 @@ def validate_durable_request(row: dict) -> dict:
     return intent
 
 
+def restore_target_capabilities(row: dict, intent: dict, runtime_capabilities: dict) -> dict:
+    """Restore target-only capabilities from the validated canonical v6 identity."""
+    capability_names = set(runtime_capabilities['capabilities'])
+    selection = intent.get('selection') or {}
+    context = intent.get('pr_context')
+    if selection.get('kind') == 'pr':
+        identity = validate_scan_identity(intent.get('scan_identity'))
+        canonical_context = context if isinstance(context, dict) else {}
+        number = canonical_context.get('number')
+        if (type(number) is not int or number <= 0
+                or row.get('kind') != 'pr' or row.get('pr') != number
+                or row.get('pr_context') != context
+                or identity['pr_number'] != number
+                or identity['branch_name'] != canonical_context.get('head_branch')
+                or identity['head_sha'] != row.get('head_sha')):
+            raise ValueError('PR target context differs from the canonical scan identity')
+        capability_names.add('target:pull-request')
+        runtime_capabilities['capabilities'] = sorted(capability_names)
+        runtime_capabilities['evidence']['target:pull-request'] = [f'pull-request:{number}']
+    admitted_capabilities = intent.get('source_capabilities', {}).get('capabilities', [])
+    if not set(admitted_capabilities) <= capability_names:
+        raise ValueError('Immutable source no longer proves the admitted capabilities')
+    contracts = contract_by_channel()
+    invalid = [channel for channel in intent.get('requested_channels', [])
+               if channel not in contracts or not applicable(contracts[channel], capability_names)]
+    if invalid:
+        raise ValueError('Requested scanner is not applicable to immutable source: ' + ', '.join(invalid))
+    return runtime_capabilities
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--assemble', action='store_true')
@@ -149,19 +179,7 @@ def main():
         if runtime_profile != admitted_profile:
             raise ValueError('Checkout repository profile differs from the immutable pre-scan profile')
     if runtime_capabilities is not None:
-        capability_names = set(runtime_capabilities['capabilities'])
-        if row.get('pr_context'):
-            capability_names.add('target:pull-request')
-            runtime_capabilities['capabilities'] = sorted(capability_names)
-            runtime_capabilities['evidence']['target:pull-request'] = [f"pull-request:{row['pr_context']['number']}"]
-        admitted_capabilities = intent.get('source_capabilities', {}).get('capabilities', [])
-        if not set(admitted_capabilities) <= capability_names:
-            raise ValueError('Immutable source no longer proves the admitted capabilities')
-        contracts = contract_by_channel()
-        invalid = [channel for channel in intent.get('requested_channels', [])
-                   if channel not in contracts or not applicable(contracts[channel], capability_names)]
-        if invalid:
-            raise ValueError('Requested scanner is not applicable to immutable source: ' + ', '.join(invalid))
+        restore_target_capabilities(row, intent, runtime_capabilities)
     if a.validate_only:
         return
     validated.update(request_id=intent['request_id'],requested_selection=intent.get('selection'),
