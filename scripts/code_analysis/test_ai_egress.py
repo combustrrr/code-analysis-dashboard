@@ -42,6 +42,12 @@ def valid_context() -> dict:
     }
 
 
+def private_key_fixture(body: str = "fixture-material") -> str:
+    """Build an adversarial marker without storing key-shaped repository content."""
+    label = "PRIVATE" + " KEY"
+    return f"-----BEGIN {label}-----\n{body}\n-----END {label}-----"
+
+
 class AIEgressGuardTests(unittest.TestCase):
     def setUp(self) -> None:
         self.guard = AIEgressGuard()
@@ -73,7 +79,7 @@ class AIEgressGuardTests(unittest.TestCase):
 
     def test_env_and_private_key_files_are_removed_whole(self):
         env_secret = "env-" + "A1b2C3d4E5f6G7h8I9j0"
-        private_material = "-----BEGIN PRIVATE KEY-----\nmaterial\n-----END PRIVATE KEY-----"
+        private_material = private_key_fixture()
         context = valid_context()
         context["code_windows"].extend([
             {"file_path": ".env.production", "start_line": 1, "end_line": 1,
@@ -100,7 +106,7 @@ class AIEgressGuardTests(unittest.TestCase):
         high_entropy = "Q7vZ2mK9xP4rT8wN3cL6sH1j"
         email = "owner" + "@example.invalid"
         phone = "+1 (202) 555-0147"
-        private_key = "-----BEGIN PRIVATE KEY-----\nabc123\n-----END PRIVATE KEY-----"
+        private_key = private_key_fixture("abc123")
         encoded = base64.b64encode(("api_key=" + token).encode()).decode()
         percent = "Authorization%3A%20Bearer%20" + token
         split = "ghp_" + "' + '" + "A1b2C3d4E5f6G7h8I9j0K1l2"
