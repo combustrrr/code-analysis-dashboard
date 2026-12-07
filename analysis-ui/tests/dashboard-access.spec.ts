@@ -443,6 +443,46 @@ test('a stale project URL falls back to the current project register after sign-
  expect(reportRequests).toBe(0);
 });
 
+test('branch and PR selector retains the requested scan while its manifest loads',async({page,context})=>{
+ test.skip(!process.env.TEST_DASHBOARD_ACCESS,'Requires access-test build');
+ const headers={'Access-Control-Allow-Origin':'http://127.0.0.1:4178','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'GET, POST, OPTIONS'};
+ const project='1278177697',repository='combustrrr/Agentic-Kibana';
+ const mainKey='a'.repeat(64),prKey='b'.repeat(64),mainSha='1'.repeat(40),prSha='2'.repeat(40);
+ const manifestKeys:string[]=[];
+ await context.route('https://launcher.example/**',async route=>{
+  const url=new URL(route.request().url());
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+  if(url.pathname==='/api/public/config')return route.fulfill({headers,json:{require_login:true,require_report_login:true}});
+  if(url.pathname==='/auth/login')return route.fulfill({status:302,headers:{Location:`http://127.0.0.1:4178/#analysis_auth=${'e'.repeat(43)}`}});
+  if(url.pathname==='/api/auth/redeem')return route.fulfill({headers,json:{token:'selector-session',login:'developer'}});
+  if(url.pathname==='/api/session')return route.fulfill({headers,json:{login:'developer'}});
+  if(url.pathname==='/api/projects')return route.fulfill({headers,json:{execution_repository:{id:1360051890,full_name:'combustrrr/code-analysis-dashboard'},can_launch:false,can_configure:false,projects:[{id:project,source_repository:repository,source_repository_id:Number(project),relationship:'observer',preferred_branch:'Testing',native_feedback_enabled:false}]}});
+  if(url.pathname==='/api/public/scans')return route.fulfill({headers,json:{schema_version:'analysis-scan-index-v1',analysis_repository:'combustrrr/code-analysis-dashboard',project_id:project,preferred_branch:'Testing',preferred_scan_key:mainKey,available_scans:[
+   {scan_key:prKey,repo_id:Number(project),branch_name:'feature/selector',pr_number:410,head_sha:prSha},
+   {scan_key:mainKey,repo_id:Number(project),branch_name:'Testing',pr_number:0,head_sha:mainSha},
+  ]}});
+  if(url.pathname==='/api/public/manifest'){
+   const isPr=url.searchParams.get('scan_key')===prKey;
+   manifestKeys.push(url.searchParams.get('scan_key')||'');
+   if(isPr)await new Promise(resolve=>setTimeout(resolve,250));
+   const scanKey=isPr?prKey:mainKey,headSha=isPr?prSha:mainSha;
+   return route.fulfill({headers,json:{schema_version:'analysis-report-v1',analysis_repository:'combustrrr/code-analysis-dashboard',project_id:project,preferred_branch:'Testing',scan_identity:{key:scanKey},targets:[{id:isPr?'pr:410':'current:'+project,label:isPr?'PR #410':'Testing',repository,source_repository:repository,head_sha:headSha,kind:isPr?'pr':'branch',branch:isPr?'feature/selector':'Testing',pr:isPr?410:undefined,status:'partial',collected_run:isPr?2:1,assets:{}}]}});
+  }
+  throw new Error(`Unexpected request ${url.pathname}`);
+ });
+ await page.goto(`/#/projects/${project}`);
+ await page.locator('.landing-actions').getByRole('button',{name:/Sign in with GitHub/}).click();
+ const selector=page.getByRole('combobox',{name:'Branch / PR report'});
+ await expect(selector).toHaveValue(mainKey);
+ await selector.selectOption(prKey);
+ await expect(page).toHaveURL(new RegExp(`target=${prKey}$`));
+ await expect(selector).toHaveValue(prKey);
+ await expect.poll(()=>manifestKeys.at(-1)).toBe(prKey);
+ await selector.selectOption(mainKey);
+ await expect(page).toHaveURL(new RegExp(`target=${mainKey}$`));
+ await expect(selector).toHaveValue(mainKey);
+});
+
 test('reload restores a tab session while a fresh tab requires GitHub sign-in',async({page,context})=>{
  test.skip(!process.env.TEST_DASHBOARD_ACCESS,'Requires access-test build');
  const headers={'Access-Control-Allow-Origin':'http://127.0.0.1:4178','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'GET, POST, OPTIONS'};
