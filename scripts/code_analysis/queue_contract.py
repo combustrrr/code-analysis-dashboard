@@ -234,6 +234,7 @@ def scanner_target(claim: dict) -> dict:
                     "workflow_provenance": workflow_provenance}
     row.update(project_id=intent["project_id"], tooling_sha=intent["tooling_sha"],
                scan_identity=scan_identity, scan_key=scan_identity["key"],
+               pr_context=context if kind == "pr" else None,
                profile_digest=intent["profile_digest"], profile_mode=intent["profile_mode"],
                requested_channels=intent.get("requested_channels", []),
                execution_channels=intent.get("requested_channels", []),

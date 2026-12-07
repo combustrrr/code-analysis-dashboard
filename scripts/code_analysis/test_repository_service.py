@@ -791,6 +791,61 @@ class PublicationCompletenessTests(unittest.TestCase):
         self.assertEqual(pointer['preferred_scan_key'],main_identity['key'])
         self.assertEqual(pointer['available_scans'][0]['scan_key'],feature_identity['key'])
 
+    def test_strict_v6_pr_publication_updates_selector_without_replacing_main(self):
+        config = {'analysis_repository':'owner/repo','report_release':'analysis-scans/1/index','project_id':'1'}
+        main_identity = build_scan_identity(42, 'main', 0, 'a' * 40)
+        pr_identity = build_scan_identity(42, 'feat/scanner-portfolio-kotlin', 410, 'b' * 40)
+        context = {'number':410,'head_repository':'owner/source','head_repository_id':42,
+                   'head_branch':'feat/scanner-portfolio-kotlin','head_sha':'b'*40,
+                   'base_repository':'owner/source','base_branch':'main','base_sha':'a'*40}
+        index = {'schema_version':'analysis-scan-index-v1','project_id':'1','analysis_repository':'owner/repo',
+                 'preferred_branch':'main','preferred_scan_key':main_identity['key'],
+                 'available_scans':[{'scan_key':main_identity['key'],'repo_id':42,
+                                     'branch_name':'main','pr_number':0,'head_sha':'a'*40}]}
+        row = {'id':'pr-410','head_sha':'b'*40,'status':'collected','scan_run_id':410,
+               'run_attempt':1,'kind':'pr','branch':'feat/scanner-portfolio-kotlin','pr':410,
+               'source_repository':'owner/source','base_sha':'a'*40,'base_branch':'main',
+               'pr_context':context,'scan_identity':pr_identity,'requested_channels':['semgrep'],
+               'execution_channels':['semgrep'],'client_request_id':'request-pr-410'}
+        state = {'project_id':'1','analysis_repository':'owner/repo','source_repository':'owner/source',
+                 'preferred_branch':'main','last_request_id':'request-pr-410','targets':[row],
+                 'requests':[{'request_id':'request-pr-410','head_sha':'b'*40,
+                              'scan_run_id':410,'run_attempt':1,'status':'scanning',
+                              'scan_identity':pr_identity}]}
+
+        def collect(_config, _row, destination):
+            destination.mkdir(parents=True, exist_ok=True)
+            channels=[{'channel':'semgrep','name':'Semgrep','status':'COMPLETED','class':'security',
+                       'findings':0,'observation_count':0,'observation_ids':[],'reason':''}]
+            report={'analyzed_sha':'b'*40,'status':'complete','channels':channels,'finding_count':0,
+                    'observation_count':0,'tooling_sha':'c'*40,'profile_digest':'d'*64}
+            (destination/'findings.json').write_text('[]',encoding='utf-8')
+            (destination/'snapshot.json').write_text(json.dumps({
+                'schema_version':'snapshot-v2','analysis_channels':channels,
+                'analysis_channel_count':1,'observations':[],'canonical_findings':[],
+                'ai_advisories':[],'finding_count':0,'observation_count':0,
+                'publication_gate':{'policy':'static-evidence-v1','channel_ids':['semgrep'],
+                                    'satisfied':True}}),encoding='utf-8')
+            (destination/'report.json').write_text(json.dumps(report),encoding='utf-8')
+            return report
+
+        with patch('scripts.code_analysis.repository_service.github.collect',side_effect=collect), \
+                patch('scripts.code_analysis.repository_service.github.discover',return_value=[row]), \
+                patch('scripts.code_analysis.repository_service.github.cf_api'), \
+                patch('scripts.code_analysis.repository_service.accept',return_value=True), \
+                patch('scripts.code_analysis.repository_service.release_manifest.read',return_value=index), \
+                patch('scripts.code_analysis.repository_service.release_manifest.write') as write:
+            result=report_publication(config,state,config['report_release'],
+                                      required_request_id='request-pr-410')
+
+        pointer=write.call_args_list[-1].args[2]
+        self.assertEqual(result['scan_identity'],pr_identity)
+        self.assertEqual(pointer['preferred_scan_key'],main_identity['key'])
+        self.assertEqual(pointer['latest_scan_key'],pr_identity['key'])
+        self.assertEqual([entry['scan_key'] for entry in pointer['available_scans']],
+                         [pr_identity['key'],main_identity['key']])
+        self.assertEqual(pointer['available_scans'][0]['pr_number'],410)
+
     def test_report_document_loading_rejects_unqualified_storage(self):
         from scripts.code_analysis.repository_service import load_report_documents
         with self.assertRaisesRegex(ValueError,'storage scope'):
