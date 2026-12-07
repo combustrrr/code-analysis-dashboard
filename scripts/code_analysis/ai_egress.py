@@ -29,10 +29,14 @@ SCHEMA_PATH = (Path(__file__).resolve().parents[2] / "config" / "code-analysis" 
 REDACTION = "[REDACTED]"
 
 _PRIVATE_KEY_BEGIN = re.compile(
-    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----", re.IGNORECASE
+    r"-----BEGIN (?:PRIVATE KEY|RSA PRIVATE KEY|DSA PRIVATE KEY|EC PRIVATE KEY|"
+    r"OPENSSH PRIVATE KEY|ENCRYPTED PRIVATE KEY)-----",
+    re.IGNORECASE,
 )
 _PRIVATE_KEY_END = re.compile(
-    r"-----END [A-Z0-9 ]*PRIVATE KEY-----", re.IGNORECASE
+    r"-----END (?:PRIVATE KEY|RSA PRIVATE KEY|DSA PRIVATE KEY|EC PRIVATE KEY|"
+    r"OPENSSH PRIVATE KEY|ENCRYPTED PRIVATE KEY)-----",
+    re.IGNORECASE,
 )
 _AUTHORIZATION = re.compile(
     r"(?im)\b(?:proxy-)?authorization\s*[:=]\s*(?:bearer|basic)?\s*[^\s,;]+"
