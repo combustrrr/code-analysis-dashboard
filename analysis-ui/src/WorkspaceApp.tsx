@@ -152,7 +152,8 @@ export function WorkspaceApp({viewerAuth}:{viewerAuth?:ReturnType<typeof useLaun
   const selectedScanKey=/^[a-f0-9]{64}$/.test(r.target)?r.target:index?.scan_identity?.key;
   const newestTarget=index?.targets.find(t => t.kind === 'branch' && t.branch === index.preferred_branch) || index?.targets[0];
   const target = index?.targets.find(t => t.id === r.target) || newestTarget;
-  useEffect(()=>{if(r.target&&index&&!index.targets.some(item=>item.id===r.target)&&newestTarget)navigate(newestTarget.id,['issues','coverage','report'].includes(r.tab)?r.tab as ProjectView:'overview');},[r.target,r.tab,index,newestTarget?.id]);
+  const requestedScanListed=index?.available_scans?.some(scan=>scan.scan_key===r.target);
+  useEffect(()=>{if(r.target&&index&&!requestedScanListed&&!index.targets.some(item=>item.id===r.target)&&newestTarget)navigate(newestTarget.id,['issues','coverage','report'].includes(r.tab)?r.tab as ProjectView:'overview');},[r.target,r.tab,index,requestedScanListed,newestTarget?.id]);
   useEffect(() => {
     if (r.tab === 'repositories' && !r.repository) {
       try { sessionStorage.removeItem('analysis-workspace-requested'); } catch {}
