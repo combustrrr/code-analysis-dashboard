@@ -27,10 +27,11 @@ SCHEMA_PATH = (Path(__file__).resolve().parents[2] / "config" / "code-analysis" 
                "agent-context-v1.schema.json")
 REDACTION = "[REDACTED]"
 
-_PRIVATE_KEY_BLOCK = re.compile(
-    r"-----BEGIN(?: [A-Z0-9]+)* PRIVATE KEY-----.*?"
-    r"(?:-----END(?: [A-Z0-9]+)* PRIVATE KEY-----|\Z)",
-    re.IGNORECASE | re.DOTALL,
+_PRIVATE_KEY_BEGIN = re.compile(
+    r"-----BEGIN(?: [A-Z0-9]+)* PRIVATE KEY-----", re.IGNORECASE
+)
+_PRIVATE_KEY_END = re.compile(
+    r"-----END(?: [A-Z0-9]+)* PRIVATE KEY-----", re.IGNORECASE
 )
 _AUTHORIZATION = re.compile(
     r"(?im)\b(?:proxy-)?authorization\s*[:=]\s*(?:bearer|basic)?\s*[^\s,;]+"
@@ -44,7 +45,7 @@ _KNOWN_TOKEN = re.compile(
 _LABELLED_SECRET = re.compile(
     r"(?im)(\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|"
     r"password|passwd|secret|token)\b\s*[:=]\s*)"
-    r"(?:['\"]?)[^\s,'\";}]{4,}(?:['\"]?)"
+    r"(?:\"(?:\\.|[^\"\\\r\n])*\"|'(?:\\.|[^'\\\r\n])*'|[^\s,;}]+)"
 )
 _SIGNED_QUERY = re.compile(
     r"(?i)([?&](?:x-amz-signature|signature|sig|token|access_token)=)[^&#\s]+"
@@ -99,13 +100,31 @@ def _entropy(value: str) -> float:
 
 
 def _looks_high_entropy(value: str) -> bool:
-    if len(value) < 20 or value.isdigit() or value.isalpha():
+    if len(value) < 20 or value.isdigit():
         return False
+    entropy = _entropy(value)
+    if value.isalpha():
+        return len(value) >= 24 and entropy >= 4.0
     classes = sum((any(char.islower() for char in value),
                    any(char.isupper() for char in value),
                    any(char.isdigit() for char in value),
                    any(not char.isalnum() for char in value)))
-    return classes >= 3 and _entropy(value) >= 4.0
+    return classes >= 3 and entropy >= 4.0
+
+
+def _redact_private_key_blocks(value: str) -> tuple[str, int]:
+    """Remove bounded key blocks without a backtracking wildcard expression."""
+    pieces: list[str] = []
+    cursor = 0
+    count = 0
+    while begin := _PRIVATE_KEY_BEGIN.search(value, cursor):
+        pieces.append(value[cursor:begin.start()])
+        pieces.append(REDACTION)
+        end = _PRIVATE_KEY_END.search(value, begin.end())
+        cursor = end.end() if end is not None else len(value)
+        count += 1
+    pieces.append(value[cursor:])
+    return "".join(pieces), count
 
 
 def _decoded_variants(text: str) -> list[str]:
@@ -131,7 +150,7 @@ def _decoded_variants(text: str) -> list[str]:
 def _contains_sensitive(value: str) -> bool:
     normalized = unicodedata.normalize("NFC", value)
     if any(pattern.search(normalized) for pattern in (
-            _PRIVATE_KEY_BLOCK, _AUTHORIZATION, _COOKIE, _URL_CREDENTIAL,
+            _PRIVATE_KEY_BEGIN, _AUTHORIZATION, _COOKIE, _URL_CREDENTIAL,
             _KNOWN_TOKEN, _LABELLED_SECRET, _SIGNED_QUERY, _EMAIL, _SSN,
             _PHONE, _SPLIT_TOKEN)):
         return True
@@ -155,7 +174,9 @@ def sanitize_retained_text(value: str, *, max_bytes: int = MAX_RETAINED_TEXT_BYT
         if count:
             detectors.add(detector)
 
-    replace(_PRIVATE_KEY_BLOCK, "private_key")
+    text, private_key_count = _redact_private_key_blocks(text)
+    if private_key_count:
+        detectors.add("private_key")
     replace(_AUTHORIZATION, "authorization")
     replace(_COOKIE, "cookie")
     replace(_URL_CREDENTIAL, "url_credentials", "https://[REDACTED]@")

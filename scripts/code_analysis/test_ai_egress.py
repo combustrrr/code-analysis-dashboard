@@ -168,6 +168,25 @@ class AIEgressGuardTests(unittest.TestCase):
         self.assertIn("known_token", sanitized.detectors)
         self.assertIn("email", sanitized.detectors)
 
+    def test_quoted_passphrases_and_alphabetic_high_entropy_values_are_fully_redacted(self):
+        passphrase = "correct horse battery staple"
+        alphabetic_secret = "AbCdEfGhIjKlMnOpQrStUvWxYz"
+        retained = sanitize_retained_text(
+            f'password="{passphrase}" opaque={alphabetic_secret}'
+        )
+        self.assertNotIn(passphrase, retained.text)
+        self.assertNotIn("horse battery staple", retained.text)
+        self.assertNotIn(alphabetic_secret, retained.text)
+        self.assertIn("labelled_credential", retained.detectors)
+        self.assertIn("high_entropy", retained.detectors)
+
+    def test_truncated_private_key_block_is_redacted_to_end_of_text(self):
+        label = "PRIVATE" + " KEY"
+        truncated = f"prefix -----BEGIN {label}-----\nfixture-material-without-an-end-marker"
+        retained = sanitize_retained_text(truncated)
+        self.assertEqual(retained.text, "prefix [REDACTED]")
+        self.assertIn("private_key", retained.detectors)
+
     def test_oversized_context_and_retained_text_fail_closed(self):
         guard = AIEgressGuard(max_context_bytes=32)
         decision = guard.inspect(valid_context())
