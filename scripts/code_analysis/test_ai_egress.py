@@ -93,6 +93,7 @@ class AIEgressGuardTests(unittest.TestCase):
             {"file_path": ".docker/config.json", "start_line": 1, "end_line": 1,
              "content": '{"auth":"' + docker_auth + '"}'},
         ])
+        context["logs"][0]["message"] = '{"auth":"' + docker_auth + '"}'
         decision = self.guard.inspect(context)
         serialized = self.guard.serialize(decision).decode("utf-8")
         self.assertEqual(decision.status, "redacted")

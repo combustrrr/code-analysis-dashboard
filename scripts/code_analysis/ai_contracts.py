@@ -25,6 +25,7 @@ BATCH_SCHEMA_VERSION = "ai-finding-batch-v1"
 QUARANTINE_SCHEMA_VERSION = "ai-finding-quarantine-v1"
 MAX_RESPONSE_BYTES = 512 * 1024
 MAX_FINDINGS_PER_RESPONSE = 100
+MAX_JSON_NESTING = 64
 SCHEMA_PATH = (Path(__file__).resolve().parents[2] / "config" / "code-analysis" /
                "ai-finding-v1.schema.json")
 HEX_DIGEST = re.compile(r"^[0-9a-f]{64}$")
@@ -81,6 +82,29 @@ def _safe_path(parts: Any) -> str:
 
 def _error(code: str, path: str = "$") -> dict[str, str]:
     return {"code": code, "path": path}
+
+
+def _json_nesting_exceeds(text: str, limit: int = MAX_JSON_NESTING) -> bool:
+    depth = 0
+    in_string = False
+    escaped = False
+    for character in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif character == "\\":
+                escaped = True
+            elif character == '"':
+                in_string = False
+        elif character == '"':
+            in_string = True
+        elif character in "[{":
+            depth += 1
+            if depth > limit:
+                return True
+        elif character in "]}":
+            depth = max(0, depth - 1)
+    return False
 
 
 def normalize_code_window(value: str) -> str:
@@ -168,6 +192,8 @@ class AIFindingGate:
             try:
                 text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"),
                                   allow_nan=False)
+            except RecursionError:
+                return None, 0, [_error("response_nesting_invalid")]
             except (TypeError, ValueError):
                 return None, 0, [_error("response_not_json")]
             try:
@@ -176,11 +202,15 @@ class AIFindingGate:
                 return None, 0, [_error("response_invalid_unicode")]
             if size > self.max_response_bytes:
                 return None, size, [_error("response_too_large")]
+        if _json_nesting_exceeds(text):
+            return None, size, [_error("response_nesting_invalid")]
         try:
             value = json.loads(text, object_pairs_hook=_reject_duplicate_keys,
                                parse_constant=_reject_non_json_number)
         except _DuplicateKeyError:
             return None, size, [_error("duplicate_json_key")]
+        except RecursionError:
+            return None, size, [_error("response_nesting_invalid")]
         except (json.JSONDecodeError, ValueError):
             return None, size, [_error("response_not_json")]
         return value, size, []

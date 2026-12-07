@@ -186,6 +186,20 @@ class AIFindingSchemaTests(unittest.TestCase):
                  for item in attempt["errors"]}
         self.assertEqual(codes, {"response_invalid_unicode"})
 
+    def test_deep_json_nesting_is_retried_then_quarantined(self):
+        nested_response = "[" * 1100 + "0" + "]" * 1100
+        outcome = self.gate.run(
+            lambda *_: nested_response,
+            agent_id="security-reviewer",
+            model_id="fixture-model-v1",
+            prompt_hash=PROMPT_HASH,
+            code_window_for=lambda _: "unused",
+        )
+        self.assertEqual(outcome.status, "quarantined")
+        codes = {item["code"] for attempt in (outcome.quarantine or {})["attempts"]
+                 for item in attempt["errors"]}
+        self.assertEqual(codes, {"response_nesting_invalid"})
+
     def test_response_limit_and_duplicate_fingerprint_fail_closed(self):
         small_gate = AIFindingGate(max_response_bytes=32)
         _, errors, _ = small_gate.validate_response(batch(valid_finding()))
