@@ -1,3 +1,4 @@
+import copy
 import hashlib
 import json
 import os
@@ -104,6 +105,38 @@ class QueueContractTests(unittest.TestCase):
                 "capabilities": inventory["capabilities"], "evidence": inventory["evidence"],
                 "file_count": inventory["file_count"]}
 
+    def pr_capability_claim(self):
+        claim = self.intent()
+        intent = claim['intent']
+        intent['selection'] = {'kind': 'pr', 'ref': '410'}
+        intent['pr_context'] = {
+            'number': 410,
+            'head_repository': intent['source_repository'],
+            'head_repository_id': intent['source_repository_id'],
+            'head_branch': 'feat/scanner-portfolio-kotlin',
+            'head_sha': intent['source_sha'],
+            'base_repository': intent['source_repository'],
+            'base_branch': 'main',
+            'base_sha': 'd' * 40,
+        }
+        identity = build_scan_identity(
+            intent['source_repository_id'], intent['pr_context']['head_branch'],
+            intent['pr_context']['number'], intent['source_sha'])
+        intent['scan_identity'] = identity
+        intent['analysis_key']['scan_identity_key'] = identity['key']
+        capabilities = intent['source_capabilities']
+        capabilities['capabilities'] = sorted([*capabilities['capabilities'], 'target:pull-request'])
+        capabilities['evidence'] = {**capabilities['evidence'],
+                                    'target:pull-request': ['pull-request:410']}
+        inventory = {'schema_version': capabilities['inventory_schema_version'],
+                     'capabilities': capabilities['capabilities'],
+                     'evidence': capabilities['evidence'], 'file_count': capabilities['file_count']}
+        capabilities['digest'] = hashlib.sha256(json.dumps(
+            inventory, sort_keys=True, separators=(',', ':'), ensure_ascii=False
+        ).encode()).hexdigest()
+        intent['analysis_key']['source_capability_digest'] = capabilities['digest']
+        return claim
+
     def test_claim_becomes_pinned_target_with_embedded_envelope(self):
         claim = self.intent()
         row = scanner_target(claim)
@@ -153,36 +186,8 @@ class QueueContractTests(unittest.TestCase):
         self.assertEqual(row['pr_context'], intent['pr_context'])
 
     def test_reconstructed_pr_target_restores_pull_request_capability(self):
-        claim = self.intent()
+        claim = self.pr_capability_claim()
         intent = claim['intent']
-        intent['selection'] = {'kind': 'pr', 'ref': '410'}
-        intent['pr_context'] = {
-            'number': 410,
-            'head_repository': intent['source_repository'],
-            'head_repository_id': intent['source_repository_id'],
-            'head_branch': 'feat/scanner-portfolio-kotlin',
-            'head_sha': intent['source_sha'],
-            'base_repository': intent['source_repository'],
-            'base_branch': 'main',
-            'base_sha': 'd' * 40,
-        }
-        identity = build_scan_identity(
-            intent['source_repository_id'], intent['pr_context']['head_branch'],
-            intent['pr_context']['number'], intent['source_sha'])
-        intent['scan_identity'] = identity
-        intent['analysis_key']['scan_identity_key'] = identity['key']
-        capabilities = intent['source_capabilities']
-        capabilities['capabilities'] = sorted([*capabilities['capabilities'], 'target:pull-request'])
-        capabilities['evidence'] = {**capabilities['evidence'],
-                                    'target:pull-request': ['pull-request:410']}
-        inventory = {'schema_version': capabilities['inventory_schema_version'],
-                     'capabilities': capabilities['capabilities'],
-                     'evidence': capabilities['evidence'], 'file_count': capabilities['file_count']}
-        capabilities['digest'] = hashlib.sha256(json.dumps(
-            inventory, sort_keys=True, separators=(',', ':'), ensure_ascii=False
-        ).encode()).hexdigest()
-        intent['analysis_key']['source_capability_digest'] = capabilities['digest']
-
         row = scanner_target(claim)
         runtime = self.capabilities()
         restored = restore_target_capabilities(row, intent, runtime)
@@ -192,6 +197,37 @@ class QueueContractTests(unittest.TestCase):
         self.assertEqual(row['pr_context'], intent['pr_context'])
         self.assertIn('target:pull-request', restored['capabilities'])
         self.assertEqual(restored['evidence']['target:pull-request'], ['pull-request:410'])
+
+    def test_reconstructed_pr_target_rejects_every_canonical_identity_mismatch(self):
+        claim = self.pr_capability_claim()
+        row = scanner_target(claim)
+        intent = claim['intent']
+        identity = intent['scan_identity']
+        mutations = {
+            'selection kind': lambda target, envelope: envelope['selection'].update(kind='branch'),
+            'positive integer PR number': lambda target, envelope: envelope['pr_context'].update(number='410'),
+            'target kind': lambda target, envelope: target.update(kind='branch'),
+            'target PR number': lambda target, envelope: target.update(pr=411),
+            'target nested PR context': lambda target, envelope: target['pr_context'].update(base_sha='e' * 40),
+            'identity PR number': lambda target, envelope: envelope.update(scan_identity=build_scan_identity(
+                identity['repo_id'], identity['branch_name'], 411, identity['head_sha'])),
+            'identity branch': lambda target, envelope: envelope.update(scan_identity=build_scan_identity(
+                identity['repo_id'], 'other-branch', identity['pr_number'], identity['head_sha'])),
+            'identity head SHA': lambda target, envelope: envelope.update(scan_identity=build_scan_identity(
+                identity['repo_id'], identity['branch_name'], identity['pr_number'], 'c' * 40)),
+            'target head SHA': lambda target, envelope: target.update(head_sha='c' * 40),
+        }
+
+        for label, mutate in mutations.items():
+            with self.subTest(field=label):
+                invalid_row = copy.deepcopy(row)
+                invalid_intent = copy.deepcopy(intent)
+                runtime = self.capabilities()
+                mutate(invalid_row, invalid_intent)
+                with self.assertRaisesRegex(ValueError, 'canonical scan identity|no longer proves'):
+                    restore_target_capabilities(invalid_row, invalid_intent, runtime)
+                self.assertNotIn('target:pull-request', runtime['capabilities'])
+                self.assertNotIn('target:pull-request', runtime['evidence'])
 
     def test_branch_target_cannot_restore_pull_request_capability(self):
         claim = self.intent()
