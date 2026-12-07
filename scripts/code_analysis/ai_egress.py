@@ -39,7 +39,8 @@ _PRIVATE_KEY_END = re.compile(
     re.IGNORECASE,
 )
 _AUTHORIZATION = re.compile(
-    r"(?im)\b(?:proxy-)?authorization\s*[:=]\s*(?:bearer|basic)?\s*[^\s,;]+"
+    r"(?im)\b(?:proxy-)?authorization[ \t]{0,32}[:=][ \t]{0,32}"
+    r"(?:(?:bearer|basic)[ \t]{1,32})?[^ \t\r\n,;]{1,4096}"
 )
 _COOKIE = re.compile(r"(?im)\b(?:set-cookie|cookie)\s*:\s*[^\r\n]+")
 _URL_CREDENTIAL = re.compile(r"(?i)\bhttps?://[^\s/:@]+:[^\s/@]+@")
