@@ -78,6 +78,19 @@ class AIEgressGuardTests(unittest.TestCase):
                 with self.assertRaisesRegex(EgressBlockedError, "context_schema_invalid"):
                     self.guard.serialize(decision)
 
+    def test_deeply_nested_context_fails_closed(self):
+        context = valid_context()
+        nested: object = "leaf"
+        for _ in range(10_000):
+            nested = [nested]
+        context["unexpected"] = nested
+
+        decision = self.guard.inspect(context)
+
+        self.assertEqual(decision.status, "blocked")
+        self.assertIsNone(decision.payload)
+        self.assertEqual(decision.evidence["reason"], "context_not_json")
+
     def test_env_and_private_key_files_are_removed_whole(self):
         env_secret = "env-" + "A1b2C3d4E5f6G7h8I9j0"
         private_material = private_key_fixture()

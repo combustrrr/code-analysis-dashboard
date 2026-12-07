@@ -329,7 +329,7 @@ class AIEgressGuard:
         try:
             encoded = json.dumps(context, ensure_ascii=False, separators=(",", ":"),
                                  allow_nan=False).encode("utf-8")
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, RecursionError):
             return EgressDecision("blocked", None, self._evidence(
                 "blocked", [], "context_not_json"))
         if len(encoded) > self.max_context_bytes:
