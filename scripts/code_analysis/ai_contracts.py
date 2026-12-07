@@ -158,7 +158,10 @@ class AIFindingGate:
                 return None, size, [_error("response_not_utf8")]
         elif isinstance(payload, str):
             text = payload
-            size = len(text.encode("utf-8"))
+            try:
+                size = len(text.encode("utf-8"))
+            except UnicodeEncodeError:
+                return None, 0, [_error("response_invalid_unicode")]
             if size > self.max_response_bytes:
                 return None, size, [_error("response_too_large")]
         else:
@@ -167,7 +170,10 @@ class AIFindingGate:
                                   allow_nan=False)
             except (TypeError, ValueError):
                 return None, 0, [_error("response_not_json")]
-            size = len(text.encode("utf-8"))
+            try:
+                size = len(text.encode("utf-8"))
+            except UnicodeEncodeError:
+                return None, 0, [_error("response_invalid_unicode")]
             if size > self.max_response_bytes:
                 return None, size, [_error("response_too_large")]
         try:
@@ -202,6 +208,12 @@ class AIFindingGate:
             if not isinstance(row, dict):
                 validation_errors.append(_error("finding_not_object", f"$.findings[{index}]"))
                 continue
+            try:
+                json.dumps(row, ensure_ascii=False, allow_nan=False).encode("utf-8")
+            except UnicodeEncodeError:
+                validation_errors.append(_error(
+                    "response_invalid_unicode", f"$.findings[{index}]"
+                ))
             for issue in sorted(self._validator.iter_errors(row),
                                 key=lambda item: (
                                     ".".join(str(part) for part in item.absolute_path),

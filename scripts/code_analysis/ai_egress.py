@@ -23,15 +23,16 @@ CONTEXT_SCHEMA_VERSION = "agent-context-v1"
 EVIDENCE_SCHEMA_VERSION = "ai-egress-evidence-v1"
 MAX_CONTEXT_BYTES = 256 * 1024
 MAX_RETAINED_TEXT_BYTES = 64 * 1024
+MAX_DECODE_LAYERS = 8
 SCHEMA_PATH = (Path(__file__).resolve().parents[2] / "config" / "code-analysis" /
                "agent-context-v1.schema.json")
 REDACTION = "[REDACTED]"
 
 _PRIVATE_KEY_BEGIN = re.compile(
-    r"-----BEGIN(?: [A-Z0-9]+)* PRIVATE KEY-----", re.IGNORECASE
+    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----", re.IGNORECASE
 )
 _PRIVATE_KEY_END = re.compile(
-    r"-----END(?: [A-Z0-9]+)* PRIVATE KEY-----", re.IGNORECASE
+    r"-----END [A-Z0-9 ]*PRIVATE KEY-----", re.IGNORECASE
 )
 _AUTHORIZATION = re.compile(
     r"(?im)\b(?:proxy-)?authorization\s*[:=]\s*(?:bearer|basic)?\s*[^\s,;]+"
@@ -42,10 +43,9 @@ _KNOWN_TOKEN = re.compile(
     r"(?i)\b(?:gh[pousr]_[A-Za-z0-9_]{20,255}|github_pat_[A-Za-z0-9_]{20,255}|"
     r"sk-(?:proj-)?[A-Za-z0-9_-]{20,255}|AKIA[0-9A-Z]{16})\b"
 )
-_LABELLED_SECRET = re.compile(
-    r"(?im)(\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|"
-    r"password|passwd|secret|token)\b\s*[:=]\s*)"
-    r"(?:\"(?:\\.|[^\"\\\r\n])*\"|'(?:\\.|[^'\\\r\n])*'|[^\s,;}]+)"
+_LABELLED_SECRET_PREFIX = re.compile(
+    r"(?im)\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|"
+    r"password|passwd|secret|token)\b\s*[:=]\s*"
 )
 _SIGNED_QUERY = re.compile(
     r"(?i)([?&](?:x-amz-signature|signature|sig|token|access_token)=)[^&#\s]+"
@@ -127,6 +127,41 @@ def _redact_private_key_blocks(value: str) -> tuple[str, int]:
     return "".join(pieces), count
 
 
+def _redact_labelled_secrets(value: str) -> tuple[str, int]:
+    """Redact labelled values, treating an unmatched quote as extending to EOL."""
+    pieces: list[str] = []
+    cursor = 0
+    count = 0
+    while match := _LABELLED_SECRET_PREFIX.search(value, cursor):
+        pieces.append(value[cursor:match.start()])
+        pieces.append(match.group(0))
+        value_start = match.end()
+        value_end = value_start
+        if value_start < len(value) and value[value_start] in {'"', "'"}:
+            quote = value[value_start]
+            value_end += 1
+            escaped = False
+            while value_end < len(value) and value[value_end] not in "\r\n":
+                character = value[value_end]
+                value_end += 1
+                if escaped:
+                    escaped = False
+                elif character == "\\":
+                    escaped = True
+                elif character == quote:
+                    break
+        else:
+            while (value_end < len(value)
+                   and not value[value_end].isspace()
+                   and value[value_end] not in ",;}"):
+                value_end += 1
+        pieces.append(REDACTION)
+        cursor = value_end
+        count += 1
+    pieces.append(value[cursor:])
+    return "".join(pieces), count
+
+
 def _decoded_variants(text: str) -> list[str]:
     variants: list[str] = []
     percent = unquote(text)
@@ -148,22 +183,37 @@ def _decoded_variants(text: str) -> list[str]:
 
 
 def _contains_sensitive(value: str) -> bool:
-    normalized = unicodedata.normalize("NFC", value)
-    if any(pattern.search(normalized) for pattern in (
-            _PRIVATE_KEY_BEGIN, _AUTHORIZATION, _COOKIE, _URL_CREDENTIAL,
-            _KNOWN_TOKEN, _LABELLED_SECRET, _SIGNED_QUERY, _EMAIL, _SSN,
-            _PHONE, _SPLIT_TOKEN)):
-        return True
-    if any(_looks_high_entropy(candidate) for candidate in _CANDIDATE.findall(normalized)):
-        return True
-    return any(_contains_sensitive(variant) for variant in _decoded_variants(normalized))
+    pending = [(unicodedata.normalize("NFC", value), 0)]
+    seen: set[str] = set()
+    while pending:
+        normalized, depth = pending.pop()
+        if normalized in seen:
+            continue
+        seen.add(normalized)
+        if any(pattern.search(normalized) for pattern in (
+                _PRIVATE_KEY_BEGIN, _AUTHORIZATION, _COOKIE, _URL_CREDENTIAL,
+                _KNOWN_TOKEN, _LABELLED_SECRET_PREFIX, _SIGNED_QUERY, _EMAIL,
+                _SSN, _PHONE, _SPLIT_TOKEN)):
+            return True
+        if any(_looks_high_entropy(candidate)
+               for candidate in _CANDIDATE.findall(normalized)):
+            return True
+        variants = _decoded_variants(normalized)
+        if variants and depth >= MAX_DECODE_LAYERS:
+            return True
+        pending.extend((variant, depth + 1) for variant in variants)
+    return False
 
 
 def sanitize_retained_text(value: str, *, max_bytes: int = MAX_RETAINED_TEXT_BYTES
                            ) -> TextSanitization:
     """Redact secrets and PII from prompts, output transcripts, or retained logs."""
     text = unicodedata.normalize("NFC", str(value))
-    if len(text.encode("utf-8")) > max_bytes:
+    try:
+        text_size = len(text.encode("utf-8"))
+    except UnicodeEncodeError as exc:
+        raise EgressBlockedError("retained_text_invalid_unicode") from exc
+    if text_size > max_bytes:
         raise EgressBlockedError("retained_text_too_large")
     detectors: set[str] = set()
 
@@ -181,7 +231,9 @@ def sanitize_retained_text(value: str, *, max_bytes: int = MAX_RETAINED_TEXT_BYT
     replace(_COOKIE, "cookie")
     replace(_URL_CREDENTIAL, "url_credentials", "https://[REDACTED]@")
     replace(_KNOWN_TOKEN, "known_token")
-    replace(_LABELLED_SECRET, "labelled_credential", r"\1[REDACTED]")
+    text, labelled_secret_count = _redact_labelled_secrets(text)
+    if labelled_secret_count:
+        detectors.add("labelled_credential")
     replace(_SIGNED_QUERY, "signed_url", r"\1[REDACTED]")
     replace(_EMAIL, "email")
     replace(_SSN, "government_id")

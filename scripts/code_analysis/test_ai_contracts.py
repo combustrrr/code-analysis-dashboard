@@ -170,6 +170,22 @@ class AIFindingSchemaTests(unittest.TestCase):
         self.assertNotIn("unexpected", retained)
         self.assertEqual(json.loads(retained)["status"], "quarantined")
 
+    def test_lone_surrogate_is_retried_then_quarantined(self):
+        row = valid_finding()
+        row["title"] = "invalid-\ud800-title"
+        encoded_response = json.dumps(batch(row))
+        outcome = self.gate.run(
+            lambda *_: encoded_response,
+            agent_id="security-reviewer",
+            model_id="fixture-model-v1",
+            prompt_hash=PROMPT_HASH,
+            code_window_for=lambda _: "unused",
+        )
+        self.assertEqual(outcome.status, "quarantined")
+        codes = {item["code"] for attempt in (outcome.quarantine or {})["attempts"]
+                 for item in attempt["errors"]}
+        self.assertEqual(codes, {"response_invalid_unicode"})
+
     def test_response_limit_and_duplicate_fingerprint_fail_closed(self):
         small_gate = AIFindingGate(max_response_bytes=32)
         _, errors, _ = small_gate.validate_response(batch(valid_finding()))

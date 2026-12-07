@@ -180,6 +180,27 @@ class AIEgressGuardTests(unittest.TestCase):
         self.assertIn("labelled_credential", retained.detectors)
         self.assertIn("high_entropy", retained.detectors)
 
+    def test_unterminated_quoted_credential_is_redacted_to_end_of_line(self):
+        passphrase = "correct horse battery staple"
+        retained = sanitize_retained_text(
+            f'password="{passphrase}\nnext_setting=true'
+        )
+        self.assertNotIn(passphrase, retained.text)
+        self.assertNotIn("horse battery staple", retained.text)
+        self.assertIn("next_setting=true", retained.text)
+        self.assertIn("labelled_credential", retained.detectors)
+
+    def test_nested_percent_encoding_is_bounded_and_fails_closed(self):
+        nested = "%" + "25" * 500
+        context = valid_context()
+        context["code_windows"][0]["content"] = nested
+        decision = self.guard.inspect(context)
+        self.assertEqual(decision.status, "redacted")
+        payload = decision.payload or {}
+        retained = payload["code_windows"][0]["content"]
+        self.assertNotIn(nested, retained)
+        self.assertIn(REDACTION, retained)
+
     def test_truncated_private_key_block_is_redacted_to_end_of_text(self):
         label = "PRIVATE" + " KEY"
         truncated = f"prefix -----BEGIN {label}-----\nfixture-material-without-an-end-marker"
@@ -194,6 +215,8 @@ class AIEgressGuardTests(unittest.TestCase):
         self.assertEqual(decision.evidence["reason"], "context_too_large")
         with self.assertRaisesRegex(EgressBlockedError, "retained_text_too_large"):
             sanitize_retained_text("x" * 20, max_bytes=8)
+        with self.assertRaisesRegex(EgressBlockedError, "retained_text_invalid_unicode"):
+            sanitize_retained_text("\ud800")
 
 
 if __name__ == "__main__":
