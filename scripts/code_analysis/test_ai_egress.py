@@ -308,6 +308,19 @@ class AIEgressGuardTests(unittest.TestCase):
         with self.assertRaisesRegex(EgressBlockedError, "context_schema_invalid"):
             self.guard.serialize(forged)
 
+    def test_redaction_that_expands_a_bounded_field_fails_closed(self):
+        context = valid_context()
+        context["findings"][0]["title"] = "x" * 489 + " password=a"
+        self.assertEqual(len(context["findings"][0]["title"]), 500)
+
+        decision = self.guard.inspect(context)
+
+        self.assertEqual(decision.status, "blocked")
+        self.assertEqual(decision.evidence["reason"], "context_schema_invalid")
+        self.assertIsNone(decision.payload)
+        with self.assertRaisesRegex(EgressBlockedError, "context_schema_invalid"):
+            self.guard.serialize(decision)
+
 
 if __name__ == "__main__":
     unittest.main()

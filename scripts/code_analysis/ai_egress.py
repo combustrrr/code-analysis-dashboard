@@ -422,6 +422,19 @@ class AIEgressGuard:
             return EgressDecision("blocked", None, self._evidence(
                 "blocked", [], error.reason))
 
+        # Redaction tokens may be longer than the sensitive value they replace.
+        # Revalidate the exact outbound representation so an apparently safe
+        # decision cannot become unserializable at the provider boundary.
+        if list(self._validator.iter_errors(cast(Any, clean))):
+            return EgressDecision("blocked", None, self._evidence(
+                "blocked", [], "context_schema_invalid"))
+        sanitized_bytes = json.dumps(
+            clean, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8")
+        if len(sanitized_bytes) > self.max_context_bytes:
+            return EgressDecision("blocked", None, self._evidence(
+                "blocked", [], "context_too_large"))
+
         status = "redacted" if items else "allowed"
         return EgressDecision(status, clean, self._evidence(status, items))
 
