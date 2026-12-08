@@ -274,6 +274,21 @@ class AIEgressGuardTests(unittest.TestCase):
         self.assertNotIn("battery staple", retained.text)
         self.assertIn("next_setting=true", retained.text)
 
+    def test_multiline_credential_forms_fail_closed_through_the_field(self):
+        passphrase = "correct horse battery staple"
+        cases = (
+            f"password=\n  {passphrase}",
+            f"password=<<EOF\n{passphrase}\nEOF",
+            f"password={{\n  value: {passphrase}\n}}",
+            f"password=first-part\\\n{passphrase}",
+        )
+        for value in cases:
+            with self.subTest(value=value[:20]):
+                retained = sanitize_retained_text(value)
+                self.assertNotIn(passphrase, retained.text)
+                self.assertNotIn("horse battery staple", retained.text)
+                self.assertIn("labelled_credential", retained.detectors)
+
     def test_compound_and_quoted_credential_labels_are_redacted(self):
         passphrase = "correct horse battery staple"
         retained = sanitize_retained_text(

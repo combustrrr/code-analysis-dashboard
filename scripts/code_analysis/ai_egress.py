@@ -184,7 +184,10 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
         pieces.append(match.group(0))
         value_start = match.end()
         value_end = value_start
-        if value_start < len(value) and value[value_start] in {'"', "'"}:
+        if ((value_start < len(value) and value[value_start] in "\r\n")
+                or value.startswith("<<", value_start)):
+            value_end = len(value)
+        elif value_start < len(value) and value[value_start] in {'"', "'"}:
             quote = value[value_start]
             delimiter = quote * 3
             if value.startswith(delimiter, value_start):
@@ -204,6 +207,9 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
         else:
             while value_end < len(value) and value[value_end] not in "\r\n":
                 value_end += 1
+            fragment = value[value_start:value_end].rstrip()
+            if fragment.endswith(("\\", "{", "[", "(")):
+                value_end = len(value)
         pieces.append(REDACTION)
         cursor = value_end
         search_cursor = cursor
