@@ -47,7 +47,7 @@ _COOKIE = re.compile(
     r"[ \t]*[:=][^\r\n]*"
 )
 _URL_CREDENTIAL = re.compile(
-    r"(?i)\b([a-z][a-z0-9+.-]{1,31}://)[^\s/@]*:[^\s/@]+@"
+    r"(?i)\b([a-z][a-z0-9+.-]{0,31}://)[^\s/@]*:[^\s/@]+@"
 )
 _KNOWN_TOKEN = re.compile(
     r"(?i)\b(?:gh[pousr]_[A-Za-z0-9_]{20,255}|github_pat_[A-Za-z0-9_]{20,255}|"
@@ -152,6 +152,7 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
             and (
                 label_parts[-1] in {
                     "auth", "password", "passwd", "secret", "token", "apikey",
+                    "credential", "credentials",
                 }
                 or label_parts[-2:] in {
                     ("api", "key"),

@@ -3,15 +3,6 @@ name: Dependency review
 on:
   pull_request:
   workflow_dispatch:
-    inputs:
-      base_ref:
-        description: Base commit SHA for a manual dependency review retry
-        required: true
-        type: string
-      head_ref:
-        description: Head commit SHA for a manual dependency review retry
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -34,15 +25,9 @@ jobs:
           python-version: '3.11'
       - name: Validate policy and time-bounded exceptions
         run: python -m scripts.code_analysis.release_governance policy
-      - name: Bind manual review to the dispatched head
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          DISPATCH_HEAD: ${{ github.sha }}
-          EXPECTED_HEAD: ${{ inputs.head_ref }}
-        run: test "$DISPATCH_HEAD" = "$EXPECTED_HEAD"
       - name: Block new vulnerable or incompatible dependencies
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           config-file: .github/dependency-review-config.yml
-          base-ref: ${{ github.event_name == 'workflow_dispatch' && inputs.base_ref || github.event.pull_request.base.sha }}
-          head-ref: ${{ github.event_name == 'workflow_dispatch' && inputs.head_ref || github.event.pull_request.head.sha }}
+          base-ref: ${{ github.event_name == 'workflow_dispatch' && github.event.repository.default_branch || github.event.pull_request.base.sha }}
+          head-ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.pull_request.head.sha }}
