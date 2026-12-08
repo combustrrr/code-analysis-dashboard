@@ -188,20 +188,15 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
             quote = value[value_start]
             delimiter = quote * 3
             if value.startswith(delimiter, value_start):
-                closing = value.find(delimiter, value_start + 3)
-                value_end = len(value) if closing < 0 else closing + 3
+                # Multiline/concatenated string grammars are language-specific.
+                # Once a credential uses a triple delimiter, retain no tail that
+                # could contain another fragment of the same value.
+                value_end = len(value)
             else:
-                value_end += 1
-                escaped = False
+                # Consume the complete physical line. Stopping at the first
+                # closing quote can expose a concatenated credential fragment.
                 while value_end < len(value) and value[value_end] not in "\r\n":
-                    character = value[value_end]
                     value_end += 1
-                    if escaped:
-                        escaped = False
-                    elif character == "\\":
-                        escaped = True
-                    elif character == quote:
-                        break
         elif value_start < len(value) and value[value_start] in "|>":
             # YAML block scalars can carry arbitrary secret text on following lines.
             # Fail closed through the retained field instead of trying to parse YAML.

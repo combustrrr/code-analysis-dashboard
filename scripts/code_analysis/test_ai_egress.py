@@ -227,7 +227,7 @@ class AIEgressGuardTests(unittest.TestCase):
         passphrase = "correct horse battery staple"
         alphabetic_secret = "AbCdEfGhIjKlMnOpQrStUvWxYz"
         retained = sanitize_retained_text(
-            f'password="{passphrase}" opaque={alphabetic_secret}'
+            f'password="{passphrase}"\nopaque={alphabetic_secret}'
         )
         self.assertNotIn(passphrase, retained.text)
         self.assertNotIn("horse battery staple", retained.text)
@@ -264,6 +264,15 @@ class AIEgressGuardTests(unittest.TestCase):
                 self.assertNotIn(passphrase, retained.text)
                 self.assertNotIn("horse battery staple", retained.text)
                 self.assertIn("labelled_credential", retained.detectors)
+
+    def test_concatenated_quoted_credential_fragments_are_not_retained(self):
+        retained = sanitize_retained_text(
+            'password="correct horse" + " battery staple"\nnext_setting=true'
+        )
+
+        self.assertNotIn("correct horse", retained.text)
+        self.assertNotIn("battery staple", retained.text)
+        self.assertIn("next_setting=true", retained.text)
 
     def test_compound_and_quoted_credential_labels_are_redacted(self):
         passphrase = "correct horse battery staple"
