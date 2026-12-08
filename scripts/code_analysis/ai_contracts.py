@@ -302,6 +302,21 @@ class AIFindingGate:
                         break
                     for field in ("title", "evidence", "remediation"):
                         row[field] = sanitize_retained_text(str(row[field])).text
+                    sanitized_issues = sorted(
+                        self._validator.iter_errors(row),
+                        key=lambda item: (
+                            ".".join(str(part) for part in item.absolute_path),
+                            item.validator or "",
+                        ),
+                    )
+                    if sanitized_issues:
+                        issue = sanitized_issues[0]
+                        errors = [_error(
+                            f"sanitized_schema_{issue.validator or 'invalid'}",
+                            f"$.findings[{len(accepted)}]"
+                            + _safe_path(issue.absolute_path).removeprefix("$"),
+                        )]
+                        break
                     try:
                         stable_id = finding_id(FingerprintInput(
                             agent_id=agent_id,

@@ -39,10 +39,13 @@ _PRIVATE_KEY_END = re.compile(
     re.IGNORECASE,
 )
 _AUTHORIZATION = re.compile(
-    r"(?im)\b(?:proxy-)?authorization[ \t]{0,32}[:=][ \t]{0,32}"
-    r"(?:(?:bearer|basic)[ \t]{1,32})?[^ \t\r\n,;]{1,4096}"
+    r"(?im)(?<![A-Za-z0-9_-])['\"]?(?:proxy-)?authorization['\"]?"
+    r"[ \t]*[:=][^\r\n]*"
 )
-_COOKIE = re.compile(r"(?im)\b(?:set-cookie|cookie)\s*:\s*[^\r\n]+")
+_COOKIE = re.compile(
+    r"(?im)(?<![A-Za-z0-9_-])['\"]?(?:set-cookie|cookie)['\"]?"
+    r"[ \t]*:[^\r\n]*"
+)
 _URL_CREDENTIAL = re.compile(r"(?i)\bhttps?://[^\s/:@]+:[^\s/@]+@")
 _KNOWN_TOKEN = re.compile(
     r"(?i)\b(?:gh[pousr]_[A-Za-z0-9_]{20,255}|github_pat_[A-Za-z0-9_]{20,255}|"

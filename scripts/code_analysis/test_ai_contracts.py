@@ -113,6 +113,24 @@ class AIFindingSchemaTests(unittest.TestCase):
         self.assertNotIn("owner@example.invalid", retained)
         self.assertIn("[REDACTED]", retained)
 
+    def test_redaction_expansion_is_revalidated_and_quarantined(self):
+        row = valid_finding()
+        row["title"] = "x" * 189 + " password=a"
+        self.assertEqual(len(row["title"]), 200)
+
+        result = self.gate.run(
+            lambda *_: batch(copy.deepcopy(row)),
+            agent_id="security-reviewer",
+            model_id="fixture-model-v1",
+            prompt_hash=PROMPT_HASH,
+            code_window_for=lambda _: "dangerous(request.body)",
+        )
+
+        self.assertEqual(result.status, "quarantined")
+        codes = {item["code"] for attempt in (result.quarantine or {})["attempts"]
+                 for item in attempt["errors"]}
+        self.assertEqual(codes, {"sanitized_schema_maxLength"})
+
     def test_sensitive_or_invalid_gate_metadata_is_rejected_before_producer(self):
         producer_called = False
 

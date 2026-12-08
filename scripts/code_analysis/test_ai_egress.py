@@ -155,6 +155,29 @@ class AIEgressGuardTests(unittest.TestCase):
                          "phone", "private_key", "encoded_secret", "authorization"}
                         <= detectors)
 
+    def test_quoted_and_over_bound_headers_are_redacted_to_end_of_line(self):
+        authorization = "Bearer low-entropy-secret"
+        cookie = "session=low-entropy-cookie"
+        oversized = "secret" + "x" * 5000
+        context = valid_context()
+        context["logs"][0]["message"] = "\n".join([
+            '{"Authorization": "' + authorization + '"}',
+            '{"cookie": "' + cookie + '"}',
+            "Authorization:" + " " * 100 + "short-secret",
+        ])
+        context["code_windows"][0]["content"] = "Authorization: " + oversized
+
+        decision = self.guard.inspect(context)
+        retained = json.dumps(decision.payload)
+
+        self.assertEqual(decision.status, "redacted")
+        self.assertNotIn(authorization, retained)
+        self.assertNotIn(cookie, retained)
+        self.assertNotIn(oversized, retained)
+        detectors = {item["detector"] for item in
+                     decision.evidence["blocked_egress_items"]}
+        self.assertTrue({"authorization", "cookie"} <= detectors)
+
     def test_sensitive_canonical_identity_blocks_instead_of_mutating(self):
         token = "gh" + "p_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4"
         context = valid_context()
