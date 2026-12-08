@@ -154,6 +154,10 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
                 or label_parts[-2:] in {
                     ("api", "key"),
                     ("secret", "key"),
+                    ("access", "key"),
+                    ("private", "key"),
+                    ("signing", "key"),
+                    ("encryption", "key"),
                     ("access", "token"),
                     ("auth", "token"),
                     ("client", "secret"),
