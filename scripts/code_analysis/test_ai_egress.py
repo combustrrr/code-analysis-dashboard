@@ -166,6 +166,8 @@ class AIEgressGuardTests(unittest.TestCase):
             'document.cookie = "' + cookie + '"',
             'SECRET_KEY="abc"',
             'AWS_SECRET_ACCESS_KEY="correct horse battery staple"',
+            "password=correct horse battery staple",
+            "REDIS_URL=redis://:secret@cache:6379/0",
             "Authorization:" + " " * 100 + "short-secret",
         ])
         context["code_windows"][0]["content"] = "Authorization: " + oversized
@@ -178,6 +180,7 @@ class AIEgressGuardTests(unittest.TestCase):
         self.assertNotIn(cookie, retained)
         self.assertNotIn("abc", retained)
         self.assertNotIn("correct horse battery staple", retained)
+        self.assertNotIn("redis://:secret@", retained)
         self.assertNotIn(oversized, retained)
         detectors = {item["detector"] for item in
                      decision.evidence["blocked_egress_items"]}

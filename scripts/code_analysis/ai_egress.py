@@ -46,7 +46,9 @@ _COOKIE = re.compile(
     r"(?im)(?<![A-Za-z0-9_-])['\"]?(?:set-cookie|cookie)['\"]?"
     r"[ \t]*[:=][^\r\n]*"
 )
-_URL_CREDENTIAL = re.compile(r"(?i)\bhttps?://[^\s/:@]+:[^\s/@]+@")
+_URL_CREDENTIAL = re.compile(
+    r"(?i)\b([a-z][a-z0-9+.-]{1,31}://)[^\s/@]*:[^\s/@]+@"
+)
 _KNOWN_TOKEN = re.compile(
     r"(?i)\b(?:gh[pousr]_[A-Za-z0-9_]{20,255}|github_pat_[A-Za-z0-9_]{20,255}|"
     r"sk-(?:proj-)?[A-Za-z0-9_-]{20,255}|AKIA[0-9A-Z]{16})\b"
@@ -185,9 +187,7 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
                 elif character == quote:
                     break
         else:
-            while (value_end < len(value)
-                   and not value[value_end].isspace()
-                   and value[value_end] not in ",;}"):
+            while value_end < len(value) and value[value_end] not in "\r\n":
                 value_end += 1
         pieces.append(REDACTION)
         cursor = value_end
@@ -267,15 +267,15 @@ def sanitize_retained_text(value: str, *, max_bytes: int = MAX_RETAINED_TEXT_BYT
         detectors.add("private_key")
     replace(_AUTHORIZATION, "authorization")
     replace(_COOKIE, "cookie")
-    replace(_URL_CREDENTIAL, "url_credentials", "https://[REDACTED]@")
+    replace(_URL_CREDENTIAL, "url_credentials", r"\1[REDACTED]@")
     replace(_KNOWN_TOKEN, "known_token")
+    replace(_EMAIL, "email")
+    replace(_SSN, "government_id")
+    replace(_PHONE, "phone")
     text, labelled_secret_count = _redact_labelled_secrets(text)
     if labelled_secret_count:
         detectors.add("labelled_credential")
     replace(_SIGNED_QUERY, "signed_url", r"\1[REDACTED]")
-    replace(_EMAIL, "email")
-    replace(_SSN, "government_id")
-    replace(_PHONE, "phone")
     replace(_SPLIT_TOKEN, "split_token")
 
     def redact_entropy(match: re.Match[str]) -> str:
