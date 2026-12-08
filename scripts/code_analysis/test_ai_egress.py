@@ -303,6 +303,17 @@ class AIEgressGuardTests(unittest.TestCase):
         self.assertEqual(retained.text.count(REDACTION), 9)
         self.assertIn("labelled_credential", retained.detectors)
 
+    def test_master_key_label_variants_are_redacted(self):
+        passphrase = "correct horse battery staple"
+        retained = sanitize_retained_text(
+            f'MASTER_KEY="{passphrase}"\nmasterKey="{passphrase}"\n'
+            f'MASTERKEY="{passphrase}"'
+        )
+
+        self.assertNotIn(passphrase, retained.text)
+        self.assertEqual(retained.text.count(REDACTION), 3)
+        self.assertIn("labelled_credential", retained.detectors)
+
     def test_nested_percent_encoding_is_bounded_and_fails_closed(self):
         nested = "%" + "25" * 500
         context = valid_context()
