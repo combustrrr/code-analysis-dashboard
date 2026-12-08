@@ -145,7 +145,12 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
     search_cursor = 0
     while match := _LABELLED_ASSIGNMENT.search(value, search_cursor):
         label_parts = tuple(
-            part for part in re.split(r"[_-]+", match.group("label").lower()) if part
+            part.lower()
+            for part in re.split(
+                r"[_-]+|(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])",
+                match.group("label"),
+            )
+            if part
         )
         credential_label = (
             bool(label_parts)
@@ -164,6 +169,7 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
                     ("access", "token"),
                     ("auth", "token"),
                     ("client", "secret"),
+                    ("pass", "phrase"),
                 }
             )
         )

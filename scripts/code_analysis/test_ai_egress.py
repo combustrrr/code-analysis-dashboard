@@ -249,11 +249,13 @@ class AIEgressGuardTests(unittest.TestCase):
         passphrase = "correct horse battery staple"
         retained = sanitize_retained_text(
             f'DB_PASSWORD="{passphrase}"\n"service_auth_token": "{passphrase}"\n'
-            f'backup-passphrase="{passphrase}"'
+            f'backup-passphrase="{passphrase}"\nclientSecret="{passphrase}"\n'
+            f'APIKey="{passphrase}"\nAWSSecretAccessKey="{passphrase}"\n'
+            f'passPhrase="{passphrase}"'
         )
         self.assertNotIn(passphrase, retained.text)
         self.assertNotIn("horse battery staple", retained.text)
-        self.assertEqual(retained.text.count(REDACTION), 3)
+        self.assertEqual(retained.text.count(REDACTION), 7)
         self.assertIn("labelled_credential", retained.detectors)
 
     def test_nested_percent_encoding_is_bounded_and_fails_closed(self):
