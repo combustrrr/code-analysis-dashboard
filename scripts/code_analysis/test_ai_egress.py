@@ -327,6 +327,20 @@ class AIEgressGuardTests(unittest.TestCase):
         self.assertNotIn(passphrase, retained.text)
         self.assertEqual(retained.text.count(REDACTION), len(labels))
 
+    def test_application_and_unknown_compound_keys_fail_closed_but_structural_keys_remain(self):
+        passphrase = "correct horse battery staple"
+        sensitive = ("APP_KEY", "applicationKey", "service_key", "vendorKey")
+        structural = ("cache_key", "primary_key", "sortKey", "partition_key")
+        retained = sanitize_retained_text("\n".join((
+            *(f'{label}="{passphrase}"' for label in sensitive),
+            *(f'{label}="ordinary identifier"' for label in structural),
+        )))
+
+        self.assertNotIn(passphrase, retained.text)
+        self.assertEqual(retained.text.count(REDACTION), len(sensitive))
+        for label in structural:
+            self.assertIn(label, retained.text)
+
     def test_nested_percent_encoding_is_bounded_and_fails_closed(self):
         nested = "%" + "25" * 500
         context = valid_context()

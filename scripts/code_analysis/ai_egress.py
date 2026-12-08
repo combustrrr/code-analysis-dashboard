@@ -67,6 +67,11 @@ _CANDIDATE = re.compile(r"(?<![A-Za-z0-9+/=_-])[A-Za-z0-9+/=_-]{20,}(?![A-Za-z0-
 _SPLIT_TOKEN = re.compile(
     r"(?i)(?:gh[pousr]_|github_pat_|sk-(?:proj-)?)['\"]?\s*\+\s*['\"]?[A-Za-z0-9_-]{16,}"
 )
+_STRUCTURAL_KEY_PREFIXES = frozenset({
+    "cache", "primary", "foreign", "sort", "partition", "dictionary", "lookup",
+    "map", "object", "item", "record", "row", "column", "index", "storage",
+    "scan", "slot", "analysis", "database", "dedupe", "idempotency",
+})
 
 
 @dataclass(frozen=True)
@@ -162,7 +167,8 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
                     "apikey", "accesskey", "privatekey", "secretkey", "signingkey",
                     "encryptionkey", "masterkey", "rootkey", "sessionkey", "authkey",
                     "clientkey", "providerkey", "webhookkey", "hmackey", "jwtkey",
-                    "sshkey", "tlskey", "accesstoken", "authtoken", "clientsecret",
+                    "sshkey", "tlskey", "appkey", "applicationkey", "accesstoken",
+                    "authtoken", "clientsecret",
                     "credential", "credentials",
                 }
                 or label_parts[-2:] in {
@@ -188,6 +194,11 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
                     ("client", "secret"),
                     ("pass", "phrase"),
                 }
+                or (
+                    len(label_parts) >= 2
+                    and label_parts[-1] == "key"
+                    and label_parts[-2] not in _STRUCTURAL_KEY_PREFIXES
+                )
             )
         )
         if not credential_label:
