@@ -235,6 +235,13 @@ class AIEgressGuardTests(unittest.TestCase):
         self.assertIn("labelled_credential", retained.detectors)
         self.assertIn("high_entropy", retained.detectors)
 
+    def test_unlabelled_lowercase_alphanumeric_high_entropy_value_is_redacted(self):
+        candidate = "k7m2q9v4x8p3r6t1w5z0n4c8"
+        retained = sanitize_retained_text(f"opaque {candidate}")
+
+        self.assertNotIn(candidate, retained.text)
+        self.assertIn("high_entropy", retained.detectors)
+
     def test_unterminated_quoted_credential_is_redacted_to_end_of_line(self):
         passphrase = "correct horse battery staple"
         retained = sanitize_retained_text(

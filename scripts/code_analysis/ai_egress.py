@@ -119,7 +119,9 @@ def _looks_high_entropy(value: str) -> bool:
                    any(char.isupper() for char in value),
                    any(char.isdigit() for char in value),
                    any(not char.isalnum() for char in value)))
-    return classes >= 3 and entropy >= 4.0
+    # Random service tokens commonly use only lowercase letters and digits.
+    # Requiring three classes lets those high-entropy values cross the boundary.
+    return classes >= 2 and entropy >= 4.0
 
 
 def _redact_private_key_blocks(value: str) -> tuple[str, int]:
