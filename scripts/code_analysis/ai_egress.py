@@ -72,6 +72,14 @@ _STRUCTURAL_KEY_PREFIXES = frozenset({
     "map", "object", "item", "record", "row", "column", "index", "storage",
     "scan", "slot", "analysis", "database", "dedupe", "idempotency",
 })
+_CREDENTIAL_LABEL_PAIRS = frozenset({
+    ("api", "key"), ("secret", "key"), ("access", "key"), ("private", "key"),
+    ("signing", "key"), ("encryption", "key"), ("master", "key"), ("root", "key"),
+    ("session", "key"), ("auth", "key"), ("client", "key"), ("provider", "key"),
+    ("webhook", "key"), ("hmac", "key"), ("jwt", "key"), ("ssh", "key"),
+    ("tls", "key"), ("access", "token"), ("auth", "token"),
+    ("client", "secret"), ("pass", "phrase"),
+})
 
 
 @dataclass(frozen=True)
@@ -171,29 +179,10 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
                     "authtoken", "clientsecret",
                     "credential", "credentials",
                 }
-                or label_parts[-2:] in {
-                    ("api", "key"),
-                    ("secret", "key"),
-                    ("access", "key"),
-                    ("private", "key"),
-                    ("signing", "key"),
-                    ("encryption", "key"),
-                    ("master", "key"),
-                    ("root", "key"),
-                    ("session", "key"),
-                    ("auth", "key"),
-                    ("client", "key"),
-                    ("provider", "key"),
-                    ("webhook", "key"),
-                    ("hmac", "key"),
-                    ("jwt", "key"),
-                    ("ssh", "key"),
-                    ("tls", "key"),
-                    ("access", "token"),
-                    ("auth", "token"),
-                    ("client", "secret"),
-                    ("pass", "phrase"),
-                }
+                or any(
+                    label_parts[index:index + 2] in _CREDENTIAL_LABEL_PAIRS
+                    for index in range(len(label_parts) - 1)
+                )
                 or (
                     len(label_parts) >= 2
                     and label_parts[-1] == "key"

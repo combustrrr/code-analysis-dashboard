@@ -341,6 +341,16 @@ class AIEgressGuardTests(unittest.TestCase):
         for label in structural:
             self.assertIn(label, retained.text)
 
+    def test_credential_pairs_are_detected_before_label_suffixes(self):
+        passphrase = "correct horse battery staple"
+        labels = ("SECRET_KEY_BASE", "API_KEY_VALUE", "CLIENT_SECRET_VALUE")
+        retained = sanitize_retained_text("\n".join(
+            f'{label}="{passphrase}"' for label in labels
+        ))
+
+        self.assertNotIn(passphrase, retained.text)
+        self.assertEqual(retained.text.count(REDACTION), len(labels))
+
     def test_nested_percent_encoding_is_bounded_and_fails_closed(self):
         nested = "%" + "25" * 500
         context = valid_context()
