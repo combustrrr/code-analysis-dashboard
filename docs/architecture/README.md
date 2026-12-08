@@ -12,6 +12,7 @@ behavior.
 | Workflow topology | [Workflow architecture](WORKFLOWS.md) | Current | Active workflows, authority, concurrency, and generation |
 | Repository structure | [Repository layout](repository-layout.md) | Current | Code ownership and dependency direction |
 | Data classification | [Data handling inventory](DATA_HANDLING_INVENTORY.md) | Current | Data, credentials, artifacts, and retention boundaries |
+| AI trust boundary | [AI evidence and egress](AI_EVIDENCE_AND_EGRESS.md) | Current foundation | Strict findings, fingerprinting, retry/quarantine, and pre-egress DLP |
 | External systems | [Integrations](INTEGRATIONS.md) | Current with explicitly labelled proposals | Scanner, GitHub, and repository integration catalog |
 | Source ownership | [Upstream boundary](UPSTREAM_SYNC_BOUNDARY.md) | Current boundary | Inspection versus authorized upstream changes |
 | Current report storage | [ADR-0005](../decisions/0005-r2-current-report-storage.md) | Accepted | Authoritative R2 storage decision |

@@ -6,6 +6,19 @@ uses Semantic Versioning.
 
 ## [Unreleased]
 
+### Added
+
+- Added provider-neutral `ai-finding-v1` and `agent-context-v1` contracts, bounded
+  single-retry/quarantine behavior, stable six-part SHA-256 AI advisory fingerprints,
+  and deterministic pre-egress secret/PII redaction. No live provider, BYOK storage, or
+  spend enforcement is included in this phase.
+
+### Security
+
+- Removed loose Flounder and VulnAgent JSON finding ingestion so proposed AI tools cannot
+  bypass strict validation, and ensured retained model text passes the same zero-leakage
+  sanitizer used for prompts and logs.
+
 ### Changed
 
 - Added an authoritative, risk-based engineering change protocol covering

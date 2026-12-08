@@ -34,6 +34,9 @@ private links, JSON download, Markdown download, and generated PDF download.
 
 Reports preserve secret redaction and treat scanner-controlled values as untrusted
 text. Incomplete channels remain visible and are not interpreted as zero findings.
+Future provider-generated AI rows must pass the strict Phase 2A output gate and retained-
+text DLP before they may enter this advisory surface; malformed output never reaches the
+report. This contract does not claim that a live provider is configured.
 
 The screen is optimized for review and export: severity colors, coverage status tokens,
 responsive tables, and high-contrast light/dark themes are provided by the Threat Report

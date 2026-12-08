@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://code-analysis-dashboard.example/schemas/agent-context-v1.schema.json",
+  "title": "AI Agent Context v1",
+  "description": "Strict allowlist for deterministic evidence that may cross an AI provider egress boundary after DLP.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "request_id",
+    "repo_id",
+    "repository",
+    "branch_name",
+    "pr_number",
+    "head_sha",
+    "agent_id",
+    "task",
+    "findings",
+    "code_windows",
+    "logs"
+  ],
+  "properties": {
+    "schema_version": {"const": "agent-context-v1"},
+    "request_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,95}$"
+    },
+    "repo_id": {"type": "integer", "minimum": 1},
+    "repository": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$"
+    },
+    "branch_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+    },
+    "pr_number": {"type": "integer", "minimum": 0},
+    "head_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "agent_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+    },
+    "task": {
+      "type": "string",
+      "enum": ["finding_review", "architecture_review", "remediation_review"]
+    },
+    "findings": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "finding_id",
+          "rule_id",
+          "category",
+          "severity",
+          "file_path",
+          "start_line",
+          "end_line",
+          "title",
+          "evidence_hash"
+        ],
+        "properties": {
+          "finding_id": {"type": "string", "minLength": 1, "maxLength": 160},
+          "rule_id": {"type": "string", "minLength": 1, "maxLength": 128},
+          "category": {"type": "string", "minLength": 1, "maxLength": 64},
+          "severity": {"type": "string", "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]},
+          "file_path": {"type": "string", "minLength": 1, "maxLength": 1024},
+          "start_line": {"type": "integer", "minimum": 1},
+          "end_line": {"type": "integer", "minimum": 1},
+          "title": {"type": "string", "minLength": 1, "maxLength": 500},
+          "evidence_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+        }
+      }
+    },
+    "code_windows": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file_path", "start_line", "end_line", "content"],
+        "properties": {
+          "file_path": {"type": "string", "minLength": 1, "maxLength": 1024},
+          "start_line": {"type": "integer", "minimum": 1},
+          "end_line": {"type": "integer", "minimum": 1},
+          "content": {"type": "string", "maxLength": 20000}
+        }
+      }
+    },
+    "logs": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "message"],
+        "properties": {
+          "source": {"type": "string", "minLength": 1, "maxLength": 200},
+          "message": {"type": "string", "maxLength": 4000}
+        }
+      }
+    }
+  }
+}
