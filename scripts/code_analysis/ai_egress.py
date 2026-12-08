@@ -55,7 +55,7 @@ _KNOWN_TOKEN = re.compile(
 )
 _LABELLED_ASSIGNMENT = re.compile(
     r"(?im)(?<![A-Za-z0-9])['\"]?"
-    r"(?P<label>[A-Za-z][A-Za-z0-9_-]{0,127})['\"]?[ \t]*[:=][ \t]*"
+    r"(?P<label>[A-Za-z][A-Za-z0-9_.-]{0,127})['\"]?[ \t]*[:=][ \t]*"
 )
 _SIGNED_QUERY = re.compile(
     r"(?i)([?&](?:x-amz-signature|signature|sig|token|access_token)=)[^&#\s]+"
@@ -147,7 +147,7 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
         label_parts = tuple(
             part.lower()
             for part in re.split(
-                r"[_-]+|(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])",
+                r"[_.-]+|(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])",
                 match.group("label"),
             )
             if part
@@ -156,7 +156,9 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
             bool(label_parts)
             and (
                 label_parts[-1] in {
-                    "auth", "password", "passwd", "passphrase", "secret", "token", "apikey",
+                    "auth", "password", "passwd", "pwd", "passphrase", "secret", "token",
+                    "apikey", "accesskey", "privatekey", "secretkey", "signingkey",
+                    "encryptionkey", "accesstoken", "authtoken", "clientsecret",
                     "credential", "credentials",
                 }
                 or label_parts[-2:] in {
