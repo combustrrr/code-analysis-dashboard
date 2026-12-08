@@ -170,6 +170,7 @@ class AIEgressGuardTests(unittest.TestCase):
             "REDIS_URL=redis://:secret@cache:6379/0",
             'DB_CREDENTIALS="alice:secret"',
             "x://user:secret@cache",
+            "password: |\n  correct horse battery staple",
             "Authorization:" + " " * 100 + "short-secret",
         ])
         context["code_windows"][0]["content"] = "Authorization: " + oversized
