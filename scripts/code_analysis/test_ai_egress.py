@@ -286,6 +286,12 @@ class AIEgressGuardTests(unittest.TestCase):
             sanitize_retained_text("x" * 20, max_bytes=8)
         with self.assertRaisesRegex(EgressBlockedError, "retained_text_invalid_unicode"):
             sanitize_retained_text("\ud800")
+        context = valid_context()
+        context["code_windows"][0]["content"] = "😀" * 16_385
+        decision = self.guard.inspect(context)
+        self.assertEqual(decision.status, "blocked")
+        self.assertEqual(decision.evidence["reason"], "retained_text_too_large")
+        self.assertIsNone(decision.payload)
 
     def test_serialization_revalidates_mutated_or_constructed_payloads(self):
         token = "gh" + "p_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4"

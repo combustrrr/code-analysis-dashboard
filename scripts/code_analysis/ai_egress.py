@@ -397,26 +397,30 @@ class AIEgressGuard:
                 items.append({"path": path, "detector": detector, "action": "redacted"})
             return sanitized.text
 
-        for index, finding in enumerate(clean["findings"]):
-            finding["file_path"] = scrub(finding["file_path"],
-                                          f"$.findings[{index}].file_path")
-            finding["title"] = scrub(finding["title"], f"$.findings[{index}].title")
-        retained_windows: list[dict[str, Any]] = []
-        for index, window in enumerate(clean["code_windows"]):
-            blocked_kind = _sensitive_file(window["file_path"])
-            if blocked_kind:
-                items.append({"path": f"$.code_windows[{index}]", "detector": blocked_kind,
-                              "action": "removed"})
-                continue
-            window["file_path"] = scrub(window["file_path"],
-                                         f"$.code_windows[{index}].file_path")
-            window["content"] = scrub(window["content"],
-                                       f"$.code_windows[{index}].content")
-            retained_windows.append(window)
-        clean["code_windows"] = retained_windows
-        for index, log in enumerate(clean["logs"]):
-            log["source"] = scrub(log["source"], f"$.logs[{index}].source")
-            log["message"] = scrub(log["message"], f"$.logs[{index}].message")
+        try:
+            for index, finding in enumerate(clean["findings"]):
+                finding["file_path"] = scrub(finding["file_path"],
+                                              f"$.findings[{index}].file_path")
+                finding["title"] = scrub(finding["title"], f"$.findings[{index}].title")
+            retained_windows: list[dict[str, Any]] = []
+            for index, window in enumerate(clean["code_windows"]):
+                blocked_kind = _sensitive_file(window["file_path"])
+                if blocked_kind:
+                    items.append({"path": f"$.code_windows[{index}]", "detector": blocked_kind,
+                                  "action": "removed"})
+                    continue
+                window["file_path"] = scrub(window["file_path"],
+                                             f"$.code_windows[{index}].file_path")
+                window["content"] = scrub(window["content"],
+                                           f"$.code_windows[{index}].content")
+                retained_windows.append(window)
+            clean["code_windows"] = retained_windows
+            for index, log in enumerate(clean["logs"]):
+                log["source"] = scrub(log["source"], f"$.logs[{index}].source")
+                log["message"] = scrub(log["message"], f"$.logs[{index}].message")
+        except EgressBlockedError as error:
+            return EgressDecision("blocked", None, self._evidence(
+                "blocked", [], error.reason))
 
         status = "redacted" if items else "allowed"
         return EgressDecision(status, clean, self._evidence(status, items))
