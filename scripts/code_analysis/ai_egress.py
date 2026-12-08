@@ -186,17 +186,22 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
         value_end = value_start
         if value_start < len(value) and value[value_start] in {'"', "'"}:
             quote = value[value_start]
-            value_end += 1
-            escaped = False
-            while value_end < len(value) and value[value_end] not in "\r\n":
-                character = value[value_end]
+            delimiter = quote * 3
+            if value.startswith(delimiter, value_start):
+                closing = value.find(delimiter, value_start + 3)
+                value_end = len(value) if closing < 0 else closing + 3
+            else:
                 value_end += 1
-                if escaped:
-                    escaped = False
-                elif character == "\\":
-                    escaped = True
-                elif character == quote:
-                    break
+                escaped = False
+                while value_end < len(value) and value[value_end] not in "\r\n":
+                    character = value[value_end]
+                    value_end += 1
+                    if escaped:
+                        escaped = False
+                    elif character == "\\":
+                        escaped = True
+                    elif character == quote:
+                        break
         elif value_start < len(value) and value[value_start] in "|>":
             # YAML block scalars can carry arbitrary secret text on following lines.
             # Fail closed through the retained field instead of trying to parse YAML.

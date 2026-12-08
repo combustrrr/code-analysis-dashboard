@@ -252,6 +252,19 @@ class AIEgressGuardTests(unittest.TestCase):
         self.assertIn("next_setting=true", retained.text)
         self.assertIn("labelled_credential", retained.detectors)
 
+    def test_triple_quoted_credentials_are_consumed_through_the_full_delimiter(self):
+        passphrase = "correct horse battery staple"
+        for value in (
+            f'password="""{passphrase}"""\nnext_setting=true',
+            f"password='''first line\n{passphrase}\nlast line'''\nnext_setting=true",
+            f'password="""{passphrase}',
+        ):
+            with self.subTest(value=value[:20]):
+                retained = sanitize_retained_text(value)
+                self.assertNotIn(passphrase, retained.text)
+                self.assertNotIn("horse battery staple", retained.text)
+                self.assertIn("labelled_credential", retained.detectors)
+
     def test_compound_and_quoted_credential_labels_are_redacted(self):
         passphrase = "correct horse battery staple"
         retained = sanitize_retained_text(
