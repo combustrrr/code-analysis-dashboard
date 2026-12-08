@@ -248,11 +248,12 @@ class AIEgressGuardTests(unittest.TestCase):
     def test_compound_and_quoted_credential_labels_are_redacted(self):
         passphrase = "correct horse battery staple"
         retained = sanitize_retained_text(
-            f'DB_PASSWORD="{passphrase}"\n"service_auth_token": "{passphrase}"'
+            f'DB_PASSWORD="{passphrase}"\n"service_auth_token": "{passphrase}"\n'
+            f'backup-passphrase="{passphrase}"'
         )
         self.assertNotIn(passphrase, retained.text)
         self.assertNotIn("horse battery staple", retained.text)
-        self.assertEqual(retained.text.count(REDACTION), 2)
+        self.assertEqual(retained.text.count(REDACTION), 3)
         self.assertIn("labelled_credential", retained.detectors)
 
     def test_nested_percent_encoding_is_bounded_and_fails_closed(self):

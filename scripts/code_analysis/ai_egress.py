@@ -151,7 +151,7 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
             bool(label_parts)
             and (
                 label_parts[-1] in {
-                    "auth", "password", "passwd", "secret", "token", "apikey",
+                    "auth", "password", "passwd", "passphrase", "secret", "token", "apikey",
                     "credential", "credentials",
                 }
                 or label_parts[-2:] in {
