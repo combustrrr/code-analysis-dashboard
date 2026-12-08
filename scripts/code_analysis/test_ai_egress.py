@@ -163,6 +163,8 @@ class AIEgressGuardTests(unittest.TestCase):
         context["logs"][0]["message"] = "\n".join([
             '{"Authorization": "' + authorization + '"}',
             '{"cookie": "' + cookie + '"}',
+            'document.cookie = "' + cookie + '"',
+            'SECRET_KEY="abc"',
             "Authorization:" + " " * 100 + "short-secret",
         ])
         context["code_windows"][0]["content"] = "Authorization: " + oversized
@@ -173,6 +175,7 @@ class AIEgressGuardTests(unittest.TestCase):
         self.assertEqual(decision.status, "redacted")
         self.assertNotIn(authorization, retained)
         self.assertNotIn(cookie, retained)
+        self.assertNotIn("abc", retained)
         self.assertNotIn(oversized, retained)
         detectors = {item["detector"] for item in
                      decision.evidence["blocked_egress_items"]}

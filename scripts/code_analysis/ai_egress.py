@@ -44,7 +44,7 @@ _AUTHORIZATION = re.compile(
 )
 _COOKIE = re.compile(
     r"(?im)(?<![A-Za-z0-9_-])['\"]?(?:set-cookie|cookie)['\"]?"
-    r"[ \t]*:[^\r\n]*"
+    r"[ \t]*[:=][^\r\n]*"
 )
 _URL_CREDENTIAL = re.compile(r"(?i)\bhttps?://[^\s/:@]+:[^\s/@]+@")
 _KNOWN_TOKEN = re.compile(
@@ -153,6 +153,7 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
                 }
                 or label_parts[-2:] in {
                     ("api", "key"),
+                    ("secret", "key"),
                     ("access", "token"),
                     ("auth", "token"),
                     ("client", "secret"),
