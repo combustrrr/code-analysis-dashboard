@@ -160,7 +160,9 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
                 label_parts[-1] in {
                     "auth", "password", "passwd", "pwd", "passphrase", "secret", "token",
                     "apikey", "accesskey", "privatekey", "secretkey", "signingkey",
-                    "encryptionkey", "masterkey", "accesstoken", "authtoken", "clientsecret",
+                    "encryptionkey", "masterkey", "rootkey", "sessionkey", "authkey",
+                    "clientkey", "providerkey", "webhookkey", "hmackey", "jwtkey",
+                    "sshkey", "tlskey", "accesstoken", "authtoken", "clientsecret",
                     "credential", "credentials",
                 }
                 or label_parts[-2:] in {
@@ -171,6 +173,16 @@ def _redact_labelled_secrets(value: str) -> tuple[str, int]:
                     ("signing", "key"),
                     ("encryption", "key"),
                     ("master", "key"),
+                    ("root", "key"),
+                    ("session", "key"),
+                    ("auth", "key"),
+                    ("client", "key"),
+                    ("provider", "key"),
+                    ("webhook", "key"),
+                    ("hmac", "key"),
+                    ("jwt", "key"),
+                    ("ssh", "key"),
+                    ("tls", "key"),
                     ("access", "token"),
                     ("auth", "token"),
                     ("client", "secret"),
