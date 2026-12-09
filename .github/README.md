@@ -17,6 +17,10 @@ Workflow ownership is grouped by responsibility:
 - `release.yml`: protected versioned archives, SBOMs, attestations, clean verification,
   and immutable GitHub Release publication.
 - `16`-`24`: optional scanner producers.
+
+The generated source workflow also emits one isolated job per service extension,
+including the Wave A1 universal, Go, and Rust scanners. Edit `service.json` and its
+trusted adapter, then regenerate; never hand-edit generated scanner jobs.
 - `reusable-*.yml`: immutable workflow implementations referenced by installed wrappers.
 - `pages.yml`: static UI build and publication.
 - `worker-deploy.yml`: validated Cloudflare Worker deployment.

@@ -1,6 +1,6 @@
 {
   "schema_version": "portfolio-gap-audit-v1",
-  "catalog_version": "2026.12.39",
+  "catalog_version": "2026.12.40",
   "generated_from": {
     "issue": "https://github.com/combustrrr/code-analysis-dashboard/issues/127",
     "chat_export_sha256": "1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede",
@@ -13,8 +13,8 @@
   "summary": {
     "tools": 158,
     "Implemented": 57,
-    "Partially Wired": 2,
-    "Pending": 99,
+    "Partially Wired": 9,
+    "Pending": 92,
     "categories": {
       "engine_type": {
         "deterministic": 124,
@@ -22,10 +22,10 @@
         "hybrid": 6
       },
       "setup_mode": {
-        "zero_config_direct": 96,
-        "repo_config_required": 20,
-        "auth_or_byok_required": 32,
-        "external_service_required": 10
+        "zero_config_direct": 80,
+        "repo_config_required": 32,
+        "auth_or_byok_required": 33,
+        "external_service_required": 13
       },
       "target_domain": {
         "security_sast": 44,
@@ -42,6 +42,12 @@
         "universal_any_repo": 41,
         "language_specific": 50,
         "framework_or_iac_specific": 67
+      },
+      "usage_tier": {
+        "free_oss": 93,
+        "copyleft": 15,
+        "public_oss_only": 1,
+        "commercial_or_byok": 49
       }
     }
   },
@@ -58,6 +64,7 @@
       "target_domain": "architecture_review",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/Aider-AI/aider",
       "attribution_notice": "Upstream: Aider (https://github.com/Aider-AI/aider). License or terms: Apache-2.0.",
@@ -82,6 +89,7 @@
       "target_domain": "security_sast",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/aliasrobotics/cai",
       "attribution_notice": "Upstream: CAI (https://github.com/aliasrobotics/cai). License or terms: MIT.",
@@ -106,6 +114,7 @@
       "target_domain": "architecture_review",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "NOASSERTION",
       "upstream_url": "https://github.com/anthropics/claude-code-action",
       "attribution_notice": "Upstream: claude-code-action (https://github.com/anthropics/claude-code-action). License or terms: NOASSERTION.",
@@ -130,6 +139,7 @@
       "target_domain": "security_sast",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "NOASSERTION",
       "upstream_url": "https://github.com/anthropics/claude-code-security-review",
       "attribution_notice": "Upstream: claude-code-security-review (https://github.com/anthropics/claude-code-security-review). License or terms: NOASSERTION.",
@@ -154,6 +164,7 @@
       "target_domain": "security_sast",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/cline/cline",
       "attribution_notice": "Upstream: Cline headless (https://github.com/cline/cline). License or terms: Apache-2.0.",
@@ -178,6 +189,7 @@
       "target_domain": "architecture_review",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/continuedev/continue",
       "attribution_notice": "Upstream: Continue CLI (https://github.com/continuedev/continue). License or terms: Apache-2.0.",
@@ -202,6 +214,7 @@
       "target_domain": "security_sast",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/SWE-agent/EnIGMA",
       "attribution_notice": "Upstream: EnIGMA (https://github.com/SWE-agent/EnIGMA). License or terms: MIT.",
@@ -226,6 +239,7 @@
       "target_domain": "security_sast",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "NOASSERTION",
       "upstream_url": "https://github.com/adshao/flounder",
       "attribution_notice": "Upstream: Flounder (https://github.com/adshao/flounder). License or terms: NOASSERTION.",
@@ -252,6 +266,7 @@
       "project_scope_targets": [
         "LLM endpoints"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/NVIDIA/garak",
       "attribution_notice": "Upstream: garak (https://github.com/NVIDIA/garak). License or terms: Apache-2.0.",
@@ -276,6 +291,7 @@
       "target_domain": "architecture_review",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/google-gemini/gemini-cli",
       "attribution_notice": "Upstream: Gemini CLI (https://github.com/google-gemini/gemini-cli). License or terms: Apache-2.0.",
@@ -300,6 +316,7 @@
       "target_domain": "architecture_review",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "LicenseRef-GitHub-Service-Terms",
       "upstream_url": "https://github.com/github/copilot-cli",
       "attribution_notice": "Upstream: GitHub Copilot CLI (https://github.com/github/copilot-cli). License or terms: LicenseRef-GitHub-Service-Terms.",
@@ -324,6 +341,7 @@
       "target_domain": "architecture_review",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "LicenseRef-GitHub-Service-Terms",
       "upstream_url": "https://docs.github.com/en/copilot/using-github-copilot/code-review",
       "attribution_notice": "Upstream: GitHub Copilot code review (https://docs.github.com/en/copilot/using-github-copilot/code-review). License or terms: LicenseRef-GitHub-Service-Terms.",
@@ -348,6 +366,7 @@
       "target_domain": "architecture_review",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "NOASSERTION",
       "upstream_url": "https://github.com/kodustech/kodus-ai",
       "attribution_notice": "Upstream: Kodus (https://github.com/kodustech/kodus-ai). License or terms: NOASSERTION.",
@@ -372,6 +391,7 @@
       "target_domain": "architecture_review",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "NOASSERTION",
       "upstream_url": "https://github.com/alibaba/open-code-review",
       "attribution_notice": "Upstream: Open Code Review (https://github.com/alibaba/open-code-review). License or terms: NOASSERTION.",
@@ -396,6 +416,7 @@
       "target_domain": "architecture_review",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/openai/codex",
       "attribution_notice": "Upstream: OpenAI Codex CLI (https://github.com/openai/codex). License or terms: Apache-2.0.",
@@ -420,6 +441,7 @@
       "target_domain": "security_sast",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/All-Hands-AI/OpenHands",
       "attribution_notice": "Upstream: OpenHands (https://github.com/All-Hands-AI/OpenHands). License or terms: MIT.",
@@ -446,6 +468,7 @@
       "project_scope_targets": [
         "LLM endpoints"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/promptfoo/promptfoo",
       "attribution_notice": "Upstream: promptfoo (https://github.com/promptfoo/promptfoo). License or terms: MIT.",
@@ -472,6 +495,7 @@
       "project_scope_targets": [
         "LLM endpoints"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "GPL-3.0-only",
       "upstream_url": "https://github.com/utkusen/promptmap",
       "attribution_notice": "Upstream: promptmap (https://github.com/utkusen/promptmap). License or terms: GPL-3.0-only.",
@@ -498,6 +522,7 @@
       "project_scope_targets": [
         "LLM endpoints"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/Azure/PyRIT",
       "attribution_notice": "Upstream: PyRIT (https://github.com/Azure/PyRIT). License or terms: MIT.",
@@ -522,6 +547,7 @@
       "target_domain": "architecture_review",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/qodo-ai/pr-agent",
       "attribution_notice": "Upstream: Qodo PR-Agent (https://github.com/qodo-ai/pr-agent). License or terms: Apache-2.0.",
@@ -546,6 +572,7 @@
       "target_domain": "architecture_review",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/QwenLM/qwen-code",
       "attribution_notice": "Upstream: Qwen Code (https://github.com/QwenLM/qwen-code). License or terms: Apache-2.0.",
@@ -570,6 +597,7 @@
       "target_domain": "security_sast",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "NOASSERTION",
       "upstream_url": "https://github.com/RepoAudit/RepoAudit",
       "attribution_notice": "Upstream: RepoAudit (https://github.com/RepoAudit/RepoAudit). License or terms: NOASSERTION.",
@@ -596,6 +624,7 @@
       "project_scope_targets": [
         "locally runnable web applications"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "AGPL-3.0-only",
       "upstream_url": "https://github.com/KeygraphHQ/shannon",
       "attribution_notice": "Upstream: Shannon (https://github.com/KeygraphHQ/shannon). License or terms: AGPL-3.0-only.",
@@ -622,6 +651,7 @@
       "project_scope_targets": [
         "locally runnable web applications"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/usestrix/strix",
       "attribution_notice": "Upstream: Strix (https://github.com/usestrix/strix). License or terms: Apache-2.0.",
@@ -646,6 +676,7 @@
       "target_domain": "security_sast",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/SWE-agent/SWE-agent",
       "attribution_notice": "Upstream: SWE-agent (https://github.com/SWE-agent/SWE-agent). License or terms: MIT.",
@@ -672,6 +703,7 @@
       "project_scope_targets": [
         "LLM endpoints"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "NOASSERTION",
       "upstream_url": "https://github.com/deadbits/vigil-llm",
       "attribution_notice": "Upstream: Vigil (https://github.com/deadbits/vigil-llm). License or terms: NOASSERTION.",
@@ -696,6 +728,7 @@
       "target_domain": "security_sast",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "NOASSERTION",
       "upstream_url": "https://github.com/vulnerability-lookup/VulnAgent",
       "attribution_notice": "Upstream: VulnAgent (https://github.com/vulnerability-lookup/VulnAgent). License or terms: NOASSERTION.",
@@ -720,6 +753,7 @@
       "target_domain": "security_sast",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "NOASSERTION",
       "upstream_url": "https://github.com/atredispartners/xvulnhuntr",
       "attribution_notice": "Upstream: xvulnhuntr (https://github.com/atredispartners/xvulnhuntr). License or terms: NOASSERTION.",
@@ -744,6 +778,7 @@
       "target_domain": "architecture_review",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/crewAIInc/crewAI",
       "attribution_notice": "Upstream: CrewAI (https://github.com/crewAIInc/crewAI). License or terms: MIT.",
@@ -770,6 +805,7 @@
       "project_scope_targets": [
         "Model Context Protocol configurations"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/block/goose",
       "attribution_notice": "Upstream: Goose (https://github.com/block/goose). License or terms: Apache-2.0.",
@@ -794,6 +830,7 @@
       "target_domain": "architecture_review",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/langchain-ai/langgraph",
       "attribution_notice": "Upstream: LangGraph (https://github.com/langchain-ai/langgraph). License or terms: MIT.",
@@ -818,6 +855,7 @@
       "target_domain": "architecture_review",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/pydantic/pydantic-ai",
       "attribution_notice": "Upstream: PydanticAI (https://github.com/pydantic/pydantic-ai). License or terms: MIT.",
@@ -842,6 +880,7 @@
       "target_domain": "architecture_review",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/huggingface/smolagents",
       "attribution_notice": "Upstream: smolagents (https://github.com/huggingface/smolagents). License or terms: Apache-2.0.",
@@ -868,6 +907,7 @@
       "project_scope_targets": [
         "agentic workflows"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/splx-ai/agentic-radar",
       "attribution_notice": "Upstream: Agentic Radar (https://github.com/splx-ai/agentic-radar). License or terms: Apache-2.0.",
@@ -894,6 +934,7 @@
       "project_scope_targets": [
         "Ansible playbooks"
       ],
+      "usage_tier": "copyleft",
       "license_spdx": "GPL-3.0-or-later",
       "upstream_url": "https://github.com/ansible/ansible-lint",
       "attribution_notice": "Upstream: ansible-lint (https://github.com/ansible/ansible-lint). License or terms: GPL-3.0-or-later.",
@@ -921,6 +962,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/IBM/auditjs",
       "attribution_notice": "Upstream: auditjs (https://github.com/IBM/auditjs). License or terms: Apache-2.0.",
@@ -941,12 +983,13 @@
       "implementation_status": "Pending",
       "operational_state": "CAPABILITY_GATED",
       "engine_type": "deterministic",
-      "setup_mode": "zero_config_direct",
+      "setup_mode": "repo_config_required",
       "target_domain": "security_sast",
       "project_scope": "framework_or_iac_specific",
       "project_scope_targets": [
         "Ruby on Rails"
       ],
+      "usage_tier": "public_oss_only",
       "license_spdx": "LicenseRef-Brakeman-Public-Use",
       "upstream_url": "https://github.com/presidentbeef/brakeman",
       "attribution_notice": "Upstream: Brakeman (https://github.com/presidentbeef/brakeman). License or terms: LicenseRef-Brakeman-Public-Use.",
@@ -973,6 +1016,7 @@
       "project_scope_targets": [
         "Ruby"
       ],
+      "usage_tier": "copyleft",
       "license_spdx": "GPL-3.0-only",
       "upstream_url": "https://github.com/rubysec/bundler-audit",
       "attribution_notice": "Upstream: bundler-audit (https://github.com/rubysec/bundler-audit). License or terms: GPL-3.0-only.",
@@ -989,9 +1033,9 @@
       "tool_id": "cargo-audit",
       "tool": "cargo-audit",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-cargo-audit",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "security_sca_sbom",
@@ -999,6 +1043,7 @@
       "project_scope_targets": [
         "Rust"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0 OR MIT",
       "upstream_url": "https://github.com/rustsec/rustsec",
       "attribution_notice": "Upstream: cargo-audit (https://github.com/rustsec/rustsec). License or terms: Apache-2.0 OR MIT.",
@@ -1006,9 +1051,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run for Cargo.lock with RustSec database provenance."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -1025,6 +1073,7 @@
       "project_scope_targets": [
         "Rust"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT OR Apache-2.0",
       "upstream_url": "https://github.com/rust-fuzz/cargo-fuzz",
       "attribution_notice": "Upstream: cargo-fuzz (https://github.com/rust-fuzz/cargo-fuzz). License or terms: MIT OR Apache-2.0.",
@@ -1045,12 +1094,13 @@
       "implementation_status": "Pending",
       "operational_state": "ACTIVATION_PLANNED",
       "engine_type": "deterministic",
-      "setup_mode": "zero_config_direct",
+      "setup_mode": "repo_config_required",
       "target_domain": "security_sca_sbom",
       "project_scope": "framework_or_iac_specific",
       "project_scope_targets": [
         "package manifests and lockfiles"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/CycloneDX/cdxgen",
       "attribution_notice": "Upstream: cdxgen (https://github.com/CycloneDX/cdxgen). License or terms: Apache-2.0.",
@@ -1077,6 +1127,7 @@
       "project_scope_targets": [
         "AWS CloudFormation templates"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT-0",
       "upstream_url": "https://github.com/aws-cloudformation/cfn-lint",
       "attribution_notice": "Upstream: cfn-lint (https://github.com/aws-cloudformation/cfn-lint). License or terms: MIT-0.",
@@ -1105,6 +1156,7 @@
       "project_scope_targets": [
         "AWS CloudFormation templates"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/stelligent/cfn_nag",
       "attribution_notice": "Upstream: cfn-nag (https://github.com/stelligent/cfn_nag). License or terms: MIT.",
@@ -1131,6 +1183,7 @@
       "project_scope_targets": [
         "Makefiles"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/checkmake/checkmake",
       "attribution_notice": "Upstream: checkmake (https://github.com/checkmake/checkmake). License or terms: MIT.",
@@ -1149,9 +1202,9 @@
       "tool_id": "clippy",
       "tool": "Clippy",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-clippy",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "code_quality",
@@ -1159,6 +1212,7 @@
       "project_scope_targets": [
         "Rust"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0 OR MIT",
       "upstream_url": "https://github.com/rust-lang/rust-clippy",
       "attribution_notice": "Upstream: Clippy (https://github.com/rust-lang/rust-clippy). License or terms: Apache-2.0 OR MIT.",
@@ -1166,9 +1220,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run for Rust sources with pinned toolchain."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -1185,6 +1242,7 @@
       "project_scope_targets": [
         "configured fuzz targets"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/google/clusterfuzzlite",
       "attribution_notice": "Upstream: ClusterFuzzLite (https://github.com/google/clusterfuzzlite). License or terms: Apache-2.0.",
@@ -1209,6 +1267,7 @@
       "target_domain": "code_quality",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "LicenseRef-Proprietary-Service",
       "upstream_url": "https://www.codacy.com/",
       "attribution_notice": "Upstream: Codacy (https://www.codacy.com/). License or terms: LicenseRef-Proprietary-Service.",
@@ -1235,6 +1294,7 @@
       "project_scope_targets": [
         "PHP"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/composer/composer",
       "attribution_notice": "Upstream: composer audit (https://github.com/composer/composer). License or terms: MIT.",
@@ -1262,6 +1322,7 @@
         "YAML manifests",
         "policy-backed configuration manifests"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/open-policy-agent/conftest",
       "attribution_notice": "Upstream: Conftest (https://github.com/open-policy-agent/conftest). License or terms: Apache-2.0.",
@@ -1290,6 +1351,7 @@
       "project_scope_targets": [
         "signed container images"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/sigstore/cosign",
       "attribution_notice": "Upstream: cosign verify (https://github.com/sigstore/cosign). License or terms: Apache-2.0.",
@@ -1317,6 +1379,7 @@
         "C",
         "C++"
       ],
+      "usage_tier": "copyleft",
       "license_spdx": "GPL-3.0-only",
       "upstream_url": "https://github.com/danmar/cppcheck",
       "attribution_notice": "Upstream: cppcheck (https://github.com/danmar/cppcheck). License or terms: GPL-3.0-only.",
@@ -1333,24 +1396,28 @@
       "tool_id": "credential-digger",
       "tool": "Credential Digger",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "ACTIVATION_PLANNED",
+      "channel": "ext-credential-digger",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "security_secrets",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
-      "upstream_url": "https://github.com/SAP/credential-digger",
-      "attribution_notice": "Upstream: Credential Digger (https://github.com/SAP/credential-digger). License or terms: Apache-2.0.",
+      "upstream_url": "https://github.com/SAP-archive/credential-digger",
+      "attribution_notice": "Upstream: Credential Digger (https://github.com/SAP-archive/credential-digger). License or terms: Apache-2.0.",
       "source_refs": [
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Use local deterministic rules without remote model credentials and retain redacted findings."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -1367,6 +1434,7 @@
       "project_scope_targets": [
         "Python"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/pschanely/CrossHair",
       "attribution_notice": "Upstream: CrossHair (https://github.com/pschanely/CrossHair). License or terms: MIT.",
@@ -1393,6 +1461,7 @@
       "project_scope_targets": [
         "HTML documents"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/google/csp-evaluator",
       "attribution_notice": "Upstream: CSP Evaluator (https://github.com/google/csp-evaluator). License or terms: Apache-2.0.",
@@ -1419,6 +1488,7 @@
       "target_domain": "code_quality",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "LicenseRef-Proprietary-Service",
       "upstream_url": "https://deepsource.com/",
       "attribution_notice": "Upstream: DeepSource (https://deepsource.com/). License or terms: LicenseRef-Proprietary-Service.",
@@ -1446,6 +1516,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/depcheck/depcheck",
       "attribution_notice": "Upstream: depcheck (https://github.com/depcheck/depcheck). License or terms: MIT.",
@@ -1475,6 +1546,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/sverweij/dependency-cruiser",
       "attribution_notice": "Upstream: dependency-cruiser (https://github.com/sverweij/dependency-cruiser). License or terms: MIT.",
@@ -1503,6 +1575,7 @@
       "project_scope_targets": [
         "package manifests and lockfiles"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "LicenseRef-Google-API-Terms",
       "upstream_url": "https://deps.dev/",
       "attribution_notice": "Upstream: deps.dev API (https://deps.dev/). License or terms: LicenseRef-Google-API-Terms.",
@@ -1529,6 +1602,7 @@
       "project_scope_targets": [
         "Kotlin"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/detekt/detekt",
       "attribution_notice": "Upstream: detekt (https://github.com/detekt/detekt). License or terms: Apache-2.0.",
@@ -1558,6 +1632,7 @@
       "project_scope_targets": [
         "Python"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "BSD-3-Clause",
       "upstream_url": "https://github.com/dlint-py/dlint",
       "attribution_notice": "Upstream: Dlint (https://github.com/dlint-py/dlint). License or terms: BSD-3-Clause.",
@@ -1586,6 +1661,7 @@
       "project_scope_targets": [
         "container images"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/goodwithtech/dockle",
       "attribution_notice": "Upstream: Dockle (https://github.com/goodwithtech/dockle). License or terms: Apache-2.0.",
@@ -1612,6 +1688,7 @@
       "project_scope_targets": [
         "Python"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/landscapeio/dodgy",
       "attribution_notice": "Upstream: Dodgy (https://github.com/landscapeio/dodgy). License or terms: MIT.",
@@ -1640,6 +1717,7 @@
       "project_scope_targets": [
         "dotenv template files"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/dotenv-linter/dotenv-linter",
       "attribution_notice": "Upstream: dotenv-linter (https://github.com/dotenv-linter/dotenv-linter). License or terms: MIT.",
@@ -1668,6 +1746,7 @@
       "project_scope_targets": [
         "EditorConfig files"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/editorconfig-checker/editorconfig-checker",
       "attribution_notice": "Upstream: editorconfig-checker (https://github.com/editorconfig-checker/editorconfig-checker). License or terms: MIT.",
@@ -1696,6 +1775,7 @@
       "project_scope_targets": [
         "JSX and TSX sources"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/jsx-eslint/eslint-plugin-jsx-a11y",
       "attribution_notice": "Upstream: eslint-plugin-jsx-a11y (https://github.com/jsx-eslint/eslint-plugin-jsx-a11y). License or terms: MIT.",
@@ -1725,6 +1805,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "usage_tier": "copyleft",
       "license_spdx": "MPL-2.0",
       "upstream_url": "https://github.com/mozilla/eslint-plugin-no-unsanitized",
       "attribution_notice": "Upstream: eslint-plugin-no-unsanitized (https://github.com/mozilla/eslint-plugin-no-unsanitized). License or terms: MPL-2.0.",
@@ -1754,6 +1835,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/eslint-community/eslint-plugin-security",
       "attribution_notice": "Upstream: eslint-plugin-security (https://github.com/eslint-community/eslint-plugin-security). License or terms: Apache-2.0.",
@@ -1782,6 +1864,7 @@
       "project_scope_targets": [
         "Python"
       ],
+      "usage_tier": "copyleft",
       "license_spdx": "MPL-2.0",
       "upstream_url": "https://github.com/tweag/FawltyDeps",
       "attribution_notice": "Upstream: FawltyDeps (https://github.com/tweag/FawltyDeps). License or terms: MPL-2.0.",
@@ -1810,6 +1893,7 @@
       "project_scope_targets": [
         "Pickle, Joblib, NumPy, and PyTorch model files"
       ],
+      "usage_tier": "copyleft",
       "license_spdx": "LGPL-3.0-only",
       "upstream_url": "https://github.com/trailofbits/fickling",
       "attribution_notice": "Upstream: Fickling (https://github.com/trailofbits/fickling). License or terms: LGPL-3.0-only.",
@@ -1832,13 +1916,14 @@
       "implementation_status": "Pending",
       "operational_state": "CAPABILITY_GATED",
       "engine_type": "deterministic",
-      "setup_mode": "zero_config_direct",
+      "setup_mode": "repo_config_required",
       "target_domain": "security_sast",
       "project_scope": "language_specific",
       "project_scope_targets": [
         "JVM bytecode",
         "Java"
       ],
+      "usage_tier": "copyleft",
       "license_spdx": "LGPL-3.0-only",
       "upstream_url": "https://github.com/find-sec-bugs/find-sec-bugs",
       "attribution_notice": "Upstream: Find Security Bugs (https://github.com/find-sec-bugs/find-sec-bugs). License or terms: LGPL-3.0-only.",
@@ -1865,6 +1950,7 @@
       "project_scope_targets": [
         "Python"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/PyCQA/flake8-bugbear",
       "attribution_notice": "Upstream: flake8-bugbear (https://github.com/PyCQA/flake8-bugbear). License or terms: MIT.",
@@ -1894,6 +1980,7 @@
         "C",
         "C++"
       ],
+      "usage_tier": "copyleft",
       "license_spdx": "GPL-2.0-or-later",
       "upstream_url": "https://github.com/david-a-wheeler/flawfinder",
       "attribution_notice": "Upstream: Flawfinder (https://github.com/david-a-wheeler/flawfinder). License or terms: GPL-2.0-or-later.",
@@ -1922,6 +2009,7 @@
       "project_scope_targets": [
         "package manifests and lockfiles"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "LicenseRef-Proprietary-Service",
       "upstream_url": "https://fossa.com/",
       "attribution_notice": "Upstream: FOSSA (https://fossa.com/). License or terms: LicenseRef-Proprietary-Service.",
@@ -1948,6 +2036,7 @@
       "project_scope_targets": [
         "GitHub Actions workflows"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/stacklok/frizbee",
       "attribution_notice": "Upstream: Frizbee (https://github.com/stacklok/frizbee). License or terms: Apache-2.0.",
@@ -1974,6 +2063,7 @@
       "target_domain": "security_secrets",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/GitGuardian/ggshield",
       "attribution_notice": "Upstream: ggshield (https://github.com/GitGuardian/ggshield). License or terms: MIT.",
@@ -2000,6 +2090,7 @@
       "project_scope_targets": [
         "runnable machine-learning models"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/Giskard-AI/giskard",
       "attribution_notice": "Upstream: Giskard (https://github.com/Giskard-AI/giskard). License or terms: Apache-2.0.",
@@ -2024,6 +2115,7 @@
       "target_domain": "security_secrets",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/awslabs/git-secrets",
       "attribution_notice": "Upstream: git-secrets (https://github.com/awslabs/git-secrets). License or terms: Apache-2.0.",
@@ -2050,6 +2142,7 @@
       "target_domain": "code_quality",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/jorisroovers/gitlint",
       "attribution_notice": "Upstream: gitlint (https://github.com/jorisroovers/gitlint). License or terms: MIT.",
@@ -2068,9 +2161,9 @@
       "tool_id": "gosec",
       "tool": "gosec",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-gosec",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "security_sast",
@@ -2078,6 +2171,7 @@
       "project_scope_targets": [
         "Go"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/securego/gosec",
       "attribution_notice": "Upstream: gosec (https://github.com/securego/gosec). License or terms: Apache-2.0.",
@@ -2085,18 +2179,21 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run for Go sources with pinned SARIF output."
+        "missing deployed catalog membership"
       ]
     },
     {
       "tool_id": "govulncheck",
       "tool": "govulncheck",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-govulncheck",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "security_sca_sbom",
@@ -2104,6 +2201,7 @@
       "project_scope_targets": [
         "Go"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "BSD-3-Clause",
       "upstream_url": "https://github.com/golang/vuln",
       "attribution_notice": "Upstream: govulncheck (https://github.com/golang/vuln). License or terms: BSD-3-Clause.",
@@ -2111,9 +2209,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run for Go modules with vulnerability database status retained."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -2130,6 +2231,7 @@
       "project_scope_targets": [
         "package manifests and lockfiles"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/anchore/grype",
       "attribution_notice": "Upstream: Grype (https://github.com/anchore/grype). License or terms: Apache-2.0.",
@@ -2152,12 +2254,13 @@
       "implementation_status": "Pending",
       "operational_state": "ACTIVATION_PLANNED",
       "engine_type": "deterministic",
-      "setup_mode": "zero_config_direct",
+      "setup_mode": "external_service_required",
       "target_domain": "security_sca_sbom",
       "project_scope": "framework_or_iac_specific",
       "project_scope_targets": [
         "package manifests and lockfiles"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/DataDog/guarddog",
       "attribution_notice": "Upstream: GuardDog (https://github.com/DataDog/guarddog). License or terms: Apache-2.0.",
@@ -2184,6 +2287,7 @@
       "project_scope_targets": [
         "HTML"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://gitlab.com/html-validate/html-validate",
       "attribution_notice": "Upstream: html-validate (https://gitlab.com/html-validate/html-validate). License or terms: MIT.",
@@ -2212,6 +2316,7 @@
       "project_scope_targets": [
         "HTML"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/htmlhint/HTMLHint",
       "attribution_notice": "Upstream: HTMLHint (https://github.com/htmlhint/HTMLHint). License or terms: MIT.",
@@ -2240,6 +2345,7 @@
       "project_scope_targets": [
         "Python"
       ],
+      "usage_tier": "copyleft",
       "license_spdx": "MPL-2.0",
       "upstream_url": "https://github.com/HypothesisWorks/hypothesis",
       "attribution_notice": "Upstream: Hypothesis (https://github.com/HypothesisWorks/hypothesis). License or terms: MPL-2.0.",
@@ -2266,6 +2372,7 @@
       "project_scope_targets": [
         "Python"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "BSD-2-Clause",
       "upstream_url": "https://github.com/seddonym/import-linter",
       "attribution_notice": "Upstream: import-linter (https://github.com/seddonym/import-linter). License or terms: BSD-2-Clause.",
@@ -2288,7 +2395,7 @@
       "implementation_status": "Pending",
       "operational_state": "CAPABILITY_GATED",
       "engine_type": "deterministic",
-      "setup_mode": "zero_config_direct",
+      "setup_mode": "repo_config_required",
       "target_domain": "security_sast",
       "project_scope": "language_specific",
       "project_scope_targets": [
@@ -2297,6 +2404,7 @@
         "JVM bytecode",
         "Java"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/facebook/infer",
       "attribution_notice": "Upstream: Infer (https://github.com/facebook/infer). License or terms: MIT.",
@@ -2323,6 +2431,7 @@
       "project_scope_targets": [
         "Python"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/econchick/interrogate",
       "attribution_notice": "Upstream: Interrogate (https://github.com/econchick/interrogate). License or terms: MIT.",
@@ -2351,6 +2460,7 @@
       "project_scope_targets": [
         "locally runnable web applications"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/lirantal/is-website-vulnerable",
       "attribution_notice": "Upstream: is-website-vulnerable (https://github.com/lirantal/is-website-vulnerable). License or terms: Apache-2.0.",
@@ -2378,6 +2488,7 @@
         "JVM bytecode",
         "Java"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/CodeIntelligenceTesting/jazzer",
       "attribution_notice": "Upstream: Jazzer (https://github.com/CodeIntelligenceTesting/jazzer). License or terms: Apache-2.0.",
@@ -2402,6 +2513,7 @@
       "target_domain": "code_quality",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/kucherenko/jscpd",
       "attribution_notice": "Upstream: jscpd (https://github.com/kucherenko/jscpd). License or terms: MIT.",
@@ -2430,6 +2542,7 @@
       "project_scope_targets": [
         "infrastructure-as-code files"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/Checkmarx/kics",
       "attribution_notice": "Upstream: KICS (https://github.com/Checkmarx/kics). License or terms: Apache-2.0.",
@@ -2458,6 +2571,7 @@
       "project_scope_targets": [
         "Kotlin"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/ktlint/ktlint",
       "attribution_notice": "Upstream: ktlint (https://github.com/ktlint/ktlint). License or terms: MIT.",
@@ -2488,6 +2602,7 @@
         "Kubernetes manifests",
         "YAML manifests"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/stackrox/kube-linter",
       "attribution_notice": "Upstream: kube-linter (https://github.com/stackrox/kube-linter). License or terms: Apache-2.0.",
@@ -2517,6 +2632,7 @@
         "Kubernetes manifests",
         "YAML manifests"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/zegl/kube-score",
       "attribution_notice": "Upstream: kube-score (https://github.com/zegl/kube-score). License or terms: MIT.",
@@ -2545,6 +2661,7 @@
       "project_scope_targets": [
         "Kubernetes manifests"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/Shopify/kubeaudit",
       "attribution_notice": "Upstream: kubeaudit (https://github.com/Shopify/kubeaudit). License or terms: MIT.",
@@ -2571,6 +2688,7 @@
       "project_scope_targets": [
         "Kubernetes manifests"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/doitintl/kube-no-trouble",
       "attribution_notice": "Upstream: kubent (https://github.com/doitintl/kube-no-trouble). License or terms: MIT.",
@@ -2597,6 +2715,7 @@
       "project_scope_targets": [
         "Kubernetes manifests"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/kubescape/kubescape",
       "attribution_notice": "Upstream: Kubescape (https://github.com/kubescape/kubescape). License or terms: Apache-2.0.",
@@ -2623,6 +2742,7 @@
       "project_scope_targets": [
         "GitHub repository configuration"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "NOASSERTION",
       "upstream_url": "https://github.com/Legit-Labs/legitify",
       "attribution_notice": "Upstream: Legitify (https://github.com/Legit-Labs/legitify). License or terms: NOASSERTION.",
@@ -2650,6 +2770,7 @@
         "C",
         "C++"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0 WITH LLVM-exception",
       "upstream_url": "https://github.com/llvm/llvm-project",
       "attribution_notice": "Upstream: libFuzzer (https://github.com/llvm/llvm-project). License or terms: Apache-2.0 WITH LLVM-exception.",
@@ -2674,6 +2795,7 @@
       "target_domain": "code_quality",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/terryyin/lizard",
       "attribution_notice": "Upstream: Lizard (https://github.com/terryyin/lizard). License or terms: MIT.",
@@ -2702,6 +2824,7 @@
       "project_scope_targets": [
         "Markdown and HTML documents"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0 OR MIT",
       "upstream_url": "https://github.com/lycheeverse/lychee",
       "attribution_notice": "Upstream: Lychee (https://github.com/lycheeverse/lychee). License or terms: Apache-2.0 OR MIT.",
@@ -2731,6 +2854,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/pahen/madge",
       "attribution_notice": "Upstream: Madge (https://github.com/pahen/madge). License or terms: MIT.",
@@ -2759,6 +2883,7 @@
       "project_scope_targets": [
         "Markdown"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/DavidAnson/markdownlint-cli2",
       "attribution_notice": "Upstream: markdownlint-cli2 (https://github.com/DavidAnson/markdownlint-cli2). License or terms: MIT.",
@@ -2781,12 +2906,13 @@
       "implementation_status": "Pending",
       "operational_state": "CAPABILITY_GATED",
       "engine_type": "deterministic",
-      "setup_mode": "zero_config_direct",
+      "setup_mode": "repo_config_required",
       "target_domain": "security_sast",
       "project_scope": "framework_or_iac_specific",
       "project_scope_targets": [
         "Model Context Protocol configurations"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "NOASSERTION",
       "upstream_url": "https://github.com/invariantlabs-ai/mcp-scan",
       "attribution_notice": "Upstream: MCP-Scan (https://github.com/invariantlabs-ai/mcp-scan). License or terms: NOASSERTION.",
@@ -2807,12 +2933,13 @@
       "implementation_status": "Pending",
       "operational_state": "CAPABILITY_GATED",
       "engine_type": "deterministic",
-      "setup_mode": "zero_config_direct",
+      "setup_mode": "repo_config_required",
       "target_domain": "security_sast",
       "project_scope": "framework_or_iac_specific",
       "project_scope_targets": [
         "machine-learning model files"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "NOASSERTION",
       "upstream_url": "https://github.com/protectai/modelaudit",
       "attribution_notice": "Upstream: ModelAudit (https://github.com/protectai/modelaudit). License or terms: NOASSERTION.",
@@ -2839,6 +2966,7 @@
       "project_scope_targets": [
         "machine-learning model files"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/protectai/modelscan",
       "attribution_notice": "Upstream: ModelScan (https://github.com/protectai/modelscan). License or terms: Apache-2.0.",
@@ -2865,6 +2993,7 @@
       "project_scope_targets": [
         "locally runnable web applications"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "MPL-2.0",
       "upstream_url": "https://github.com/mozilla/http-observatory",
       "attribution_notice": "Upstream: Mozilla HTTP Observatory (https://github.com/mozilla/http-observatory). License or terms: MPL-2.0.",
@@ -2891,6 +3020,7 @@
       "project_scope_targets": [
         "Python"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "BSD-3-Clause",
       "upstream_url": "https://github.com/boxed/mutmut",
       "attribution_notice": "Upstream: mutmut (https://github.com/boxed/mutmut). License or terms: BSD-3-Clause.",
@@ -2917,6 +3047,7 @@
       "project_scope_targets": [
         "locally runnable web applications"
       ],
+      "usage_tier": "copyleft",
       "license_spdx": "GPL-2.0-only",
       "upstream_url": "https://github.com/sullo/nikto",
       "attribution_notice": "Upstream: Nikto (https://github.com/sullo/nikto). License or terms: GPL-2.0-only.",
@@ -2941,6 +3072,7 @@
       "target_domain": "security_secrets",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/praetorian-inc/noseyparker",
       "attribution_notice": "Upstream: Nosey Parker (https://github.com/praetorian-inc/noseyparker). License or terms: Apache-2.0.",
@@ -2969,6 +3101,7 @@
       "project_scope_targets": [
         "npm lockfiles"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Artistic-2.0",
       "upstream_url": "https://github.com/npm/cli",
       "attribution_notice": "Upstream: npm audit (https://github.com/npm/cli). License or terms: Artistic-2.0.",
@@ -2997,6 +3130,7 @@
       "project_scope_targets": [
         "HTML documents"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/validator/validator",
       "attribution_notice": "Upstream: Nu Html Checker (https://github.com/validator/validator). License or terms: MIT.",
@@ -3025,6 +3159,7 @@
       "project_scope_targets": [
         "locally runnable web applications"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/projectdiscovery/nuclei",
       "attribution_notice": "Upstream: Nuclei (https://github.com/projectdiscovery/nuclei). License or terms: MIT.",
@@ -3045,12 +3180,13 @@
       "implementation_status": "Pending",
       "operational_state": "ACTIVATION_PLANNED",
       "engine_type": "deterministic",
-      "setup_mode": "zero_config_direct",
+      "setup_mode": "auth_or_byok_required",
       "target_domain": "security_iac",
       "project_scope": "framework_or_iac_specific",
       "project_scope_targets": [
         "GitHub Actions workflows"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "GPL-3.0-only",
       "upstream_url": "https://github.com/synacktiv/octoscan",
       "attribution_notice": "Upstream: octoscan (https://github.com/synacktiv/octoscan). License or terms: GPL-3.0-only.",
@@ -3071,12 +3207,13 @@
       "implementation_status": "Pending",
       "operational_state": "ACTIVATION_PLANNED",
       "engine_type": "deterministic",
-      "setup_mode": "zero_config_direct",
+      "setup_mode": "external_service_required",
       "target_domain": "security_sca_sbom",
       "project_scope": "framework_or_iac_specific",
       "project_scope_targets": [
         "package manifests and lockfiles"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/dependency-check/DependencyCheck",
       "attribution_notice": "Upstream: OWASP Dependency-Check (https://github.com/dependency-check/DependencyCheck). License or terms: Apache-2.0.",
@@ -3103,6 +3240,7 @@
       "project_scope_targets": [
         "locally runnable web applications"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/zaproxy/zaproxy",
       "attribution_notice": "Upstream: OWASP ZAP (https://github.com/zaproxy/zaproxy). License or terms: Apache-2.0.",
@@ -3130,6 +3268,7 @@
         "configured frontend applications",
         "web user interfaces"
       ],
+      "usage_tier": "copyleft",
       "license_spdx": "LGPL-3.0-only",
       "upstream_url": "https://github.com/pa11y/pa11y",
       "attribution_notice": "Upstream: Pa11y (https://github.com/pa11y/pa11y). License or terms: LGPL-3.0-only.",
@@ -3152,12 +3291,13 @@
       "implementation_status": "Pending",
       "operational_state": "ACTIVATION_PLANNED",
       "engine_type": "deterministic",
-      "setup_mode": "zero_config_direct",
+      "setup_mode": "external_service_required",
       "target_domain": "security_sca_sbom",
       "project_scope": "framework_or_iac_specific",
       "project_scope_targets": [
         "package manifests and lockfiles"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/ossillate-inc/packj",
       "attribution_notice": "Upstream: Packj (https://github.com/ossillate-inc/packj). License or terms: Apache-2.0.",
@@ -3184,6 +3324,7 @@
       "project_scope_targets": [
         "PHP"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/phpstan/phpstan",
       "attribution_notice": "Upstream: PHPStan (https://github.com/phpstan/phpstan). License or terms: MIT.",
@@ -3210,6 +3351,7 @@
       "project_scope_targets": [
         "Pickle, Joblib, NumPy, and PyTorch model files"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/mmaitre314/picklescan",
       "attribution_notice": "Upstream: picklescan (https://github.com/mmaitre314/picklescan). License or terms: Apache-2.0.",
@@ -3238,6 +3380,7 @@
       "project_scope_targets": [
         "Python"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/raimon49/pip-licenses",
       "attribution_notice": "Upstream: pip-licenses (https://github.com/raimon49/pip-licenses). License or terms: MIT.",
@@ -3265,6 +3408,7 @@
         "Kubernetes manifests",
         "YAML manifests"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/FairwindsOps/pluto",
       "attribution_notice": "Upstream: Pluto (https://github.com/FairwindsOps/pluto). License or terms: Apache-2.0.",
@@ -3294,6 +3438,7 @@
         "JVM bytecode",
         "Java"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "BSD-3-Clause",
       "upstream_url": "https://github.com/pmd/pmd",
       "attribution_notice": "Upstream: PMD (https://github.com/pmd/pmd). License or terms: BSD-3-Clause.",
@@ -3323,6 +3468,7 @@
         "Kubernetes manifests",
         "YAML manifests"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/FairwindsOps/polaris",
       "attribution_notice": "Upstream: Polaris (https://github.com/FairwindsOps/polaris). License or terms: Apache-2.0.",
@@ -3351,6 +3497,7 @@
       "project_scope_targets": [
         "GitHub Actions workflows"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/boostsecurityio/poutine",
       "attribution_notice": "Upstream: poutine (https://github.com/boostsecurityio/poutine). License or terms: Apache-2.0.",
@@ -3379,6 +3526,7 @@
       "project_scope_targets": [
         "PHP"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/vimeo/psalm",
       "attribution_notice": "Upstream: Psalm (https://github.com/vimeo/psalm). License or terms: MIT.",
@@ -3399,12 +3547,13 @@
       "implementation_status": "Pending",
       "operational_state": "ACTIVATION_PLANNED",
       "engine_type": "deterministic",
-      "setup_mode": "zero_config_direct",
+      "setup_mode": "repo_config_required",
       "target_domain": "code_quality",
       "project_scope": "language_specific",
       "project_scope_targets": [
         "Python"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/facebook/pyre-check",
       "attribution_notice": "Upstream: Pyre (https://github.com/facebook/pyre-check). License or terms: MIT.",
@@ -3425,12 +3574,13 @@
       "implementation_status": "Pending",
       "operational_state": "ACTIVATION_PLANNED",
       "engine_type": "deterministic",
-      "setup_mode": "zero_config_direct",
+      "setup_mode": "repo_config_required",
       "target_domain": "security_sast",
       "project_scope": "language_specific",
       "project_scope_targets": [
         "Python"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/facebook/pyre-check",
       "attribution_notice": "Upstream: Pysa (https://github.com/facebook/pyre-check). License or terms: MIT.",
@@ -3457,6 +3607,7 @@
       "project_scope_targets": [
         "Python"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/google/pytype",
       "attribution_notice": "Upstream: pytype (https://github.com/google/pytype). License or terms: Apache-2.0.",
@@ -3486,6 +3637,7 @@
         "OpenAPI documents",
         "locally runnable web applications"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/microsoft/restler-fuzzer",
       "attribution_notice": "Upstream: RESTler (https://github.com/microsoft/restler-fuzzer). License or terms: MIT.",
@@ -3512,6 +3664,7 @@
       "project_scope_targets": [
         "Ruby"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/rubocop/rubocop",
       "attribution_notice": "Upstream: RuboCop (https://github.com/rubocop/rubocop). License or terms: MIT.",
@@ -3538,6 +3691,7 @@
       "project_scope_targets": [
         "Python"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "MIT AND LicenseRef-Provider-Terms",
       "upstream_url": "https://github.com/pyupio/safety",
       "attribution_notice": "Upstream: Safety CLI (https://github.com/pyupio/safety). License or terms: MIT AND LicenseRef-Provider-Terms.",
@@ -3562,6 +3716,7 @@
       "target_domain": "licensing_compliance",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/aboutcode-org/scancode-toolkit",
       "attribution_notice": "Upstream: ScanCode Toolkit (https://github.com/aboutcode-org/scancode-toolkit). License or terms: Apache-2.0.",
@@ -3588,6 +3743,7 @@
       "target_domain": "security_secrets",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/secretlint/secretlint",
       "attribution_notice": "Upstream: secretlint (https://github.com/secretlint/secretlint). License or terms: MIT.",
@@ -3617,6 +3773,7 @@
         "JavaScript",
         "TypeScript"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/ai/size-limit",
       "attribution_notice": "Upstream: size-limit (https://github.com/ai/size-limit). License or terms: MIT.",
@@ -3643,6 +3800,7 @@
       "project_scope_targets": [
         "SLSA provenance documents"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/slsa-framework/slsa-verifier",
       "attribution_notice": "Upstream: slsa-verifier (https://github.com/slsa-framework/slsa-verifier). License or terms: Apache-2.0.",
@@ -3669,6 +3827,7 @@
       "project_scope_targets": [
         "package manifests and lockfiles"
       ],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "LicenseRef-Proprietary-Service",
       "upstream_url": "https://socket.dev/",
       "attribution_notice": "Upstream: Socket.dev (https://socket.dev/). License or terms: LicenseRef-Proprietary-Service.",
@@ -3695,6 +3854,7 @@
       "project_scope_targets": [
         "OpenAPI documents"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/stoplightio/spectral",
       "attribution_notice": "Upstream: Spectral (https://github.com/stoplightio/spectral). License or terms: Apache-2.0.",
@@ -3717,13 +3877,14 @@
       "implementation_status": "Pending",
       "operational_state": "CAPABILITY_GATED",
       "engine_type": "deterministic",
-      "setup_mode": "zero_config_direct",
+      "setup_mode": "repo_config_required",
       "target_domain": "code_quality",
       "project_scope": "language_specific",
       "project_scope_targets": [
         "JVM bytecode",
         "Java"
       ],
+      "usage_tier": "copyleft",
       "license_spdx": "LGPL-2.1-only",
       "upstream_url": "https://github.com/spotbugs/spotbugs",
       "attribution_notice": "Upstream: SpotBugs (https://github.com/spotbugs/spotbugs). License or terms: LGPL-2.1-only.",
@@ -3750,6 +3911,7 @@
       "project_scope_targets": [
         "SQL"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/sqlfluff/sqlfluff",
       "attribution_notice": "Upstream: SQLFluff (https://github.com/sqlfluff/sqlfluff). License or terms: MIT.",
@@ -3768,9 +3930,9 @@
       "tool_id": "staticcheck",
       "tool": "staticcheck",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-staticcheck",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "code_quality",
@@ -3778,6 +3940,7 @@
       "project_scope_targets": [
         "Go"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/dominikh/go-tools",
       "attribution_notice": "Upstream: staticcheck (https://github.com/dominikh/go-tools). License or terms: MIT.",
@@ -3785,9 +3948,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run for Go sources with exact toolchain evidence."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -3804,6 +3970,7 @@
       "project_scope_targets": [
         "CSS"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/stylelint/stylelint",
       "attribution_notice": "Upstream: stylelint (https://github.com/stylelint/stylelint). License or terms: MIT.",
@@ -3832,6 +3999,7 @@
       "project_scope_targets": [
         "package manifests and lockfiles"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/anchore/syft",
       "attribution_notice": "Upstream: Syft (https://github.com/anchore/syft). License or terms: Apache-2.0.",
@@ -3860,6 +4028,7 @@
       "project_scope_targets": [
         "Python"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/gauge-sh/tach",
       "attribution_notice": "Upstream: Tach (https://github.com/gauge-sh/tach). License or terms: MIT.",
@@ -3886,6 +4055,7 @@
       "target_domain": "security_secrets",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/thoughtworks/talisman",
       "attribution_notice": "Upstream: Talisman (https://github.com/thoughtworks/talisman). License or terms: MIT.",
@@ -3914,6 +4084,7 @@
       "project_scope_targets": [
         "TOML documents"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/tamasfe/taplo",
       "attribution_notice": "Upstream: Taplo (https://github.com/tamasfe/taplo). License or terms: MIT.",
@@ -3943,6 +4114,7 @@
         "infrastructure-as-code files",
         "infrastructure-as-code projects"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/tenable/terrascan",
       "attribution_notice": "Upstream: Terrascan (https://github.com/tenable/terrascan). License or terms: Apache-2.0.",
@@ -3969,6 +4141,7 @@
       "project_scope_targets": [
         "Terraform modules"
       ],
+      "usage_tier": "copyleft",
       "license_spdx": "MPL-2.0",
       "upstream_url": "https://github.com/terraform-linters/tflint",
       "attribution_notice": "Upstream: TFLint (https://github.com/terraform-linters/tflint). License or terms: MPL-2.0.",
@@ -3997,6 +4170,7 @@
       "project_scope_targets": [
         "Terraform modules"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/aquasecurity/tfsec",
       "attribution_notice": "Upstream: tfsec (https://github.com/aquasecurity/tfsec). License or terms: MIT.",
@@ -4025,6 +4199,7 @@
       "project_scope_targets": [
         "TypeScript"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/plantain-00/type-coverage",
       "attribution_notice": "Upstream: type-coverage (https://github.com/plantain-00/type-coverage). License or terms: MIT.",
@@ -4053,6 +4228,7 @@
       "project_scope_targets": [
         "OpenAPI documents"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/daveshanley/vacuum",
       "attribution_notice": "Upstream: Vacuum (https://github.com/daveshanley/vacuum). License or terms: MIT.",
@@ -4081,6 +4257,7 @@
       "project_scope_targets": [
         "Markdown"
       ],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/vale-cli/vale",
       "attribution_notice": "Upstream: Vale (https://github.com/vale-cli/vale). License or terms: MIT.",
@@ -4109,6 +4286,7 @@
       "project_scope_targets": [
         "locally runnable web applications"
       ],
+      "usage_tier": "copyleft",
       "license_spdx": "GPL-2.0-or-later",
       "upstream_url": "https://github.com/wapiti-scanner/wapiti",
       "attribution_notice": "Upstream: Wapiti (https://github.com/wapiti-scanner/wapiti). License or terms: GPL-2.0-or-later.",
@@ -4125,14 +4303,15 @@
       "tool_id": "whispers",
       "tool": "Whispers",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "ACTIVATION_PLANNED",
+      "channel": "ext-whispers",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "security_secrets",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "free_oss",
       "license_spdx": "Apache-2.0",
       "upstream_url": "https://github.com/Skyscanner/whispers",
       "attribution_notice": "Upstream: Whispers (https://github.com/Skyscanner/whispers). License or terms: Apache-2.0.",
@@ -4140,9 +4319,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Add structured-configuration secret fixtures and redacted evidence."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -4153,10 +4335,11 @@
       "implementation_status": "Pending",
       "operational_state": "DISCOVERY_SOURCE",
       "engine_type": "deterministic",
-      "setup_mode": "zero_config_direct",
+      "setup_mode": "repo_config_required",
       "target_domain": "code_quality",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "copyleft",
       "license_spdx": "AGPL-3.0-only",
       "upstream_url": "https://github.com/oxsecurity/megalinter",
       "attribution_notice": "Upstream: MegaLinter (https://github.com/oxsecurity/megalinter). License or terms: AGPL-3.0-only.",
@@ -4177,10 +4360,11 @@
       "implementation_status": "Pending",
       "operational_state": "DISCOVERY_SOURCE",
       "engine_type": "deterministic",
-      "setup_mode": "zero_config_direct",
+      "setup_mode": "repo_config_required",
       "target_domain": "code_quality",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "commercial_or_byok",
       "license_spdx": "BSL-1.1",
       "upstream_url": "https://github.com/qltysh/qlty",
       "attribution_notice": "Upstream: Qlty CLI (https://github.com/qltysh/qlty). License or terms: BSL-1.1.",
@@ -4201,10 +4385,11 @@
       "implementation_status": "Pending",
       "operational_state": "DISCOVERY_SOURCE",
       "engine_type": "deterministic",
-      "setup_mode": "zero_config_direct",
+      "setup_mode": "repo_config_required",
       "target_domain": "code_quality",
       "project_scope": "universal_any_repo",
       "project_scope_targets": [],
+      "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/super-linter/super-linter",
       "attribution_notice": "Upstream: Super-Linter (https://github.com/super-linter/super-linter). License or terms: MIT.",

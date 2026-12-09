@@ -1,0 +1,39 @@
+{
+  "schema_version": "wave-a1-scanner-pins-v1",
+  "credential_digger": {
+    "version": "4.15.0",
+    "image": "docker.io/saposs/credentialdigger@sha256:ac969e563ce7deeca9fe4195e80996a48d9356533c42308c455d0207de3bbfce"
+  },
+  "whispers": {
+    "version": "2.4.0",
+    "wheel_url": "https://files.pythonhosted.org/packages/ea/13/a6e7b033a3d3cea874d047a4db3b06697cd91c2d7f7a4d319924683dd251/whispers-2.4.0-py3-none-any.whl",
+    "sha256": "40964d8c8dcd8adf5b88cca69b4ca080d102123b9a033e5a9e25acc532f4e247"
+  },
+  "clippy": {
+    "version": "1.100.1",
+    "channel_manifest_sha256": "5b7037aed7436905b9c8ebc5af92554df9e045408a294a8f08f216ff7687d273"
+  },
+  "cargo_audit": {
+    "version": "0.23.0",
+    "tag": "cargo-audit/v0.23.0",
+    "linux_x86_64": {"asset": "cargo-audit-x86_64-unknown-linux-gnu-v0.23.0.tgz", "sha256": "b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59"},
+    "windows_x86_64": {"asset": "cargo-audit-x86_64-pc-windows-msvc-v0.23.0.zip", "sha256": "aafeb61206730029601a72e669a12231f8674427e6248d02f6cb382cb36d56b4"}
+  },
+  "staticcheck": {
+    "version": "2026.2.2",
+    "tag": "2026.2.2",
+    "linux_x86_64": {"asset": "staticcheck_linux_amd64.tar.gz", "sha256": "14c081e0f0d05b5a4d4c53fd3d357d4a5af9d20501465fefc9024ee828d3aa5c"},
+    "windows_x86_64": {"asset": "staticcheck_windows_amd64.tar.gz", "sha256": "5f4f9491b41301e6a9d4de6f7542bd2efc1bfaf39e7cc52802d4db9e4a54e677"}
+  },
+  "gosec": {
+    "version": "2.30.0",
+    "tag": "v2.30.0",
+    "linux_x86_64": {"asset": "gosec_2.30.0_linux_amd64.tar.gz", "sha256": "3fcce2c4e802ff4169217874602a7df355e9a37bcb6ffaa34b08f3d5f336cdfb"},
+    "windows_x86_64": {"asset": "gosec_2.30.0_windows_amd64.tar.gz", "sha256": "503bdfe6155584f2497ef855846b66406bce5b574ce1a9c7a7bb171aff2caa02"}
+  },
+  "govulncheck": {
+    "version": "1.1.4",
+    "module": "golang.org/x/vuln/cmd/govulncheck@v1.1.4",
+    "module_sum": "h1:Ju8QsuyhX3Hk8ma3CesTbO8vfJD9EvUBgHvkxHBzj0I="
+  }
+}

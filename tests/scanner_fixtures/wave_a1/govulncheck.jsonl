@@ -1,0 +1,2 @@
+{"osv":{"id":"GO-FIXTURE-0001","summary":"fixture reachable dependency advisory"}}
+{"finding":{"osv":"GO-FIXTURE-0001","trace":[{"position":{"filename":"main.go","line":11}}]}}

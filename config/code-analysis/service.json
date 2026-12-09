@@ -1022,6 +1022,90 @@
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["api:openapi"],"license":"MIT","source":"https://github.com/daveshanley/vacuum","pin_source":"scripts/code_analysis/adapters/release_scanners.py","native_format":"json-sanitized","sarif":false,"overlap":["ext-spectral","schemathesis"],"expected_value":"Independent OpenAPI and Swagger static linting with checkout-local reference resolution and source evidence."}
+    },
+    {
+      "channel": "ext-credential-digger",
+      "name": "Credential Digger",
+      "class": "security",
+      "surface": "hardcoded-secrets",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/wave_a1_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": true,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["repository"],"license":"Apache-2.0","source":"https://github.com/SAP-archive/credential-digger","pin_source":"config/code-analysis/wave-a1-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["gitleaks","ext-detect-secrets","ext-nosey-parker","ext-whispers"],"expected_value":"Independent local secret-pattern analysis with all matched values withheld from retained evidence."}
+    },
+    {
+      "channel": "ext-whispers",
+      "name": "Whispers",
+      "class": "security",
+      "surface": "structured-file-secrets",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/wave_a1_scanners.py",
+      "timeout_minutes": 15,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": true,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["repository"],"license":"Apache-2.0","source":"https://github.com/Skyscanner/whispers","pin_source":"config/code-analysis/wave-a1-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["gitleaks","ext-credential-digger","ext-detect-secrets"],"expected_value":"Structured configuration secret detection with keys and values removed before evidence publication."}
+    },
+    {
+      "channel": "ext-clippy",
+      "name": "Clippy",
+      "class": "code",
+      "surface": "rust-quality",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/wave_a1_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:rust"],"license":"Apache-2.0 OR MIT","source":"https://github.com/rust-lang/rust-clippy","pin_source":"config/code-analysis/wave-a1-pins.json","native_format":"cargo-json-sanitized","sarif":false,"overlap":["ext-cargo-audit"],"expected_value":"Pinned Rust compiler lint diagnostics from the repository's locked Cargo workspace."}
+    },
+    {
+      "channel": "ext-cargo-audit",
+      "name": "cargo-audit",
+      "class": "dependencies",
+      "surface": "rust-dependencies",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/wave_a1_scanners.py",
+      "timeout_minutes": 15,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:rust"],"license":"Apache-2.0 OR MIT","source":"https://github.com/rustsec/rustsec","pin_source":"config/code-analysis/wave-a1-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["osv","trivy"],"expected_value":"RustSec advisory findings for dependencies resolved by the repository's Cargo.lock."}
+    },
+    {
+      "channel": "ext-staticcheck",
+      "name": "staticcheck",
+      "class": "code",
+      "surface": "go-quality",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/wave_a1_scanners.py",
+      "timeout_minutes": 15,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:go"],"license":"MIT","source":"https://github.com/dominikh/go-tools","pin_source":"config/code-analysis/wave-a1-pins.json","native_format":"json-lines-sanitized","sarif":false,"overlap":["codeql"],"expected_value":"Pinned Staticcheck correctness, simplification, and Go API diagnostics."}
+    },
+    {
+      "channel": "ext-gosec",
+      "name": "gosec",
+      "class": "security",
+      "surface": "go-sast",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/wave_a1_scanners.py",
+      "timeout_minutes": 15,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:go"],"license":"Apache-2.0","source":"https://github.com/securego/gosec","pin_source":"config/code-analysis/wave-a1-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["codeql","semgrep"],"expected_value":"Go-specific security diagnostics with CWE attribution from a pinned native release."}
+    },
+    {
+      "channel": "ext-govulncheck",
+      "name": "govulncheck",
+      "class": "dependencies",
+      "surface": "go-vulnerabilities",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/wave_a1_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:go"],"license":"BSD-3-Clause","source":"https://github.com/golang/vuln","pin_source":"config/code-analysis/wave-a1-pins.json","native_format":"json-lines-sanitized","sarif":false,"overlap":["osv","trivy"],"expected_value":"Reachability-aware Go vulnerability findings verified through the public Go checksum database."}
     }
   ],
   "launch_endpoint": "https://code-analysis-launcher.icsarthak9.workers.dev"

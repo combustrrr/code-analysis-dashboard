@@ -22,6 +22,7 @@ class PortfolioAuditTests(unittest.TestCase):
                               "code_quality", "licensing_compliance", "accessibility", "performance",
                               "architecture_review"},
             "project_scope": {"universal_any_repo", "language_specific", "framework_or_iac_specific"},
+            "usage_tier": {"free_oss", "copyleft", "public_oss_only", "commercial_or_byok"},
         }
         self.assertEqual(set(audit["summary"]["categories"]), set(expected_categories))
         for row in audit["tools"]:
@@ -41,6 +42,21 @@ class PortfolioAuditTests(unittest.TestCase):
         self.assertEqual(audit["schema_version"], "portfolio-gap-audit-v1")
         self.assertTrue(ATTRIBUTIONS.exists())
         self.assertTrue(AUDIT_MD.exists())
+
+    def test_reviewed_wave_c_setup_corrections_do_not_regress(self):
+        audit, _, _ = build()
+        rows = {row["tool_id"]: row for row in audit["tools"]}
+        expected = {
+            "brakeman": "repo_config_required", "cdxgen": "repo_config_required",
+            "find-security-bugs": "repo_config_required", "guarddog": "external_service_required",
+            "infer": "repo_config_required", "mcp-scan": "repo_config_required",
+            "megalinter": "repo_config_required", "modelaudit": "repo_config_required",
+            "octoscan": "auth_or_byok_required", "owasp-dependency-check": "external_service_required",
+            "packj": "external_service_required", "pyre": "repo_config_required",
+            "pysa": "repo_config_required", "qlty-cli": "repo_config_required",
+            "spotbugs": "repo_config_required", "super-linter": "repo_config_required",
+        }
+        self.assertEqual({tool: rows[tool]["setup_mode"] for tool in expected}, expected)
 
 
 if __name__ == "__main__":

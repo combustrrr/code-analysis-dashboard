@@ -47,6 +47,11 @@ change and promotes the last complete compatible identity; retained reports are 
 relabeled.
 
 Each extension gets its own job, timeout, artifact, and private working directory.
+Wave A1 pins are reviewed in `config/code-analysis/wave-a1-pins.json`. Release assets
+and the Whispers wheel are checked by SHA-256, Credential Digger uses an immutable image
+digest, the Rust channel manifest is hash checked, and govulncheck uses an exact module
+version with the public Go checksum database enabled. Updating any of these identities
+requires fixtures, workflow regeneration, catalog audit, and scanner compatibility.
 An adapter crash, timeout, missing result, malformed result, or wrong revision is
 reported for that channel. Healthy sibling evidence remains publishable. A rerun
 cannot borrow the adapter'"'"'s old output. Vendor checks unavailable through a plan
