@@ -1,8 +1,16 @@
+import ast
 import copy
+from pathlib import Path
+import re
 import unittest
 
 from scripts.code_analysis.ai_egress import AIEgressGuard, EgressBlockedError
-from scripts.code_analysis.governed_ai import PROMPT_HASH, execute_governed_review
+from scripts.code_analysis.governed_ai import (
+    PROMPT,
+    PROMPT_HASH,
+    PROMPT_VERSION,
+    execute_governed_review,
+)
 
 
 def context() -> dict:
@@ -85,6 +93,19 @@ class BlocksAfterReservation(AIEgressGuard):
 
 
 class GovernedAIPilotTests(unittest.TestCase):
+    def test_worker_and_adapter_share_the_versioned_prompt_identity(self):
+        worker_source = (
+            Path(__file__).resolve().parents[2] / "analysis-launcher" / "ai-governance.mjs"
+        ).read_text(encoding="utf-8")
+        prompt = re.search(r"^const PILOT_PROMPT = (?P<literal>'.*');$", worker_source, re.MULTILINE)
+        version = re.search(
+            r"^const PILOT_PROMPT_VERSION = (?P<literal>'.*');$", worker_source, re.MULTILINE
+        )
+        assert prompt is not None
+        assert version is not None
+        self.assertEqual(ast.literal_eval(prompt.group("literal")), PROMPT)
+        self.assertEqual(ast.literal_eval(version.group("literal")), PROMPT_VERSION)
+
     def test_normal_mock_provider_run_enforces_order_and_settles_usage(self):
         governance = FakeGovernance()
         outcome = execute_governed_review(context(), governance, tenant_id="tenant-1",
