@@ -6,9 +6,33 @@ const SCANNER = /^[a-z0-9][a-z0-9_.-]{0,127}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHA = /^[0-9a-f]{40}$/;
 const PILOT_PROMPT_VERSION = 'read-only-reviewer-v1';
-const PILOT_PROMPT = 'You are a read-only application security reviewer. Return only ai-finding-batch-v1 JSON. Do not claim deterministic proof. Use only supplied redacted context.';
+const PILOT_PROMPT = 'You are a read-only application security reviewer. Return only the ai-finding-batch-v1 object required by the attached strict JSON Schema. Do not claim deterministic proof. Use only supplied redacted context.';
 const PILOT_RESPONSE_LIMIT = 512 * 1024;
 const USD_SCALE = 1_000_000_000;
+const PILOT_FINDING_SCHEMA = {
+  type:'object', additionalProperties:false,
+  required:['rule_id','category','severity','confidence','file_path','start_line','end_line','title','evidence','remediation','provenance'],
+  properties:{
+    rule_id:{type:'string',pattern:'^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$'},
+    category:{type:'string',enum:['SECURITY','QUALITY','DEPENDENCY','SECRET','ARCHITECTURE','RELIABILITY','ACCESSIBILITY','PERFORMANCE']},
+    severity:{type:'string',enum:['CRITICAL','HIGH','MEDIUM','LOW','INFO']},
+    confidence:{type:'number',minimum:0,maximum:1},
+    file_path:{type:'string',minLength:1,maxLength:1024,pattern:'^(?!/)(?![A-Za-z]:/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\)[^\\u0000-\\u001f]+$'},
+    start_line:{type:'integer',minimum:1,maximum:10000000},
+    end_line:{type:'integer',minimum:1,maximum:10000000},
+    title:{type:'string',minLength:1,maxLength:200},
+    evidence:{type:'string',minLength:1,maxLength:4000},
+    remediation:{type:'string',minLength:1,maxLength:4000},
+    provenance:{const:'ai_agent'},
+  },
+};
+const PILOT_RESPONSE_SCHEMA = {
+  type:'object', additionalProperties:false, required:['schema_version','findings'],
+  properties:{
+    schema_version:{const:'ai-finding-batch-v1'},
+    findings:{type:'array',maxItems:50,items:PILOT_FINDING_SCHEMA},
+  },
+};
 const json = (value, status = 200) => Response.json(value, {status, headers:{'Cache-Control':'no-store'}});
 const lexical = (left, right) => String(left).localeCompare(String(right));
 const stable = value => Array.isArray(value)
@@ -69,10 +93,33 @@ function reviewedProviderUrl(env) {
 }
 
 async function boundedProviderJson(response) {
-  const length=Number(response.headers.get('Content-Length') || 0);
-  if(length > PILOT_RESPONSE_LIMIT)throw new Error('provider_response_too_large');
-  const raw=await response.arrayBuffer();
-  if(raw.byteLength > PILOT_RESPONSE_LIMIT)throw new Error('provider_response_too_large');
+  const declared=response.headers.get('Content-Length');
+  if(declared!==null){
+    const length=Number(declared);
+    if(!Number.isSafeInteger(length)||length<0)throw new Error('provider_response_invalid');
+    if(length>PILOT_RESPONSE_LIMIT){
+      try{await response.body?.cancel('provider_response_too_large');}catch{}
+      throw new Error('provider_response_too_large');
+    }
+  }
+  if(!response.body)throw new Error('provider_response_invalid');
+  const reader=response.body.getReader(),chunks=[];
+  let total=0;
+  try{
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      total+=value.byteLength;
+      if(total>PILOT_RESPONSE_LIMIT){
+        try{await reader.cancel('provider_response_too_large');}catch{}
+        throw new Error('provider_response_too_large');
+      }
+      chunks.push(value);
+    }
+  }finally{reader.releaseLock();}
+  const raw=new Uint8Array(total);
+  let offset=0;
+  for(const chunk of chunks){raw.set(chunk,offset);offset+=chunk.byteLength;}
   try{return JSON.parse(decoder.decode(raw));}catch{throw new Error('provider_response_invalid');}
 }
 const publicVault = row => ({
@@ -301,7 +348,7 @@ export class AiGovernanceStore {
         const credential=await decryptCredential(record,record,this.env.BYOK_VAULT_KEK);
         const endpoint=reviewedProviderUrl(this.env);
         let response;
-        try{response=await fetch(endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),headers:{'Content-Type':'application/json','Accept':'application/json',Authorization:`Bearer ${credential}`},body:JSON.stringify({model:body.model,messages:[{role:'system',content:PILOT_PROMPT},{role:'user',content:JSON.stringify({context:body.context,retry_codes:body.retry_codes})}],response_format:{type:'json_object'},max_tokens:body.completion_tokens_budget,temperature:0})});}
+        try{response=await fetch(endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),headers:{'Content-Type':'application/json','Accept':'application/json',Authorization:`Bearer ${credential}`},body:JSON.stringify({model:body.model,messages:[{role:'system',content:PILOT_PROMPT},{role:'user',content:JSON.stringify({context:body.context,retry_codes:body.retry_codes})}],response_format:{type:'json_schema',json_schema:{name:'ai_finding_batch_v1',strict:true,schema:PILOT_RESPONSE_SCHEMA}},max_tokens:body.completion_tokens_budget,temperature:0})});}
         catch{throw new Error('provider_usage_uncertain');}
         if(!response.ok)throw new Error('provider_rejected');
         const providerBody=await boundedProviderJson(response),content=providerBody?.choices?.[0]?.message?.content;

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import worker from './worker.mjs';
 import {AiGovernanceStore, VaultCryptoError, decryptCredential, encryptCredential} from './ai-governance.mjs';
 import {resolveModelPricing, PricingUnavailableError} from './model-pricing.mjs';
@@ -191,11 +192,35 @@ test('BYOK pilot decrypts only inside the broker and returns no credential mater
   assert.equal((await post(store,'/vault/set',vault({scanner_id:'governed-ai-reviewer',credential:raw}))).status,201);
   const id='20202020-2020-4020-8020-202020202020';
   assert.equal((await post(store,'/budget/reserve',reservation(id,{scanner_id:'governed-ai-reviewer'}))).status,201);
-  let authorization='';
-  t.mock.method(globalThis,'fetch',async(_url,init)=>{authorization=init.headers.Authorization;return new Response(JSON.stringify({
+  let authorization='',providerRequest;
+  t.mock.method(globalThis,'fetch',async(_url,init)=>{authorization=init.headers.Authorization;providerRequest=JSON.parse(init.body);return new Response(JSON.stringify({
     choices:[{message:{content:JSON.stringify({schema_version:'ai-finding-batch-v1',findings:[{rule_id:'ai.test',category:'SECURITY',severity:'INFO',confidence:0.7,file_path:'src/app.py',start_line:1,end_line:1,title:'Review this code',evidence:'Bounded evidence',remediation:'Validate manually',provenance:'ai_agent'}]})}}],
     usage:{prompt_tokens:20,completion_tokens:10}}),{status:200,headers:{'Content-Type':'application/json'}});});
   const response=await post(store,'/pilot/invoke',pilot(id)),text=await response.text();
   assert.equal(response.status,200);assert.equal(authorization,`Bearer ${raw}`);assert.ok(!text.includes(raw));
+  assert.equal(providerRequest.response_format.type,'json_schema');
+  assert.equal(providerRequest.response_format.json_schema.strict,true);
+  const schema=providerRequest.response_format.json_schema.schema;
+  assert.deepEqual(schema.required,['schema_version','findings']);assert.equal(schema.additionalProperties,false);
+  assert.deepEqual(schema.properties.findings.items.required,['rule_id','category','severity','confidence','file_path','start_line','end_line','title','evidence','remediation','provenance']);
+  assert.equal(schema.properties.findings.items.additionalProperties,false);assert.equal(schema.properties.findings.items.properties.provenance.const,'ai_agent');
+  const {$schema,$id,title,description,...contract}=JSON.parse(await readFile(new URL('../config/code-analysis/ai-finding-v1.schema.json',import.meta.url),'utf8'));
+  assert.ok($schema&&$id&&title&&description);assert.deepEqual(schema.properties.findings.items,contract);
   const body=JSON.parse(text);assert.equal(body.provider,'byok');assert.equal(body.credential_state,'ready');
+});
+
+test('BYOK pilot cancels an unbounded provider stream before buffering beyond its cap',async t=>{
+  const raw='provider-key-fixture-8888',env={...limits,AI_REVIEWER_PROVIDER_MODE:'byok',
+    AI_REVIEWER_PROVIDER_URL:'https://provider.example/v1/chat/completions',AI_REVIEWER_PROVIDER_HOSTS:'provider.example'};
+  const {store}=createStore(env);
+  assert.equal((await post(store,'/vault/set',vault({scanner_id:'governed-ai-reviewer',credential:raw}))).status,201);
+  const id='21212121-2121-4121-8121-212121212121';
+  assert.equal((await post(store,'/budget/reserve',reservation(id,{scanner_id:'governed-ai-reviewer'}))).status,201);
+  let cancelled=false;
+  t.mock.method(globalThis,'fetch',async()=>new Response(new ReadableStream({
+    start(controller){controller.enqueue(new Uint8Array(300*1024));controller.enqueue(new Uint8Array(300*1024));},
+    cancel(){cancelled=true;},
+  }),{status:200,headers:{'Content-Type':'application/json'}}));
+  const response=await post(store,'/pilot/invoke',pilot(id)),body=await response.json();
+  assert.equal(response.status,502);assert.equal(body.error,'provider_usage_uncertain');assert.equal(cancelled,true);
 });
