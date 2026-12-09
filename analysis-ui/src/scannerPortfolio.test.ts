@@ -30,9 +30,16 @@ describe('scanner portfolio classifier',()=>{
  });
 
  it('activates configured and governed tools only after reviewed readiness evidence',()=>{
-  const rows=classifyPortfolio(portfolio,profile,[{id:'configured',selectable:true}],{governed:{schema_version:'project-ai-governance-v1',project_id:'1',repo_id:1,scanner:{tool_id:'governed',channel:'ext-governed',name:'Governed'},vault:{status:'active',masked:'****1234',last4:'1234',fingerprint:'f',key_version:1,created_at:'now',rotated_at:null,revoked_at:null},budget:{enforcement_status:'ready',provider_mode:'byok',provider_status:'configured',model:'model',pricing_status:'ready',pricing_reason:null,pricing_revision:'1',pricing_valid_until:'later',caps:{}}}});
+  const rows=classifyPortfolio(portfolio,profile,[{id:'configured',selectable:true,status:'COMPLETED'},{id:'ext-governed',status:'COMPLETED'}],{governed:{schema_version:'project-ai-governance-v1',project_id:'1',repo_id:1,scanner:{tool_id:'governed',channel:'ext-governed',name:'Governed'},vault:{status:'active',masked:'****1234',last4:'1234',fingerprint:'f',key_version:1,created_at:'now',rotated_at:null,revoked_at:null},budget:{enforcement_status:'ready',provider_mode:'byok',provider_status:'configured',model:'model',pricing_status:'ready',pricing_reason:null,pricing_revision:'1',pricing_valid_until:'later',caps:{}}}});
   expect(rows.find(row=>row.tool_id==='configured')?.bucket).toBe('active');
   expect(rows.find(row=>row.tool_id==='governed')?.bucket).toBe('active');
+ });
+
+ it('keeps configured controls ready until the current report has complete evidence',()=>{
+  const governance={governed:{schema_version:'project-ai-governance-v1',project_id:'1',repo_id:1,scanner:{tool_id:'governed',channel:'ext-governed',name:'Governed'},vault:{status:'active',masked:'****1234',last4:'1234',fingerprint:'f',key_version:1,created_at:'now',rotated_at:null,revoked_at:null},budget:{enforcement_status:'ready',provider_mode:'byok',provider_status:'configured',model:'model',pricing_status:'ready',pricing_reason:null,pricing_revision:'1',pricing_valid_until:'later',caps:{}}}} as const;
+  const rows=classifyPortfolio(portfolio,profile,[{id:'configured',selectable:true}],governance);
+  expect(rows.find(row=>row.tool_id==='configured')).toMatchObject({bucket:'ready',configured:true});
+  expect(rows.find(row=>row.tool_id==='governed')).toMatchObject({bucket:'ready'});
  });
 
  it('does not treat a generic repository capability as scoped IaC evidence',()=>{

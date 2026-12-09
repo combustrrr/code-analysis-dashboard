@@ -291,6 +291,7 @@ export function classifyPortfolio(
     .map((tool) => {
       const match = applicability(tool, profile),
         configured = channelConfigured(tool, channels),
+        completeEvidence = channelHasCompleteEvidence(tool, channels),
         governed = governance[tool.tool_id];
       let bucket: ScannerBucket,
         reason = match.reason;
@@ -301,25 +302,30 @@ export function classifyPortfolio(
           "The platform adapter is not yet implemented.";
       } else if (!match.applicable) bucket = "not_applicable";
       else if (tool.setup_mode === "zero_config_direct") {
-        const complete = channelHasCompleteEvidence(tool, channels);
-        bucket = complete ? "active" : "ready";
-        reason = complete
+        bucket = completeEvidence ? "active" : "ready";
+        reason = completeEvidence
           ? "This report contains complete execution evidence for the applicable zero-config scanner."
           : "This applicable zero-config scanner has no complete execution evidence in this report; run or retry analysis.";
       }
       else if (tool.setup_mode === "auth_or_byok_required") {
-        const ready =
+        const controlsReady =
           governed?.vault.status === "active" &&
           governed.budget.enforcement_status === "ready" &&
           governed.budget.provider_status === "configured";
-        bucket = ready ? "active" : "ready";
-        reason = ready
-          ? "Per-scanner key, pricing, provider, and hard budget policy are ready."
-          : "An isolated per-scanner key and fail-closed budget/provider checks are required.";
-      } else if (configured) {
+        bucket = controlsReady && completeEvidence ? "active" : "ready";
+        reason = !controlsReady
+          ? "An isolated per-scanner key and fail-closed budget/provider checks are required."
+          : completeEvidence
+            ? "Per-scanner controls are ready and this report contains complete execution evidence."
+            : "Per-scanner controls are ready, but this report has no complete execution evidence; run or retry analysis.";
+      } else if (configured && completeEvidence) {
         bucket = "active";
         reason =
-          "The reviewed repository configuration makes this scanner runnable.";
+          "The reviewed configuration is ready and this report contains complete execution evidence.";
+      } else if (configured) {
+        bucket = "ready";
+        reason =
+          "The reviewed configuration is ready, but this report has no complete execution evidence; run or retry analysis.";
       } else {
         bucket = "ready";
         reason =
