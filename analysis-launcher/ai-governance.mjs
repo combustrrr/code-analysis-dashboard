@@ -12,7 +12,11 @@ const stable = value => Array.isArray(value)
   : value && typeof value === 'object'
     ? `{${Object.keys(value).sort(lexical).map(key => `${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`
     : JSON.stringify(value);
-const b64 = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+const b64 = bytes => {
+  let value = btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_');
+  while (value.endsWith('=')) value = value.slice(0,-1);
+  return value;
+};
 const unb64 = value => Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/') + '='.repeat((4-value.length%4)%4)), character => character.charCodeAt(0));
 const hex = bytes => [...bytes].map(value => value.toString(16).padStart(2,'0')).join('');
 const sha256 = async value => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value))));
