@@ -119,6 +119,19 @@ class PortableTests(unittest.TestCase):
             self.assertEqual(verified['executed_tool_ids'],[
                 'eslint-plugin-no-unsanitized','eslint-plugin-security'])
 
+            nested={'mode':'portable','commands':{'eslint':{
+                'argv':['npx','--no-install','eslint','client','--format','json',
+                        '--output-file','eslint-results.json']}}}
+            calls=[]
+            def nested_target(argv,**kwargs):
+                calls.append(argv)
+                (source/'eslint-results.json').write_text('[]')
+                return subprocess.CompletedProcess(argv,0)
+            with patch('scripts.code_analysis.portable_runner.subprocess.run',side_effect=nested_target):
+                nested_result=execute('eslint',nested,source,out)
+            self.assertIn('client/security-rule-canary.js',next(argv[-1] for argv in calls if '--eval' in argv))
+            self.assertIn('eslint-plugin-security',nested_result['executed_tool_ids'])
+
             def missing_rule_pack(argv,**kwargs):
                 if '--eval' not in argv:
                     (source/'eslint-results.json').write_text('[]')
