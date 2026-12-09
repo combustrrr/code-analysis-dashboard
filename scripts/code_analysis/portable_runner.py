@@ -23,6 +23,36 @@ const rules = new Set(result.messages.map(message => message.ruleId));
 if (!rules.has('security/detect-eval-with-expression') || !rules.has('no-unsanitized/property')) process.exit(1);
 """
 ESLINT_VERIFIED_TOOL_IDS = ['eslint-plugin-no-unsanitized', 'eslint-plugin-security']
+ESLINT_VALUE_OPTIONS = {'--format', '-f', '--output-file', '-o', '--max-warnings'}
+ESLINT_BOOLEAN_OPTIONS = {'--quiet', '--no-warn-ignored', '--exit-on-fatal-error',
+                          '--no-error-on-unmatched-pattern', '--pass-on-no-pattern'}
+
+def _eslint_uses_default_config(argv: object) -> bool:
+    """Attest only invocations whose options cannot change config resolution."""
+    if not isinstance(argv, list) or argv[:3] != ['npx', '--no-install', 'eslint']:
+        return False
+    targets = 0
+    index = 3
+    while index < len(argv):
+        value = argv[index]
+        if not isinstance(value, str) or not value:
+            return False
+        if value in ESLINT_VALUE_OPTIONS:
+            if index + 1 >= len(argv) or not isinstance(argv[index + 1], str):
+                return False
+            index += 2
+            continue
+        if any(value.startswith(option + '=') for option in ESLINT_VALUE_OPTIONS):
+            index += 1
+            continue
+        if value in ESLINT_BOOLEAN_OPTIONS:
+            index += 1
+            continue
+        if value.startswith('-'):
+            return False
+        targets += 1
+        index += 1
+    return targets > 0
 
 def _kill_process_group(process_id: int) -> None:
     kill_group = getattr(os, 'killpg', None)
@@ -81,7 +111,7 @@ def execute(channel, profile, source, output):
             if channel=='coverage':
                 status['coverage_exit_code']=run([sys.executable,'-m','coverage','json','-o',str(native)],cwd)
             if channel=='coverage':status['test_exit_code']=rc
-            if channel == 'eslint':
+            if channel == 'eslint' and _eslint_uses_default_config(command.get('argv')):
                 try:
                     canary_rc = run(['node', '--input-type=module', '--eval', ESLINT_RULE_PACK_CANARY], cwd)
                 except (OSError, subprocess.SubprocessError):

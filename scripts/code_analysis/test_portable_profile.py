@@ -128,6 +128,20 @@ class PortableTests(unittest.TestCase):
             self.assertEqual(unverified['status'],'COMPLETED')
             self.assertNotIn('executed_tool_ids',unverified)
 
+            overridden={'mode':'portable','commands':{'eslint':{
+                'argv':['npx','--no-install','eslint','src','--config','alternate.config.mjs',
+                        '--format','json','--output-file','eslint-results.json']}}}
+            calls=[]
+            def alternate_config(argv,**kwargs):
+                calls.append(argv)
+                (source/'eslint-results.json').write_text('[]')
+                return subprocess.CompletedProcess(argv,0)
+            with patch('scripts.code_analysis.portable_runner.subprocess.run',side_effect=alternate_config):
+                withheld=execute('eslint',overridden,source,out)
+            self.assertEqual(withheld['status'],'COMPLETED')
+            self.assertNotIn('executed_tool_ids',withheld)
+            self.assertFalse(any('--eval' in argv for argv in calls))
+
     def test_execution_failure_overrides_retained_static_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);(root/'execution-status.json').write_text(json.dumps({'scanner_family':'Bandit','status':'FAILED'}))
