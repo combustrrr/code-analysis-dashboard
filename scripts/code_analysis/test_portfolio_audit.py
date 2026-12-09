@@ -11,7 +11,7 @@ class PortfolioAuditTests(unittest.TestCase):
         audit, attributions, markdown = build()
         self.assertEqual(audit["summary"]["tools"], 158)
         self.assertEqual(audit["summary"]["tools"], len(audit["tools"]))
-        self.assertEqual(len(attributions["tools"]), 205)
+        self.assertEqual(len(attributions["tools"]), 206)
         self.assertIn("# Portfolio Gap Audit", markdown)
         self.assertIn("## Deterministic Scanners", markdown)
         self.assertIn("## Agentic AI Scanners", markdown)

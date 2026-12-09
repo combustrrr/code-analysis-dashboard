@@ -32,6 +32,7 @@ The intended value-store boundaries are:
 | GitHub repository secrets | Scanner tokens, R2 workflow credentials, `SCANNER_UPDATE_TOKEN`, coordinator `WORKER_API_TOKEN` | Trusted workflow consumers only |
 | GitHub `production` Environment secrets | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Protected Worker deployment only |
 | Cloudflare Worker secrets | OAuth/App secrets, `SESSION_KEY`, `BYOK_VAULT_KEK`, Worker `WORKER_API_TOKEN` | Worker runtime only; each cryptographic purpose remains separate |
+| GitHub repository variables | `AI_REVIEWER_MODEL_ID` | Reviewed non-secret model selection for the isolated vendor workflow; never a credential |
 | GitHub built-in token | `GITHUB_TOKEN` | Ephemeral job token; never copied into another store |
 
 `WORKER_API_TOKEN` is the deliberate exception that has matching values in the GitHub
@@ -77,8 +78,13 @@ sessions; plan rotations during low-traffic windows.
 Automated deployments use a narrowly scoped `CLOUDFLARE_API_TOKEN` and
 `CLOUDFLARE_ACCOUNT_ID` in the GitHub `production` Environment. Restrict that
 Environment to `main`; pull-request validation never receives either value. The queue
-coordinator uses `WORKER_API_TOKEN` only in its claim, publication, and completion jobs.
-Reusable source-executing jobs must never receive this token.
+coordinator uses `WORKER_API_TOKEN` in its claim, publication, and completion jobs. The
+governed AI pilot also uses it in one isolated vendor-mode job to reach bounded AI
+governance endpoints. Source-checkout jobs never reference or receive this token.
+The isolated job reads `AI_REVIEWER_MODEL_ID` only from the maintainer-controlled
+repository variable namespace. Keep the deterministic fixture default until the Worker
+provider mode, endpoint allowlist, model price revision, and scanner-specific BYOK slot
+have all been reviewed together.
 
 `WORKER_API_TOKEN` exists in both the GitHub repository secret store and the
 Cloudflare Worker secret store. Rotate it without an outage using the checked-in
@@ -132,7 +138,7 @@ canonical-scope duplicate enforcement are tracked in
 
 ## Bring-your-own-key AI reviewers
 
-Phase 2B adds a runtime vault for future AI scanners. A trusted control-plane caller may
+The runtime vault serves the governed AI pilot and future AI scanners. A trusted control-plane caller may
 set, rotate, or revoke one provider key per `(tenant_id, repo_id, scanner_id)` through the
 authenticated internal Worker API. The Worker returns only masked last four characters,
 status, version, a ciphertext-derived fingerprint, and timestamps. It never returns raw
@@ -159,6 +165,12 @@ Launch the native reviewer with an immutable bounded diff through
 [PR-Agent plain-diff mode](https://docs.pr-agent.ai/usage-guide/plain_diff_mode/).
 Give that job the one reviewer key. Source-executing, publication, and sibling
 review jobs receive separate authority.
+
+The Phase 2C broker decrypts the exact active slot only inside the tenant Durable Object,
+after a matching reservation is active. It calls only a fixed HTTPS endpoint whose host is
+in `AI_REVIEWER_PROVIDER_HOSTS`, rejects redirects, bounds response size and timeout, and
+returns no credential metadata beyond a `ready`/`not_required` state. Checked-in
+production provider mode remains disabled.
 
 Before enabling a reviewer, verify these controls.
 

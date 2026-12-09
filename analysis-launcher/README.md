@@ -53,11 +53,14 @@ source setup or App installation.
 - **Diagnostics**: failures log a fixed-shape `error_code` (never free-form
   upstream text) when `SAFE_API_LOGS=true`, and error responses carry
   `request_id` for correlation with the `X-Request-ID` response header.
-- **AI governance**: internal-only JSON operations are capped at 16 KiB and require
-  `WORKER_API_TOKEN`. `AiGovernanceStore` is a separate tenant-keyed Durable Object;
-  it returns vault metadata only and atomically reserves integer nano-USD/tokens.
-  `BYOK_VAULT_KEK` is independent of `SESSION_KEY`. No live provider route exists in
-  Phase 2B; see `docs/architecture/AI_GOVERNANCE_CONTROL_PLANE.md`.
+- **AI governance**: internal vault/budget JSON operations are capped at 16 KiB; the
+  governed pilot route is capped at 96 KiB and enforces a 64 KiB exact context. Every
+  route requires `WORKER_API_TOKEN`. `AiGovernanceStore` is a separate tenant-keyed
+  Durable Object that returns vault metadata only, atomically reserves integer
+  nano-USD/tokens, and brokers one fixed-host read-only provider call. BYOK plaintext is
+  decrypted only inside that object and is never returned. `BYOK_VAULT_KEK` is independent
+  of `SESSION_KEY`. Checked-in provider mode is disabled; CI uses a deterministic fixture.
+  See `docs/architecture/AI_GOVERNANCE_CONTROL_PLANE.md`.
 
 - **Webhook replay protection**: supported signed deliveries require `ANALYSIS_STATE`; a 24-hour delivery marker is written before dispatch so replays return 202 without a second dispatch. KV has no atomic compare-and-set, so strict concurrent replay exclusion is not available; this fails closed when state is unavailable, and hourly reconciliation remains the recovery path for dispatch failures.
 

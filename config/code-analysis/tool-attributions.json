@@ -107,6 +107,14 @@
       "attribution_notice": "Upstream: GitHub Copilot code review (https://docs.github.com/en/copilot/using-github-copilot/code-review). License or terms: LicenseRef-GitHub-Service-Terms."
     },
     {
+      "tool_id": "governed-ai-reviewer",
+      "tool": "Governed AI Reviewer",
+      "channel": "ext-governed-ai-reviewer",
+      "license_spdx": "LicenseRef-Proprietary-Service",
+      "upstream_url": "https://github.com/combustrrr/code-analysis-dashboard",
+      "attribution_notice": "Upstream: Governed AI Reviewer (https://github.com/combustrrr/code-analysis-dashboard). License or terms: LicenseRef-Proprietary-Service."
+    },
+    {
       "tool_id": "kodus",
       "tool": "Kodus",
       "channel": null,

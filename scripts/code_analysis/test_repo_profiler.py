@@ -27,6 +27,8 @@ class RepositoryProfilerTests(unittest.TestCase):
             self.assertIn("surface:ui", profile["capabilities"])
             self.assertRegex(identity(profile)["digest"], r"^[a-f0-9]{64}$")
             self.assertNotIn("capability_evidence", agent_context(profile))
+            self.assertEqual(agent_context(profile)["source_paths"],
+                             ["backend/main.py", "web/app.tsx"])
 
     def test_unsafe_checkout_symlink_is_not_followed(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -47,13 +49,16 @@ class RepositoryProfilerTests(unittest.TestCase):
                  "deploy/pod.yaml": "apiVersion: v1\nkind: Pod\n"}
         source = {"repository_id": 7, "full_name": "owner/repo", "sha": "a" * 40}
         expected = from_tree(entries, texts, {"mode": "portable"}, source)
-        script = """import {repoProfile} from './analysis-launcher/repo-profiler.mjs';
+        script = """import {agentContext,repoProfile} from './analysis-launcher/repo-profiler.mjs';
 let raw='';for await(const chunk of process.stdin)raw+=chunk;const input=JSON.parse(raw);
-process.stdout.write(JSON.stringify(repoProfile(input.entries,{profile:input.profile,manifest_text:input.texts,source:input.source})));"""
+const profile=repoProfile(input.entries,{profile:input.profile,manifest_text:input.texts,source:input.source});
+process.stdout.write(JSON.stringify({profile,agent_context:agentContext(profile)}));"""
         completed = subprocess.run(["node", "--input-type=module", "-e", script], cwd=Path(__file__).resolve().parents[2],
                                    input=json.dumps({"entries": entries, "texts": texts, "profile": {"mode": "portable"}, "source": source}),
                                    text=True, encoding="utf-8", capture_output=True, check=True)
-        self.assertEqual(json.loads(completed.stdout), expected)
+        observed = json.loads(completed.stdout)
+        self.assertEqual(observed["profile"], expected)
+        self.assertEqual(observed["agent_context"], agent_context(expected))
 
 
 if __name__ == "__main__":

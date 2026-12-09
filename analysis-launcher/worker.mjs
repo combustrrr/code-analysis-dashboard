@@ -168,14 +168,16 @@ async function route(request, env, executionContext) {
     return new Response(null,{status:204});
   }
 
-  if(url.pathname.startsWith('/api/internal/ai-vault/') || url.pathname.startsWith('/api/internal/ai-budget/')){
+  if(url.pathname.startsWith('/api/internal/ai-vault/') || url.pathname.startsWith('/api/internal/ai-budget/') || url.pathname==='/api/internal/ai-pilot/invoke'){
     if(!workerApiAuthorized(request,env))throw new Failure(401,'Unauthorized AI governance access.','unauthorized');
     if(request.method!=='POST')throw new Failure(405,'Method not allowed.','method_not_allowed');
     if(!(request.headers.get('Content-Type')||'').startsWith('application/json'))throw new Failure(415,'JSON required.','unsupported_media_type');
     let body;
-    try{body=JSON.parse(new TextDecoder().decode(await readBody(request,16384)));}
+    const pilot=url.pathname==='/api/internal/ai-pilot/invoke';
+    try{body=JSON.parse(new TextDecoder().decode(await readBody(request,pilot?96*1024:16384)));}
     catch(error){if(error instanceof BodyLimitError)throw new Failure(413,'AI governance request is too large.','request_too_large');throw new Failure(400,'Invalid AI governance request.','invalid_request');}
     if(typeof body?.tenant_id!=='string'||body.tenant_id.length<1||body.tenant_id.length>128)throw new Failure(400,'A bounded tenant identity is required.','invalid_request');
+    if(pilot)return aiGovernanceRequest(env,body.tenant_id,'/pilot/invoke',body);
     const vault=url.pathname.startsWith('/api/internal/ai-vault/');
     const action=url.pathname.slice((vault?'/api/internal/ai-vault/':'/api/internal/ai-budget/').length);
     const allowed=vault?['set','rotate','revoke','status']:['reserve','settle','release','ledger'];

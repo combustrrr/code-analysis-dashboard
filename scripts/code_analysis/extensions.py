@@ -10,6 +10,45 @@ from scripts.code_analysis.hosted import safe_file
 
 CLASSES = {'code', 'security', 'dependencies', 'infrastructure', 'reliability'}
 STATUSES = {'COMPLETED', 'COMPLETED_OPTIONAL', 'POLICY_FINDINGS', 'OPERATIONAL_FAILURE', 'NOT_AVAILABLE', 'NOT_APPLICABLE'}
+AI_EXECUTION_STATUSES = {'succeeded', 'quarantined', 'budget_denied', 'redacted'}
+AI_TELEMETRY_ENUMS = {
+    'dlp_status': {'allowed', 'redacted', 'blocked'},
+    'budget_status': {'not_reserved', 'denied', 'released', 'release_failed', 'settled',
+                      'settlement_denied'},
+    'provider_status': {'not_called', 'called', 'failed'},
+    'finding_status': {'not_produced', 'accepted', 'quarantined'},
+    'release_status': {'released', 'release_failed'},
+}
+
+
+def ai_telemetry(value: object) -> dict:
+    if not isinstance(value, dict):
+        raise TypeError('AI execution telemetry must be an object')
+    allowed = {'schema_version', 'execution_status', 'dlp_status', 'budget_status', 'provider_status',
+               'finding_status', 'model', 'prompt_tokens', 'completion_tokens', 'estimated_usd',
+               'actual_usd', 'pricing_revision', 'attempts', 'redaction_count', 'denial_reason',
+               'release_status'}
+    if (set(value) - allowed or value.get('schema_version') != 'ai-execution-telemetry-v1'
+            or value.get('execution_status') not in AI_EXECUTION_STATUSES):
+        raise ValueError('Invalid AI execution telemetry contract')
+    for field in ('prompt_tokens', 'completion_tokens', 'attempts', 'redaction_count'):
+        if field in value and (type(value[field]) is not int or value[field] < 0):
+            raise ValueError('Invalid AI execution telemetry count')
+    for field in ('estimated_usd', 'actual_usd'):
+        if field in value and (not isinstance(value[field], str)
+                               or not re.fullmatch(r'(?:0|[1-9][0-9]{0,6})\.[0-9]{9}', value[field])):
+            raise ValueError('Invalid AI execution cost')
+    for field, choices in AI_TELEMETRY_ENUMS.items():
+        if field in value and value[field] not in choices:
+            raise ValueError('Invalid AI execution telemetry state')
+    if ('model' in value and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}', value['model'])
+            or 'pricing_revision' in value and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}', value['pricing_revision'])
+            or 'denial_reason' in value and not re.fullmatch(r'[a-z0-9_]{1,96}', value['denial_reason'])):
+        raise ValueError('Invalid AI execution telemetry label')
+    for field in allowed - {'prompt_tokens', 'completion_tokens', 'attempts', 'redaction_count'}:
+        if field in value and not isinstance(value[field], str):
+            raise TypeError('AI execution telemetry labels must be text')
+    return dict(value)
 
 
 def registry(config: dict) -> list[dict]:
@@ -52,6 +91,10 @@ def registry(config: dict) -> list[dict]:
             raise ValueError('Deferral requires a reason')
         if not isinstance(row.get('evidence_source', 'DETERMINISTIC'), str) or row.get('evidence_source', 'DETERMINISTIC') not in {'DETERMINISTIC', 'AI_ADVISORY'}:
             raise ValueError('Invalid evidence lane')
+        if row.get('producer_lane', 'profile') not in {'profile', 'isolated-vendor'}:
+            raise ValueError('Invalid extension producer lane')
+        if row.get('producer_lane') == 'isolated-vendor' and row.get('mode') != 'vendor':
+            raise ValueError('Isolated vendor extensions require vendor mode')
     return rows
 
 
@@ -117,13 +160,33 @@ def ingest(config: dict, artifacts: Path, identity: dict, run_id: str) -> tuple[
                         or not safe_file(finding.get('file', ''))
                         or type(finding.get('start_line')) is not int or finding['start_line'] < 0):
                     raise ValueError('Invalid finding rule, severity or source location')
-                clean = {key: finding[key] for key in ('message', 'severity', 'rule_id', 'file', 'start_line',
+                clean = {key: finding[key] for key in ('message', 'severity', 'rule_id', 'file', 'start_line', 'end_line',
                          'native_result_id', 'tool_version', 'ruleset_version') if key in finding}
                 if any(not isinstance(clean[key], str) for key in ('native_result_id', 'tool_version', 'ruleset_version') if key in clean):
                     raise ValueError('Scanner version and native identity must be text')
-                clean.update(source_tool=row['name'], category='QUALITY',
+                category = finding.get('category', 'QUALITY')
+                if not isinstance(category, str) or not 1 <= len(category) <= 64:
+                    raise ValueError('Invalid finding category')
+                clean.update(source_tool=row['name'], category=category,
                              evidence_source=row.get('evidence_source', 'DETERMINISTIC'),
                              raw_artifact=path.relative_to(artifacts).as_posix())
+                if row.get('evidence_source') == 'AI_ADVISORY':
+                    required = {'confidence', 'title', 'evidence', 'remediation', 'provenance', 'agent_id', 'model_id'}
+                    if (not required <= set(finding) or finding.get('provenance') != 'ai_agent'
+                            or not isinstance(finding.get('confidence'), (int, float))
+                            or isinstance(finding.get('confidence'), bool) or not 0 <= finding['confidence'] <= 1
+                            or not re.fullmatch(r'ai-finding-v1:[0-9a-f]{64}', str(finding.get('native_result_id') or ''))
+                            or not re.fullmatch(r'[a-z0-9][a-z0-9-]{0,63}', str(finding.get('agent_id') or ''))
+                            or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}', str(finding.get('model_id') or ''))):
+                        raise ValueError('Invalid governed AI advisory identity')
+                    from scripts.code_analysis.ai_egress import sanitize_retained_text
+                    advisory: dict[str, object] = {
+                        field: sanitize_retained_text(str(finding[field])).text
+                        for field in ('title', 'evidence', 'remediation')}
+                    advisory.update(confidence=float(finding['confidence']), provenance='ai_agent',
+                                    agent_id=finding['agent_id'], model_id=finding['model_id'],
+                                    finding_id=finding['native_result_id'])
+                    clean['ai_advisory'] = advisory
                 # Withhold potentially sensitive adapter text before canonicalization.
                 if row.get('sensitive'):
                     clean.update(message='Potential secret detected; value withheld from public report.',
@@ -137,6 +200,8 @@ def ingest(config: dict, artifacts: Path, identity: dict, run_id: str) -> tuple[
                 raise ValueError('Invalid native artifact inventory')
             status = {'status': envelope['status'], 'reason': str(envelope.get('reason', '')),
                       'artifact_files': native}
+            if row.get('evidence_source') == 'AI_ADVISORY':
+                status['ai_execution'] = ai_telemetry(envelope.get('telemetry'))
             if version is not None:
                 status['scanner_version'] = version
         except (ValueError, KeyError, TypeError, OSError, RecursionError):

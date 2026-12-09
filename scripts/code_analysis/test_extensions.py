@@ -102,6 +102,44 @@ class ExtensionTests(unittest.TestCase):
         self.assertNotIn('secret-value', json.dumps(raw))
         self.assertEqual(raw[0]['rule_concept'], 'hardcoded-secret')
 
+    def test_governed_ai_advisory_keeps_stable_identity_provenance_and_telemetry(self):
+        service = h.load(Path('config/code-analysis/service.json'))
+        extension = next(row for row in service['scanner_extensions']
+                         if row['channel'] == 'ext-governed-ai-reviewer')
+        config = {'scanner_extensions': [extension]}
+        finding_id = 'ai-finding-v1:' + 'd' * 64
+        envelope = {
+            'schema_version':'channel-evidence-v1','channel':'ext-governed-ai-reviewer',
+            'source_repository':'another/project','source_sha':'a'*40,
+            'target_id':self.identity['id'],'producer_run_id':'123','status':'POLICY_FINDINGS',
+            'reason':'Governed advisory evidence retained','findings':[{
+                'rule_id':'ai.review-input','message':'Review input validation','severity':'MEDIUM',
+                'file':'src/app.py','start_line':3,'end_line':5,'native_result_id':finding_id,
+                'category':'SECURITY','confidence':0.82,'title':'Review input validation',
+                'evidence':'A bounded data flow was identified.','remediation':'Validate against a schema.',
+                'provenance':'ai_agent','agent_id':'security-reviewer',
+                'model_id':'fixture/read-only-reviewer-v1'}],
+            'telemetry':{'schema_version':'ai-execution-telemetry-v1','execution_status':'succeeded',
+                         'dlp_status':'allowed','budget_status':'settled','provider_status':'called',
+                         'finding_status':'accepted','model':'fixture/read-only-reviewer-v1',
+                         'prompt_tokens':25,'completion_tokens':10,'estimated_usd':'0.000055000',
+                         'actual_usd':'0.000055000','pricing_revision':'test','attempts':1,
+                         'redaction_count':0}}
+        h.write(self.root/'ext-governed-ai-reviewer.channel-evidence',envelope)
+        raw,status=e.ingest(config,self.root,self.identity,'123')
+        manifest,catalog=e.contracts(config,{'schema_version':'1','required_static_channels':[]},{'tools':[]})
+        current=canonicalize(raw,'another/project',{'commit_sha':'a'*40,'branch':'develop',
+            'workflow_run_id':'123','generated_at':'2026-12-09T00:00:00Z'},manifest,catalog)
+        gate={'channels':[{**manifest['required_static_channels'][0],**status['ext-governed-ai-reviewer'],'artifact_files':[]}]}
+        proof={'commit_sha':'a'*40,'workflow_run_ids':['123'],'artifact_hashes':[{'path':'ext-governed-ai-reviewer.channel-evidence','sha256':'c'*64}]}
+        snapshot=build_analysis_snapshot(build_snapshot(current,gate,proof,allow_partial=True),catalog,self.root)
+        report=h.build(snapshot,self.identity,self.root/'ai-report',producer_repository='observer/host')
+        details=h.load(self.root/'ai-report/details/0.json')
+        self.assertEqual(snapshot['ai_advisories'][0]['stable_id'],finding_id)
+        self.assertEqual(report['channels'][0]['ai_execution']['budget_status'],'settled')
+        self.assertEqual(details[0]['provenance'],'ai_agent')
+        self.assertEqual(details[0]['ai_advisory']['remediation'],'Validate against a schema.')
+
     def test_repository_setup_does_not_reuse_current_repository_identity(self):
         from scripts.code_analysis.configure_instance import configure
         template = h.load(Path('config/code-analysis/service.json'))
@@ -119,6 +157,26 @@ class ExtensionTests(unittest.TestCase):
             self.assertEqual(extension_runner.checked_out_tooling_sha(self.root), 'b' * 40)
         check.assert_called_once_with(
             [git, '-C', str(self.root), 'rev-parse', 'HEAD'], text=True)
+
+    def test_extension_runner_preserves_only_reviewed_ai_telemetry(self):
+        from scripts.code_analysis.extension_runner import merge_adapter_result
+        telemetry = {'schema_version':'ai-execution-telemetry-v1',
+                     'execution_status':'succeeded','budget_status':'settled'}
+        envelope = {'status':'OPERATIONAL_FAILURE'}
+        merge_adapter_result(envelope, {'status':'COMPLETED','reason':'','findings':[],
+                                        'telemetry':telemetry,'raw_provider_output':'withheld'},
+                             {'evidence_source':'AI_ADVISORY'})
+        self.assertEqual(envelope['telemetry'],telemetry)
+        self.assertNotIn('raw_provider_output',envelope)
+        with self.assertRaises(KeyError):
+            merge_adapter_result({}, {'status':'COMPLETED','reason':'','findings':[]},
+                                 {'evidence_source':'AI_ADVISORY'})
+
+    def test_ai_telemetry_rejects_unbounded_or_secret_bearing_labels(self):
+        with self.assertRaises(ValueError):
+            e.ai_telemetry({'schema_version':'ai-execution-telemetry-v1',
+                            'execution_status':'quarantined',
+                            'denial_reason':'Bearer secret-provider-value'})
 
 
 if __name__ == '__main__':

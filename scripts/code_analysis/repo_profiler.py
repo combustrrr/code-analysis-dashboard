@@ -15,6 +15,7 @@ MAX_FILES = 200_000
 MAX_EVIDENCE = 100
 MAX_MANIFESTS = 64
 MAX_MANIFEST_BYTES = 1_000_000
+MAX_AGENT_SOURCE_PATHS = 50
 
 
 def rules(root: Path = ROOT) -> dict[str, Any]:
@@ -184,8 +185,19 @@ def identity(profile: dict[str, Any]) -> dict[str, Any]:
 
 
 def agent_context(profile: dict[str, Any]) -> dict[str, Any]:
+    evidence = [list(row.get("evidence", [])) for row in profile["languages"]]
+    source_paths: list[str] = []
+    for index in range(max((len(paths) for paths in evidence), default=0)):
+        for paths in evidence:
+            if index < len(paths):
+                source_paths.append(str(paths[index]))
+                if len(source_paths) == MAX_AGENT_SOURCE_PATHS:
+                    break
+        if len(source_paths) == MAX_AGENT_SOURCE_PATHS:
+            break
     return {"schema_version": "agent-context-v1", "source": profile["source"], "rules": profile["rules"],
             "languages": [{key: row[key] for key in ("name", "bytes", "byte_ratio_ppm")} for row in profile["languages"]],
+            "source_paths": source_paths,
             "package_managers": profile["package_managers"], "frameworks": profile["frameworks"],
             "infrastructure": profile["infrastructure"], "ci": profile["ci"], "tooling": profile["tooling"],
             "capabilities": profile["capabilities"], "limitations": profile["limitations"]}

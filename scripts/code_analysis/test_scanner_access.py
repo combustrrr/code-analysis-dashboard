@@ -94,6 +94,22 @@ class ScannerAccessTests(unittest.TestCase):
             if 'fromJSON(inputs.target).source_repository' in yaml.safe_dump(job):
                 self.assertNotIn('${{ secrets.', yaml.safe_dump(job))
 
+    def test_governed_ai_worker_token_is_confined_to_vendor_job(self):
+        vendor = yaml.safe_load(Path('.github/workflows/reusable-vendor.yml').read_text())
+        pilot = vendor['jobs']['governed-ai-reviewer']
+        self.assertIn("contains(fromJSON(inputs.target).requested_channels, 'ext-governed-ai-reviewer')", pilot['if'])
+        self.assertIn('WORKER_API_TOKEN', vendor.get('on', vendor.get(True))['workflow_call']['secrets'])
+        self.assertIn('${{ secrets.WORKER_API_TOKEN }}', yaml.safe_dump(pilot))
+        runner = next(step for step in pilot['steps']
+                      if step.get('name') == 'Run the credential-brokered read-only reviewer')
+        self.assertEqual(runner['env']['AI_REVIEWER_MODEL_ID'],
+                         "${{ vars.AI_REVIEWER_MODEL_ID || 'fixture/read-only-reviewer-v1' }}")
+        self.assertNotIn('fromJSON(inputs.target).source_repository', yaml.safe_dump(pilot))
+        for path in ('.github/workflows/reusable-source.yml', '.github/workflows/reusable-source-full.yml'):
+            text = Path(path).read_text(encoding='utf-8')
+            self.assertNotIn('WORKER_API_TOKEN', text)
+            self.assertNotIn('ext-governed-ai-reviewer', text)
+
     def test_sonar_identity_is_source_scoped_and_rejects_missing_environment(self):
         self.assertEqual(project_identity('owner/other-repo'), ('owner', 'owner_other-repo'))
         with patch.dict(os.environ, {}, clear=True):

@@ -4,7 +4,36 @@ const encoder = new TextEncoder(), decoder = new TextDecoder();
 const ID = /^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,127}$/;
 const SCANNER = /^[a-z0-9][a-z0-9_.-]{0,127}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SHA = /^[0-9a-f]{40}$/;
+const PILOT_PROMPT_VERSION = 'read-only-reviewer-v1';
+const PILOT_PROMPT = 'You are a read-only application security reviewer. Return only ai-finding-batch-v1 JSON. Do not claim deterministic proof. Use only supplied redacted context.';
+const PILOT_RESPONSE_LIMIT = 512 * 1024;
+const PILOT_PROVIDER_TIMEOUT_MS = 30_000;
 const USD_SCALE = 1_000_000_000;
+const PILOT_FINDING_SCHEMA = {
+  type:'object', additionalProperties:false,
+  required:['rule_id','category','severity','confidence','file_path','start_line','end_line','title','evidence','remediation','provenance'],
+  properties:{
+    rule_id:{type:'string',pattern:'^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$'},
+    category:{type:'string',enum:['SECURITY','QUALITY','DEPENDENCY','SECRET','ARCHITECTURE','RELIABILITY','ACCESSIBILITY','PERFORMANCE']},
+    severity:{type:'string',enum:['CRITICAL','HIGH','MEDIUM','LOW','INFO']},
+    confidence:{type:'number',minimum:0,maximum:1},
+    file_path:{type:'string',minLength:1,maxLength:1024,pattern:'^(?!/)(?![A-Za-z]:/)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*\\\\)[^\\u0000-\\u001f]+$'},
+    start_line:{type:'integer',minimum:1,maximum:10000000},
+    end_line:{type:'integer',minimum:1,maximum:10000000},
+    title:{type:'string',minLength:1,maxLength:200},
+    evidence:{type:'string',minLength:1,maxLength:4000},
+    remediation:{type:'string',minLength:1,maxLength:4000},
+    provenance:{const:'ai_agent'},
+  },
+};
+const PILOT_RESPONSE_SCHEMA = {
+  type:'object', additionalProperties:false, required:['schema_version','findings'],
+  properties:{
+    schema_version:{const:'ai-finding-batch-v1'},
+    findings:{type:'array',maxItems:50,items:PILOT_FINDING_SCHEMA},
+  },
+};
 const json = (value, status = 200) => Response.json(value, {status, headers:{'Cache-Control':'no-store'}});
 const lexical = (left, right) => String(left).localeCompare(String(right));
 const stable = value => Array.isArray(value)
@@ -24,6 +53,76 @@ const exact = (value, allowed) => value && typeof value === 'object' && !Array.i
   && Object.keys(value).every(key => allowed.includes(key));
 const timestamp = () => new Date(Date.now()).toISOString();
 const slot = body => `vault:${body.repo_id}:${body.scanner_id}`;
+
+function validPilotContext(context, body) {
+  if (!exact(context,['schema_version','request_id','repo_id','repository','branch_name','pr_number','head_sha','agent_id','task','findings','code_windows','logs'])
+      || context.schema_version !== 'agent-context-v1' || context.repo_id !== body.repo_id
+      || !ID.test(context.request_id || '') || !/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(context.repository || '')
+      || typeof context.branch_name !== 'string' || context.branch_name.length < 1 || context.branch_name.length > 255
+      || !Number.isSafeInteger(context.pr_number) || context.pr_number < 0 || !SHA.test(context.head_sha || '')
+      || context.agent_id !== 'security-reviewer' || !['finding_review','architecture_review','remediation_review'].includes(context.task)
+      || !Array.isArray(context.findings) || context.findings.length > 50
+      || !Array.isArray(context.code_windows) || context.code_windows.length > 50
+      || !Array.isArray(context.logs) || context.logs.length > 20) return false;
+  let serialized;
+  try { serialized = JSON.stringify(context); } catch { return false; }
+  if (encoder.encode(serialized).byteLength > 64 * 1024) return false;
+  // Defense in depth after the Python DLP gate.  The broker does not attempt to
+  // redact: suspicious outbound material is rejected before a provider call.
+  return !/(-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----|\bgh[pousr]_[A-Za-z0-9_]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}|\bAKIA[0-9A-Z]{16}|["']?(?:authorization|cookie)["']?\s*[:=])/i.test(serialized);
+}
+
+function validatePilotRequest(body) {
+  const allowed=['schema_version','tenant_id','reservation_id','repo_id','scanner_id','model','attempt','prompt_version','prompt_tokens_budget','completion_tokens_budget','retry_codes','context'];
+  return exact(body,allowed) && body.schema_version === 'ai-pilot-invocation-v1'
+    && ID.test(body.tenant_id || '') && UUID.test(body.reservation_id || '')
+    && Number.isSafeInteger(body.repo_id) && body.repo_id > 0 && body.scanner_id === 'governed-ai-reviewer'
+    && ID.test(body.model || '') && [1,2].includes(body.attempt) && body.prompt_version === PILOT_PROMPT_VERSION
+    && Number.isSafeInteger(body.prompt_tokens_budget) && body.prompt_tokens_budget > 0
+    && Number.isSafeInteger(body.completion_tokens_budget) && body.completion_tokens_budget > 0
+    && body.completion_tokens_budget <= 4096 && Array.isArray(body.retry_codes) && body.retry_codes.length <= 20
+    && body.retry_codes.every(code=>typeof code === 'string' && /^[a-z0-9_]{1,96}$/.test(code))
+    && validPilotContext(body.context,body);
+}
+
+function reviewedProviderUrl(env) {
+  let url;
+  try { url = new URL(env.AI_REVIEWER_PROVIDER_URL || ''); } catch { throw new Error('provider_configuration_invalid'); }
+  const hosts=String(env.AI_REVIEWER_PROVIDER_HOSTS || '').split(',').map(value=>value.trim().toLowerCase()).filter(Boolean);
+  if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||!hosts.includes(url.hostname.toLowerCase()))throw new Error('provider_configuration_invalid');
+  return url;
+}
+
+async function boundedProviderJson(response) {
+  const declared=response.headers.get('Content-Length');
+  if(declared!==null){
+    const length=Number(declared);
+    if(!Number.isSafeInteger(length)||length<0)throw new Error('provider_response_invalid');
+    if(length>PILOT_RESPONSE_LIMIT){
+      try{await response.body?.cancel('provider_response_too_large');}catch{}
+      throw new Error('provider_response_too_large');
+    }
+  }
+  if(!response.body)throw new Error('provider_response_invalid');
+  const reader=response.body.getReader(),chunks=[];
+  let total=0;
+  try{
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      total+=value.byteLength;
+      if(total>PILOT_RESPONSE_LIMIT){
+        try{await reader.cancel('provider_response_too_large');}catch{}
+        throw new Error('provider_response_too_large');
+      }
+      chunks.push(value);
+    }
+  }finally{reader.releaseLock();}
+  const raw=new Uint8Array(total);
+  let offset=0;
+  for(const chunk of chunks){raw.set(chunk,offset);offset+=chunk.byteLength;}
+  try{return JSON.parse(decoder.decode(raw));}catch{throw new Error('provider_response_invalid');}
+}
 const publicVault = row => ({
   schema_version:'byok-key-metadata-v1', tenant_id:row.tenant_id, repo_id:row.repo_id,
   scanner_id:row.scanner_id, key_version:row.key_version, status:row.status,
@@ -208,7 +307,71 @@ export class AiGovernanceStore {
     const path = new URL(request.url).pathname;
     if (path.startsWith('/vault/')) return this.vault(path.slice('/vault/'.length), body);
     if (path.startsWith('/budget/')) return this.budget(path.slice('/budget/'.length), body);
+    if (path === '/pilot/invoke') return this.pilot(body);
     return json({error:'not_found'},404);
+  }
+
+  async pilot(body) {
+    if(!validatePilotRequest(body))return json({error:'invalid_request'},400);
+    const reservationKey=`budget:reservation:${body.reservation_id}`, invocationKey=`pilot:invocation:${body.reservation_id}:${body.attempt}`;
+    const claim=await this.transact(async storage=>{
+      const reservation=await storage.get(reservationKey);
+      if(!reservation||reservation.tenant_id!==body.tenant_id)return{error:'reservation_not_found',status:404};
+      if(reservation.status!=='reserved')return{error:'reservation_not_active',status:409};
+      if(reservation.repo_id!==body.repo_id||reservation.scanner_id!==body.scanner_id||reservation.model!==body.model
+          ||reservation.branch!==body.context.branch_name||reservation.pr_number!==body.context.pr_number)return{error:'reservation_scope_mismatch',status:409};
+      const prior=await storage.get(invocationKey);
+      if(prior)return{error:'provider_attempt_already_claimed',status:409};
+      const attempts=await storage.list({prefix:`pilot:invocation:${body.reservation_id}:`});
+      const promptBudget=[...attempts.values()].reduce((sum,row)=>sum+(row.prompt_tokens_budget||0),0)+body.prompt_tokens_budget;
+      const completionBudget=[...attempts.values()].reduce((sum,row)=>sum+(row.completion_tokens_budget||0),0)+body.completion_tokens_budget;
+      if(promptBudget>reservation.prompt_tokens||completionBudget>reservation.completion_tokens)return{error:'provider_attempt_exceeds_reservation',status:409};
+      await storage.put(invocationKey,{status:'in_progress',attempt:body.attempt,prompt_tokens_budget:body.prompt_tokens_budget,
+        completion_tokens_budget:body.completion_tokens_budget,created_at:timestamp()});
+      return{reservation};
+    });
+    if(claim.error)return json({error:claim.error},claim.status);
+    try{
+      const promptHash=await sha256(PILOT_PROMPT);
+      let output,usage,provider;
+      if(this.env.AI_REVIEWER_PROVIDER_MODE==='fixture'){
+        const window=body.context.code_windows[0],prior=body.context.findings[0],file=window?.file_path||prior?.file_path||'README.md';
+        const line=window?.start_line||prior?.start_line||1;
+        output={schema_version:'ai-finding-batch-v1',findings:[{rule_id:'ai.read-only-context-review',category:'ARCHITECTURE',severity:'INFO',confidence:0.75,
+          file_path:file,start_line:line,end_line:window?.end_line||prior?.end_line||line,title:'Review the bounded architecture context',
+          evidence:'The read-only reviewer identified this location from the supplied redacted context.',
+          remediation:'Confirm the advisory against deterministic evidence and the immutable source revision before changing code.',provenance:'ai_agent'}]};
+        usage={prompt_tokens:Math.min(body.prompt_tokens_budget,Math.max(1,Math.ceil(encoder.encode(JSON.stringify(body.context)).byteLength/4))),completion_tokens:Math.min(body.completion_tokens_budget,128)};
+        provider='fixture';
+      }else if(this.env.AI_REVIEWER_PROVIDER_MODE==='byok'){
+        if(body.model.startsWith('fixture/'))throw new Error('provider_configuration_invalid');
+        const record=await this.state.storage.get(`vault:${body.repo_id}:${body.scanner_id}:current`);
+        if(!record||record.status!=='active'||!record.credential_ciphertext)throw new Error('credential_unavailable');
+        const credential=await decryptCredential(record,record,this.env.BYOK_VAULT_KEK);
+        const endpoint=reviewedProviderUrl(this.env);
+        let response;
+        try{response=await fetch(endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(PILOT_PROVIDER_TIMEOUT_MS),headers:{'Content-Type':'application/json','Accept':'application/json',Authorization:`Bearer ${credential}`},body:JSON.stringify({model:body.model,messages:[{role:'system',content:PILOT_PROMPT},{role:'user',content:JSON.stringify({context:body.context,retry_codes:body.retry_codes})}],response_format:{type:'json_schema',json_schema:{name:'ai_finding_batch_v1',strict:true,schema:PILOT_RESPONSE_SCHEMA}},max_tokens:body.completion_tokens_budget,reasoning_effort:'none',temperature:0})});}
+        catch{throw new Error('provider_usage_uncertain');}
+        if(response.status>=500){try{await response.body?.cancel('provider_usage_uncertain');}catch{}throw new Error('provider_usage_uncertain');}
+        if(!response.ok)throw new Error('provider_rejected');
+        const providerBody=await boundedProviderJson(response),content=providerBody?.choices?.[0]?.message?.content;
+        try{output=typeof content==='string'?JSON.parse(content):content;}catch{output=content;}
+        usage={prompt_tokens:providerBody?.usage?.prompt_tokens,completion_tokens:providerBody?.usage?.completion_tokens};
+        provider='byok';
+      }else throw new Error('provider_not_configured');
+      if(!Number.isSafeInteger(usage?.prompt_tokens)||usage.prompt_tokens<0||!Number.isSafeInteger(usage?.completion_tokens)||usage.completion_tokens<0
+          ||usage.prompt_tokens>body.prompt_tokens_budget||usage.completion_tokens>body.completion_tokens_budget)throw new Error('provider_usage_invalid');
+      await this.state.storage.put(invocationKey,{status:'completed',attempt:body.attempt,prompt_tokens_budget:body.prompt_tokens_budget,
+        completion_tokens_budget:body.completion_tokens_budget,prompt_tokens:usage.prompt_tokens,completion_tokens:usage.completion_tokens,
+        provider,completed_at:timestamp()});
+      return json({schema_version:'ai-pilot-provider-response-v1',prompt_hash:promptHash,provider,credential_state:provider==='byok'?'ready':'not_required',output,usage});
+    }catch(error){
+      await this.state.storage.put(invocationKey,{status:'failed',attempt:body.attempt,prompt_tokens_budget:body.prompt_tokens_budget,
+        completion_tokens_budget:body.completion_tokens_budget,failed_at:timestamp()});
+      const uncertain=['provider_response_too_large','provider_response_invalid','provider_usage_invalid','provider_usage_uncertain'].includes(error?.message);
+      const code=uncertain?'provider_usage_uncertain':['credential_unavailable','provider_configuration_invalid','provider_rejected','provider_not_configured','credential_authentication_failed','vault_key_unavailable'].includes(error?.message)?error.message:'provider_failed';
+      return json({error:code},code==='provider_not_configured'||code==='credential_unavailable'?503:502);
+    }
   }
 
   async vault(operation, body) {

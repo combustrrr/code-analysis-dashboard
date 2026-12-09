@@ -31,7 +31,7 @@ manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surface
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The tooling catalog contains 102 governed channels. CSP Evaluator reviews policies
+The tooling catalog contains 103 governed channels. CSP Evaluator reviews policies
 in HTML meta elements. ScanCode Toolkit inventories
 file-level licenses and package manifests alongside Syft. Pa11y runs HTML_CodeSniffer
 alongside axe on the reviewed frontend preview. PMD checks Java and Kotlin. Grype matches source SBOM
@@ -113,6 +113,13 @@ registered public projects. API or rate-limit failures remain visible as
 operational failure evidence rather than being converted to a successful scan.
 Extension provenance is bound to the checked-out trusted tooling revision, not
 to the caller workflow commit that may contain a later promotion-only change.
+
+The `ext-governed-ai-reviewer` lane is a distinct `AI_ADVISORY` channel. It runs in an
+isolated vendor-mode job, sends only DLP-inspected `agent-context-v1` through the Worker
+broker, reserves and settles a hard budget, and publishes strict `ai-finding-v1` rows.
+Its findings never count as deterministic corroboration. Production external provider
+mode is disabled by default; unavailable credentials, pricing, provider access, or budget
+remain explicit channel states. See the [governed AI reviewer contract](GOVERNED_AI_REVIEWER.md).
 
 Scanner findings are reconciled against the current revision before remediation.
 Generated canaries and deliberate negative fixtures remain detectable rather than

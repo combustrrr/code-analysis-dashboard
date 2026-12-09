@@ -155,6 +155,13 @@ remain isolated from this canonical-report rule and cannot replace a branch repo
 
 Documentation-only changes run CI but do not trigger a production deployment.
 
+The governed AI pilot spans the Worker broker, `reusable-vendor.yml`, report schema, and
+UI. Deploy the Worker first with provider mode disabled, then promote the immutable
+tooling/workflow definition, then deploy the UI. Do not enable BYOK mode until the exact
+model has current reviewed pricing and the fixed endpoint host is allowlisted. Roll back
+by disabling the channel/provider mode first; retain the Phase 2B Durable Object migration
+and cost ledger.
+
 ## Scheduled maintenance health
 
 `maintenance-health.yml` is an operational monitor rather than a deployment path. It

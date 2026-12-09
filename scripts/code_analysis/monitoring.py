@@ -159,7 +159,10 @@ def canonicalize(raw_findings: list[dict[str, Any]], repository: str, run: dict[
             -SEVERITY_RANK.get(str(row.get("severity")), 0), str(row.get("source_tool")), str(row.get("rule_id")),
             json.dumps(row, sort_keys=True, ensure_ascii=False)))
         primary = members[0]
-        sid = stable_id(repository, primary)
+        native_ai_id = str(primary.get("native_result_id") or "")
+        sid = (native_ai_id if lane == "AI_ADVISORY"
+               and re.fullmatch(r"ai-finding-v1:[0-9a-f]{64}", native_ai_id)
+               else stable_id(repository, primary))
         member_observations: list[dict[str, Any]] = []
         for member in members:
             family = scanner_family(str(member.get("source_tool") or "Unknown"))
@@ -194,7 +197,7 @@ def canonicalize(raw_findings: list[dict[str, Any]], repository: str, run: dict[
             observations.append(observation)
         families = sorted({row["scanner_family"] for row in member_observations})
         channels = sorted({row["channel"] for row in member_observations})
-        findings.append({
+        canonical = {
             "stable_id": sid,
             "compatibility_fingerprint": fingerprint,
             "concept": str(primary.get("rule_concept") or primary.get("rule_id") or "unknown"),
@@ -216,7 +219,10 @@ def canonicalize(raw_findings: list[dict[str, Any]], repository: str, run: dict[
             "observation_ids": [row["observation_id"] for row in member_observations],
             "first_seen": str(primary.get("first_seen") or run.get("generated_at") or "<NONE>"),
             "evidence_source": lane,
-        })
+        }
+        if lane == "AI_ADVISORY" and isinstance(primary.get("ai_advisory"), dict):
+            canonical["ai_advisory"] = dict(primary["ai_advisory"])
+        findings.append(canonical)
     return {
         "schema_version": SCHEMA_VERSION,
         "identity_version": IDENTITY_VERSION,

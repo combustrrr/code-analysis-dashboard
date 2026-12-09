@@ -10,8 +10,12 @@ uses Semantic Versioning.
 
 - Added provider-neutral `ai-finding-v1` and `agent-context-v1` contracts, bounded
   single-retry/quarantine behavior, stable six-part SHA-256 AI advisory fingerprints,
-  and deterministic pre-egress secret/PII redaction. No live provider, BYOK storage, or
-  spend enforcement is included in this phase.
+  and deterministic pre-egress secret/PII redaction. That Phase 2A slice introduced no
+  provider, BYOK storage, or spend enforcement.
+- Added one governed read-only AI reviewer pilot that composes pre-egress DLP, atomic
+  reservations, an internal per-scanner BYOK broker, strict retry/quarantine, usage
+  settlement, advisory-only report publication, and secret-free UI telemetry. Live
+  external provider mode remains disabled by default; CI uses a deterministic fixture.
 
 ### Security
 

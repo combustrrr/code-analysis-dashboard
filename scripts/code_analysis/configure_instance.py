@@ -23,9 +23,13 @@ def configure(template: dict, source: str, analysis: str, publishing: str, branc
     from scripts.code_analysis.hosted import safe_file
     if any(not isinstance(profile[key], str) or not safe_file(profile[key]) for key in required):
         raise ValueError('Profile roots/manifests must be safe repository-relative paths')
+    extension_channels = {row.get('channel') for row in template.get('scanner_extensions', [])
+                          if isinstance(row, dict)}
+    enabled_scanners = [channel for channel in template.get('enabled_scanners', [])
+                        if channel not in extension_channels]
     result = {**template, 'source_repository': source, 'analysis_repository': analysis,
               'publishing_repository': publishing, 'preferred_branch': branch, 'profile': profile,
-              'scanner_extensions': [], 'launch_endpoint': None}
+              'enabled_scanners': enabled_scanners, 'scanner_extensions': [], 'launch_endpoint': None}
     registry(result)
     return result
 

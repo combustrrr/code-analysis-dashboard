@@ -152,7 +152,11 @@ def build(snapshot: dict, identity: dict, output: Path, *, producer_repository: 
                "observation_count": len(origins),
                "scanner_family_count": len(finding.get("supporting_scanner_families", [])),
                "page": len(details) // 100}
+        if finding.get("evidence_source") == "AI_ADVISORY":
+            row["provenance"] = "ai_agent"
         detail = {**row, "origins": origins, "source": None, "source_start": None, "source_url": None}
+        if row.get("provenance") == "ai_agent" and isinstance(finding.get("ai_advisory"), dict):
+            detail["ai_advisory"] = finding["ai_advisory"]
         if safe_file(name):
             detail["source_url"] = f"https://github.com/{identity['source_repository']}/blob/{identity['head_sha']}/{quote(name, safe='/')}" + (f"#L{line}" if line else "")
             if source and name not in secret_files:

@@ -21,6 +21,14 @@ def checked_out_tooling_sha(root: Path) -> str:
     ).strip()
 
 
+def merge_adapter_result(envelope: dict, value: dict, row: dict) -> None:
+    """Copy only the reviewed result contract into the public evidence envelope."""
+    result = {key: value[key] for key in ('status', 'reason', 'findings')}
+    if row.get('evidence_source') == 'AI_ADVISORY':
+        result['telemetry'] = value['telemetry']
+    envelope.update(result)
+
+
 def run(channel: str) -> None:
     root = Path(__file__).resolve().parents[2]
     row = next(r for r in registry(load(root / 'config/code-analysis/service.json')) if r['channel'] == channel)
@@ -64,7 +72,7 @@ def run(channel: str) -> None:
         # Vendor adapters must verify the native export's revision, not relabel a latest response.
         if value.get('source_repository') != target['source_repository'] or value.get('source_sha') != target['head_sha']:
             raise ValueError('Adapter source attribution mismatch')
-        envelope.update({k: value[k] for k in ('status', 'reason', 'findings')})
+        merge_adapter_result(envelope, value, row)
         if 'scanner_version' in value:
             envelope['scanner_version'] = value['scanner_version']
         native = value.get('native_artifacts', [])
