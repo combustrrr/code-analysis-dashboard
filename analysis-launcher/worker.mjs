@@ -6,6 +6,7 @@ import { applicationApi } from './application.mjs';
 import {readBody, BodyLimitError, resolveLimit, DEFAULT_LIMITS} from './request-limits.mjs';
 import {MAX_GITHUB_READ_RETRIES, sleep, retryAfterMs, secondaryRateLimit, transientReadStatus} from './github-retry.mjs';
 import {AuthExchangeStore} from './auth-exchange.mjs';
+import {AiGovernanceStore} from './ai-governance.mjs';
 import {EXECUTION_REPOSITORY, EXECUTION_REPOSITORY_ID} from './target-registry.mjs';
 import {authErrorDocument,authRoutePaths,authorizationFresh,bootstrapDocument} from './auth-routes.mjs';
 // Credential boundary: this Worker calls GitHub APIs only; it never runs source code.
@@ -130,6 +131,12 @@ async function controlRequest(env, key, path, body) {
   const stub = env.AUTH_EXCHANGES.get(env.AUTH_EXCHANGES.idFromName(key));
   return stub.fetch(new Request(`https://control${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }));
 }
+async function aiGovernanceRequest(env, tenantId, path, body) {
+  if (!env.AI_GOVERNANCE) throw new Failure(503, 'AI governance storage is unavailable.', 'ai_governance_unavailable');
+  const stub = env.AI_GOVERNANCE.get(env.AI_GOVERNANCE.idFromName(`tenant:${tenantId}`));
+  return stub.fetch(new Request(`https://ai-governance${path}`, {method:'POST',
+    headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}));
+}
 const helpersFor=env=>({github,githubGraphql,json,Failure,seal,unseal,pages,serviceToken:()=>reportToken(env,env.ANALYSIS_REPOSITORY,{contents:'read',actions:'read'}),wakeCoordinator:(requestId,sourceSha,scanSlot)=>wakeCoordinator(env,requestId,sourceSha,scanSlot),queue:async(path,body)=>controlRequest(env,'control-plane',path,body)});
 async function authorizeSessionUncached(env,session,row){
  let user,repository;try{[user,repository]=await Promise.all([viewer(env,session.token,{dashboard:restricted(env),reports:privateReports(env),expectedLogin:session.login,etag:row.authorization?.etag}),access(env,session.token,'pull')]);}catch(error){if(error instanceof Failure&&['viewer_not_authorized','session_identity_changed'].includes(error.code||''))await controlRequest(env,'control-plane','/session/delete',{handle:session.handle});throw error;}
@@ -159,6 +166,21 @@ async function route(request, env, executionContext) {
     if(!workerApiAuthorized(request,env))throw new Failure(401,'Unauthorized rotation probe.','unauthorized');
     if(request.method!=='GET')throw new Failure(405,'Method not allowed.','method_not_allowed');
     return new Response(null,{status:204});
+  }
+
+  if(url.pathname.startsWith('/api/internal/ai-vault/') || url.pathname.startsWith('/api/internal/ai-budget/')){
+    if(!workerApiAuthorized(request,env))throw new Failure(401,'Unauthorized AI governance access.','unauthorized');
+    if(request.method!=='POST')throw new Failure(405,'Method not allowed.','method_not_allowed');
+    if(!(request.headers.get('Content-Type')||'').startsWith('application/json'))throw new Failure(415,'JSON required.','unsupported_media_type');
+    let body;
+    try{body=JSON.parse(new TextDecoder().decode(await readBody(request,16384)));}
+    catch(error){if(error instanceof BodyLimitError)throw new Failure(413,'AI governance request is too large.','request_too_large');throw new Failure(400,'Invalid AI governance request.','invalid_request');}
+    if(typeof body?.tenant_id!=='string'||body.tenant_id.length<1||body.tenant_id.length>128)throw new Failure(400,'A bounded tenant identity is required.','invalid_request');
+    const vault=url.pathname.startsWith('/api/internal/ai-vault/');
+    const action=url.pathname.slice((vault?'/api/internal/ai-vault/':'/api/internal/ai-budget/').length);
+    const allowed=vault?['set','rotate','revoke','status']:['reserve','settle','release','ledger'];
+    if(!allowed.includes(action))throw new Failure(404,'Not found.','not_found');
+    return aiGovernanceRequest(env,body.tenant_id,`/${vault?'vault':'budget'}/${action}`,body);
   }
   
   if (url.pathname.startsWith('/api/state/') || url.pathname.startsWith('/api/report/')) {
@@ -411,4 +433,4 @@ export default { async fetch(request, env, executionContext) {
   }
   return new Response(response.body, { status: response.status, headers });
 } };
-export {AuthExchangeStore};
+export {AuthExchangeStore,AiGovernanceStore};

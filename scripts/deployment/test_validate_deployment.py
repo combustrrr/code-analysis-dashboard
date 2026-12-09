@@ -21,7 +21,7 @@ def test_main_push_coverage_rejects_exclusion_and_tag_only_filters():
 def test_repository_mode_requires_canonical_app_configuration():
     config = {
         "vars": {"APPLICATION_MODE": "repositories"},
-        "secrets": {"required": ["GITHUB_CLIENT_SECRET", "SESSION_KEY", "WORKER_API_TOKEN"]},
+        "secrets": {"required": ["BYOK_VAULT_KEK", "GITHUB_CLIENT_SECRET", "SESSION_KEY", "WORKER_API_TOKEN"]},
     }
     assert missing_worker_configuration(config) == {
         "GITHUB_CLIENT_ID",
@@ -51,6 +51,7 @@ def test_repository_mode_configuration_is_complete_without_secret_values():
             "required": [
                 "GITHUB_CLIENT_SECRET",
                 "GITHUB_APP_PRIVATE_KEY",
+                "BYOK_VAULT_KEK",
                 "SESSION_KEY",
                 "WORKER_API_TOKEN",
             ]
@@ -63,7 +64,7 @@ def test_repository_mode_configuration_is_complete_without_secret_values():
 def test_non_repository_mode_is_rejected():
     config = {
         "vars": {"APPLICATION_MODE": "retired"},
-        "secrets": {"required": ["GITHUB_CLIENT_SECRET", "SESSION_KEY", "WORKER_API_TOKEN"]},
+        "secrets": {"required": ["BYOK_VAULT_KEK", "GITHUB_CLIENT_SECRET", "SESSION_KEY", "WORKER_API_TOKEN"]},
     }
     assert "APPLICATION_MODE" in missing_worker_configuration(config)
 

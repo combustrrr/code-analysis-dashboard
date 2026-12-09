@@ -31,7 +31,7 @@ The intended value-store boundaries are:
 |---|---|---|
 | GitHub repository secrets | Scanner tokens, R2 workflow credentials, `SCANNER_UPDATE_TOKEN`, coordinator `WORKER_API_TOKEN` | Trusted workflow consumers only |
 | GitHub `production` Environment secrets | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Protected Worker deployment only |
-| Cloudflare Worker secrets | OAuth/App secrets, `SESSION_KEY`, Worker `WORKER_API_TOKEN` | Worker runtime only |
+| Cloudflare Worker secrets | OAuth/App secrets, `SESSION_KEY`, `BYOK_VAULT_KEK`, Worker `WORKER_API_TOKEN` | Worker runtime only; each cryptographic purpose remains separate |
 | GitHub built-in token | `GITHUB_TOKEN` | Ephemeral job token; never copied into another store |
 
 `WORKER_API_TOKEN` is the deliberate exception that has matching values in the GitHub
@@ -132,11 +132,24 @@ canonical-scope duplicate enforcement are tracked in
 
 ## Bring-your-own-key AI reviewers
 
-Each enabled AI reviewer gets its own restricted provider inference key and protected
-GitHub Environment. Name the key after the reviewer and execution environment so
-provider usage can be attributed and the key can be revoked independently. Enter
-the key value directly in the named GitHub Environment secret. Keep keys out of
-the repository secret store, Actions variables, the Worker, PRs, logs, and chat.
+Phase 2B adds a runtime vault for future AI scanners. A trusted control-plane caller may
+set, rotate, or revoke one provider key per `(tenant_id, repo_id, scanner_id)` through the
+authenticated internal Worker API. The Worker returns only masked last four characters,
+status, version, a ciphertext-derived fingerprint, and timestamps. It never returns raw
+keys. Browser code, reports, prompts, metrics, public artifacts, source-executing jobs,
+and support output must not receive the internal API token or a raw key.
+
+`BYOK_VAULT_KEK` is a dedicated Cloudflare Worker secret: exactly 32 random bytes encoded
+as base64url, unique per environment, and never equal to `SESSION_KEY`. It wraps random
+per-version DEKs; it is not a provider credential. Generate it with a cryptographically
+secure source and pass it to `wrangler secret put BYOK_VAULT_KEK` through stdin. Do not
+place it in GitHub repository secrets or variables. Credential rotation/revocation does
+not rotate this KEK; KEK re-encryption requires a separate reviewed migration.
+
+Existing isolated GitHub Environment credentials remain a separate legacy/vendor-job
+boundary. Each enabled reviewer there still gets its own restricted provider inference
+key and protected environment so usage and revocation remain independent. Those keys are
+not migrated into the runtime vault automatically.
 
 The initial PR-Agent environment is `byok-pr-agent`. It allows only `main` and
 uses the optional manifest name `PR_AGENT_OPENAI_API_KEY`. The environment can stay
@@ -171,6 +184,10 @@ reading secret values. Revoke the provider key first if misuse is suspected, the
 remove or rotate that reviewer's Environment secret and reconcile its provider usage.
 Other reviewers can keep their own keys and budgets.
 
+Phase 2B does not make a provider call or expose a decrypt route. Before Phase 2C adds a
+provider adapter, it must obtain a reviewed audience-bound capability, reserve cost/tokens
+atomically, pass Phase 2A DLP, and settle or release the same reservation.
+
 ## No-secret logging policy
 
 - Never log secret values, raw tokens, or OAuth callback parameters.
@@ -185,6 +202,7 @@ Other reviewers can keep their own keys and budgets.
 | Secret | Rotation cadence | Trigger |
 |--------|------------------|---------|
 | SESSION_KEY | 90 days or on compromise suspicion | Operator-scheduled maintenance window or incident; rotation signs out active sessions |
+| BYOK_VAULT_KEK | 90 days or on compromise suspicion | Reviewed re-encryption/credential-rotation incident procedure; never blind-replace while active ciphertext is needed |
 | GITHUB_CLIENT_SECRET | 180 days or on compromise suspicion | Operator/provider procedure or incident |
 | R2_ACCESS_KEY / R2_SECRET_KEY | 90 days | Operator/provider procedure |
 | SNYK_TOKEN / SONAR_TOKEN / SONAR_API_TOKEN | Per provider policy | Provider notification |
