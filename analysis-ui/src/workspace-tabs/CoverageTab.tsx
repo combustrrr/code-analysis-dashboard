@@ -55,6 +55,12 @@ export type CoverageFilters = {
   domain?: string;
   engine?: "deterministic" | "ai";
 };
+export function valuesForScope<T>(
+  state: { scope: string; values: Record<string, T> },
+  scope: string,
+) {
+  return state.scope === scope ? state.values : {};
+}
 const buckets: {
   key: ScannerBucket;
   title: string;
@@ -227,11 +233,22 @@ export default function CoverageTab({
   filters: CoverageFilters;
   onFilters: (filters: CoverageFilters) => void;
 }) {
-  const [governance, setGovernance] = useState<
-      Record<string, GovernanceStatus | undefined>
-    >({}),
-    [governanceErrors, setGovernanceErrors] = useState<Record<string, string>>(
-      {},
+  const governanceScope =
+      auth.session && projectId
+        ? `${projectId}\u0000${auth.session.token}`
+        : "",
+    [governanceState, setGovernanceState] = useState<{
+      scope: string;
+      values: Record<string, GovernanceStatus | undefined>;
+    }>({ scope: "", values: {} }),
+    [governanceErrorState, setGovernanceErrorState] = useState<{
+      scope: string;
+      values: Record<string, string>;
+    }>({ scope: "", values: {} });
+  const governance = valuesForScope(governanceState, governanceScope),
+    governanceErrors = valuesForScope(
+      governanceErrorState,
+      governanceScope,
     );
   const [manageId, setManageId] = useState(""),
     [setupId, setSetupId] = useState(""),
@@ -260,8 +277,13 @@ export default function CoverageTab({
     [preliminary],
   );
   useEffect(() => {
-    if (!auth.session || !projectId || !governedIds.length) return;
     let active = true;
+    setGovernanceState({ scope: governanceScope, values: {} });
+    setGovernanceErrorState({ scope: governanceScope, values: {} });
+    if (!governanceScope || !governedIds.length)
+      return () => {
+        active = false;
+      };
     void Promise.all(
       governedIds.map(async (scannerId) => {
         try {
@@ -269,23 +291,37 @@ export default function CoverageTab({
             `project-ai-governance?${new URLSearchParams({ project_id: projectId, scanner_id: scannerId })}`,
           );
           if (active)
-            setGovernance((current) => ({ ...current, [scannerId]: value }));
+            setGovernanceState((current) =>
+              current.scope === governanceScope
+                ? {
+                    ...current,
+                    values: { ...current.values, [scannerId]: value },
+                  }
+                : current,
+            );
         } catch (reason) {
           if (active)
-            setGovernanceErrors((current) => ({
-              ...current,
-              [scannerId]:
-                reason instanceof Error
-                  ? reason.message
-                  : "Governance status unavailable.",
-            }));
+            setGovernanceErrorState((current) =>
+              current.scope === governanceScope
+                ? {
+                    ...current,
+                    values: {
+                      ...current.values,
+                      [scannerId]:
+                        reason instanceof Error
+                          ? reason.message
+                          : "Governance status unavailable.",
+                    },
+                  }
+                : current,
+            );
         }
       }),
     );
     return () => {
       active = false;
     };
-  }, [auth.session?.token, projectId, governedIds.join(",")]);
+  }, [governanceScope, governedIds.join(",")]);
   const tools = useMemo(
     () =>
       report.scanner_portfolio && report.repo_profile
@@ -339,7 +375,14 @@ export default function CoverageTab({
         operation,
         ...(operation === "revoke" ? {} : { credential }),
       });
-      setGovernance((current) => ({ ...current, [managed.tool_id]: value }));
+      setGovernanceState((current) =>
+        current.scope === governanceScope
+          ? {
+              ...current,
+              values: { ...current.values, [managed.tool_id]: value },
+            }
+          : current,
+      );
       setNotice(
         operation === "revoke"
           ? "The scanner key was revoked."
