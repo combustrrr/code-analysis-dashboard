@@ -35,6 +35,7 @@ export type PortfolioTool = {
   attribution_notice?: string;
   state: string;
   activation_requirements?: string;
+  execution_evidence_id?: string;
 };
 export type ScannerPortfolio = {
   schema_version: "scanner-portfolio-v1";
@@ -92,6 +93,7 @@ export type InventoryChannel = {
   status?: string;
   selectable?: boolean;
   reason?: string;
+  executed_tool_ids?: string[];
 };
 export type ClassifiedTool = PortfolioTool & {
   bucket: ScannerBucket;
@@ -273,7 +275,10 @@ function channelHasCompleteEvidence(
   const row = channels.find(
     (value) => (value.id || value.channel) === tool.channel,
   );
-  return Boolean(row && isCompleteChannelStatus(row.status));
+  if (!row || !isCompleteChannelStatus(row.status)) return false;
+  return tool.execution_evidence_id
+    ? (row.executed_tool_ids || []).includes(tool.execution_evidence_id)
+    : true;
 }
 
 export function classifyPortfolio(

@@ -236,7 +236,7 @@ def update_catalog(path: Path = CATALOG) -> None:
             for key in ("engine_type", "setup_mode", "target_domain", "project_scope", "project_scope_targets",
                         "channel", "upstream_url", "source", "observed_version", "license_spdx", "license",
                         "attribution_notice", "source_refs", "capabilities", "state", "activation_evidence",
-                        "activation_requirements"):
+                        "activation_requirements", "execution_evidence_id"):
                 if key in row:
                     ordered[key] = row[key]
             output.append("    " + json.dumps(ordered, separators=(",", ":"), ensure_ascii=False) + ("," if comma else ""))

@@ -13,6 +13,7 @@ CHANNEL_SUMMARY_FIELDS = {
     'reason', 'workflow', 'artifact_files', 'status_artifact',
     'evidence_source', 'scanner_version', 'test_exit_code',
     'coverage_exit_code', 'evidence_reused',
+    'executed_tool_ids',
 }
 
 

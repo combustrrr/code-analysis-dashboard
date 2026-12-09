@@ -30,6 +30,7 @@ def build_workspace_documents(report: dict, findings: list[dict]) -> dict[str, o
             'channels': [{key: row.get(key) for key in (
                 'channel', 'name', 'class', 'status', 'findings', 'observation_count',
                 'reason', 'workflow', 'evidence_state', 'ai_execution',
+                'executed_tool_ids',
             )} for row in report.get('channels', []) if isinstance(row, dict)],
             'publication_gate': report.get('publication_gate', {}),
             'repo_profile': report.get('repo_profile'),

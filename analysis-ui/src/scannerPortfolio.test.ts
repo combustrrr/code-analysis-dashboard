@@ -29,6 +29,16 @@ describe('scanner portfolio classifier',()=>{
   expect(complete).toMatchObject({bucket:'active'});
  });
 
+ it('requires per-tool proof when multiple scanners share one completed channel',()=>{
+  const shared:ScannerPortfolio['tools']=[
+   {...base,tool_id:'plugin-a',tool:'Plugin A',engine_type:'deterministic',setup_mode:'zero_config_direct',target_domain:'security_sast',project_scope:'language_specific',project_scope_targets:['TypeScript'],capabilities:['language:typescript'],channel:'eslint',state:'active',execution_evidence_id:'plugin-a'},
+   {...base,tool_id:'plugin-b',tool:'Plugin B',engine_type:'deterministic',setup_mode:'zero_config_direct',target_domain:'security_sast',project_scope:'language_specific',project_scope_targets:['TypeScript'],capabilities:['language:typescript'],channel:'eslint',state:'active',execution_evidence_id:'plugin-b'},
+  ];
+  const rows=classifyPortfolio({...portfolio,proposal_count:2,platform_count:0,tools:shared},profile,[{id:'eslint',status:'COMPLETED',executed_tool_ids:['plugin-a']}]);
+  expect(rows.find(row=>row.tool_id==='plugin-a')?.bucket).toBe('active');
+  expect(rows.find(row=>row.tool_id==='plugin-b')).toMatchObject({bucket:'ready'});
+ });
+
  it('activates configured and governed tools only after reviewed readiness evidence',()=>{
   const rows=classifyPortfolio(portfolio,profile,[{id:'configured',selectable:true,status:'COMPLETED'},{id:'ext-governed',status:'COMPLETED'}],{governed:{schema_version:'project-ai-governance-v1',project_id:'1',repo_id:1,scanner:{tool_id:'governed',channel:'ext-governed',name:'Governed'},vault:{status:'active',masked:'****1234',last4:'1234',fingerprint:'f',key_version:1,created_at:'now',rotated_at:null,revoked_at:null},budget:{enforcement_status:'ready',provider_mode:'byok',provider_status:'configured',model:'model',pricing_status:'ready',pricing_reason:null,pricing_revision:'1',pricing_valid_until:'later',caps:{}}}});
   expect(rows.find(row=>row.tool_id==='configured')?.bucket).toBe('active');

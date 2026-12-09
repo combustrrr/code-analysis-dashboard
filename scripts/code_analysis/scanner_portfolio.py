@@ -8,7 +8,7 @@ from pathlib import Path
 CATALOG = Path(__file__).parents[2] / 'config' / 'code-analysis' / 'proposal-tool-catalog.json'
 CATEGORIZATION_FIELDS = ('engine_type', 'setup_mode', 'target_domain', 'project_scope')
 TEXT_FIELDS = ('tool_id', 'tool', 'kind', 'channel', 'license_spdx', 'upstream_url',
-               'attribution_notice', 'state', 'activation_requirements')
+               'attribution_notice', 'state', 'activation_requirements', 'execution_evidence_id')
 
 
 def _project(row: dict, schema: dict) -> dict:
