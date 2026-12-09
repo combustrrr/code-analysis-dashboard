@@ -166,6 +166,9 @@ test('missing budget policy is an idempotent fail-closed ledger denial',async()=
 
 test('missing and stale pricing fail closed with explicit ledger denial',async t=>{
   assert.throws(()=>resolveModelPricing('missing/model'),error=>error instanceof PricingUnavailableError&&error.reason==='pricing_missing');
+  assert.deepEqual(resolveModelPricing('gpt-6-luna',Date.parse('2026-12-09T00:00:00.000Z')),{
+    revision:'2026-12-09.1',prompt_nano_usd_per_token:100,completion_nano_usd_per_token:500,
+  });
   t.mock.method(Date,'now',()=>Date.parse('2027-03-02T00:00:00.000Z'));
   const {store}=createStore(),id='66666666-6666-4666-8666-666666666666';
   const response=await post(store,'/budget/reserve',reservation(id));assert.equal(response.status,429);assert.equal((await response.json()).denial_reason,'pricing_stale');
@@ -190,16 +193,17 @@ test('BYOK pilot decrypts only inside the broker and returns no credential mater
     AI_REVIEWER_PROVIDER_URL:'https://provider.example/v1/chat/completions',AI_REVIEWER_PROVIDER_HOSTS:'provider.example'};
   const {store}=createStore(env);
   assert.equal((await post(store,'/vault/set',vault({scanner_id:'governed-ai-reviewer',credential:raw}))).status,201);
-  const id='20202020-2020-4020-8020-202020202020';
-  assert.equal((await post(store,'/budget/reserve',reservation(id,{scanner_id:'governed-ai-reviewer'}))).status,201);
+  const id='20202020-2020-4020-8020-202020202020',model='gpt-6-luna';
+  assert.equal((await post(store,'/budget/reserve',reservation(id,{scanner_id:'governed-ai-reviewer',model}))).status,201);
   let authorization='',providerRequest;
   t.mock.method(globalThis,'fetch',async(_url,init)=>{authorization=init.headers.Authorization;providerRequest=JSON.parse(init.body);return new Response(JSON.stringify({
     choices:[{message:{content:JSON.stringify({schema_version:'ai-finding-batch-v1',findings:[{rule_id:'ai.test',category:'SECURITY',severity:'INFO',confidence:0.7,file_path:'src/app.py',start_line:1,end_line:1,title:'Review this code',evidence:'Bounded evidence',remediation:'Validate manually',provenance:'ai_agent'}]})}}],
     usage:{prompt_tokens:20,completion_tokens:10}}),{status:200,headers:{'Content-Type':'application/json'}});});
-  const response=await post(store,'/pilot/invoke',pilot(id)),text=await response.text();
+  const response=await post(store,'/pilot/invoke',pilot(id,{model})),text=await response.text();
   assert.equal(response.status,200);assert.equal(authorization,`Bearer ${raw}`);assert.ok(!text.includes(raw));
   assert.equal(providerRequest.response_format.type,'json_schema');
   assert.equal(providerRequest.response_format.json_schema.strict,true);
+  assert.equal(providerRequest.reasoning_effort,'none');assert.equal(providerRequest.temperature,0);
   const schema=providerRequest.response_format.json_schema.schema;
   assert.deepEqual(schema.required,['schema_version','findings']);assert.equal(schema.additionalProperties,false);
   assert.deepEqual(schema.properties.findings.items.required,['rule_id','category','severity','confidence','file_path','start_line','end_line','title','evidence','remediation','provenance']);
@@ -209,18 +213,43 @@ test('BYOK pilot decrypts only inside the broker and returns no credential mater
   const body=JSON.parse(text);assert.equal(body.provider,'byok');assert.equal(body.credential_state,'ready');
 });
 
+test('BYOK mode rejects the CI fixture model before any provider call',async t=>{
+  const raw='provider-key-fixture-5555',env={...limits,AI_REVIEWER_PROVIDER_MODE:'byok',
+    AI_REVIEWER_PROVIDER_URL:'https://provider.example/v1/chat/completions',AI_REVIEWER_PROVIDER_HOSTS:'provider.example'};
+  const {store}=createStore(env);
+  assert.equal((await post(store,'/vault/set',vault({scanner_id:'governed-ai-reviewer',credential:raw}))).status,201);
+  const id='24242424-2424-4424-8424-242424242424';
+  assert.equal((await post(store,'/budget/reserve',reservation(id,{scanner_id:'governed-ai-reviewer'}))).status,201);
+  const provider=t.mock.method(globalThis,'fetch',async()=>{throw new Error('must not be called');});
+  const response=await post(store,'/pilot/invoke',pilot(id)),body=await response.json();
+  assert.equal(response.status,502);assert.equal(body.error,'provider_configuration_invalid');assert.equal(provider.mock.callCount(),0);
+});
+
+test('provider 5xx is usage-uncertain and cannot refund a possibly billable attempt',async t=>{
+  const raw='provider-key-fixture-6666',env={...limits,AI_REVIEWER_PROVIDER_MODE:'byok',
+    AI_REVIEWER_PROVIDER_URL:'https://provider.example/v1/chat/completions',AI_REVIEWER_PROVIDER_HOSTS:'provider.example'};
+  const {store}=createStore(env);
+  assert.equal((await post(store,'/vault/set',vault({scanner_id:'governed-ai-reviewer',credential:raw}))).status,201);
+  const id='23232323-2323-4323-8323-232323232323',model='gpt-6-luna';
+  assert.equal((await post(store,'/budget/reserve',reservation(id,{scanner_id:'governed-ai-reviewer',model}))).status,201);
+  let cancelled=false;
+  t.mock.method(globalThis,'fetch',async()=>new Response(new ReadableStream({cancel(){cancelled=true;}}),{status:503}));
+  const response=await post(store,'/pilot/invoke',pilot(id,{model})),body=await response.json();
+  assert.equal(response.status,502);assert.equal(body.error,'provider_usage_uncertain');assert.equal(cancelled,true);
+});
+
 test('BYOK pilot cancels an unbounded provider stream before buffering beyond its cap',async t=>{
   const raw='provider-key-fixture-8888',env={...limits,AI_REVIEWER_PROVIDER_MODE:'byok',
     AI_REVIEWER_PROVIDER_URL:'https://provider.example/v1/chat/completions',AI_REVIEWER_PROVIDER_HOSTS:'provider.example'};
   const {store}=createStore(env);
   assert.equal((await post(store,'/vault/set',vault({scanner_id:'governed-ai-reviewer',credential:raw}))).status,201);
-  const id='21212121-2121-4121-8121-212121212121';
-  assert.equal((await post(store,'/budget/reserve',reservation(id,{scanner_id:'governed-ai-reviewer'}))).status,201);
+  const id='21212121-2121-4121-8121-212121212121',model='gpt-6-luna';
+  assert.equal((await post(store,'/budget/reserve',reservation(id,{scanner_id:'governed-ai-reviewer',model}))).status,201);
   let cancelled=false;
   t.mock.method(globalThis,'fetch',async()=>new Response(new ReadableStream({
     start(controller){controller.enqueue(new Uint8Array(300*1024));controller.enqueue(new Uint8Array(300*1024));},
     cancel(){cancelled=true;},
   }),{status:200,headers:{'Content-Type':'application/json'}}));
-  const response=await post(store,'/pilot/invoke',pilot(id)),body=await response.json();
+  const response=await post(store,'/pilot/invoke',pilot(id,{model})),body=await response.json();
   assert.equal(response.status,502);assert.equal(body.error,'provider_usage_uncertain');assert.equal(cancelled,true);
 });

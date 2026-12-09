@@ -20,7 +20,11 @@ ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.code_analysis.governed_ai import WorkerGovernanceClient, execute_governed_review  # noqa: E402
+from scripts.code_analysis.governed_ai import (  # noqa: E402
+    MODEL_ID,
+    WorkerGovernanceClient,
+    execute_governed_review,
+)
 
 SAFE_REPOSITORY = re.compile(r"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$")
 SAFE_SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -121,7 +125,10 @@ def main() -> None:
     context = build_context(target)
     service = json.loads((ROOT / "config/code-analysis/service.json").read_text(encoding="utf-8-sig"))
     client = WorkerGovernanceClient(str(service["launch_endpoint"]), os.environ["WORKER_API_TOKEN"])
-    outcome = execute_governed_review(context, client, tenant_id=str(context["repo_id"]))
+    model_id = os.environ.get("AI_REVIEWER_MODEL_ID", MODEL_ID)
+    outcome = execute_governed_review(
+        context, client, tenant_id=str(context["repo_id"]), model_id=model_id,
+    )
     findings = [{
         "rule_id": row["rule_id"], "message": row["title"], "severity": row["severity"],
         "file": row["file_path"], "start_line": row["start_line"], "end_line": row["end_line"],

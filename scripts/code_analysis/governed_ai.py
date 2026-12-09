@@ -23,6 +23,7 @@ from scripts.code_analysis.ai_egress import AIEgressGuard, EgressBlockedError
 AGENT_ID = "security-reviewer"
 SCANNER_ID = "governed-ai-reviewer"
 MODEL_ID = "fixture/read-only-reviewer-v1"
+MODEL_IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:@/-]{0,127}$")
 PROMPT_VERSION = "read-only-reviewer-v1"
 PROMPT = (
     "You are a read-only application security reviewer. Return only "
@@ -33,6 +34,7 @@ PROMPT_HASH = hashlib.sha256(PROMPT.encode("utf-8")).hexdigest()
 MAX_COMPLETION_TOKENS_PER_ATTEMPT = 1024
 MAX_PROVIDER_ATTEMPTS = 2
 MAX_CONTROL_RESPONSE_BYTES = 1024 * 1024
+CONTROL_PLANE_TIMEOUT_SECONDS = 40.0
 
 
 class GovernanceError(RuntimeError):
@@ -95,8 +97,11 @@ def _telemetry(**values: Any) -> dict[str, Any]:
 def execute_governed_review(context: dict[str, Any], governance: GovernanceClient, *,
                             tenant_id: str, guard: AIEgressGuard | None = None,
                             gate: AIFindingGate | None = None,
-                            reservation_id: str | None = None) -> PilotOutcome:
+                            reservation_id: str | None = None,
+                            model_id: str = MODEL_ID) -> PilotOutcome:
     """Execute DLP -> reserve -> provider -> validate -> settle/release."""
+    if not MODEL_IDENTIFIER.fullmatch(model_id):
+        raise ValueError("model_id is invalid")
     guard = guard or AIEgressGuard(max_context_bytes=64 * 1024)
     gate = gate or AIFindingGate()
     decision = guard.inspect(context)
@@ -121,7 +126,7 @@ def execute_governed_review(context: dict[str, Any], governance: GovernanceClien
         "reservation_id": reserve_id, "scan_id": str(context["request_id"]),
         "repo_id": int(context["repo_id"]), "branch": str(context["branch_name"]),
         "pr_number": int(context["pr_number"]), "scanner_id": SCANNER_ID,
-        "model": MODEL_ID, "prompt_tokens": per_attempt_prompt * MAX_PROVIDER_ATTEMPTS,
+        "model": model_id, "prompt_tokens": per_attempt_prompt * MAX_PROVIDER_ATTEMPTS,
         "completion_tokens": MAX_COMPLETION_TOKENS_PER_ATTEMPT * MAX_PROVIDER_ATTEMPTS,
     }
     try:
@@ -131,14 +136,14 @@ def execute_governed_review(context: dict[str, Any], governance: GovernanceClien
         return PilotOutcome(status, error.code, (), _telemetry(
             execution_status=status, dlp_status=decision.status,
             budget_status="denied", provider_status="not_called",
-            finding_status="not_produced", model=MODEL_ID, denial_reason=error.code,
+            finding_status="not_produced", model=model_id, denial_reason=error.code,
             redaction_count=redactions))
     if reservation.get("status") != "reserved":
         reason = str(reservation.get("denial_reason") or "budget_denied")
         return PilotOutcome("budget_denied", reason, (), _telemetry(
             execution_status="budget_denied", dlp_status=decision.status,
             budget_status="denied", provider_status="not_called",
-            finding_status="not_produced", model=MODEL_ID,
+            finding_status="not_produced", model=model_id,
             prompt_tokens=reserve_body["prompt_tokens"],
             completion_tokens=reserve_body["completion_tokens"],
             estimated_usd=reservation.get("estimated_usd"),
@@ -166,7 +171,7 @@ def execute_governed_review(context: dict[str, Any], governance: GovernanceClien
         return PilotOutcome("redacted", "dlp_blocked", (), _telemetry(
             execution_status="redacted", dlp_status="blocked",
             budget_status="released" if released == "released" else "release_failed",
-            provider_status="not_called", finding_status="not_produced", model=MODEL_ID,
+            provider_status="not_called", finding_status="not_produced", model=model_id,
             estimated_usd=reservation.get("estimated_usd"),
             pricing_revision=reservation.get("pricing_revision"), release_status=released,
             redaction_count=redactions))
@@ -185,7 +190,7 @@ def execute_governed_review(context: dict[str, Any], governance: GovernanceClien
             response = governance.invoke({
                 "schema_version": "ai-pilot-invocation-v1", "tenant_id": tenant_id,
                 "reservation_id": reserve_id, "repo_id": int(context["repo_id"]),
-                "scanner_id": SCANNER_ID, "model": MODEL_ID, "attempt": attempt,
+                "scanner_id": SCANNER_ID, "model": model_id, "attempt": attempt,
                 "prompt_version": PROMPT_VERSION,
                 "prompt_tokens_budget": per_attempt_prompt,
                 "completion_tokens_budget": MAX_COMPLETION_TOKENS_PER_ATTEMPT,
@@ -216,7 +221,7 @@ def execute_governed_review(context: dict[str, Any], governance: GovernanceClien
         usage["completion_tokens"] += completion
         return response.get("output")
 
-    outcome = gate.run(producer, agent_id=AGENT_ID, model_id=MODEL_ID,
+    outcome = gate.run(producer, agent_id=AGENT_ID, model_id=model_id,
                        prompt_hash=PROMPT_HASH,
                        code_window_for=lambda finding: _bounded_code_window(outbound, dict(finding)))
     if provider_calls == 0 or not any(usage.values()):
@@ -225,7 +230,7 @@ def execute_governed_review(context: dict[str, Any], governance: GovernanceClien
             execution_status="quarantined", dlp_status=decision.status,
             budget_status="released" if released == "released" else "release_failed",
             provider_status="failed",
-            finding_status="quarantined", model=MODEL_ID, attempts=outcome.attempts,
+            finding_status="quarantined", model=model_id, attempts=outcome.attempts,
             estimated_usd=reservation.get("estimated_usd"),
             pricing_revision=reservation.get("pricing_revision"), release_status=released,
             redaction_count=redactions), outcome.quarantine)
@@ -240,7 +245,7 @@ def execute_governed_review(context: dict[str, Any], governance: GovernanceClien
         return PilotOutcome("quarantined", error.code, (), _telemetry(
             execution_status="quarantined", dlp_status=decision.status,
             budget_status="settlement_denied", provider_status="called",
-            finding_status="quarantined", model=MODEL_ID, attempts=outcome.attempts,
+            finding_status="quarantined", model=model_id, attempts=outcome.attempts,
             prompt_tokens=usage["prompt_tokens"], completion_tokens=usage["completion_tokens"],
             estimated_usd=reservation.get("estimated_usd"), denial_reason=error.code,
             pricing_revision=reservation.get("pricing_revision"), redaction_count=redactions))
@@ -252,7 +257,7 @@ def execute_governed_review(context: dict[str, Any], governance: GovernanceClien
         outcome.findings, _telemetry(
             execution_status=execution_status, dlp_status=decision.status,
             budget_status="settled", provider_status="called",
-            finding_status=outcome.status, model=MODEL_ID, attempts=outcome.attempts,
+            finding_status=outcome.status, model=model_id, attempts=outcome.attempts,
             prompt_tokens=usage["prompt_tokens"], completion_tokens=usage["completion_tokens"],
             estimated_usd=reservation.get("estimated_usd"), actual_usd=settlement.get("actual_usd"),
             pricing_revision=settlement.get("pricing_revision"), redaction_count=redactions),
@@ -262,7 +267,8 @@ def execute_governed_review(context: dict[str, Any], governance: GovernanceClien
 class WorkerGovernanceClient:
     """Bounded HTTPS client for the internal Worker control plane."""
 
-    def __init__(self, base_url: str, token: str, *, timeout: float = 15.0) -> None:
+    def __init__(self, base_url: str, token: str, *,
+                 timeout: float = CONTROL_PLANE_TIMEOUT_SECONDS) -> None:
         parsed = urllib.parse.urlsplit(base_url)
         if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment:
             raise ValueError("WORKER_URL must be an HTTPS origin or path without credentials")

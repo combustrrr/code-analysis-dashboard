@@ -8,6 +8,7 @@ from unittest.mock import patch
 from scripts.code_analysis.ai_egress import AIEgressGuard, EgressBlockedError
 from scripts.code_analysis.adapters.governed_ai_reviewer import _candidate_paths, _fetch_windows
 from scripts.code_analysis.governed_ai import (
+    CONTROL_PLANE_TIMEOUT_SECONDS,
     PROMPT,
     PROMPT_HASH,
     PROMPT_VERSION,
@@ -103,10 +104,18 @@ class GovernedAIPilotTests(unittest.TestCase):
         version = re.search(
             r"^const PILOT_PROMPT_VERSION = (?P<literal>'.*');$", worker_source, re.MULTILINE
         )
+        provider_timeout = re.search(
+            r"^const PILOT_PROVIDER_TIMEOUT_MS = (?P<literal>[0-9_]+);$",
+            worker_source,
+            re.MULTILINE,
+        )
         assert prompt is not None
         assert version is not None
+        assert provider_timeout is not None
         self.assertEqual(ast.literal_eval(prompt.group("literal")), PROMPT)
         self.assertEqual(ast.literal_eval(version.group("literal")), PROMPT_VERSION)
+        timeout_ms = int(provider_timeout.group("literal").replace("_", ""))
+        self.assertGreater(CONTROL_PLANE_TIMEOUT_SECONDS, timeout_ms / 1000)
 
     def test_normal_mock_provider_run_enforces_order_and_settles_usage(self):
         governance = FakeGovernance()
@@ -118,6 +127,24 @@ class GovernedAIPilotTests(unittest.TestCase):
         self.assertEqual([name for name, _ in governance.calls], ["reserve", "invoke", "settle"])
         self.assertEqual(outcome.telemetry["prompt_tokens"], 25)
         self.assertNotIn("credential", str(outcome.telemetry).lower())
+
+    def test_reviewed_model_is_bound_through_reservation_invocation_and_fingerprint(self):
+        governance = FakeGovernance()
+        outcome = execute_governed_review(
+            context(), governance, tenant_id="tenant-1", model_id="gpt-6-luna",
+        )
+        self.assertEqual(outcome.status, "succeeded")
+        self.assertEqual(outcome.telemetry["model"], "gpt-6-luna")
+        self.assertEqual(governance.calls[0][1]["model"], "gpt-6-luna")
+        self.assertEqual(governance.calls[1][1]["model"], "gpt-6-luna")
+
+    def test_invalid_model_identifier_is_rejected_before_governance_or_egress(self):
+        governance = FakeGovernance()
+        with self.assertRaisesRegex(ValueError, "model_id is invalid"):
+            execute_governed_review(
+                context(), governance, tenant_id="tenant-1", model_id="bad model",
+            )
+        self.assertEqual(governance.calls, [])
 
     def test_malformed_outputs_retry_once_quarantine_and_settle_billable_usage(self):
         governance = FakeGovernance(outputs=[{"bad": True}, {"still": "bad"}])

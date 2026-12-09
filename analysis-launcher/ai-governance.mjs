@@ -8,6 +8,7 @@ const SHA = /^[0-9a-f]{40}$/;
 const PILOT_PROMPT_VERSION = 'read-only-reviewer-v1';
 const PILOT_PROMPT = 'You are a read-only application security reviewer. Return only ai-finding-batch-v1 JSON. Do not claim deterministic proof. Use only supplied redacted context.';
 const PILOT_RESPONSE_LIMIT = 512 * 1024;
+const PILOT_PROVIDER_TIMEOUT_MS = 30_000;
 const USD_SCALE = 1_000_000_000;
 const PILOT_FINDING_SCHEMA = {
   type:'object', additionalProperties:false,
@@ -343,13 +344,15 @@ export class AiGovernanceStore {
         usage={prompt_tokens:Math.min(body.prompt_tokens_budget,Math.max(1,Math.ceil(encoder.encode(JSON.stringify(body.context)).byteLength/4))),completion_tokens:Math.min(body.completion_tokens_budget,128)};
         provider='fixture';
       }else if(this.env.AI_REVIEWER_PROVIDER_MODE==='byok'){
+        if(body.model.startsWith('fixture/'))throw new Error('provider_configuration_invalid');
         const record=await this.state.storage.get(`vault:${body.repo_id}:${body.scanner_id}:current`);
         if(!record||record.status!=='active'||!record.credential_ciphertext)throw new Error('credential_unavailable');
         const credential=await decryptCredential(record,record,this.env.BYOK_VAULT_KEK);
         const endpoint=reviewedProviderUrl(this.env);
         let response;
-        try{response=await fetch(endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(30000),headers:{'Content-Type':'application/json','Accept':'application/json',Authorization:`Bearer ${credential}`},body:JSON.stringify({model:body.model,messages:[{role:'system',content:PILOT_PROMPT},{role:'user',content:JSON.stringify({context:body.context,retry_codes:body.retry_codes})}],response_format:{type:'json_schema',json_schema:{name:'ai_finding_batch_v1',strict:true,schema:PILOT_RESPONSE_SCHEMA}},max_tokens:body.completion_tokens_budget,temperature:0})});}
+        try{response=await fetch(endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(PILOT_PROVIDER_TIMEOUT_MS),headers:{'Content-Type':'application/json','Accept':'application/json',Authorization:`Bearer ${credential}`},body:JSON.stringify({model:body.model,messages:[{role:'system',content:PILOT_PROMPT},{role:'user',content:JSON.stringify({context:body.context,retry_codes:body.retry_codes})}],response_format:{type:'json_schema',json_schema:{name:'ai_finding_batch_v1',strict:true,schema:PILOT_RESPONSE_SCHEMA}},max_tokens:body.completion_tokens_budget,reasoning_effort:'none',temperature:0})});}
         catch{throw new Error('provider_usage_uncertain');}
+        if(response.status>=500){try{await response.body?.cancel('provider_usage_uncertain');}catch{}throw new Error('provider_usage_uncertain');}
         if(!response.ok)throw new Error('provider_rejected');
         const providerBody=await boundedProviderJson(response),content=providerBody?.choices?.[0]?.message?.content;
         try{output=typeof content==='string'?JSON.parse(content):content;}catch{output=content;}

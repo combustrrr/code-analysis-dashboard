@@ -1,16 +1,21 @@
 export const MODEL_PRICING_TABLE = Object.freeze({
   schema_version: 'model-pricing-v1',
-  revision: '2026-12-08.1',
+  revision: '2026-12-09.1',
   valid_from: '2026-12-01T00:00:00.000Z',
   valid_until: '2027-03-01T00:00:00.000Z',
   currency: 'USD',
   unit: 'nano_usd_per_token',
   models: Object.freeze({
-    // Phase 2B exercises governance only. Phase 2C must add reviewed live-model
-    // prices before any provider adapter can reserve against this table.
+    // Deterministic CI fixture; never use this identifier for live provider calls.
     'fixture/read-only-reviewer-v1': Object.freeze({
       prompt_nano_usd_per_token: 1000,
       completion_nano_usd_per_token: 3000,
+    }),
+    // Reviewed 2026-12-09 against the official model page:
+    // https://developers.openai.com/api/docs/models/gpt-6-luna
+    'gpt-6-luna': Object.freeze({
+      prompt_nano_usd_per_token: 100,
+      completion_nano_usd_per_token: 500,
     }),
   }),
 });

@@ -52,6 +52,7 @@ jobs:
           TARGET_JSON: ${{ inputs.target }}
           TOOLING_SHA: ${{ inputs.tooling_sha }}
           WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
+          AI_REVIEWER_MODEL_ID: ${{ vars.AI_REVIEWER_MODEL_ID || 'fixture/read-only-reviewer-v1' }}
         run: python -m scripts.code_analysis.extension_runner ext-governed-ai-reviewer
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()

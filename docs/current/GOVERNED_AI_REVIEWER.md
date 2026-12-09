@@ -51,8 +51,19 @@ identifiers, and authorization headers are not report metadata.
   no key.
 - Local/reviewed BYOK verification sets `AI_REVIEWER_PROVIDER_MODE=byok`, one fixed
   `AI_REVIEWER_PROVIDER_URL`, and an exact comma-separated
-  `AI_REVIEWER_PROVIDER_HOSTS` allowlist. The selected model must have a non-stale
-  `model-pricing-v1` entry and an active per-scanner vault slot.
+  `AI_REVIEWER_PROVIDER_HOSTS` allowlist. Maintainers select the model with the
+  non-secret `AI_REVIEWER_MODEL_ID` repository variable; source content cannot choose
+  it. The default remains `fixture/read-only-reviewer-v1`, so enabling BYOK without an
+  explicit reviewed live model fails at the provider boundary rather than silently
+  changing execution.
+- The first reviewed live entry is `gpt-6-luna`, priced at $0.10 per million input
+  tokens and $0.50 per million output tokens as reviewed from the official model page
+  on 2026-12-09. The versioned price table expires on 2027-03-01 and fails closed after
+  that point; operators must review current pricing and publish a new revision first.
+- Every selected model must have a non-stale `model-pricing-v1` entry and an active
+  per-scanner vault slot. Provider 5xx, timeout, oversized response, invalid JSON, and
+  missing usage are usage-uncertain: the caller settles the full reserved attempt rather
+  than refunding a potentially billable request.
 
 ## Failure and recovery
 
