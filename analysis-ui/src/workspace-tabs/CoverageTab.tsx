@@ -299,7 +299,10 @@ export default function CoverageTab({
     [report, governance],
   );
   const domains = useMemo(
-    () => [...new Set(tools.map((tool) => tool.domain_group))].sort(),
+    () =>
+      [...new Set(tools.map((tool) => tool.domain_group))].sort((left, right) =>
+        left.localeCompare(right),
+      ),
     [tools],
   );
   const visible = tools.filter(
