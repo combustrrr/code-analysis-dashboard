@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Alert, Button, Modal, Select, Tag } from "../ui";
 import type { useLaunchAuth } from "../useLaunchAuth";
 import {
@@ -254,6 +254,8 @@ export default function CoverageTab({
     [setupId, setSetupId] = useState(""),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
+  const governanceScopeRef = useRef(governanceScope);
+  governanceScopeRef.current = governanceScope;
   const preliminary = useMemo(
     () =>
       report.scanner_portfolio && report.repo_profile
@@ -276,6 +278,12 @@ export default function CoverageTab({
         .map((tool) => tool.tool_id),
     [preliminary],
   );
+  useEffect(() => {
+    setManageId("");
+    setSetupId("");
+    setNotice("");
+    setBusy(false);
+  }, [governanceScope]);
   useEffect(() => {
     let active = true;
     setGovernanceState({ scope: governanceScope, values: {} });
@@ -375,6 +383,7 @@ export default function CoverageTab({
         operation,
         ...(operation === "revoke" ? {} : { credential }),
       });
+      if (governanceScopeRef.current !== governanceScope) return;
       setGovernanceState((current) =>
         current.scope === governanceScope
           ? {
@@ -391,6 +400,7 @@ export default function CoverageTab({
             : "The scanner key was stored in its isolated slot.",
       );
     } catch (reason) {
+      if (governanceScopeRef.current !== governanceScope) return;
       setNotice(
         reason instanceof Error
           ? reason.message
@@ -398,7 +408,7 @@ export default function CoverageTab({
       );
     } finally {
       credential = "";
-      setBusy(false);
+      if (governanceScopeRef.current === governanceScope) setBusy(false);
     }
   };
   if (!report.scanner_portfolio || !report.repo_profile)
