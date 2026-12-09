@@ -74,6 +74,13 @@ suite. They prove the checked-in browser contract is reproducible, but do not
 validate concurrent browser workers or by themselves prove the deployed
 Pages/Worker pair is healthy.
 
+The governed AI reviewer is code-complete but its live external-provider path is not
+production-accepted. Checked-in provider mode is disabled. Before claiming live AI review,
+retain a real strict-v6 run showing DLP state, an active reservation, provider-reported
+usage settlement, advisory-only report publication, and Coverage telemetry for the same
+scan identity. The deterministic CI fixture proves contracts and failure behavior; it is
+not evidence that a provider key, endpoint, billing account, or live model works.
+
 External deployment verification remains outstanding where it requires credentials or
 provider state: an authorized owner must validate the installed GitHub App, Worker
 secrets and R2/KV bindings, Pages-to-Worker routing, and a real launch through

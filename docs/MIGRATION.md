@@ -55,7 +55,9 @@ the [system overview](architecture/SYSTEM_OVERVIEW.md), with acceptance evidence
   channel leases, and duplicate-suppression state. GitHub Releases are not used for admission.
 - A separate tenant-keyed SQLite `AiGovernanceStore` Durable Object stores per-scanner
   envelope-encrypted BYOK slots, atomic budget aggregates, and a value-free cost ledger.
-  It does not reuse session crypto and exposes no provider/decryption route in Phase 2B.
+  It does not reuse session crypto. Its single Phase 2C provider route requires an active
+  scoped reservation, claims each attempt once, and never returns decrypted credential
+  material.
 
 ## Change Rules
 
@@ -68,7 +70,9 @@ the [system overview](architecture/SYSTEM_OVERVIEW.md), with acceptance evidence
 5. Treat a green maintenance launcher as orchestration evidence only. Verify the
    maintenance-health snapshot and resolve blocked, stale, or incomplete candidates
    before declaring the update lane healthy.
-6. Deploy the Worker/report reader, trusted workflows, and UI as one v6 cutover. The
+6. Deploy the Worker/report reader, trusted workflows, and UI as one v6 cutover. For the
+   governed AI pilot, deploy the disabled-by-default Worker broker before promoting the
+   vendor workflow and UI; enable a live provider only in a separate reviewed operation. The
    Worker rejects v4/v5 requests and unqualified report reads; there is no compatibility
    window. Preserve the exact Worker version and Pages run in the change or release record.
 7. Do not retire an active host or alter an upstream repository without separate,

@@ -130,6 +130,7 @@ jobs:
       SONAR_API_TOKEN: ${{ secrets.SONAR_API_TOKEN }}
       CODERABBIT_GITHUB_TOKEN: ${{ secrets.CODERABBIT_GITHUB_TOKEN }}
       SECURITY_POSTURE_TOKEN: ${{ secrets.SECURITY_POSTURE_TOKEN }}
+      WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
   dashboard_profile:
     name: Source scanners · Code Analysis Dashboard profile
     if: always() && needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true' && needs.claim.outputs.profile_mode == 'code-analysis-dashboard'

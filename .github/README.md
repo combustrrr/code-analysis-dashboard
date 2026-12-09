@@ -24,3 +24,8 @@ Workflow ownership is grouped by responsibility:
 Generated workflows must be regenerated from the Python generator. Workflow changes
 must preserve source isolation, credential separation, exact provenance, and branch
 protection.
+
+`reusable-vendor.yml` owns the governed AI reviewer job. It receives the Worker internal
+token but no raw provider key and performs no source checkout; source reusable workflows
+must remain free of that token. The adapter emits only standard channel evidence for the
+publisher to validate as `AI_ADVISORY`.

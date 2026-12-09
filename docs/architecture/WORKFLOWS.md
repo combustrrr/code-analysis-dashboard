@@ -29,7 +29,7 @@ Run analysis button
   -> Worker authorization, SHA resolution, durable admission
   -> Run analysis coordinator
        -> vendor lane         (only selected vendor scanners)
-       -> dashboard-profile lane    (Code Analysis Dashboard project profile)
+       -> dashboard-profile lane    (source scanners plus isolated governed AI vendor job)
        -> agentic-soc-profile lane  (agentic-soc project profile)
        -> per-scan publication fence
   -> Ready / Needs attention in the application
@@ -92,7 +92,9 @@ workflows are generated with `python -m scripts.code_analysis.generate_reusable_
 
 - Every source checkout is pinned to the resolved immutable SHA and uses
   `persist-credentials: false`.
-- Source jobs have read-only repository permissions and no vendor or publication secrets.
+- Source-checkout jobs have read-only repository permissions and no vendor or publication
+  secrets. The governed AI extension is a separate vendor-mode job with no source
+  checkout; only that job receives the Worker internal token, never a provider key.
 - Vendor credentials are confined to `reusable-vendor.yml`.
 - Publication credentials are confined to the coordinator's trusted publication job.
 - No workflow writes findings, commits, comments, checks, or SARIF to analyzed sources.

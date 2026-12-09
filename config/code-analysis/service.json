@@ -73,6 +73,7 @@
     "coderabbit-ai-advisory",
     "coverage",
     "eslint",
+    "ext-governed-ai-reviewer",
     "github-actions-security",
     "github-secret-protection-posture",
     "gitleaks",
@@ -131,6 +132,20 @@
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
       "catalog_contract": {"profile":"readonly-platform","layer":"baseline","capabilities":["repository"],"license":"GitHub API terms","source":"https://docs.github.com/en/code-security/security-advisories","pin_source":"scripts/code_analysis/adapters/github_security_advisories.py","native_format":"channel-evidence-json","sarif":false,"overlap":["osv","snyk"],"expected_value":"Repository-scoped advisory state with least-privilege access."}
+    },
+    {
+      "channel": "ext-governed-ai-reviewer",
+      "name": "Governed AI Reviewer",
+      "class": "security",
+      "surface": "governed-ai-review",
+      "mode": "vendor",
+      "adapter": "scripts/code_analysis/adapters/governed_ai_reviewer.py",
+      "timeout_minutes": 10,
+      "evidence_source": "AI_ADVISORY",
+      "sensitive": false,
+      "producer_lane": "isolated-vendor",
+      "secrets": {"WORKER_API_TOKEN": "WORKER_API_TOKEN"},
+      "catalog_contract": {"profile":"isolated-vendor","layer":"extension","capabilities":["repository"],"license":"Proprietary service","source":"https://github.com/combustrrr/code-analysis-dashboard","pin_source":"scripts/code_analysis/adapters/governed_ai_reviewer.py","native_format":"channel-evidence-json","sarif":false,"overlap":["coderabbit-ai-advisory"],"expected_value":"Read-only AI advisory evidence after DLP, atomic budget reservation, strict schema validation, and cost settlement."}
     },
     {
       "channel": "ext-axe-accessibility",

@@ -1,13 +1,14 @@
 # AI evidence and egress boundary
 
-Status: **Current Phase 2A foundation; no live provider is connected**
+Status: **Current; consumed by the Phase 2C governed reviewer pilot**
 
 This boundary makes future AI advisory evidence deterministic enough to validate,
 identify, quarantine, and display without granting it deterministic scanner authority.
-These Python modules do not implement BYOK storage, cost controls, or provider calls.
-Phase 2B now supplies the first two through the separate Worker
-[AI governance control plane](AI_GOVERNANCE_CONTROL_PLANE.md); provider calls remain
-Phase 2C work.
+These Python modules do not hold BYOK credentials or enforce cost aggregates. Phase 2B
+supplies those controls through the separate Worker
+[AI governance control plane](AI_GOVERNANCE_CONTROL_PLANE.md). The Phase 2C
+[governed reviewer](../current/GOVERNED_AI_REVIEWER.md) composes both boundaries without
+moving raw provider keys into Python, Actions artifacts, reports, or the browser.
 
 ## Trust flow
 
@@ -15,7 +16,7 @@ Phase 2C work.
 flowchart LR
   evidence[Canonical deterministic evidence] --> context[Exact agent-context-v1]
   context --> dlp[Schema allowlist and deterministic DLP]
-  dlp -->|allowed or redacted| adapter[Future provider adapter]
+  dlp -->|allowed or redacted| adapter[Governed provider broker]
   dlp -->|blocked| blocked[Safe blocked-egress evidence]
   adapter --> response[Untrusted model response]
   response --> gate[ai-finding-v1 validation gate]
@@ -96,10 +97,11 @@ detected values.
 - CodeRabbit remains separate exact-head GitHub review evidence collected from GitHub,
   not a model response initiated by this service.
 
-No network operation or provider credential exists in these modules. Phase 2B adds
-isolated encrypted BYOK storage and mandatory budget reservations without weakening this
-boundary or making a provider call. Phase 2C must consume those controls before any
-provider call and still fail closed on unknown pricing.
+No provider credential exists in these modules. `governed_ai.py` performs the ordered
+DLP, reserve, broker, validation, and settlement/release flow. The broker is an internal
+Worker route; Python receives only untrusted output and value-free usage metadata. Missing
+or stale pricing, an inactive reservation, a duplicate attempt, or an unconfigured
+provider fails closed before external egress.
 
 ## Rollback
 

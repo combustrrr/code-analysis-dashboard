@@ -31,6 +31,12 @@ const vault=(overrides={})=>({schema_version:'byok-key-operation-v1',tenant_id:'
 const reservation=(id,overrides={})=>({schema_version:'ai-budget-reservation-v1',tenant_id:'tenant-1',reservation_id:id,
   scan_id:'scan-123',repo_id:1360051890,branch:'feature/governance',pr_number:410,scanner_id:'security-reviewer',
   model:'fixture/read-only-reviewer-v1',prompt_tokens:100,completion_tokens:100,...overrides});
+const pilot=(id,overrides={})=>({schema_version:'ai-pilot-invocation-v1',tenant_id:'tenant-1',reservation_id:id,
+  repo_id:1360051890,scanner_id:'governed-ai-reviewer',model:'fixture/read-only-reviewer-v1',attempt:1,
+  prompt_version:'read-only-reviewer-v1',prompt_tokens_budget:50,completion_tokens_budget:50,retry_codes:[],
+  context:{schema_version:'agent-context-v1',request_id:'scan-123',repo_id:1360051890,repository:'owner/source',
+    branch_name:'feature/governance',pr_number:410,head_sha:'a'.repeat(40),agent_id:'security-reviewer',task:'architecture_review',
+    findings:[],code_windows:[{file_path:'src/app.py',start_line:1,end_line:2,content:'def app():\n  return True'}],logs:[]},...overrides});
 
 test('envelope encryption authenticates tenant, repository, scanner, and key version',async()=>{
   const scope={tenant_id:'tenant-1',repo_id:7,scanner_id:'agent-one',key_version:1}, credential='provider-key-fixture-1234';
@@ -86,6 +92,23 @@ test('internal vault API is authenticated, bounded, and leaks no raw credential'
     body:JSON.stringify(reservation('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'))}),env);
   assert.equal(budget.status,201);assert.equal((await budget.json()).status,'reserved');
   assert.ok(!JSON.stringify(logs.mock.calls).includes(raw));
+});
+
+test('authenticated Worker pilot route binds the invocation to its governance object',async()=>{
+  const instances=new Map(),env={...limits,AI_REVIEWER_PROVIDER_MODE:'fixture',WORKER_API_TOKEN:'worker-token',AI_GOVERNANCE:{idFromName:value=>value,get:id=>{
+    if(!instances.has(id)){const storage=new MemoryStorage();instances.set(id,new AiGovernanceStore({storage},env));}return instances.get(id);
+  }}};
+  const headers={'Content-Type':'application/json',Authorization:'Bearer worker-token'};
+  const id='30303030-3030-4030-8030-303030303030';
+  const reserve=await worker.fetch(new Request('https://worker/api/internal/ai-budget/reserve',{method:'POST',headers,
+    body:JSON.stringify(reservation(id,{scanner_id:'governed-ai-reviewer'}))}),env);
+  assert.equal(reserve.status,201);
+  const invoke=await worker.fetch(new Request('https://worker/api/internal/ai-pilot/invoke',{method:'POST',headers,
+    body:JSON.stringify(pilot(id))}),env);
+  assert.equal(invoke.status,200);assert.equal((await invoke.json()).provider,'fixture');
+  const unauthorized=await worker.fetch(new Request('https://worker/api/internal/ai-pilot/invoke',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(pilot('40404040-4040-4040-8040-404040404040'))}),env);
+  assert.equal(unauthorized.status,401);
 });
 
 test('atomic reservations prevent concurrent denial-of-wallet races and retries do not double charge',async()=>{
@@ -147,4 +170,32 @@ test('missing and stale pricing fail closed with explicit ledger denial',async t
   const response=await post(store,'/budget/reserve',reservation(id));assert.equal(response.status,429);assert.equal((await response.json()).denial_reason,'pricing_stale');
   const ledger=await(await post(store,'/budget/ledger',{schema_version:'ai-cost-ledger-query-v1',tenant_id:'tenant-1',limit:20})).json();
   assert.equal(ledger.entries[0].event,'denial');assert.equal(ledger.entries[0].reason,'pricing_stale');assert.equal(ledger.entries[0].estimated_usd,null);
+});
+
+test('fixture pilot requires an active scoped reservation and claims each attempt once',async()=>{
+  const env={...limits,AI_REVIEWER_PROVIDER_MODE:'fixture'}, {store}=createStore(env);
+  const id='10101010-1010-4010-8010-101010101010';
+  assert.equal((await post(store,'/budget/reserve',reservation(id,{scanner_id:'governed-ai-reviewer'}))).status,201);
+  const response=await post(store,'/pilot/invoke',pilot(id)),body=await response.json();
+  assert.equal(response.status,200);assert.equal(body.schema_version,'ai-pilot-provider-response-v1');
+  assert.equal(body.provider,'fixture');assert.equal(body.credential_state,'not_required');
+  assert.equal(body.output.findings[0].provenance,'ai_agent');assert.ok(/^[0-9a-f]{64}$/.test(body.prompt_hash));
+  const duplicate=await post(store,'/pilot/invoke',pilot(id));
+  assert.equal(duplicate.status,409);assert.equal((await duplicate.json()).error,'provider_attempt_already_claimed');
+});
+
+test('BYOK pilot decrypts only inside the broker and returns no credential material',async t=>{
+  const raw='provider-key-fixture-7777',env={...limits,AI_REVIEWER_PROVIDER_MODE:'byok',
+    AI_REVIEWER_PROVIDER_URL:'https://provider.example/v1/chat/completions',AI_REVIEWER_PROVIDER_HOSTS:'provider.example'};
+  const {store}=createStore(env);
+  assert.equal((await post(store,'/vault/set',vault({scanner_id:'governed-ai-reviewer',credential:raw}))).status,201);
+  const id='20202020-2020-4020-8020-202020202020';
+  assert.equal((await post(store,'/budget/reserve',reservation(id,{scanner_id:'governed-ai-reviewer'}))).status,201);
+  let authorization='';
+  t.mock.method(globalThis,'fetch',async(_url,init)=>{authorization=init.headers.Authorization;return new Response(JSON.stringify({
+    choices:[{message:{content:JSON.stringify({schema_version:'ai-finding-batch-v1',findings:[{rule_id:'ai.test',category:'SECURITY',severity:'INFO',confidence:0.7,file_path:'src/app.py',start_line:1,end_line:1,title:'Review this code',evidence:'Bounded evidence',remediation:'Validate manually',provenance:'ai_agent'}]})}}],
+    usage:{prompt_tokens:20,completion_tokens:10}}),{status:200,headers:{'Content-Type':'application/json'}});});
+  const response=await post(store,'/pilot/invoke',pilot(id)),text=await response.text();
+  assert.equal(response.status,200);assert.equal(authorization,`Bearer ${raw}`);assert.ok(!text.includes(raw));
+  const body=JSON.parse(text);assert.equal(body.provider,'byok');assert.equal(body.credential_state,'ready');
 });

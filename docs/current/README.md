@@ -15,6 +15,7 @@ Authoritative current-state material for the deployed service.
 | Reports and coverage surfaces | [Reports and coverage](REPORTS_AND_COVERAGE.md) | Current UI contract |
 | Scanner selection and coverage | [Scanner coverage](SCANNER_COVERAGE.md) | Current |
 | Workflow annotation evidence | [Workflow annotations](WORKFLOW_ANNOTATIONS.md) | Current contract |
+| Governed AI advisory pilot | [Governed AI reviewer](GOVERNED_AI_REVIEWER.md) | Current; external provider disabled by default |
 | Channel completion semantics | [Channel status contract](CHANNEL_STATUS_CONTRACT.md) | Authoritative |
 | Threat reports | [Threat reports](THREAT_REPORTS.md) | Current |
 | Community health | [Community health configuration](COMMUNITY_HEALTH.md) | Current |

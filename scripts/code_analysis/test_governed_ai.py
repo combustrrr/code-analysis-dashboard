@@ -1,0 +1,150 @@
+import copy
+import unittest
+
+from scripts.code_analysis.ai_egress import AIEgressGuard, EgressBlockedError
+from scripts.code_analysis.governed_ai import PROMPT_HASH, execute_governed_review
+
+
+def context() -> dict:
+    return {
+        "schema_version": "agent-context-v1", "request_id": "scan-123", "repo_id": 42,
+        "repository": "owner/repository", "branch_name": "feature/pilot", "pr_number": 7,
+        "head_sha": "a" * 40, "agent_id": "security-reviewer", "task": "architecture_review",
+        "findings": [], "code_windows": [{"file_path": "src/app.py", "start_line": 1,
+            "end_line": 2, "content": "def handle(value):\n    return value"}],
+        "logs": [{"source": "repo-profiler", "message": "Python repository"}],
+    }
+
+
+def finding() -> dict:
+    return {"rule_id": "ai.review-input", "category": "SECURITY", "severity": "MEDIUM",
+        "confidence": 0.8, "file_path": "src/app.py", "start_line": 1, "end_line": 2,
+        "title": "Review input validation", "evidence": "The bounded context accepts a value.",
+        "remediation": "Validate the value against an explicit schema.", "provenance": "ai_agent"}
+
+
+class FakeGovernance:
+    def __init__(self, outputs=None, denied=False):
+        self.outputs = list(outputs or [{"schema_version": "ai-finding-batch-v1", "findings": [finding()]}])
+        self.denied = denied
+        self.calls = []
+
+    def reserve(self, body):
+        self.calls.append(("reserve", copy.deepcopy(body)))
+        if self.denied:
+            return {"status": "denied", "denial_reason": "scanner_scan_cost_cap",
+                    "estimated_usd": "0.010000000", "pricing_revision": "test"}
+        return {"status": "reserved", "estimated_usd": "0.010000000", "pricing_revision": "test"}
+
+    def invoke(self, body):
+        self.calls.append(("invoke", copy.deepcopy(body)))
+        output = self.outputs.pop(0) if self.outputs else {"bad": True}
+        return {"schema_version": "ai-pilot-provider-response-v1", "prompt_hash": PROMPT_HASH,
+                "output": output, "usage": {"prompt_tokens": 25, "completion_tokens": 10}}
+
+    def settle(self, body):
+        self.calls.append(("settle", copy.deepcopy(body)))
+        return {"status": "settled", "actual_usd": "0.000055000", "pricing_revision": "test"}
+
+    def release(self, body):
+        self.calls.append(("release", copy.deepcopy(body)))
+        return {"status": "released"}
+
+
+class UncertainGovernance(FakeGovernance):
+    def invoke(self, body):
+        from scripts.code_analysis.governed_ai import GovernanceError
+        self.calls.append(("invoke", copy.deepcopy(body)))
+        raise GovernanceError("provider_usage_uncertain", 502)
+
+
+class ReleaseFailsGovernance(FakeGovernance):
+    def release(self, body):
+        from scripts.code_analysis.governed_ai import GovernanceError
+        self.calls.append(("release", copy.deepcopy(body)))
+        raise GovernanceError("ai_control_plane_unavailable")
+
+
+class ReserveFailsGovernance(FakeGovernance):
+    def reserve(self, body):
+        from scripts.code_analysis.governed_ai import GovernanceError
+        self.calls.append(("reserve", copy.deepcopy(body)))
+        raise GovernanceError("unauthorized", 401)
+
+
+class BlocksAfterReservation(AIEgressGuard):
+    def __init__(self):
+        super().__init__()
+        self.serializations = 0
+
+    def serialize(self, decision):
+        self.serializations += 1
+        if self.serializations == 2:
+            raise EgressBlockedError("late_policy_block")
+        return super().serialize(decision)
+
+
+class GovernedAIPilotTests(unittest.TestCase):
+    def test_normal_mock_provider_run_enforces_order_and_settles_usage(self):
+        governance = FakeGovernance()
+        outcome = execute_governed_review(context(), governance, tenant_id="tenant-1",
+                                          reservation_id="11111111-1111-4111-8111-111111111111")
+        self.assertEqual(outcome.status, "succeeded")
+        self.assertEqual(len(outcome.findings), 1)
+        self.assertTrue(outcome.findings[0]["finding_id"].startswith("ai-finding-v1:"))
+        self.assertEqual([name for name, _ in governance.calls], ["reserve", "invoke", "settle"])
+        self.assertEqual(outcome.telemetry["prompt_tokens"], 25)
+        self.assertNotIn("credential", str(outcome.telemetry).lower())
+
+    def test_malformed_outputs_retry_once_quarantine_and_settle_billable_usage(self):
+        governance = FakeGovernance(outputs=[{"bad": True}, {"still": "bad"}])
+        outcome = execute_governed_review(context(), governance, tenant_id="tenant-1")
+        self.assertEqual(outcome.status, "quarantined")
+        self.assertEqual([name for name, _ in governance.calls], ["reserve", "invoke", "invoke", "settle"])
+        self.assertEqual(outcome.telemetry["attempts"], 2)
+        self.assertEqual(outcome.telemetry["finding_status"], "quarantined")
+        self.assertNotIn("bad", str(outcome.quarantine))
+
+    def test_dlp_block_after_reservation_releases_and_never_calls_provider(self):
+        governance = FakeGovernance()
+        outcome = execute_governed_review(context(), governance, tenant_id="tenant-1",
+                                          guard=BlocksAfterReservation())
+        self.assertEqual(outcome.status, "redacted")
+        self.assertEqual([name for name, _ in governance.calls], ["reserve", "release"])
+        self.assertEqual(outcome.telemetry["provider_status"], "not_called")
+        self.assertEqual(outcome.telemetry["budget_status"], "released")
+
+    def test_budget_exhaustion_fails_closed_without_provider_call(self):
+        governance = FakeGovernance(denied=True)
+        outcome = execute_governed_review(context(), governance, tenant_id="tenant-1")
+        self.assertEqual(outcome.status, "budget_denied")
+        self.assertEqual([name for name, _ in governance.calls], ["reserve"])
+        self.assertEqual(outcome.telemetry["denial_reason"], "scanner_scan_cost_cap")
+
+    def test_uncertain_provider_usage_consumes_reserved_attempt_budget(self):
+        governance = UncertainGovernance()
+        outcome = execute_governed_review(context(), governance, tenant_id="tenant-1")
+        self.assertEqual(outcome.status, "quarantined")
+        self.assertEqual([name for name, _ in governance.calls], ["reserve", "invoke", "invoke", "settle"])
+        settlement = governance.calls[-1][1]
+        self.assertGreater(settlement["prompt_tokens"], 0)
+        self.assertEqual(settlement["completion_tokens"], 2048)
+
+    def test_failed_release_is_not_reported_as_released(self):
+        governance = ReleaseFailsGovernance()
+        outcome = execute_governed_review(context(), governance, tenant_id="tenant-1",
+                                          guard=BlocksAfterReservation())
+        self.assertEqual(outcome.status, "redacted")
+        self.assertEqual(outcome.telemetry["budget_status"], "release_failed")
+        self.assertEqual(outcome.telemetry["release_status"], "release_failed")
+
+    def test_control_plane_rejection_is_quarantined_without_provider_call(self):
+        governance = ReserveFailsGovernance()
+        outcome = execute_governed_review(context(), governance, tenant_id="tenant-1")
+        self.assertEqual(outcome.status, "quarantined")
+        self.assertEqual([name for name, _ in governance.calls], ["reserve"])
+        self.assertEqual(outcome.telemetry["provider_status"], "not_called")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -356,6 +356,8 @@ def generate(config: dict[str, Any] | None = None) -> str:
             jobs[f'scanner-{number}-{name}'] = build_template_job(name, original, number, profile)
     from scripts.code_analysis.extensions import registry
     for extension in registry(config):
+        if extension.get('producer_lane') == 'isolated-vendor':
+            continue
         channel = extension['channel']
         if extension['mode'] == 'source' and extension.get('secrets'):
             raise ValueError('Source extensions cannot receive credentials')

@@ -1,10 +1,11 @@
 # AI governance control plane
 
-Status: **Phase 2B foundation; no live LLM provider execution**
+Status: **Current Phase 2B control plane with Phase 2C pilot broker**
 
-This control plane implements the custody and reservation boundaries needed before a
-provider adapter can exist. It does not issue reusable capabilities, return raw keys, call
-a provider, or claim provider-billing reconciliation. Those remain Phase 2C and #161 work.
+This control plane implements credential custody, atomic reservation, provider brokering,
+and usage settlement for one read-only Phase 2C pilot. It does not issue reusable
+capabilities, return raw keys, or provide a general agent runtime. Broader provider and
+cross-scanner observability remains tracked in #161.
 
 ## Trust and data flow
 
@@ -17,10 +18,13 @@ flowchart LR
   root[BYOK_VAULT_KEK Worker secret] --> tenant
   pricing[Versioned pricing table] --> tenant
   source[Source-executing jobs] -. no credential or API token .-> worker
-  tenant -. no provider endpoint in Phase 2B .-> provider[Future provider adapter]
+  vendor[Isolated governed reviewer job] -->|DLP context and Worker token| worker
+  tenant -->|fixed host allowlist; raw key stays inside DO| provider[Optional BYOK provider]
 ```
 
-The internal API accepts at most 16 KiB of JSON and requires `WORKER_API_TOKEN`. It routes
+Vault and budget requests accept at most 16 KiB; the pilot context route accepts at most
+96 KiB and then enforces a 64 KiB `agent-context-v1` payload. Every route requires
+`WORKER_API_TOKEN`. It routes
 each request to a tenant-named Durable Object. The body still carries the tenant identity;
 the Durable Object validates it and all repository/scanner identifiers before accessing a
 slot. Browser and public APIs expose none of these routes.
@@ -35,8 +39,9 @@ slot. Browser and public APIs expose none of these routes.
   diagnostic fingerprint, and lifecycle timestamps.
 - Rotation and revocation strip wrapped DEKs and ciphertext from prior/current inactive
   records. Historical scan evidence can retain version and fingerprint without a key.
-- `decryptCredential` is a tested cryptographic primitive, not a routed API. Phase 2C must
-  add a reviewed audience-bound capability broker rather than exposing it directly.
+- `decryptCredential` remains an internal primitive. The pilot broker uses it only after
+  reservation/scope validation and sends plaintext directly to one reviewed endpoint;
+  no routed operation can return plaintext.
 
 ## Budget contract
 
@@ -56,7 +61,8 @@ release, and denial decisions never move aggregates twice.
 Every reservation, settlement, release, and denial writes `ai-cost-ledger-v1` with scan,
 repository, branch, PR, scanner, model, prompt/completion tokens, estimated USD, pricing
 revision, timestamp, and a classified reason. No prompt, source text, provider key, model
-response, or reusable capability is retained.
+response, or reusable capability is retained. The broker claims each numbered attempt
+once and stores only its state and token counts, not prompt or output content.
 
 ## Threat model
 
