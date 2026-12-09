@@ -8,6 +8,12 @@ uses Semantic Versioning.
 
 ### Added
 
+- Added a catalog-driven enterprise scanner inventory that classifies all 158 proposal
+  tools plus the governed platform reviewer into Active & Running, Ready to Unlock,
+  Not Applicable, or Platform Roadmap using immutable repository-profile evidence.
+- Added URL-backed domain and engine filters, deterministic not-applicable reasons,
+  guided repo/runtime setup, and an admin-only per-scanner BYOK setup surface backed by
+  the existing Phase 2B vault and fail-closed budget readiness contracts.
 - Added provider-neutral `ai-finding-v1` and `agent-context-v1` contracts, bounded
   single-retry/quarantine behavior, stable six-part SHA-256 AI advisory fingerprints,
   and deterministic pre-egress secret/PII redaction. That Phase 2A slice introduced no
@@ -19,12 +25,18 @@ uses Semantic Versioning.
 
 ### Security
 
+- Added a bounded same-origin browser facade for per-scanner vault metadata and
+  set/rotate/revoke operations. Repository identity is derived server-side, writes
+  require live admin permission, and responses expose only masked metadata.
 - Removed loose Flounder and VulnAgent JSON finding ingestion so proposed AI tools cannot
   bypass strict validation, and ensured retained model text passes the same zero-leakage
   sanitizer used for prompts and logs.
 
 ### Changed
 
+- Published `repo_profile.json` and the browser-safe versioned scanner-portfolio
+  projection with Coverage documents, and replaced the hidden issue-detail focus style
+  with a high-contrast visible focus indicator.
 - Added an authoritative, risk-based engineering change protocol covering
   reuse-before-build decisions, documentation ownership, verification, rollout,
   rollback, cross-issue findings, and handover-ready change records, with one normative

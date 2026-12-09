@@ -330,6 +330,25 @@
     "sonarqube-cloud": {"profile":"isolated-vendor","layer":"baseline","capabilities":["repository"],"license":"Proprietary service","source":"https://www.sonarsource.com/products/sonarcloud/","pin_source":"config/code-analysis/workflow-templates/01-code-quality.yml","native_format":"provider-json","sarif":false,"overlap":["codeql","semgrep","ruff","eslint"],"expected_value":"Provider-native quality and security issue export.","license_spdx":"LicenseRef-Proprietary-Service","upstream_url":"https://www.sonarsource.com/products/sonarcloud/","attribution_notice":"Upstream: sonarqube-cloud (https://www.sonarsource.com/products/sonarcloud/). License or terms: LicenseRef-Proprietary-Service.","source_refs":["issue-127-full-portfolio","chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"]},
     "atheris": {"profile":"credentialless-dynamic","layer":"extension","capabilities":["runtime:python-fuzz-target"],"license":"Apache-2.0","source":"https://github.com/google/atheris","pin_source":"config/code-analysis/workflow-templates/07-api-fuzzing.yml","native_format":"native-log-status","sarif":false,"overlap":[],"expected_value":"Execution-grounded Python fuzzing of reviewed targets.","license_spdx":"Apache-2.0","upstream_url":"https://github.com/google/atheris","attribution_notice":"Upstream: atheris (https://github.com/google/atheris). License or terms: Apache-2.0.","source_refs":["issue-127-full-portfolio","chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"]}
   },
+  "platform_tools": [
+    {
+      "tool_id": "governed-ai-reviewer",
+      "tool": "Governed AI Reviewer",
+      "kind": "ai_agent",
+      "engine_type": "agentic_ai",
+      "setup_mode": "auth_or_byok_required",
+      "target_domain": "architecture_review",
+      "project_scope": "universal_any_repo",
+      "project_scope_targets": [],
+      "channel": "ext-governed-ai-reviewer",
+      "upstream_url": "https://github.com/combustrrr/code-analysis-dashboard",
+      "license_spdx": "LicenseRef-Proprietary-Service",
+      "attribution_notice": "Platform reviewer: Governed AI Reviewer (https://github.com/combustrrr/code-analysis-dashboard). License or terms: LicenseRef-Proprietary-Service.",
+      "capabilities": ["repository"],
+      "state": "active",
+      "activation_evidence": "Read-only advisory execution is gated by pre-egress DLP, an isolated per-scanner BYOK slot, atomic budgets, strict ai-finding-v1 validation, and cost settlement."
+    }
+  ],
   "portfolio": [
     {"tool_id":"grype","tool":"Grype","kind":"deterministic_scanner","engine_type":"deterministic","setup_mode":"zero_config_direct","target_domain":"security_sca_sbom","project_scope":"framework_or_iac_specific","project_scope_targets":["package manifests and lockfiles"],"channel":"ext-grype","upstream_url":"https://github.com/anchore/grype","source":"https://github.com/anchore/grype","observed_version":"v0.122.1","license_spdx":"Apache-2.0","license":"Apache-2.0","attribution_notice":"Upstream: Grype (https://github.com/anchore/grype). License or terms: Apache-2.0.","source_refs":["issue-127-full-portfolio","chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"],"capabilities":["artifact:dependency-manifest"],"state":"active","activation_evidence":"Checksum-pinned Grype scans staged source SBOMs alongside existing dependency scanners. Its public advisory database is age- and hash-validated. Grype coverage for reviewed shipping images still needs an artifact producer."},
     {"tool_id":"kics","tool":"KICS","kind":"deterministic_scanner","engine_type":"deterministic","setup_mode":"zero_config_direct","target_domain":"security_iac","project_scope":"framework_or_iac_specific","project_scope_targets":["infrastructure-as-code files"],"channel":"ext-kics","upstream_url":"https://github.com/Checkmarx/kics","source":"https://github.com/Checkmarx/kics","observed_version":"v2.2.2","license_spdx":"Apache-2.0","license":"Apache-2.0","attribution_notice":"Upstream: KICS (https://github.com/Checkmarx/kics). License or terms: Apache-2.0.","source_refs":["issue-127-full-portfolio","chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"],"capabilities":["repository"],"state":"active","activation_evidence":"Digest-pinned Linux container evaluates detected infrastructure files with bundled KICS rules and no network. Seeded and clean Terraform fixtures exercise sanitized native evidence."},

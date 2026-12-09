@@ -2,6 +2,8 @@ import {readBody, BodyLimitError, resolveLimit, DEFAULT_LIMITS} from './request-
 import {canonicalReportTarget, publicReports} from './reports.mjs';
 import {validatePortableProfile} from './profile-policy.mjs';
 import {analysisPlan,manifestEntries,repoProfile} from './repo-profiler.mjs';
+import {SCANNER_PORTFOLIO,portfolioTool} from './scanner-portfolio.mjs';
+import {MODEL_PRICING_TABLE,resolveModelPricing} from './model-pricing.mjs';
 import {BASELINE_SCANNERS,CONFIGURED_TARGETS, EXECUTION_REPOSITORY, EXECUTION_REPOSITORY_ID, SUPPORTED_SCANNERS, VENDOR_SCANNERS, UNAVAILABLE_SCANNERS, SCANNER_CAPABILITIES, SCANNER_GROUPS, validateTargetRegistry} from './target-registry.mjs';
 import {isCompleteChannelStatus,isNotRunChannelStatus,isReportIncompleteChannelStatus,isReusableChannelStatus} from './status-contract.mjs';
 
@@ -111,7 +113,7 @@ export function cachedChannelsForSnapshot(snapshot, manifest) {
 }
 
 export async function repositoryApi(request, env, session, helpers, executionContext) {
-  const {github,githubGraphql,json,Failure,pages,serviceToken,seal,unseal,queue,wakeCoordinator} = helpers;
+  const {github,githubGraphql,json,Failure,pages,serviceToken,seal,unseal,queue,wakeCoordinator,aiGovernance} = helpers;
   const url = new URL(request.url);
   const token = session?.token;
   const requestedRepository = url.searchParams.get('repository');
@@ -163,6 +165,22 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     }
     catch { throw new Failure(503, 'The configured project profile is invalid.', 'project_profile_invalid'); }
     return project;
+  }
+
+  function governedTool(scannerId) {
+    const tool=portfolioTool(scannerId);
+    if(!tool||tool.state!=='active'||tool.setup_mode!=='auth_or_byok_required'||!['agentic_ai','hybrid'].includes(tool.engine_type)||!tool.channel)throw new Failure(404,'This project has no configurable AI scanner slot.','scanner_slot_unavailable');
+    return tool;
+  }
+
+  function budgetReadiness(){
+    const model=String(env.AI_REVIEWER_MODEL||'fixture/read-only-reviewer-v1'),mode=String(env.AI_REVIEWER_PROVIDER_MODE||'disabled');
+    const capNames=['MAX_SCAN_COST_USD','MAX_SCAN_TOKENS','MAX_SCANNER_SCAN_COST_USD','MAX_SCANNER_SCAN_TOKENS','MAX_SCANNER_DAILY_COST_USD','MAX_SCANNER_DAILY_TOKENS','MAX_SCANNER_MONTHLY_COST_USD','MAX_SCANNER_MONTHLY_TOKENS'];
+    const caps=Object.fromEntries(capNames.map(name=>[name.toLowerCase(),String(env[name]||'')]));
+    const policyReady=capNames.every(name=>/^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,9})?$/.test(String(env[name]||''))&&Number(env[name])>0);
+    let pricing_status='ready',pricing_reason=null,pricing_revision=MODEL_PRICING_TABLE.revision;
+    try{pricing_revision=resolveModelPricing(model).revision;}catch(error){pricing_status='blocked';pricing_reason=error?.reason||'pricing_invalid';}
+    return{schema_version:'ai-budget-readiness-v1',enforcement_status:policyReady&&pricing_status==='ready'?'ready':'blocked',provider_mode:mode,provider_status:['fixture','byok'].includes(mode)?'configured':'disabled',model,pricing_status,pricing_reason,pricing_revision,pricing_valid_until:MODEL_PRICING_TABLE.valid_until,caps};
   }
 
   function providerDiagnostic(status,checked_at,latency_ms=null,code=null,message=null){return{status,latency_ms,checked_at,code,message};}
@@ -288,7 +306,7 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     const plan={...planBase,digest:await digest(planBase)};
     const branchName=prContext?.head_branch||(selection.kind==='branch'?selection.ref:'@detached');
     const scanIdentity=await buildScanIdentity(prContext?.head_repository_id||source.id,branchName,prContext?.number||0,targetSha);
-    return {preview_id:crypto.randomUUID(),previewed_at:new Date().toISOString(),project_id:String(project.id),source_repository:source.full_name,source_repository_id:source.id,selection:{kind:selection.kind,ref:selection.kind === 'commit' ? selection.ref.toLowerCase() : selection.ref},target_sha:targetSha.toLowerCase(),pr_context:prContext || null,scan_identity:scanIdentity,tooling_sha:configuration.tooling_sha,workflow_definition:configuration.workflow_definition,scanner_catalog:configuration.scanner_catalog,repo_profile:repoProfileIdentity,analysis_plan:plan,source_capabilities:sourceCapabilities,profile_digest:profileDigest,channels};
+    return {preview_id:crypto.randomUUID(),previewed_at:new Date().toISOString(),project_id:String(project.id),source_repository:source.full_name,source_repository_id:source.id,selection:{kind:selection.kind,ref:selection.kind === 'commit' ? selection.ref.toLowerCase() : selection.ref},target_sha:targetSha.toLowerCase(),pr_context:prContext || null,scan_identity:scanIdentity,tooling_sha:configuration.tooling_sha,workflow_definition:configuration.workflow_definition,scanner_catalog:configuration.scanner_catalog,scanner_portfolio:SCANNER_PORTFOLIO,repo_profile:repoProfileIdentity,analysis_plan:plan,source_capabilities:sourceCapabilities,profile_digest:profileDigest,channels};
   }
 
   if (request.method === 'GET' && url.pathname === '/api/projects') {
@@ -342,6 +360,25 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     const {configuration} = await context();
     const {project,source} = await projectFor(configuration,url.searchParams.get('project_id'));
     return json({project_id:String(project.id),source_repository_id:source.id});
+  }
+
+  if (url.pathname === '/api/project-ai-governance' && ['GET','POST'].includes(request.method)) {
+    if(!aiGovernance)throw new Failure(503,'AI governance storage is unavailable.','ai_governance_unavailable');
+    const input=request.method==='POST'?await requestBody(12*1024):{project_id:url.searchParams.get('project_id'),scanner_id:url.searchParams.get('scanner_id')};
+    if(!input||Object.keys(input).some(key=>!['project_id','scanner_id','operation','credential'].includes(key))||typeof input.scanner_id!=='string'||!/^[a-z0-9][a-z0-9_.-]{0,127}$/.test(input.scanner_id))throw new Failure(400,'A bounded scanner slot is required.','invalid_request');
+    const {configuration}=await context(request.method==='POST'?'admin':'pull'),project=configuredProject(configuration,input.project_id),tool=governedTool(input.scanner_id);
+    const tenantId=String(project.source_repository.id),scope={schema_version:'byok-key-operation-v1',tenant_id:tenantId,repo_id:project.source_repository.id,scanner_id:tool.tool_id};
+    if(request.method==='GET'){
+      if([...url.searchParams.keys()].some(key=>!['project_id','scanner_id'].includes(key)))throw new Failure(400,'AI governance status accepts only project_id and scanner_id.','invalid_request');
+      const response=await aiGovernance(tenantId,'/vault/status',scope);let vault=null;
+      if(response.ok)vault=await response.json();else if(response.status!==404)return response;
+      return json({schema_version:'project-ai-governance-v1',project_id:String(project.id),repo_id:project.source_repository.id,scanner:{tool_id:tool.tool_id,channel:tool.channel,name:tool.tool},vault:vault||{schema_version:'byok-key-metadata-v1',repo_id:project.source_repository.id,scanner_id:tool.tool_id,status:'not_configured',masked:null,last4:null,fingerprint:null,key_version:null,created_at:null,rotated_at:null,revoked_at:null},budget:budgetReadiness()});
+    }
+    if(!['set','rotate','revoke'].includes(input.operation)||((input.operation==='set'||input.operation==='rotate')&&(typeof input.credential!=='string'||input.credential.length<8||new TextEncoder().encode(input.credential).byteLength>8192))||(input.operation==='revoke'&&'credential' in input))throw new Failure(400,'A valid vault operation is required.','invalid_request');
+    const response=await aiGovernance(tenantId,`/vault/${input.operation}`,{...scope,...(input.operation==='revoke'?{}:{credential:input.credential})});
+    if(!response.ok)return response;
+    const vault=await response.json();
+    return json({schema_version:'project-ai-governance-v1',project_id:String(project.id),repo_id:project.source_repository.id,scanner:{tool_id:tool.tool_id,channel:tool.channel,name:tool.tool},vault,budget:budgetReadiness()},response.status);
   }
 
   if (request.method === 'POST' && url.pathname === '/api/project-launch-fast') {
@@ -409,7 +446,7 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     const {channels,...identity}=snapshot;
     // Capability evidence can be large. Seal only immutable identity fields;
     // confirmation re-fetches the tree and admits its freshly verified evidence.
-    const {scanner_catalog,repo_profile,analysis_plan,source_capabilities,scan_identity,...sealedBase}=identity;
+    const {scanner_catalog,scanner_portfolio,repo_profile,analysis_plan,source_capabilities,scan_identity,...sealedBase}=identity;
     const sealedIdentity={...sealedBase,workflow_definition:{sha:identity.workflow_definition.sha,digest:identity.workflow_definition.digest},scanner_catalog_digest:scanner_catalog.digest,repo_profile_digest:repo_profile.digest,analysis_plan_digest:analysis_plan.digest,source_capability_digest:source_capabilities.digest};
     snapshot.preview_token = await seal({type:'revision-preview',exp:Date.now()+10*60*1000,actor_id:actor.id,snapshot:sealedIdentity},env.SESSION_KEY);
     return json(snapshot);

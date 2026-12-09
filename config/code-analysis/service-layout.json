@@ -35,6 +35,7 @@
       "scripts/code_analysis/hosted_pipeline.py",
       "scripts/code_analysis/source_identity.py",
       "scripts/code_analysis/run_profile.py",
+      "scripts/code_analysis/scanner_portfolio.py",
       "scripts/code_analysis/applicability.py",
       "scripts/code_analysis/snyk_metadata.py",
       "scripts/code_analysis/snyk_scan.py",
@@ -52,6 +53,8 @@
       "analysis-ui/src/repositoryReports.ts",
       "analysis-ui/src/style.css",
       "analysis-ui/src/ProjectLauncher.tsx",
+      "analysis-ui/src/scannerPortfolio.ts",
+      "analysis-ui/src/workspace-tabs/CoverageTab.tsx",
       "analysis-ui/src/ProjectRunTracker.tsx",
       "analysis-ui/src/useLaunchAuth.ts"
     ],
@@ -61,6 +64,7 @@
       ".github/workflows/code-analysis-coordinator.yml",
       ".github/workflows/11-source-analysis.yml",
       "analysis-launcher/worker.mjs",
+      "analysis-launcher/scanner-portfolio.mjs",
       "analysis-launcher/wrangler.jsonc",
       "scripts/deployment/register_github_app.py"
     ],

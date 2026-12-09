@@ -9,6 +9,8 @@ describe('project evidence routes',()=>{
  });
  test('keeps coverage as a distinct project section',()=>{
   expect(parseAppRoute('#/projects/1278177697/coverage?target=branch%3ATesting')).toEqual({kind:'project',projectId:'1278177697',view:'coverage',target:'branch:Testing',issue:undefined,filters:undefined});
+  const filtered=routeHash({kind:'project',projectId:'1278177697',view:'coverage',target:'branch:Testing',filters:{domain:'AI Advisory',engine:'ai'}});
+  expect(parseAppRoute(filtered)).toEqual({kind:'project',projectId:'1278177697',view:'coverage',target:'branch:Testing',issue:undefined,filters:{domain:'AI Advisory',engine:'ai'}});
  });
  test('supports contextual progress and rejects poisoned opaque identifiers',()=>{
   expect(parseAppRoute('#/projects/1278177697/progress?request=req_abc-123')).toEqual({kind:'project-progress',projectId:'1278177697',requestId:'req_abc-123'});

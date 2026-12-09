@@ -1,7 +1,740 @@
-import {Alert,Tag} from '../ui';
-import {channelEvidenceReason,channelFindingCount,isCompleteChannelStatus} from '../analysisPresentation';
-import {channelStatusCategory,channelStatusLabel} from '../channelStatusContract';
-type Channel={channel:string;name:string;class:string;status:string;evidence_state?:string;findings:number|null;reason:string;workflow:string;ai_execution?:{execution_status:string;dlp_status?:string;budget_status?:string;provider_status?:string;finding_status?:string;model?:string;prompt_tokens?:number;completion_tokens?:number;estimated_usd?:string;actual_usd?:string;pricing_revision?:string;attempts?:number;redaction_count?:number;denial_reason?:string}};
-type Report={channels:Channel[]};
-const evidenceLabels:Record<string,string>={complete:'Complete',measured_zero:'Measured zero',partial:'Partial read',truncated:'Truncated',permission_denied:'Permission denied',rate_limited:'Rate limited',unavailable:'Unavailable',invalid:'Invalid evidence',operational_failure:'Operational failure',unknown:'Unknown'};
-export default function CoverageTab({report}:{report:Report}){const groups=[{key:'complete',title:'Completed',rows:report.channels.filter(row=>isCompleteChannelStatus(row.status))},{key:'attention',title:'Needs attention',rows:report.channels.filter(row=>['partial','failed','unknown'].includes(channelStatusCategory(row.status)))},{key:'deferred',title:'Deferred or not applicable',rows:report.channels.filter(row=>channelStatusCategory(row.status)==='not_run')},{key:'unavailable',title:'Unavailable',rows:report.channels.filter(row=>channelStatusCategory(row.status)==='unavailable')}].filter(group=>group.rows.length);return <section className="workspace-tab workspace-tab-coverage report-workspace coverage-workspace"><header className="report-workspace-heading"><div><span className="eyebrow">SCANNER COVERAGE</span><h2>Analysis channels</h2><p>Review completed evidence and every declared limitation without treating unknown results as zero.</p></div></header><Alert showIcon type="info" title="Coverage does not guarantee that the code is secure" description="Failed, deferred, or unavailable channels remain incomplete. Findings from successful channels are still retained."/>{groups.map(group=><section className="coverage-group" key={group.key}><div className="coverage-group-heading"><h3>{group.title}</h3><span>{group.rows.length} channel{group.rows.length===1?'':'s'}</span></div><div className="coverage-card-grid">{group.rows.map(channel=>{const evidenceState=channel.channel.startsWith('workflow-annotations')?(channel.evidence_state||'unknown'):undefined,ai=channel.ai_execution;return <article className="coverage-card" key={channel.channel}><div><strong>{channel.name}</strong><Tag className={`status-tag status-${channel.status}`}>{channelStatusLabel(channel.status)}</Tag>{ai&&<Tag color="purple">{ai.execution_status.replaceAll('_',' ')}</Tag>}</div><dl><div><dt>Class</dt><dd>{channel.class}</dd></div><div><dt>Findings</dt><dd>{channelFindingCount(channel.status,channel.findings)}</dd></div>{evidenceState&&<div className="coverage-evidence-state"><dt>Annotation evidence</dt><dd><Tag className={`evidence-state evidence-${evidenceState}`}>{evidenceLabels[evidenceState]||evidenceState.replaceAll('_',' ')}</Tag></dd></div>}{ai&&<><div><dt>DLP / budget</dt><dd>{ai.dlp_status||'unknown'} / {ai.budget_status||'unknown'}</dd></div><div><dt>Usage</dt><dd>{ai.prompt_tokens??'unknown'} prompt + {ai.completion_tokens??'unknown'} completion tokens</dd></div><div><dt>Cost</dt><dd>{ai.actual_usd?`$${ai.actual_usd}`:ai.estimated_usd?`Reserved $${ai.estimated_usd}`:'Unknown'}</dd></div></>}</dl><details><summary>Workflow and evidence limits</summary><p>{channelEvidenceReason(channel.status,channel.reason)}</p>{ai?.denial_reason&&<p>Governance denial: {ai.denial_reason.replaceAll('_',' ')}</p>}<code>{channel.workflow||channel.channel}</code></details></article>})}</div></section>)}</section>}
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Alert, Button, Modal, Select, Tag } from "../ui";
+import type { useLaunchAuth } from "../useLaunchAuth";
+import {
+  channelEvidenceReason,
+  channelFindingCount,
+  isCompleteChannelStatus,
+} from "../analysisPresentation";
+import {
+  channelStatusCategory,
+  channelStatusLabel,
+} from "../channelStatusContract";
+import {
+  classifyPortfolio,
+  deriveRepoSetup,
+  type GovernanceStatus,
+  type RepoProfile,
+  type ScannerBucket,
+  type ScannerPortfolio,
+} from "../scannerPortfolio";
+
+type Auth = ReturnType<typeof useLaunchAuth>;
+type Channel = {
+  channel: string;
+  name: string;
+  class: string;
+  status: string;
+  evidence_state?: string;
+  findings: number | null;
+  reason: string;
+  workflow: string;
+  ai_execution?: {
+    execution_status: string;
+    dlp_status?: string;
+    budget_status?: string;
+    provider_status?: string;
+    finding_status?: string;
+    model?: string;
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    estimated_usd?: string;
+    actual_usd?: string;
+    pricing_revision?: string;
+    attempts?: number;
+    redaction_count?: number;
+    denial_reason?: string;
+  };
+};
+type Report = {
+  channels: Channel[];
+  repo_profile?: RepoProfile;
+  scanner_portfolio?: ScannerPortfolio;
+};
+export type CoverageFilters = {
+  domain?: string;
+  engine?: "deterministic" | "ai";
+};
+const buckets: {
+  key: ScannerBucket;
+  title: string;
+  description: string;
+  open: boolean;
+}[] = [
+  {
+    key: "active",
+    title: "Active & Running",
+    description:
+      "Applicable scanners that run automatically or have completed reviewed setup.",
+    open: true,
+  },
+  {
+    key: "ready",
+    title: "Ready to Unlock",
+    description:
+      "Applicable scanners waiting for an isolated key, repository configuration, or an approved service connection.",
+    open: true,
+  },
+  {
+    key: "not_applicable",
+    title: "Not Applicable",
+    description:
+      "Catalog tools skipped from this immutable repository profile, with the exact reason retained for audit.",
+    open: false,
+  },
+  {
+    key: "roadmap",
+    title: "Platform Roadmap",
+    description:
+      "Catalog tools whose reviewed platform adapter is not yet available.",
+    open: false,
+  },
+];
+const engineLabel = (value: string) =>
+  value === "deterministic"
+    ? "Deterministic"
+    : value === "hybrid"
+      ? "Hybrid"
+      : "AI agent";
+const evidenceLabels: Record<string, string> = {
+  complete: "Complete",
+  measured_zero: "Measured zero",
+  partial: "Partial read",
+  truncated: "Truncated",
+  permission_denied: "Permission denied",
+  rate_limited: "Rate limited",
+  unavailable: "Unavailable",
+  invalid: "Invalid evidence",
+  operational_failure: "Operational failure",
+  unknown: "Unknown",
+};
+function ChannelEvidence({ channels }: { channels: Channel[] }) {
+  const groups = [
+    {
+      key: "complete",
+      title: "Completed",
+      rows: channels.filter((row) => isCompleteChannelStatus(row.status)),
+    },
+    {
+      key: "attention",
+      title: "Needs attention",
+      rows: channels.filter((row) =>
+        ["partial", "failed", "unknown"].includes(
+          channelStatusCategory(row.status),
+        ),
+      ),
+    },
+    {
+      key: "deferred",
+      title: "Deferred or not applicable",
+      rows: channels.filter(
+        (row) => channelStatusCategory(row.status) === "not_run",
+      ),
+    },
+    {
+      key: "unavailable",
+      title: "Unavailable",
+      rows: channels.filter(
+        (row) => channelStatusCategory(row.status) === "unavailable",
+      ),
+    },
+  ].filter((group) => group.rows.length);
+  return (
+    <section className="channel-evidence-inventory">
+      <header>
+        <span className="eyebrow">EXECUTION EVIDENCE</span>
+        <h2>Analysis channels</h2>
+        <p>
+          Published outcomes remain distinct from catalog eligibility and setup
+          readiness.
+        </p>
+      </header>
+      {groups.map((group) => (
+        <section className="coverage-group" key={group.key}>
+          <div className="coverage-group-heading">
+            <h3>{group.title}</h3>
+            <span>{group.rows.length}</span>
+          </div>
+          <div className="coverage-card-grid">
+            {group.rows.map((channel) => {
+              const evidenceState = channel.channel.startsWith(
+                "workflow-annotations",
+              )
+                ? channel.evidence_state || "unknown"
+                : undefined;
+              return (
+                <article className="coverage-card" key={channel.channel}>
+                  <div>
+                    <strong>{channel.name}</strong>
+                    <Tag className={`status-tag status-${channel.status}`}>
+                      {channelStatusLabel(channel.status)}
+                    </Tag>
+                  </div>
+                  <dl>
+                    <div>
+                      <dt>Class</dt>
+                      <dd>{channel.class}</dd>
+                    </div>
+                    <div>
+                      <dt>Findings</dt>
+                      <dd>
+                        {channelFindingCount(channel.status, channel.findings)}
+                      </dd>
+                    </div>
+                    {evidenceState && (
+                      <div className="coverage-evidence-state">
+                        <dt>Annotation evidence</dt>
+                        <dd>
+                          <Tag
+                            className={`evidence-state evidence-${evidenceState}`}
+                          >
+                            {evidenceLabels[evidenceState] ||
+                              evidenceState.replaceAll("_", " ")}
+                          </Tag>
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                  <details>
+                    <summary>Workflow and evidence limits</summary>
+                    <p>
+                      {channelEvidenceReason(channel.status, channel.reason)}
+                    </p>
+                    <code>{channel.workflow || channel.channel}</code>
+                  </details>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </section>
+  );
+}
+
+export default function CoverageTab({
+  report,
+  auth,
+  projectId,
+  canConfigure,
+  filters,
+  onFilters,
+}: {
+  report: Report;
+  auth: Auth;
+  projectId: string;
+  canConfigure: boolean;
+  filters: CoverageFilters;
+  onFilters: (filters: CoverageFilters) => void;
+}) {
+  const [governance, setGovernance] = useState<
+      Record<string, GovernanceStatus | undefined>
+    >({}),
+    [governanceErrors, setGovernanceErrors] = useState<Record<string, string>>(
+      {},
+    );
+  const [manageId, setManageId] = useState(""),
+    [setupId, setSetupId] = useState(""),
+    [busy, setBusy] = useState(false),
+    [notice, setNotice] = useState("");
+  const preliminary = useMemo(
+    () =>
+      report.scanner_portfolio && report.repo_profile
+        ? classifyPortfolio(
+            report.scanner_portfolio,
+            report.repo_profile,
+            report.channels,
+          )
+        : [],
+    [report],
+  );
+  const governedIds = useMemo(
+    () =>
+      preliminary
+        .filter(
+          (tool) =>
+            tool.state === "active" &&
+            tool.setup_mode === "auth_or_byok_required",
+        )
+        .map((tool) => tool.tool_id),
+    [preliminary],
+  );
+  useEffect(() => {
+    if (!auth.session || !projectId || !governedIds.length) return;
+    let active = true;
+    void Promise.all(
+      governedIds.map(async (scannerId) => {
+        try {
+          const value = await auth.api<GovernanceStatus>(
+            `project-ai-governance?${new URLSearchParams({ project_id: projectId, scanner_id: scannerId })}`,
+          );
+          if (active)
+            setGovernance((current) => ({ ...current, [scannerId]: value }));
+        } catch (reason) {
+          if (active)
+            setGovernanceErrors((current) => ({
+              ...current,
+              [scannerId]:
+                reason instanceof Error
+                  ? reason.message
+                  : "Governance status unavailable.",
+            }));
+        }
+      }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [auth.session?.token, projectId, governedIds.join(",")]);
+  const tools = useMemo(
+    () =>
+      report.scanner_portfolio && report.repo_profile
+        ? classifyPortfolio(
+            report.scanner_portfolio,
+            report.repo_profile,
+            report.channels,
+            governance,
+          )
+        : [],
+    [report, governance],
+  );
+  const domains = useMemo(
+    () => [...new Set(tools.map((tool) => tool.domain_group))].sort(),
+    [tools],
+  );
+  const visible = tools.filter(
+    (tool) =>
+      (!filters.domain || tool.domain_group === filters.domain) &&
+      (!filters.engine ||
+        (filters.engine === "deterministic"
+          ? tool.engine_type === "deterministic"
+          : tool.engine_type !== "deterministic")),
+  );
+  const managed = tools.find((tool) => tool.tool_id === manageId),
+    setup = tools.find((tool) => tool.tool_id === setupId),
+    setupGuide =
+      setup && report.repo_profile
+        ? deriveRepoSetup(report.repo_profile, setup)
+        : undefined;
+  const mutate = async (
+    operation: "set" | "rotate" | "revoke",
+    event?: FormEvent<HTMLFormElement>,
+  ) => {
+    if (!managed) return;
+    event?.preventDefault();
+    const form = event?.currentTarget;
+    let credential = form
+      ? String(new FormData(form).get("credential") || "")
+      : "";
+    form?.reset();
+    setBusy(true);
+    setNotice("");
+    try {
+      const value = await auth.api<GovernanceStatus>("project-ai-governance", {
+        project_id: projectId,
+        scanner_id: managed.tool_id,
+        operation,
+        ...(operation === "revoke" ? {} : { credential }),
+      });
+      setGovernance((current) => ({ ...current, [managed.tool_id]: value }));
+      setNotice(
+        operation === "revoke"
+          ? "The scanner key was revoked."
+          : operation === "rotate"
+            ? "The scanner key was rotated."
+            : "The scanner key was stored in its isolated slot.",
+      );
+    } catch (reason) {
+      setNotice(
+        reason instanceof Error
+          ? reason.message
+          : "The vault operation failed closed.",
+      );
+    } finally {
+      credential = "";
+      setBusy(false);
+    }
+  };
+  if (!report.scanner_portfolio || !report.repo_profile)
+    return (
+      <section className="workspace-tab workspace-tab-coverage report-workspace coverage-workspace">
+        <Alert
+          type="warning"
+          showIcon
+          title="Four-bucket inventory is unavailable for this older report"
+          description="Run a fresh analysis to publish the catalog and immutable repository profile required by scanner applicability routing."
+        />
+        <ChannelEvidence channels={report.channels} />
+      </section>
+    );
+  return (
+    <section className="workspace-tab workspace-tab-coverage report-workspace coverage-workspace scanner-inventory">
+      <header className="report-workspace-heading">
+        <div>
+          <span className="eyebrow">SCANNER COVERAGE</span>
+          <h2>Enterprise scanner inventory</h2>
+          <p>
+            {report.scanner_portfolio.proposal_count} portfolio tools and{" "}
+            {report.scanner_portfolio.platform_count} platform reviewer are
+            classified from catalog metadata and this report&apos;s immutable
+            repo profile.
+          </p>
+        </div>
+      </header>
+      <Alert
+        showIcon
+        type="info"
+        title="Coverage does not guarantee that the code is secure"
+        description="Not-applicable and roadmap entries remain visible for audit. A configured scanner is active only when its runtime or governance checks fail closed successfully."
+      />
+      <div
+        className="scanner-inventory-filters"
+        aria-label="Scanner inventory filters"
+      >
+        <label>
+          <span>Target domain</span>
+          <Select
+            aria-label="Target domain"
+            value={filters.domain || ""}
+            onChange={(value) =>
+              onFilters({ ...filters, domain: value || undefined })
+            }
+            options={[
+              { value: "", label: "All domains" },
+              ...domains.map((value) => ({ value, label: value })),
+            ]}
+          />
+        </label>
+        <label>
+          <span>Engine</span>
+          <Select
+            aria-label="Engine type"
+            value={filters.engine || ""}
+            onChange={(value) =>
+              onFilters({
+                ...filters,
+                engine: (value || undefined) as CoverageFilters["engine"],
+              })
+            }
+            options={[
+              { value: "", label: "All engines" },
+              { value: "deterministic", label: "Deterministic" },
+              { value: "ai", label: "AI / Hybrid" },
+            ]}
+          />
+        </label>
+        <span role="status">
+          {visible.length} of {tools.length} tools shown
+        </span>
+      </div>
+      {buckets.map((bucket) => {
+        const rows = visible.filter((tool) => tool.bucket === bucket.key);
+        return (
+          <details
+            className={`scanner-bucket scanner-bucket-${bucket.key}`}
+            open={bucket.open}
+            key={bucket.key}
+          >
+            <summary>
+              <span>
+                <strong>{bucket.title}</strong>
+                <small>{bucket.description}</small>
+              </span>
+              <b>{rows.length}</b>
+            </summary>
+            <div className="scanner-bucket-body">
+              {rows.length ? (
+                <div className="coverage-card-grid">
+                  {rows.map((tool) => {
+                    const channel =
+                        tool.channel &&
+                        report.channels.find(
+                          (row) => row.channel === tool.channel,
+                        ),
+                      gov = governance[tool.tool_id];
+                    return (
+                      <article
+                        className="coverage-card scanner-tool-card"
+                        key={tool.tool_id}
+                      >
+                        <header>
+                          <div>
+                            <strong>{tool.tool}</strong>
+                            <small>
+                              <code>{tool.tool_id}</code>
+                            </small>
+                          </div>
+                          {channel && (
+                            <Tag
+                              className={`status-tag status-${channel.status}`}
+                            >
+                              {channelStatusLabel(channel.status)}
+                            </Tag>
+                          )}
+                        </header>
+                        <div className="scanner-tool-tags">
+                          <Tag>{tool.domain_group}</Tag>
+                          <Tag>{engineLabel(tool.engine_type)}</Tag>
+                          <Tag>{tool.setup_mode.replaceAll("_", " ")}</Tag>
+                        </div>
+                        <p>{tool.reason}</p>
+                        <dl>
+                          <div>
+                            <dt>Scope</dt>
+                            <dd>{tool.project_scope.replaceAll("_", " ")}</dd>
+                          </div>
+                          <div>
+                            <dt>License</dt>
+                            <dd>{tool.license_spdx || "NOASSERTION"}</dd>
+                          </div>
+                          {channel && (
+                            <>
+                              <div>
+                                <dt>Findings</dt>
+                                <dd>
+                                  {channelFindingCount(
+                                    channel.status,
+                                    channel.findings,
+                                  )}
+                                </dd>
+                              </div>
+                              <div>
+                                <dt>Evidence</dt>
+                                <dd>
+                                  {channelEvidenceReason(
+                                    channel.status,
+                                    channel.reason,
+                                  )}
+                                </dd>
+                              </div>
+                            </>
+                          )}
+                          {gov && (
+                            <>
+                              <div>
+                                <dt>Key</dt>
+                                <dd>
+                                  {gov.vault.status === "active"
+                                    ? gov.vault.masked
+                                    : "Not configured"}
+                                </dd>
+                              </div>
+                              <div>
+                                <dt>Budget</dt>
+                                <dd>
+                                  {gov.budget.enforcement_status} ·{" "}
+                                  {gov.budget.provider_status}
+                                </dd>
+                              </div>
+                            </>
+                          )}
+                        </dl>
+                        {governanceErrors[tool.tool_id] && (
+                          <p className="scanner-inline-warning">
+                            {governanceErrors[tool.tool_id]}
+                          </p>
+                        )}
+                        {tool.bucket === "ready" &&
+                          tool.setup_mode === "auth_or_byok_required" && (
+                            <Button
+                              disabled={!canConfigure}
+                              onClick={() => {
+                                setManageId(tool.tool_id);
+                                setNotice("");
+                              }}
+                            >
+                              Manage isolated key
+                            </Button>
+                          )}
+                        {tool.bucket === "ready" &&
+                          tool.setup_mode === "repo_config_required" && (
+                            <Button onClick={() => setSetupId(tool.tool_id)}>
+                              Open setup helper
+                            </Button>
+                          )}
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="scanner-bucket-empty">
+                  No tools match the current filters.
+                </p>
+              )}
+            </div>
+          </details>
+        );
+      })}
+      <ChannelEvidence channels={report.channels} />
+      <Modal
+        open={Boolean(managed)}
+        title={
+          managed ? `${managed.tool} · isolated BYOK slot` : "AI key setup"
+        }
+        onCancel={busy ? undefined : () => setManageId("")}
+        footer={null}
+        destroyOnHidden
+      >
+        <div className="byok-wizard">
+          <Alert
+            type="warning"
+            showIcon
+            title="Key custody boundary"
+            description="The key is sent only to the authenticated Worker vault operation. It is never returned, persisted in dashboard storage, or placed in a scan job."
+          />
+          {notice && <p role="status">{notice}</p>}
+          {managed && governance[managed.tool_id] && (
+            <dl>
+              <div>
+                <dt>Status</dt>
+                <dd>{governance[managed.tool_id]!.vault.status}</dd>
+              </div>
+              <div>
+                <dt>Masked key</dt>
+                <dd>
+                  {governance[managed.tool_id]!.vault.masked ||
+                    "Not configured"}
+                </dd>
+              </div>
+              <div>
+                <dt>Fingerprint</dt>
+                <dd>
+                  <code>
+                    {governance[managed.tool_id]!.vault.fingerprint ||
+                      "Unavailable"}
+                  </code>
+                </dd>
+              </div>
+              <div>
+                <dt>Per scan cap</dt>
+                <dd>
+                  $
+                  {governance[managed.tool_id]!.budget.caps.max_scan_cost_usd ||
+                    "blocked"}{" "}
+                  ·{" "}
+                  {governance[managed.tool_id]!.budget.caps.max_scan_tokens ||
+                    "blocked"}{" "}
+                  tokens
+                </dd>
+              </div>
+              <div>
+                <dt>Pricing</dt>
+                <dd>
+                  {governance[managed.tool_id]!.budget.pricing_status} ·{" "}
+                  {governance[managed.tool_id]!.budget.pricing_revision}
+                </dd>
+              </div>
+            </dl>
+          )}
+          <form
+            onSubmit={(event) =>
+              void mutate(
+                governance[managed?.tool_id || ""]?.vault.status === "active"
+                  ? "rotate"
+                  : "set",
+                event,
+              )
+            }
+          >
+            <label htmlFor="scanner-provider-key">Provider key</label>
+            <input
+              id="scanner-provider-key"
+              name="credential"
+              type="password"
+              autoComplete="new-password"
+              minLength={8}
+              maxLength={8192}
+              required
+            />
+            <small>
+              The entry is cleared immediately after submission. Only masked
+              metadata returns.
+            </small>
+            <button
+              className="ant-btn ant-btn-primary"
+              type="submit"
+              disabled={busy}
+            >
+              {busy
+                ? "Saving…"
+                : governance[managed?.tool_id || ""]?.vault.status === "active"
+                  ? "Rotate key"
+                  : "Set key"}
+            </button>
+          </form>
+          {governance[managed?.tool_id || ""]?.vault.status === "active" && (
+            <Button
+              danger
+              disabled={busy}
+              onClick={() => void mutate("revoke")}
+            >
+              Revoke key
+            </Button>
+          )}
+          {!canConfigure && (
+            <Alert
+              type="info"
+              showIcon
+              title="Repository admin access required"
+            />
+          )}
+        </div>
+      </Modal>
+      <Modal
+        open={Boolean(setup && setupGuide)}
+        title={
+          setup ? `${setup.tool} · repository setup helper` : "Scanner setup"
+        }
+        onCancel={() => setSetupId("")}
+        footer={<Button onClick={() => setSetupId("")}>Close</Button>}
+      >
+        <div className="repo-setup-wizard">
+          {setupGuide && (
+            <>
+              <Alert
+                type="info"
+                showIcon
+                title="Prefilled from repo_profile.json"
+                description={setupGuide.notice}
+              />
+              <dl>
+                <div>
+                  <dt>Start command</dt>
+                  <dd>
+                    <code>{setupGuide.start_command}</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Loopback target</dt>
+                  <dd>
+                    <code>{setupGuide.target_url}</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Port</dt>
+                  <dd>{setupGuide.loopback_port}</dd>
+                </div>
+                <div>
+                  <dt>Evidence basis</dt>
+                  <dd>
+                    {setupGuide.evidence_basis.join(", ") ||
+                      "Repository profile only"}
+                  </dd>
+                </div>
+              </dl>
+              <Button
+                onClick={() =>
+                  void navigator.clipboard?.writeText(
+                    JSON.stringify(setupGuide, null, 2),
+                  )
+                }
+              >
+                Copy reviewed helper
+              </Button>
+            </>
+          )}
+        </div>
+      </Modal>
+    </section>
+  );
+}

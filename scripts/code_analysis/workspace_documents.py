@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import re
 
+from scripts.code_analysis.scanner_portfolio import scanner_portfolio
+
 FINDINGS_PAGE_SIZE = 500
 
 
@@ -27,9 +29,11 @@ def build_workspace_documents(report: dict, findings: list[dict]) -> dict[str, o
             'severities': report.get('severities', {}),
             'channels': [{key: row.get(key) for key in (
                 'channel', 'name', 'class', 'status', 'findings', 'observation_count',
-                'reason', 'workflow', 'evidence_state',
+                'reason', 'workflow', 'evidence_state', 'ai_execution',
             )} for row in report.get('channels', []) if isinstance(row, dict)],
             'publication_gate': report.get('publication_gate', {}),
+            'repo_profile': report.get('repo_profile'),
+            'scanner_portfolio': scanner_portfolio(),
         },
         'findings-catalog.json': {
             'schema_version': 'findings-catalog-v1',

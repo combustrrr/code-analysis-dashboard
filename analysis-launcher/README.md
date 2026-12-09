@@ -61,6 +61,11 @@ source setup or App installation.
   decrypted only inside that object and is never returned. `BYOK_VAULT_KEK` is independent
   of `SESSION_KEY`. Checked-in provider mode is disabled; CI uses a deterministic fixture.
   See `docs/architecture/AI_GOVERNANCE_CONTROL_PLANE.md`.
+  The authenticated browser facade at `/api/project-ai-governance` is separately capped
+  at 12 KiB. Read collaborators may inspect masked readiness; set, rotate, and revoke
+  require current repository-admin permission. The facade accepts only a configured
+  project ID and reviewed platform-scanner ID, derives tenant/repository scope from the
+  trusted registry, and never returns a credential.
 
 - **Webhook replay protection**: supported signed deliveries require `ANALYSIS_STATE`; a 24-hour delivery marker is written before dispatch so replays return 202 without a second dispatch. KV has no atomic compare-and-set, so strict concurrent replay exclusion is not available; this fails closed when state is unavailable, and hourly reconciliation remains the recovery path for dispatch failures.
 
