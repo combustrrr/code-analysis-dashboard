@@ -48,6 +48,7 @@ flowchart LR
   user[Authorized collaborator] -->|HTTPS| ui[Pages application]
   ui -->|JSON API| worker[Cloudflare Worker]
   worker --> control[(Durable Object control plane)]
+  worker --> aiControl[(Tenant AI vault and budget control)]
   worker --> r2[(R2 evidence storage)]
   worker --> kv[(KV service state)]
   worker --> registry[Trusted GitHub project registry]
@@ -102,6 +103,7 @@ sequenceDiagram
 | Publisher | Read producer artifacts and write validated report objects | Execute source-controlled commands |
 | Public report API | Return authorized, bounded, sanitized evidence | Detected secret values or session material |
 | Future AI provider adapter | Receive only serialized `agent-context-v1` after deterministic DLP; return only `ai-finding-v1` | Raw repository context, secret-bearing files, unknown fields, unvalidated output, or deterministic finding authority |
+| AI governance control plane | Internal key lifecycle metadata and atomic budget operations | Browser/source-job access, raw-key export, OAuth-key reuse, live provider calls in Phase 2B |
 
 ## Credential ownership
 
@@ -109,7 +111,8 @@ The repository owns a value-free, versioned secret governance manifest. It does 
 store or broker the secret values themselves. GitHub repository secrets hold trusted
 workflow credentials, the protected GitHub `production` Environment holds Worker
 deployment credentials, and Cloudflare Worker secrets hold runtime OAuth, App, session,
-and Worker authentication material. The ephemeral GitHub-provided `GITHUB_TOKEN` is
+Worker authentication material, and the independent `BYOK_VAULT_KEK` used only to wrap
+per-scanner vault DEKs. The ephemeral GitHub-provided `GITHUB_TOKEN` is
 never persisted or copied between stores.
 
 `WORKER_API_TOKEN` is intentionally duplicated only across the GitHub repository secret
@@ -160,6 +163,7 @@ matches the recorded workflow-definition digest.
 | Project configuration | `.github/code-analysis/projects.json` | Reviewed Git history |
 | OAuth exchange and session metadata | Durable Object | Short-lived exchange, idle/grant expiry, explicit logout deletion |
 | Analysis requests and leases | Durable Object | Bounded operational ledger and terminal history |
+| BYOK slots and AI cost ledger | Tenant `AiGovernanceStore` Durable Object | Active ciphertext until rotate/revoke; inactive metadata and value-free budget history |
 | Temporary producer evidence | R2 `temp-runs/` | One-day lifecycle |
 | Current reports and PR overlays | Repository-qualified R2 keys | Replace-after-upload; delete only unreferenced assets |
 | Workflow execution evidence | GitHub Actions | GitHub-configured artifact retention |
@@ -180,6 +184,9 @@ matches the recorded workflow-definition digest.
   rejected values. It never reaches report or UI finding records.
 - Pre-egress AI context fails closed on unknown fields, oversized payloads, or sensitive
   canonical identity. Redacted content never falls back to the original value.
+- AI credential operations fail closed on invalid scope, unavailable KEK, or authenticated
+  data mismatch. Budget operations fail closed on missing policy, stale/missing pricing,
+  cap exhaustion, storage ambiguity, or settlement above reservation.
 
 ## Code map
 
@@ -189,6 +196,7 @@ matches the recorded workflow-definition digest.
 | Worker routing and OAuth | `analysis-launcher/worker.mjs` |
 | Repository application API | `analysis-launcher/repository-api.mjs` |
 | Durable sessions and analysis ledger | `analysis-launcher/auth-exchange.mjs` |
+| Per-scanner BYOK vault and AI budgets | `analysis-launcher/ai-governance.mjs` and `model-pricing.mjs` |
 | Report reading and validation | `analysis-launcher/reports.mjs` |
 | Trusted project registry | `.github/code-analysis/projects.json` and `analysis-launcher/target-registry.mjs` |
 | Coordinator | `.github/workflows/code-analysis-coordinator.yml` |
@@ -206,6 +214,7 @@ matches the recorded workflow-definition digest.
 - [Workflow architecture](WORKFLOWS.md)
 - [Data handling inventory](DATA_HANDLING_INVENTORY.md)
 - [AI evidence and egress](AI_EVIDENCE_AND_EGRESS.md)
+- [AI governance control plane](AI_GOVERNANCE_CONTROL_PLANE.md)
 - [Integration catalog](INTEGRATIONS.md)
 - [Repository layout](repository-layout.md)
 - [Authenticated launching](../current/AUTHENTICATED_LAUNCHING.md)

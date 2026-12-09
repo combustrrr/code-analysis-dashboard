@@ -1,0 +1,150 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from './worker.mjs';
+import {AiGovernanceStore, VaultCryptoError, decryptCredential, encryptCredential} from './ai-governance.mjs';
+import {resolveModelPricing, PricingUnavailableError} from './model-pricing.mjs';
+
+const ROOT_KEY = Buffer.alloc(32, 29).toString('base64url');
+const limits = {
+  BYOK_VAULT_KEK:ROOT_KEY,
+  MAX_SCAN_COST_USD:'0.000500000', MAX_SCAN_TOKENS:'1000',
+  MAX_SCANNER_SCAN_COST_USD:'0.000500000', MAX_SCANNER_SCAN_TOKENS:'1000',
+  MAX_SCANNER_DAILY_COST_USD:'1.000000000', MAX_SCANNER_DAILY_TOKENS:'100000',
+  MAX_SCANNER_MONTHLY_COST_USD:'10.000000000', MAX_SCANNER_MONTHLY_TOKENS:'1000000',
+};
+
+class MemoryStorage {
+  constructor(){this.values=new Map();this.tail=Promise.resolve();}
+  async get(key){return structuredClone(this.values.get(key));}
+  async put(key,value){this.values.set(key,structuredClone(value));}
+  async delete(key){this.values.delete(key);}
+  async list({prefix='' }={}){return new Map([...this.values.entries()].filter(([key])=>key.startsWith(prefix)).map(([key,value])=>[key,structuredClone(value)]));}
+  transaction(callback){
+    const previous=this.tail;let release;this.tail=new Promise(resolve=>{release=resolve;});
+    return previous.then(()=>callback(this)).finally(()=>release());
+  }
+}
+
+const createStore=(env=limits)=>{const storage=new MemoryStorage();return{storage,store:new AiGovernanceStore({storage},env)};};
+const post=(store,path,body)=>store.fetch(new Request(`https://governance${path}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
+const vault=(overrides={})=>({schema_version:'byok-key-operation-v1',tenant_id:'tenant-1',repo_id:1360051890,scanner_id:'security-reviewer',...overrides});
+const reservation=(id,overrides={})=>({schema_version:'ai-budget-reservation-v1',tenant_id:'tenant-1',reservation_id:id,
+  scan_id:'scan-123',repo_id:1360051890,branch:'feature/governance',pr_number:410,scanner_id:'security-reviewer',
+  model:'fixture/read-only-reviewer-v1',prompt_tokens:100,completion_tokens:100,...overrides});
+
+test('envelope encryption authenticates tenant, repository, scanner, and key version',async()=>{
+  const scope={tenant_id:'tenant-1',repo_id:7,scanner_id:'agent-one',key_version:1}, credential='provider-key-fixture-1234';
+  const record=await encryptCredential(scope,credential,ROOT_KEY);
+  assert.equal(await decryptCredential(scope,record,ROOT_KEY),credential);
+  for(const changed of [{...scope,tenant_id:'tenant-2'},{...scope,repo_id:8},{...scope,scanner_id:'agent-two'},{...scope,key_version:2}]){
+    await assert.rejects(()=>decryptCredential(changed,record,ROOT_KEY),error=>error instanceof VaultCryptoError&&error.reason==='credential_authentication_failed');
+  }
+  const tampered={...record,credential_ciphertext:record.credential_ciphertext.slice(0,-1)+(record.credential_ciphertext.endsWith('A')?'B':'A')};
+  await assert.rejects(()=>decryptCredential(scope,tampered,ROOT_KEY),error=>error instanceof VaultCryptoError&&error.reason==='credential_authentication_failed');
+});
+
+test('vault set, rotate, and revoke never return or retain revocable plaintext',async()=>{
+  const {store,storage}=createStore(),first='provider-key-fixture-1111',second='provider-key-fixture-2222';
+  const set=await post(store,'/vault/set',vault({credential:first})),setBody=await set.json();
+  assert.equal(set.status,201);assert.equal(setBody.key_version,1);assert.equal(setBody.last4,'1111');assert.equal(setBody.masked,'****1111');
+  assert.ok(!JSON.stringify(setBody).includes(first));assert.deepEqual(Object.keys(setBody).sort(),['created_at','fingerprint','key_version','last4','masked','repo_id','revoked_at','rotated_at','scanner_id','schema_version','status','tenant_id'].sort());
+  const stored=await storage.get('vault:1360051890:security-reviewer:1');
+  assert.ok(stored.credential_ciphertext);assert.ok(!JSON.stringify(stored).includes(first));
+
+  const rotate=await post(store,'/vault/rotate',vault({credential:second})),rotated=await rotate.json();
+  assert.equal(rotated.key_version,2);assert.equal(rotated.last4,'2222');assert.ok(!JSON.stringify(rotated).includes(second));
+  const active=await storage.get('vault:1360051890:security-reviewer:2');
+  assert.notEqual(active.credential_iv,stored.credential_iv);assert.notEqual(active.dek_iv,stored.dek_iv);
+  const retired=await storage.get('vault:1360051890:security-reviewer:1');
+  assert.equal(retired.status,'rotated');assert.equal(retired.credential_ciphertext,undefined);assert.equal(retired.wrapped_dek,undefined);
+
+  const revoke=await post(store,'/vault/revoke',vault()),revoked=await revoke.json();
+  assert.equal(revoked.status,'revoked');assert.equal((await storage.get('vault:1360051890:security-reviewer:current')).credential_ciphertext,undefined);
+  assert.equal((await post(store,'/vault/rotate',vault({credential:first}))).status,409);
+  const reset=await post(store,'/vault/set',vault({credential:first}));assert.equal(reset.status,201);assert.equal((await reset.json()).key_version,3);
+});
+
+test('a governance object cannot be confused into serving another tenant',async()=>{
+  const {store}=createStore();
+  assert.equal((await post(store,'/vault/status',vault())).status,404);
+  const conflict=await post(store,'/vault/status',vault({tenant_id:'tenant-2'}));
+  assert.equal(conflict.status,409);assert.equal((await conflict.json()).error,'tenant_identity_conflict');
+});
+
+test('internal vault API is authenticated, bounded, and leaks no raw credential',async t=>{
+  const logs=t.mock.method(console,'log',()=>{});t.mock.method(Math,'random',()=>0);
+  const instances=new Map(),env={...limits,WORKER_API_TOKEN:'worker-token',AI_GOVERNANCE:{idFromName:value=>value,get:id=>{
+    if(!instances.has(id)){const storage=new MemoryStorage();instances.set(id,new AiGovernanceStore({storage},env));}return instances.get(id);
+  }},SAFE_API_LOGS:'true'};
+  const raw='provider-key-fixture-9999',make=(headers,body)=>new Request('https://worker/api/internal/ai-vault/set',{method:'POST',headers,body});
+  assert.equal((await worker.fetch(make({'Content-Type':'application/json'},JSON.stringify(vault({credential:raw}))),env)).status,401);
+  const headers={'Content-Type':'application/json',Authorization:'Bearer worker-token'};
+  const response=await worker.fetch(make(headers,JSON.stringify(vault({credential:raw}))),env),text=await response.text();
+  assert.equal(response.status,201);assert.ok(!text.includes(raw));assert.equal(JSON.parse(text).last4,'9999');
+  assert.equal((await worker.fetch(make(headers,JSON.stringify({...vault({credential:raw}),padding:'x'.repeat(17000)})),env)).status,413);
+  const budget=await worker.fetch(new Request('https://worker/api/internal/ai-budget/reserve',{method:'POST',headers,
+    body:JSON.stringify(reservation('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'))}),env);
+  assert.equal(budget.status,201);assert.equal((await budget.json()).status,'reserved');
+  assert.ok(!JSON.stringify(logs.mock.calls).includes(raw));
+});
+
+test('atomic reservations prevent concurrent denial-of-wallet races and retries do not double charge',async()=>{
+  const {store}=createStore(),first='11111111-1111-4111-8111-111111111111',second='22222222-2222-4222-8222-222222222222';
+  const [left,right]=await Promise.all([post(store,'/budget/reserve',reservation(first)),post(store,'/budget/reserve',reservation(second))]);
+  assert.deepEqual([left.status,right.status].sort(),[201,429]);
+  const accepted=left.status===201?first:second, denied=left.status===429?first:second;
+  const duplicate=await post(store,'/budget/reserve',reservation(accepted));assert.equal(duplicate.status,200);assert.equal((await duplicate.json()).duplicate,true);
+  const deniedAgain=await post(store,'/budget/reserve',reservation(denied));assert.equal(deniedAgain.status,429);assert.equal((await deniedAgain.json()).duplicate,true);
+
+  const settleBody={schema_version:'ai-budget-settlement-v1',tenant_id:'tenant-1',reservation_id:accepted,prompt_tokens:80,completion_tokens:80};
+  assert.equal((await post(store,'/budget/settle',settleBody)).status,200);
+  const settledAgain=await post(store,'/budget/settle',settleBody);assert.equal(settledAgain.status,200);assert.equal((await settledAgain.json()).duplicate,true);
+  const ledger=await(await post(store,'/budget/ledger',{schema_version:'ai-cost-ledger-query-v1',tenant_id:'tenant-1',repo_id:1360051890,scanner_id:'security-reviewer',limit:20})).json();
+  assert.equal(ledger.entries.filter(entry=>entry.event==='reservation').length,1);
+  assert.equal(ledger.entries.filter(entry=>entry.event==='denial').length,1);
+  assert.equal(ledger.entries.filter(entry=>entry.event==='settlement').length,1);
+  for(const entry of ledger.entries)for(const field of ['scan_id','repo_id','branch','pr_number','scanner_id','model','prompt_tokens','completion_tokens','estimated_usd'])assert.ok(Object.hasOwn(entry,field),field);
+});
+
+test('settlement overages fail closed and repeated denial is ledger-idempotent',async()=>{
+  const {store}=createStore(),id='33333333-3333-4333-8333-333333333333';
+  assert.equal((await post(store,'/budget/reserve',reservation(id))).status,201);
+  const over={schema_version:'ai-budget-settlement-v1',tenant_id:'tenant-1',reservation_id:id,prompt_tokens:101,completion_tokens:100};
+  assert.equal((await post(store,'/budget/settle',over)).status,409);assert.equal((await post(store,'/budget/settle',over)).status,409);
+  const ledger=await(await post(store,'/budget/ledger',{schema_version:'ai-cost-ledger-query-v1',tenant_id:'tenant-1',limit:20})).json();
+  assert.equal(ledger.entries.filter(entry=>entry.event==='settlement_denial').length,1);
+});
+
+test('release restores capacity and is idempotent',async()=>{
+  const {store}=createStore(),first='44444444-4444-4444-8444-444444444444',second='55555555-5555-4555-8555-555555555555';
+  assert.equal((await post(store,'/budget/reserve',reservation(first))).status,201);
+  const release={schema_version:'ai-budget-release-v1',tenant_id:'tenant-1',reservation_id:first,reason:'scan_cancelled'};
+  assert.equal((await post(store,'/budget/release',release)).status,200);
+  assert.equal((await post(store,'/budget/release',release)).status,200);
+  assert.equal((await post(store,'/budget/reserve',reservation(second))).status,201);
+});
+
+test('daily scanner cap spans repositories inside one tenant',async()=>{
+  const env={...limits,MAX_SCAN_COST_USD:'1.000000000',MAX_SCANNER_SCAN_COST_USD:'1.000000000',MAX_SCANNER_DAILY_COST_USD:'0.000500000'};
+  const {store}=createStore(env),first='77777777-7777-4777-8777-777777777777',second='88888888-8888-4888-8888-888888888888';
+  assert.equal((await post(store,'/budget/reserve',reservation(first,{scan_id:'scan-one',repo_id:1}))).status,201);
+  const denied=await post(store,'/budget/reserve',reservation(second,{scan_id:'scan-two',repo_id:2}));
+  assert.equal(denied.status,429);assert.equal((await denied.json()).denial_reason,'scanner_day_cost_cap');
+});
+
+test('missing budget policy is an idempotent fail-closed ledger denial',async()=>{
+  const {store}=createStore({BYOK_VAULT_KEK:ROOT_KEY}),id='99999999-9999-4999-8999-999999999999',request=reservation(id);
+  const first=await post(store,'/budget/reserve',request);assert.equal(first.status,503);assert.equal((await first.json()).denial_reason,'budget_policy_unavailable');
+  const retry=await post(store,'/budget/reserve',request);assert.equal(retry.status,503);assert.equal((await retry.json()).duplicate,true);
+  const ledger=await(await post(store,'/budget/ledger',{schema_version:'ai-cost-ledger-query-v1',tenant_id:'tenant-1',limit:20})).json();
+  assert.equal(ledger.entries.length,1);assert.equal(ledger.entries[0].reason,'budget_policy_unavailable');
+});
+
+test('missing and stale pricing fail closed with explicit ledger denial',async t=>{
+  assert.throws(()=>resolveModelPricing('missing/model'),error=>error instanceof PricingUnavailableError&&error.reason==='pricing_missing');
+  t.mock.method(Date,'now',()=>Date.parse('2027-03-02T00:00:00.000Z'));
+  const {store}=createStore(),id='66666666-6666-4666-8666-666666666666';
+  const response=await post(store,'/budget/reserve',reservation(id));assert.equal(response.status,429);assert.equal((await response.json()).denial_reason,'pricing_stale');
+  const ledger=await(await post(store,'/budget/ledger',{schema_version:'ai-cost-ledger-query-v1',tenant_id:'tenant-1',limit:20})).json();
+  assert.equal(ledger.entries[0].event,'denial');assert.equal(ledger.entries[0].reason,'pricing_stale');assert.equal(ledger.entries[0].estimated_usd,null);
+});

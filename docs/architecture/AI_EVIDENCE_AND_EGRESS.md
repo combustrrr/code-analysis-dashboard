@@ -4,8 +4,10 @@ Status: **Current Phase 2A foundation; no live provider is connected**
 
 This boundary makes future AI advisory evidence deterministic enough to validate,
 identify, quarantine, and display without granting it deterministic scanner authority.
-It does not implement BYOK storage, cost controls, or provider calls; those are separate
-Phase 2B and 2C changes.
+These Python modules do not implement BYOK storage, cost controls, or provider calls.
+Phase 2B now supplies the first two through the separate Worker
+[AI governance control plane](AI_GOVERNANCE_CONTROL_PLANE.md); provider calls remain
+Phase 2C work.
 
 ## Trust flow
 
@@ -94,9 +96,10 @@ detected values.
 - CodeRabbit remains separate exact-head GitHub review evidence collected from GitHub,
   not a model response initiated by this service.
 
-No network operation or provider credential exists in these modules. Phase 2B must add
-isolated encrypted BYOK storage without weakening this boundary. Phase 2C must reserve
-budget before any provider call and fail closed on unknown pricing.
+No network operation or provider credential exists in these modules. Phase 2B adds
+isolated encrypted BYOK storage and mandatory budget reservations without weakening this
+boundary or making a provider call. Phase 2C must consume those controls before any
+provider call and still fail closed on unknown pricing.
 
 ## Rollback
 

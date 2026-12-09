@@ -25,13 +25,22 @@
     "MAX_APPLICATION_JSON_BYTES": "65536",
     "MAX_STATE_BYTES": "26214400",
     "MAX_MANIFEST_JSON_BYTES": "16777216",
-    "MAX_REPORT_AGE_MS": "86400000"
+    "MAX_REPORT_AGE_MS": "86400000",
+    "MAX_SCAN_COST_USD": "5.000000000",
+    "MAX_SCAN_TOKENS": "200000",
+    "MAX_SCANNER_SCAN_COST_USD": "2.000000000",
+    "MAX_SCANNER_SCAN_TOKENS": "100000",
+    "MAX_SCANNER_DAILY_COST_USD": "25.000000000",
+    "MAX_SCANNER_DAILY_TOKENS": "1000000",
+    "MAX_SCANNER_MONTHLY_COST_USD": "250.000000000",
+    "MAX_SCANNER_MONTHLY_TOKENS": "10000000"
   },
   "secrets": {
     "required": [
       "GITHUB_CLIENT_SECRET",
       "GITHUB_APP_PRIVATE_KEY",
       "SESSION_KEY",
+      "BYOK_VAULT_KEK",
       "WORKER_API_TOKEN"
     ]
   },
@@ -52,6 +61,10 @@
       {
         "name": "AUTH_EXCHANGES",
         "class_name": "AuthExchangeStore"
+      },
+      {
+        "name": "AI_GOVERNANCE",
+        "class_name": "AiGovernanceStore"
       }
     ]
   },
@@ -59,6 +72,10 @@
     {
       "tag": "v1",
       "new_sqlite_classes": ["AuthExchangeStore"]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["AiGovernanceStore"]
     }
   ],
   "observability": {

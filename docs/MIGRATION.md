@@ -53,6 +53,9 @@ the [system overview](architecture/SYSTEM_OVERVIEW.md), with acceptance evidence
 - Cloudflare KV stores report service state. The SQLite-backed Durable Object stores
   OAuth exchanges, encrypted grants/session metadata, concurrent analysis records,
   channel leases, and duplicate-suppression state. GitHub Releases are not used for admission.
+- A separate tenant-keyed SQLite `AiGovernanceStore` Durable Object stores per-scanner
+  envelope-encrypted BYOK slots, atomic budget aggregates, and a value-free cost ledger.
+  It does not reuse session crypto and exposes no provider/decryption route in Phase 2B.
 
 ## Change Rules
 
