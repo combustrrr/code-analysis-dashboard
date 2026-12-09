@@ -85,7 +85,7 @@ function validatePilotRequest(body) {
     && validPilotContext(body.context,body);
 }
 
-function reviewedProviderUrl(env) {
+export function reviewedProviderUrl(env) {
   let url;
   try { url = new URL(env.AI_REVIEWER_PROVIDER_URL || ''); } catch { throw new Error('provider_configuration_invalid'); }
   const hosts=String(env.AI_REVIEWER_PROVIDER_HOSTS || '').split(',').map(value=>value.trim().toLowerCase()).filter(Boolean);

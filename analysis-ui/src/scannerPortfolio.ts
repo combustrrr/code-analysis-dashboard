@@ -129,6 +129,7 @@ const domainLabels: Record<TargetDomain, string> = {
   architecture_review: "AI Advisory",
 };
 const directCapability = (capability: string) =>
+  capability !== "repository" &&
   !capability.startsWith("runtime:") &&
   !capability.startsWith("configured:") &&
   !capability.startsWith("review:") &&

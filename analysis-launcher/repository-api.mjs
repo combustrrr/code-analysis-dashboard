@@ -4,6 +4,7 @@ import {validatePortableProfile} from './profile-policy.mjs';
 import {analysisPlan,manifestEntries,repoProfile} from './repo-profiler.mjs';
 import {SCANNER_PORTFOLIO,portfolioTool} from './scanner-portfolio.mjs';
 import {MODEL_PRICING_TABLE,resolveModelPricing} from './model-pricing.mjs';
+import {reviewedProviderUrl} from './ai-governance.mjs';
 import {BASELINE_SCANNERS,CONFIGURED_TARGETS, EXECUTION_REPOSITORY, EXECUTION_REPOSITORY_ID, SUPPORTED_SCANNERS, VENDOR_SCANNERS, UNAVAILABLE_SCANNERS, SCANNER_CAPABILITIES, SCANNER_GROUPS, validateTargetRegistry} from './target-registry.mjs';
 import {isCompleteChannelStatus,isNotRunChannelStatus,isReportIncompleteChannelStatus,isReusableChannelStatus} from './status-contract.mjs';
 
@@ -180,7 +181,9 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     const policyReady=capNames.every(name=>/^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,9})?$/.test(String(env[name]||''))&&Number(env[name])>0);
     let pricing_status='ready',pricing_reason=null,pricing_revision=MODEL_PRICING_TABLE.revision;
     try{pricing_revision=resolveModelPricing(model).revision;}catch(error){pricing_status='blocked';pricing_reason=error?.reason||'pricing_invalid';}
-    return{schema_version:'ai-budget-readiness-v1',enforcement_status:policyReady&&pricing_status==='ready'?'ready':'blocked',provider_mode:mode,provider_status:['fixture','byok'].includes(mode)?'configured':'disabled',model,pricing_status,pricing_reason,pricing_revision,pricing_valid_until:MODEL_PRICING_TABLE.valid_until,caps};
+    let provider_status=mode==='fixture'?'configured':'disabled';
+    if(mode==='byok')try{reviewedProviderUrl(env);provider_status='configured';}catch{provider_status='misconfigured';}
+    return{schema_version:'ai-budget-readiness-v1',enforcement_status:policyReady&&pricing_status==='ready'?'ready':'blocked',provider_mode:mode,provider_status,model,pricing_status,pricing_reason,pricing_revision,pricing_valid_until:MODEL_PRICING_TABLE.valid_until,caps};
   }
 
   function providerDiagnostic(status,checked_at,latency_ms=null,code=null,message=null){return{status,latency_ms,checked_at,code,message};}

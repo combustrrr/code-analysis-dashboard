@@ -26,6 +26,12 @@ describe('scanner portfolio classifier',()=>{
   expect(rows.find(row=>row.tool_id==='governed')?.bucket).toBe('active');
  });
 
+ it('does not treat a generic repository capability as scoped IaC evidence',()=>{
+  const scoped:ScannerPortfolio['tools'][number]={...base,tool_id:'iac-only',tool:'IaC only',engine_type:'deterministic',setup_mode:'zero_config_direct',target_domain:'security_iac',project_scope:'framework_or_iac_specific',project_scope_targets:['infrastructure-as-code files'],capabilities:['repository'],channel:'iac-only',state:'active'};
+  const rows=classifyPortfolio({...portfolio,proposal_count:5,tools:[...portfolio.tools,scoped]},profile,[{id:'iac-only',selectable:true}]);
+  expect(rows.find(row=>row.tool_id==='iac-only')).toMatchObject({bucket:'not_applicable',applicable:false});
+ });
+
  it('derives a bounded loopback helper without mutating repository configuration',()=>{
   const tool=portfolio.tools.find(row=>row.tool_id==='configured')!;
   expect(deriveRepoSetup(profile,tool)).toMatchObject({target_url:'http://127.0.0.1:4173/',loopback_port:4173,start_command:'npm run preview -- --host 127.0.0.1 --port 4173'});

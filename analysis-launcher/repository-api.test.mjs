@@ -123,6 +123,14 @@ test('browser BYOK status reports fail-closed readiness without inventing key ma
   assert.equal(response.status,200);assert.equal(payload.vault.status,'not_configured');assert.equal(payload.vault.masked,null);assert.equal(payload.budget.enforcement_status,'blocked');assert.equal(payload.budget.provider_status,'disabled');assert.equal(JSON.stringify(payload).includes('credential'),false);
 });
 
+test('browser BYOK readiness validates the reviewed provider endpoint',async()=>{
+  const source=CONFIGURED_TARGETS[0],h=helpers({aiGovernance:async()=>json({error:'key_not_found'},404)}),path=`/api/project-ai-governance?project_id=${source.id}&scanner_id=governed-ai-reviewer`;
+  const invalid=await (await repositoryApi(get(path),{...env,AI_REVIEWER_PROVIDER_MODE:'byok',AI_REVIEWER_PROVIDER_URL:'https://unreviewed.example/v1',AI_REVIEWER_PROVIDER_HOSTS:'provider.example'},session,h)).json();
+  assert.equal(invalid.budget.provider_status,'misconfigured');
+  const valid=await (await repositoryApi(get(path),{...env,AI_REVIEWER_PROVIDER_MODE:'byok',AI_REVIEWER_PROVIDER_URL:'https://provider.example/v1',AI_REVIEWER_PROVIDER_HOSTS:'provider.example'},session,h)).json();
+  assert.equal(valid.budget.provider_status,'configured');
+});
+
 test('browser BYOK facade rejects oversized or ambiguous scanner mutations before vault access',async()=>{
   const source=CONFIGURED_TARGETS[0];let invoked=false;
   const admin=helpers({permissions:{pull:true,push:true,admin:true},aiGovernance:async()=>{invoked=true;return json({});}}),actor={...session,capabilities:{read:true,write:true,admin:true}};
