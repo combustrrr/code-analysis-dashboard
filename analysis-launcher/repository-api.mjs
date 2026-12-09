@@ -4,7 +4,7 @@ import {validatePortableProfile} from './profile-policy.mjs';
 import {analysisPlan,manifestEntries,repoProfile} from './repo-profiler.mjs';
 import {SCANNER_PORTFOLIO,portfolioTool} from './scanner-portfolio.mjs';
 import {MODEL_PRICING_TABLE,resolveModelPricing} from './model-pricing.mjs';
-import {reviewedProviderUrl} from './ai-governance.mjs';
+import {budgetLimits,reviewedProviderUrl} from './ai-governance.mjs';
 import {BASELINE_SCANNERS,CONFIGURED_TARGETS, EXECUTION_REPOSITORY, EXECUTION_REPOSITORY_ID, SUPPORTED_SCANNERS, VENDOR_SCANNERS, UNAVAILABLE_SCANNERS, SCANNER_CAPABILITIES, SCANNER_GROUPS, validateTargetRegistry} from './target-registry.mjs';
 import {isCompleteChannelStatus,isNotRunChannelStatus,isReportIncompleteChannelStatus,isReusableChannelStatus} from './status-contract.mjs';
 
@@ -175,14 +175,14 @@ export async function repositoryApi(request, env, session, helpers, executionCon
   }
 
   function budgetReadiness(){
-    const model=String(env.AI_REVIEWER_MODEL||'fixture/read-only-reviewer-v1'),mode=String(env.AI_REVIEWER_PROVIDER_MODE||'disabled');
+    const model=String(env.AI_REVIEWER_MODEL_ID||'fixture/read-only-reviewer-v1'),mode=String(env.AI_REVIEWER_PROVIDER_MODE||'disabled');
     const capNames=['MAX_SCAN_COST_USD','MAX_SCAN_TOKENS','MAX_SCANNER_SCAN_COST_USD','MAX_SCANNER_SCAN_TOKENS','MAX_SCANNER_DAILY_COST_USD','MAX_SCANNER_DAILY_TOKENS','MAX_SCANNER_MONTHLY_COST_USD','MAX_SCANNER_MONTHLY_TOKENS'];
     const caps=Object.fromEntries(capNames.map(name=>[name.toLowerCase(),String(env[name]||'')]));
-    const policyReady=capNames.every(name=>/^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,9})?$/.test(String(env[name]||''))&&Number(env[name])>0);
+    let policyReady=true;try{budgetLimits(env);}catch{policyReady=false;}
     let pricing_status='ready',pricing_reason=null,pricing_revision=MODEL_PRICING_TABLE.revision;
     try{pricing_revision=resolveModelPricing(model).revision;}catch(error){pricing_status='blocked';pricing_reason=error?.reason||'pricing_invalid';}
     let provider_status=mode==='fixture'?'configured':'disabled';
-    if(mode==='byok')try{reviewedProviderUrl(env);provider_status='configured';}catch{provider_status='misconfigured';}
+    if(mode==='byok')try{if(model.startsWith('fixture/'))throw new Error('provider_configuration_invalid');reviewedProviderUrl(env);provider_status='configured';}catch{provider_status='misconfigured';}
     return{schema_version:'ai-budget-readiness-v1',enforcement_status:policyReady&&pricing_status==='ready'?'ready':'blocked',provider_mode:mode,provider_status,model,pricing_status,pricing_reason,pricing_revision,pricing_valid_until:MODEL_PRICING_TABLE.valid_until,caps};
   }
 

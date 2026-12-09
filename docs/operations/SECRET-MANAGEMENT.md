@@ -33,6 +33,7 @@ The intended value-store boundaries are:
 | GitHub `production` Environment secrets | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Protected Worker deployment only |
 | Cloudflare Worker secrets | OAuth/App secrets, `SESSION_KEY`, `BYOK_VAULT_KEK`, Worker `WORKER_API_TOKEN` | Worker runtime only; each cryptographic purpose remains separate |
 | GitHub repository variables | `AI_REVIEWER_MODEL_ID` | Reviewed non-secret model selection for the isolated vendor workflow; never a credential |
+| Cloudflare Worker plaintext variables | `AI_REVIEWER_MODEL_ID` | Matching reviewed model selection used for browser readiness and fail-closed pricing checks |
 | GitHub built-in token | `GITHUB_TOKEN` | Ephemeral job token; never copied into another store |
 
 `WORKER_API_TOKEN` is the deliberate exception that has matching values in the GitHub
@@ -82,9 +83,12 @@ coordinator uses `WORKER_API_TOKEN` in its claim, publication, and completion jo
 governed AI pilot also uses it in one isolated vendor-mode job to reach bounded AI
 governance endpoints. Source-checkout jobs never reference or receive this token.
 The isolated job reads `AI_REVIEWER_MODEL_ID` only from the maintainer-controlled
-repository variable namespace. Keep the deterministic fixture default until the Worker
-provider mode, endpoint allowlist, model price revision, and scanner-specific BYOK slot
-have all been reviewed together.
+repository variable namespace. The Worker reads the same non-secret identifier from its
+plaintext deployment variables so readiness and pricing are evaluated against the exact
+execution model. Keep both values identical, and keep the deterministic fixture default
+until the Worker provider mode, endpoint allowlist, model price revision, and
+scanner-specific BYOK slot have all been reviewed together. BYOK mode treats a fixture
+model or disagreement between these independently managed settings as not ready.
 
 `WORKER_API_TOKEN` exists in both the GitHub repository secret store and the
 Cloudflare Worker secret store. Rotate it without an outage using the checked-in

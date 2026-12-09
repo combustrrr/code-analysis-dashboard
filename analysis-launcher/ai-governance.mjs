@@ -225,7 +225,7 @@ function parsePositiveInteger(value, name) {
   return parsed;
 }
 
-function budgetLimits(env) {
+export function budgetLimits(env) {
   return {
     scan:{cost:parseUsd(env.MAX_SCAN_COST_USD,'max_scan_cost'), tokens:parsePositiveInteger(env.MAX_SCAN_TOKENS,'max_scan_tokens')},
     scanner_scan:{cost:parseUsd(env.MAX_SCANNER_SCAN_COST_USD,'max_scanner_scan_cost'), tokens:parsePositiveInteger(env.MAX_SCANNER_SCAN_TOKENS,'max_scanner_scan_tokens')},

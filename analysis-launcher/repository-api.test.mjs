@@ -127,8 +127,14 @@ test('browser BYOK readiness validates the reviewed provider endpoint',async()=>
   const source=CONFIGURED_TARGETS[0],h=helpers({aiGovernance:async()=>json({error:'key_not_found'},404)}),path=`/api/project-ai-governance?project_id=${source.id}&scanner_id=governed-ai-reviewer`;
   const invalid=await (await repositoryApi(get(path),{...env,AI_REVIEWER_PROVIDER_MODE:'byok',AI_REVIEWER_PROVIDER_URL:'https://unreviewed.example/v1',AI_REVIEWER_PROVIDER_HOSTS:'provider.example'},session,h)).json();
   assert.equal(invalid.budget.provider_status,'misconfigured');
-  const valid=await (await repositoryApi(get(path),{...env,AI_REVIEWER_PROVIDER_MODE:'byok',AI_REVIEWER_PROVIDER_URL:'https://provider.example/v1',AI_REVIEWER_PROVIDER_HOSTS:'provider.example'},session,h)).json();
-  assert.equal(valid.budget.provider_status,'configured');
+  const limits={MAX_SCAN_COST_USD:'5.000000000',MAX_SCAN_TOKENS:'200000',MAX_SCANNER_SCAN_COST_USD:'2.000000000',MAX_SCANNER_SCAN_TOKENS:'100000',MAX_SCANNER_DAILY_COST_USD:'25.000000000',MAX_SCANNER_DAILY_TOKENS:'1000000',MAX_SCANNER_MONTHLY_COST_USD:'250.000000000',MAX_SCANNER_MONTHLY_TOKENS:'10000000'};
+  const configured={...env,...limits,AI_REVIEWER_PROVIDER_MODE:'byok',AI_REVIEWER_PROVIDER_URL:'https://provider.example/v1',AI_REVIEWER_PROVIDER_HOSTS:'provider.example',AI_REVIEWER_MODEL_ID:'gpt-6-luna'};
+  const valid=await (await repositoryApi(get(path),configured,session,h)).json();
+  assert.equal(valid.budget.provider_status,'configured');assert.equal(valid.budget.enforcement_status,'ready');assert.equal(valid.budget.model,'gpt-6-luna');
+  const fixture=await (await repositoryApi(get(path),{...configured,AI_REVIEWER_MODEL_ID:'',AI_REVIEWER_MODEL:'gpt-6-luna'},session,h)).json();
+  assert.equal(fixture.budget.provider_status,'misconfigured');assert.equal(fixture.budget.model,'fixture/read-only-reviewer-v1');
+  const fractional=await (await repositoryApi(get(path),{...configured,MAX_SCAN_TOKENS:'1.5'},session,h)).json();
+  assert.equal(fractional.budget.enforcement_status,'blocked');
 });
 
 test('browser BYOK facade rejects oversized or ambiguous scanner mutations before vault access',async()=>{
