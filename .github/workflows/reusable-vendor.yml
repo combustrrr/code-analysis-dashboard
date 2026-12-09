@@ -46,7 +46,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install governed contract dependencies
-        run: python -m pip install jsonschema==4.26.0
+        run: 'python -m pip install --only-binary :all: jsonschema==4.26.0'
       - name: Run the credential-brokered read-only reviewer
         env:
           TARGET_JSON: ${{ inputs.target }}
