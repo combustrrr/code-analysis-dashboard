@@ -670,6 +670,12 @@ test('authorized user follows one repository project from selection through publ
   expect(await page.locator('body').textContent()).not.toContain(aiSecret);
   expect(await page.evaluate(secret=>Object.entries({...localStorage,...sessionStorage}).some(([key,value])=>`${key}${value}`.includes(secret)),aiSecret)).toBe(false);
   expect(aiMutationCount).toBe(1);
+  await page.getByRole('dialog').getByRole('button',{name:'Close'}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Manage isolated key'})).toBeVisible();
+  await page.getByRole('button',{name:'Manage isolated key'}).click();
+  await expect(page.getByRole('button',{name:'Rotate key'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Revoke key'})).toBeVisible();
   const accessibility=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
   expect(accessibility.violations).toEqual([]);
    expect(activityReads).toBeGreaterThanOrEqual(2);expect(launches).toBe(1);expect(pageErrors).toEqual([]);

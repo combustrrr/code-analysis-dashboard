@@ -537,7 +537,7 @@ export default function CoverageTab({
                             {governanceErrors[tool.tool_id]}
                           </p>
                         )}
-                        {tool.bucket === "ready" &&
+                        {(tool.bucket === "ready" || tool.bucket === "active") &&
                           tool.setup_mode === "auth_or_byok_required" && (
                             <Button
                               disabled={!canConfigure}
