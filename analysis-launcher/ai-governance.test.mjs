@@ -45,7 +45,7 @@ test('envelope encryption authenticates tenant, repository, scanner, and key ver
   for(const changed of [{...scope,tenant_id:'tenant-2'},{...scope,repo_id:8},{...scope,scanner_id:'agent-two'},{...scope,key_version:2}]){
     await assert.rejects(()=>decryptCredential(changed,record,ROOT_KEY),error=>error instanceof VaultCryptoError&&error.reason==='credential_authentication_failed');
   }
-  const tampered={...record,credential_ciphertext:record.credential_ciphertext.slice(0,-1)+(record.credential_ciphertext.endsWith('A')?'B':'A')};
+  const tampered={...record,credential_ciphertext:(record.credential_ciphertext.startsWith('A')?'B':'A')+record.credential_ciphertext.slice(1)};
   await assert.rejects(()=>decryptCredential(scope,tampered,ROOT_KEY),error=>error instanceof VaultCryptoError&&error.reason==='credential_authentication_failed');
 });
 
