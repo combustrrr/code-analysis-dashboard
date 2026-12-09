@@ -1,3 +1,5 @@
+import { isCompleteChannelStatus } from "./channelStatusContract";
+
 export type EngineType = "deterministic" | "agentic_ai" | "hybrid";
 export type SetupMode =
   | "zero_config_direct"
@@ -263,6 +265,17 @@ function channelConfigured(tool: PortfolioTool, channels: InventoryChannel[]) {
   );
 }
 
+function channelHasCompleteEvidence(
+  tool: PortfolioTool,
+  channels: InventoryChannel[],
+) {
+  if (!tool.channel) return false;
+  const row = channels.find(
+    (value) => (value.id || value.channel) === tool.channel,
+  );
+  return Boolean(row && isCompleteChannelStatus(row.status));
+}
+
 export function classifyPortfolio(
   portfolio: ScannerPortfolio,
   profile: RepoProfile,
@@ -287,7 +300,13 @@ export function classifyPortfolio(
           tool.activation_requirements ||
           "The platform adapter is not yet implemented.";
       } else if (!match.applicable) bucket = "not_applicable";
-      else if (tool.setup_mode === "zero_config_direct") bucket = "active";
+      else if (tool.setup_mode === "zero_config_direct") {
+        const complete = channelHasCompleteEvidence(tool, channels);
+        bucket = complete ? "active" : "ready";
+        reason = complete
+          ? "This report contains complete execution evidence for the applicable zero-config scanner."
+          : "This applicable zero-config scanner has no complete execution evidence in this report; run or retry analysis.";
+      }
       else if (tool.setup_mode === "auth_or_byok_required") {
         const ready =
           governed?.vault.status === "active" &&

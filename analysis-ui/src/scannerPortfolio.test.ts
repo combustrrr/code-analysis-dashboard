@@ -13,11 +13,20 @@ const portfolio:ScannerPortfolio={schema_version:'scanner-portfolio-v1',catalog_
 
 describe('scanner portfolio classifier',()=>{
  it('places every tool in exactly one deterministic bucket with exact profile reasons',()=>{
-  const rows=classifyPortfolio(portfolio,profile,[{id:'universal',selectable:true},{id:'configured',selectable:false}]);
+  const rows=classifyPortfolio(portfolio,profile,[{id:'universal',selectable:true,status:'COMPLETED'},{id:'configured',selectable:false}]);
   expect(rows).toHaveLength(5);
   expect(Object.fromEntries(rows.map(row=>[row.tool_id,row.bucket]))).toEqual({configured:'ready',future:'roadmap',governed:'ready','rust-only':'not_applicable',universal:'active'});
   expect(rows.find(row=>row.tool_id==='rust-only')?.reason).toContain('No Rust source');
   expect(new Set(rows.map(row=>row.tool_id)).size).toBe(rows.length);
+ });
+
+ it('requires complete exact-channel evidence before calling zero-config scanners active',()=>{
+  const missing=classifyPortfolio(portfolio,profile,[]).find(row=>row.tool_id==='universal');
+  const failed=classifyPortfolio(portfolio,profile,[{id:'universal',status:'FAILED',selectable:true}]).find(row=>row.tool_id==='universal');
+  const complete=classifyPortfolio(portfolio,profile,[{id:'universal',status:'COMPLETED'}]).find(row=>row.tool_id==='universal');
+  expect(missing).toMatchObject({bucket:'ready'});
+  expect(failed).toMatchObject({bucket:'ready'});
+  expect(complete).toMatchObject({bucket:'active'});
  });
 
  it('activates configured and governed tools only after reviewed readiness evidence',()=>{
