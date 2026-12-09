@@ -9,7 +9,7 @@ export const REPO_PROFILE_RULES={
   tool_configs:{CodeQL:['codeql-config.yml','codeql-config.yaml'],EditorConfig:['.editorconfig'],ESLint:['.eslintrc','.eslintrc.json','.eslintrc.js','.eslintrc.cjs','eslint.config.js','eslint.config.mjs','eslint.config.cjs'],'GitHub Dependabot':['dependabot.yml','dependabot.yaml'],Hadolint:['.hadolint.yaml','.hadolint.yml'],Prettier:['.prettierrc','.prettierrc.json','prettier.config.js','prettier.config.mjs'],Pyright:['pyrightconfig.json'],'Ruff/Python tooling':['pyproject.toml','ruff.toml','.ruff.toml'],Semgrep:['.semgrep.yml','.semgrep.yaml'],Sonar:['sonar-project.properties'],Stylelint:['.stylelintrc','.stylelintrc.json','stylelint.config.js','stylelint.config.mjs'],TypeScript:['tsconfig.json']},
 };
 
-const MAX_FILES=200000,MAX_EVIDENCE=100,MAX_MANIFESTS=64,MAX_MANIFEST_BYTES=1000000;
+const MAX_FILES=200000,MAX_EVIDENCE=100,MAX_MANIFESTS=64,MAX_MANIFEST_BYTES=1000000,MAX_AGENT_SOURCE_PATHS=50;
 const compare=compareCodePoints;
 const safePath=value=>typeof value==='string'&&value.length>0&&value.length<=4096&&!value.includes('\\')&&!value.includes('\0')&&!value.startsWith('/')&&!value.split('/').includes('..');
 const basename=path=>path.split('/').at(-1)||path;
@@ -76,7 +76,9 @@ export function repoProfile(entries,{profile={},manifest_text={},source={}}={}){
 }
 
 export function agentContext(profile){
-  return {schema_version:'agent-context-v1',source:profile.source,rules:profile.rules,languages:profile.languages.map(({name,bytes,byte_ratio_ppm})=>({name,bytes,byte_ratio_ppm})),package_managers:profile.package_managers,frameworks:profile.frameworks,infrastructure:profile.infrastructure,ci:profile.ci,tooling:profile.tooling,capabilities:profile.capabilities,limitations:profile.limitations};
+  const evidence=profile.languages.map(row=>row.evidence||[]),source_paths=[];
+  for(let index=0;source_paths.length<MAX_AGENT_SOURCE_PATHS&&evidence.some(paths=>index<paths.length);index++)for(const paths of evidence){if(index<paths.length)source_paths.push(paths[index]);if(source_paths.length===MAX_AGENT_SOURCE_PATHS)break;}
+  return {schema_version:'agent-context-v1',source:profile.source,rules:profile.rules,languages:profile.languages.map(({name,bytes,byte_ratio_ppm})=>({name,bytes,byte_ratio_ppm})),source_paths,package_managers:profile.package_managers,frameworks:profile.frameworks,infrastructure:profile.infrastructure,ci:profile.ci,tooling:profile.tooling,capabilities:profile.capabilities,limitations:profile.limitations};
 }
 
 export function analysisPlan(channels,profile,requested=null){

@@ -24,6 +24,10 @@ from scripts.code_analysis.governed_ai import WorkerGovernanceClient, execute_go
 
 SAFE_REPOSITORY = re.compile(r"^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$")
 SAFE_SHA = re.compile(r"^[0-9a-f]{40}$")
+MAX_CANDIDATE_PATHS = 20
+MAX_FETCH_ATTEMPTS = 12
+MAX_CODE_WINDOWS = 4
+MAX_WINDOW_BYTES = 12_000
 
 
 def _safe_path(value: str) -> bool:
@@ -34,24 +38,40 @@ def _safe_path(value: str) -> bool:
 def _candidate_paths(profile: object) -> list[str]:
     values: list[str] = []
 
-    def visit(value: object) -> None:
-        if isinstance(value, str) and _safe_path(value) and ("/" in value or "." in PurePosixPath(value).name):
-            values.append(value)
-        elif isinstance(value, list):
-            for item in value:
-                visit(item)
-        elif isinstance(value, dict):
-            for item in value.values():
-                visit(item)
+    def add(items: object) -> None:
+        if not isinstance(items, list):
+            return
+        for value in items:
+            if (isinstance(value, str) and _safe_path(value)
+                    and ("/" in value or "." in PurePosixPath(value).name)):
+                values.append(value)
 
-    visit(profile)
-    return list(dict.fromkeys(values))[:20]
+    if not isinstance(profile, dict):
+        return []
+    add(profile.get("source_paths"))
+    for row in profile.get("package_managers", []):
+        if isinstance(row, dict):
+            add(row.get("manifests"))
+            add(row.get("lockfiles"))
+    for row in profile.get("frameworks", []):
+        if isinstance(row, dict):
+            add(row.get("evidence"))
+    for items in (profile.get("infrastructure") or {}).values():
+        add(items)
+    for row in profile.get("ci", []):
+        if isinstance(row, dict):
+            add(row.get("configs"))
+    for row in profile.get("tooling", []):
+        if isinstance(row, dict):
+            add(row.get("configs"))
+    return list(dict.fromkeys(values))[:MAX_CANDIDATE_PATHS]
 
 
-def _fetch_window(repository: str, sha: str, paths: list[str]) -> list[dict[str, Any]]:
+def _fetch_windows(repository: str, sha: str, paths: list[str]) -> list[dict[str, Any]]:
     if not SAFE_REPOSITORY.fullmatch(repository) or not SAFE_SHA.fullmatch(sha):
         return []
-    for path in paths:
+    windows: list[dict[str, Any]] = []
+    for path in paths[:MAX_FETCH_ATTEMPTS]:
         if not _safe_path(path):
             continue
         url = "https://raw.githubusercontent.com/" + repository + "/" + sha + "/" + urllib.parse.quote(path, safe="/")
@@ -60,15 +80,17 @@ def _fetch_window(repository: str, sha: str, paths: list[str]) -> list[dict[str,
             with urllib.request.urlopen(request, timeout=8) as response:
                 if response.status != 200:
                     continue
-                raw = response.read(20_001)
+                raw = response.read(MAX_WINDOW_BYTES + 1)
         except (OSError, TimeoutError, urllib.error.URLError):
             continue
-        if len(raw) > 20_000:
-            raw = raw[:20_000]
+        if len(raw) > MAX_WINDOW_BYTES:
+            raw = raw[:MAX_WINDOW_BYTES]
         text = raw.decode("utf-8", errors="replace")
         lines = text.splitlines() or [""]
-        return [{"file_path": path, "start_line": 1, "end_line": len(lines), "content": text}]
-    return []
+        windows.append({"file_path": path, "start_line": 1, "end_line": len(lines), "content": text})
+        if len(windows) == MAX_CODE_WINDOWS:
+            break
+    return windows
 
 
 def build_context(target: dict[str, Any]) -> dict[str, Any]:
@@ -76,7 +98,7 @@ def build_context(target: dict[str, Any]) -> dict[str, Any]:
     profile = ((target.get("analysis_plan") or {}).get("phase_2b") or {}).get("agent_context") or {}
     repository = str(target.get("source_repository") or "")
     sha = str(target.get("head_sha") or "")
-    windows = _fetch_window(repository, sha, _candidate_paths(profile) or ["README.md"])
+    windows = _fetch_windows(repository, sha, _candidate_paths(profile) or ["README.md"])
     summary = json.dumps(profile, ensure_ascii=False, sort_keys=True, separators=(",", ":"))[:4000]
     return {
         "schema_version": "agent-context-v1",

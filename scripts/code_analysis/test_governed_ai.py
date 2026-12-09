@@ -3,8 +3,10 @@ import copy
 from pathlib import Path
 import re
 import unittest
+from unittest.mock import patch
 
 from scripts.code_analysis.ai_egress import AIEgressGuard, EgressBlockedError
+from scripts.code_analysis.adapters.governed_ai_reviewer import _candidate_paths, _fetch_windows
 from scripts.code_analysis.governed_ai import (
     PROMPT,
     PROMPT_HASH,
@@ -125,6 +127,54 @@ class GovernedAIPilotTests(unittest.TestCase):
         self.assertEqual(outcome.telemetry["attempts"], 2)
         self.assertEqual(outcome.telemetry["finding_status"], "quarantined")
         self.assertNotIn("bad", str(outcome.quarantine))
+
+    def test_findings_outside_supplied_code_windows_are_quarantined(self):
+        outside_path = {**finding(), "file_path": "src/unseen.py"}
+        outside_lines = {**finding(), "start_line": 3, "end_line": 3}
+        for row in (outside_path, outside_lines):
+            response = {"schema_version": "ai-finding-batch-v1", "findings": [row]}
+            governance = FakeGovernance(outputs=[response, response])
+            outcome = execute_governed_review(context(), governance, tenant_id="tenant-1")
+            self.assertEqual(outcome.status, "quarantined")
+            assert outcome.quarantine is not None
+            self.assertEqual(outcome.quarantine["attempts"][0]["errors"][0]["code"],
+                             "fingerprint_input_invalid")
+
+    def test_reviewer_prioritizes_source_paths_and_accumulates_bounded_windows(self):
+        profile = {
+            "schema_version": "agent-context-v1",
+            "source": {"full_name": "owner/repository"},
+            "source_paths": ["src/app.py", "web/app.ts"],
+            "package_managers": [{"manifests": ["pyproject.toml"], "lockfiles": []}],
+            "frameworks": [], "infrastructure": {}, "ci": [], "tooling": [],
+        }
+        paths = _candidate_paths(profile)
+        self.assertEqual(paths[:3], ["src/app.py", "web/app.ts", "pyproject.toml"])
+        self.assertNotIn("owner/repository", paths)
+
+        class RawResponse:
+            status = 200
+
+            def __init__(self, payload: bytes):
+                self.payload = payload
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def read(self, size: int) -> bytes:
+                return self.payload[:size]
+
+        candidates = [f"src/module_{index}.py" for index in range(6)]
+        responses = [RawResponse((f"value_{index} = True\n" * 1000).encode()) for index in range(6)]
+        with patch("scripts.code_analysis.adapters.governed_ai_reviewer.urllib.request.urlopen",
+                   side_effect=responses) as fetch:
+            windows = _fetch_windows("owner/repository", "a" * 40, candidates)
+        self.assertEqual([row["file_path"] for row in windows], candidates[:4])
+        self.assertEqual(fetch.call_count, 4)
+        self.assertTrue(all(len(row["content"].encode()) <= 12_000 for row in windows))
 
     def test_dlp_block_after_reservation_releases_and_never_calls_provider(self):
         governance = FakeGovernance()

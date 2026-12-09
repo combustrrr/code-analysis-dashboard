@@ -62,10 +62,17 @@ class PilotOutcome:
 
 def _bounded_code_window(context: dict[str, Any], finding: dict[str, Any]) -> str:
     path = finding.get("file_path")
+    start = finding.get("start_line")
+    end = finding.get("end_line")
     for window in context.get("code_windows", []):
-        if window.get("file_path") == path:
+        window_start = window.get("start_line")
+        window_end = window.get("end_line")
+        if (window.get("file_path") == path
+                and type(start) is int and type(end) is int
+                and type(window_start) is int and type(window_end) is int
+                and window_start <= start <= end <= window_end):
             return str(window.get("content") or "")
-    return ""
+    raise ValueError("finding is outside the supplied code windows")
 
 
 def _token_estimate(payload: bytes) -> int:
