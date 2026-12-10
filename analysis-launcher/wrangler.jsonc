@@ -34,6 +34,7 @@
     "MAX_SCANNER_DAILY_TOKENS": "1000000",
     "MAX_SCANNER_MONTHLY_COST_USD": "250.000000000",
     "MAX_SCANNER_MONTHLY_TOKENS": "10000000",
+    "AI_REVIEWER_MODEL_ID": "fixture/read-only-reviewer-v1",
     "AI_REVIEWER_PROVIDER_MODE": "disabled"
   },
   "secrets": {

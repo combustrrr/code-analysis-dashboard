@@ -16,6 +16,49 @@ from scripts.code_analysis.process_access import required_executable
 
 FAMILIES={'bandit':'Bandit','ruff':'Ruff','radon':'Radon','xenon':'Xenon','vulture':'Vulture','eslint':'ESLint','typescript':'TypeScript','coverage':'Coverage.py','atheris':'Atheris','schemathesis':'Schemathesis','pyright':'Pyright','osv':'OSV-Scanner', 'coderabbit-ai-advisory': 'CodeRabbit', 'codex-security': 'Codex', 'alibaba-ocr': 'Alibaba', 'flounder-audit': 'Flounder', 'vulnagent-triage': 'VulnAgent', 'owasp-jvm': 'FindSecBugs', 'owasp-go': 'Gosec', 'owasp-js': 'njsscan', 'owasp-ruby': 'Brakeman', 'owasp-iac-secrets': 'TruffleHog'}
 OUTPUTS={'bandit':'bandit-results.json','ruff':'ruff-results.json','radon':'radon-cc.json','xenon':'xenon-results.txt','vulture':'vulture-results.txt','eslint':'eslint-results.json','typescript':'tsc-results.txt','coverage':'coverage.json','schemathesis':'fuzzing-results.xml','pyright':'pyright-results.json'}
+ESLINT_RULE_PACK_CANARY = """import {ESLint} from 'eslint';
+const source = "const expression = '2 + 2'; eval(expression); const markup = '<b>unsafe</b>'; document.body.innerHTML = markup;";
+const [result] = await new ESLint({cwd: process.cwd()}).lintText(source, {filePath: __CANARY_PATH__});
+const rules = new Set(result.messages.map(message => message.ruleId));
+if (!rules.has('security/detect-eval-with-expression') || !rules.has('no-unsanitized/property')) process.exit(1);
+"""
+ESLINT_VERIFIED_TOOL_IDS = ['eslint-plugin-no-unsanitized', 'eslint-plugin-security']
+ESLINT_VALUE_OPTIONS = {'--format', '-f', '--output-file', '-o', '--max-warnings'}
+ESLINT_BOOLEAN_OPTIONS = {'--quiet', '--no-warn-ignored', '--exit-on-fatal-error',
+                          '--no-error-on-unmatched-pattern', '--pass-on-no-pattern'}
+
+def _eslint_default_config_canary(argv: object) -> str | None:
+    """Return a canary inside the sole scanned directory, or withhold evidence."""
+    if not isinstance(argv, list) or argv[:3] != ['npx', '--no-install', 'eslint']:
+        return None
+    targets = []
+    index = 3
+    while index < len(argv):
+        value = argv[index]
+        if not isinstance(value, str) or not value:
+            return None
+        if value in ESLINT_VALUE_OPTIONS:
+            if index + 1 >= len(argv) or not isinstance(argv[index + 1], str):
+                return None
+            index += 2
+            continue
+        if any(value.startswith(option + '=') for option in ESLINT_VALUE_OPTIONS):
+            index += 1
+            continue
+        if value in ESLINT_BOOLEAN_OPTIONS:
+            index += 1
+            continue
+        if value.startswith('-'):
+            return None
+        targets.append(value)
+        index += 1
+    if len(targets) != 1 or not re.fullmatch(r'[A-Za-z0-9._/-]+', targets[0]):
+        return None
+    target = targets[0]
+    if (target.startswith('/') or any(part in {'', '.', '..'} for part in target.split('/'))
+            or target.endswith(('.js', '.jsx', '.ts', '.tsx'))):
+        return None
+    return target + '/security-rule-canary.js'
 
 def _kill_process_group(process_id: int) -> None:
     kill_group = getattr(os, 'killpg', None)
@@ -74,6 +117,15 @@ def execute(channel, profile, source, output):
             if channel=='coverage':
                 status['coverage_exit_code']=run([sys.executable,'-m','coverage','json','-o',str(native)],cwd)
             if channel=='coverage':status['test_exit_code']=rc
+            canary_path = _eslint_default_config_canary(command.get('argv')) if channel == 'eslint' else None
+            if canary_path:
+                try:
+                    canary = ESLINT_RULE_PACK_CANARY.replace('__CANARY_PATH__', json.dumps(canary_path))
+                    canary_rc = run(['node', '--input-type=module', '--eval', canary], cwd)
+                except (OSError, subprocess.SubprocessError):
+                    canary_rc = 1
+                if canary_rc == 0:
+                    status['executed_tool_ids'] = ESLINT_VERIFIED_TOOL_IDS
             if channel in ('atheris',) and rc==0:
                 status.update(status='COMPLETED',reason='Reviewed bounded fuzz harness completed; no exception was reported.')
             elif channel not in ('coverage','typescript','pyright'):

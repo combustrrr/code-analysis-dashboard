@@ -33,6 +33,7 @@ The intended value-store boundaries are:
 | GitHub `production` Environment secrets | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Protected Worker deployment only |
 | Cloudflare Worker secrets | OAuth/App secrets, `SESSION_KEY`, `BYOK_VAULT_KEK`, Worker `WORKER_API_TOKEN` | Worker runtime only; each cryptographic purpose remains separate |
 | GitHub repository variables | `AI_REVIEWER_MODEL_ID` | Reviewed non-secret model selection for the isolated vendor workflow; never a credential |
+| Cloudflare Worker plaintext variables | `AI_REVIEWER_MODEL_ID` | Matching reviewed model selection used for browser readiness and fail-closed pricing checks |
 | GitHub built-in token | `GITHUB_TOKEN` | Ephemeral job token; never copied into another store |
 
 `WORKER_API_TOKEN` is the deliberate exception that has matching values in the GitHub
@@ -82,9 +83,12 @@ coordinator uses `WORKER_API_TOKEN` in its claim, publication, and completion jo
 governed AI pilot also uses it in one isolated vendor-mode job to reach bounded AI
 governance endpoints. Source-checkout jobs never reference or receive this token.
 The isolated job reads `AI_REVIEWER_MODEL_ID` only from the maintainer-controlled
-repository variable namespace. Keep the deterministic fixture default until the Worker
-provider mode, endpoint allowlist, model price revision, and scanner-specific BYOK slot
-have all been reviewed together.
+repository variable namespace. The Worker reads the same non-secret identifier from its
+plaintext deployment variables so readiness and pricing are evaluated against the exact
+execution model. Keep both values identical, and keep the deterministic fixture default
+until the Worker provider mode, endpoint allowlist, model price revision, and
+scanner-specific BYOK slot have all been reviewed together. BYOK mode treats a fixture
+model or disagreement between these independently managed settings as not ready.
 
 `WORKER_API_TOKEN` exists in both the GitHub repository secret store and the
 Cloudflare Worker secret store. Rotate it without an outage using the checked-in
@@ -138,12 +142,16 @@ canonical-scope duplicate enforcement are tracked in
 
 ## Bring-your-own-key AI reviewers
 
-The runtime vault serves the governed AI pilot and future AI scanners. A trusted control-plane caller may
-set, rotate, or revoke one provider key per `(tenant_id, repo_id, scanner_id)` through the
-authenticated internal Worker API. The Worker returns only masked last four characters,
-status, version, a ciphertext-derived fingerprint, and timestamps. It never returns raw
-keys. Browser code, reports, prompts, metrics, public artifacts, source-executing jobs,
-and support output must not receive the internal API token or a raw key.
+The runtime vault serves the governed AI pilot and future AI scanners. A trusted internal
+caller or authenticated repository admin may set, rotate, or revoke one provider key per
+`(tenant_id, repo_id, scanner_id)`. The browser route accepts only configured platform
+scanner slots and derives tenant/repository scope from the trusted registry; admin writes
+are reauthorized on every request. The Worker returns only masked last four characters,
+status, version, a ciphertext-derived fingerprint, timestamps, and fail-closed readiness.
+The transient password control is cleared before response handling; raw values must never
+enter React state, browser storage, logs, reports, prompts, metrics, public artifacts,
+source-executing jobs, or support output. The internal API token is never sent to the
+browser.
 
 `BYOK_VAULT_KEK` is a dedicated Cloudflare Worker secret: exactly 32 random bytes encoded
 as base64url, unique per environment, and never equal to `SESSION_KEY`. It wraps random

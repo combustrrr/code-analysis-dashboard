@@ -214,10 +214,49 @@ test.describe('production shell',()=>{
 
  test('coverage keeps scanner outcomes separate from downloadable reports',async({page})=>{
   await page.goto(PROJECT+'/coverage');
+  await expect(page.getByRole('heading',{name:'Enterprise scanner inventory'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Analysis channels'})).toBeVisible();
   await expect(page.getByText('Atheris',{exact:true})).toBeVisible();
   await expect(page.getByText('Schemathesis',{exact:true})).toBeVisible();
   await expect(page.getByText('Coverage does not guarantee that the code is secure')).toBeVisible();
+ });
+
+ test('coverage inventory exposes four exclusive buckets with URL-backed filters and responsive layout',async({page})=>{
+  await page.goto(PROJECT+'/coverage');
+  const buckets=page.locator('.scanner-bucket');
+  await expect(buckets).toHaveCount(4);
+  await expect(buckets.nth(0)).toContainText('Active & Running');
+  await expect(buckets.nth(1)).toContainText('Ready to Unlock');
+  await expect(buckets.nth(2)).toContainText('Not Applicable');
+  await expect(buckets.nth(3)).toContainText('Platform Roadmap');
+  expect(await buckets.evaluateAll(rows=>rows.map(row=>(row as HTMLDetailsElement).open))).toEqual([true,true,false,false]);
+  const toolIds=await page.locator('.scanner-tool-card code').allTextContents();
+  expect(new Set(toolIds).size).toBe(toolIds.length);
+  const roadmapSummary=buckets.nth(3).locator('summary');
+  await roadmapSummary.focus();
+  await page.keyboard.press('Enter');
+  await expect(buckets.nth(3)).toHaveJSProperty('open',true);
+  await page.getByRole('button',{name:'Open setup helper'}).first().click();
+  const setupDialog=page.getByRole('dialog',{name:/repository setup helper/});
+  await expect(setupDialog.getByText('http://127.0.0.1:4173/',{exact:true})).toBeVisible();
+  await expect(setupDialog.getByText(/--host 127\.0\.0\.1 --port 4173/)).toBeVisible();
+  await setupDialog.locator('.ant-modal-footer').getByRole('button',{name:'Close'}).click();
+
+  await page.getByLabel('Target domain').selectOption({label:'AI Advisory'});
+  await expect(page).toHaveURL(/domain=AI\+Advisory/);
+  await expect(page.locator('.scanner-tool-card').first()).toBeVisible();
+  await expect(page.getByText('Governed AI Reviewer',{exact:true})).toBeVisible();
+  await page.getByLabel('Engine type').selectOption('ai');
+  await expect(page).toHaveURL(/engine=ai/);
+  await page.reload();
+  await expect(page.getByLabel('Target domain')).toHaveValue('AI Advisory');
+  await expect(page.getByLabel('Engine type')).toHaveValue('ai');
+
+  await page.setViewportSize({width:390,height:844});
+  const geometry=await page.locator('.scanner-inventory').evaluate(element=>({clientWidth:element.clientWidth,scrollWidth:element.scrollWidth,bodyWidth:document.body.clientWidth,bodyScrollWidth:document.body.scrollWidth}));
+  expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth);
+  expect(geometry.bodyScrollWidth).toBeLessThanOrEqual(geometry.bodyWidth);
+  await expectAxeClean(page);
  });
 
  test('workflow annotation evidence states remain distinct',async({page})=>{
@@ -293,6 +332,10 @@ test.describe('production shell',()=>{
   await expect(detail).toBeVisible();
   await expect(detail.getByRole('heading',{name:label!})).toBeVisible();
   await expect(detail).toBeFocused();
+  const focusIndicator=await detail.evaluate(element=>{const style=getComputedStyle(element);return{style:style.outlineStyle,width:Number.parseFloat(style.outlineWidth),color:style.outlineColor};});
+  expect(focusIndicator.style).not.toBe('none');
+  expect(focusIndicator.width).toBeGreaterThanOrEqual(3);
+  expect(focusIndicator.color).not.toBe('rgba(0, 0, 0, 0)');
   const detailPosition=await detail.evaluate(element=>({top:element.getBoundingClientRect().top,bottom:element.getBoundingClientRect().bottom,viewport:innerHeight,clientHeight:element.clientHeight,scrollHeight:element.scrollHeight,overflowY:getComputedStyle(element).overflowY,overscrollY:getComputedStyle(element).overscrollBehaviorY}));
   expect(detailPosition.top).toBeGreaterThanOrEqual(0);
   expect(detailPosition.top).toBeLessThan(detailPosition.viewport);

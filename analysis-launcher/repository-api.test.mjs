@@ -22,7 +22,7 @@ test('browser and frontend evidence lanes are registered launch channels',()=>{
   }
 });
 
-function helpers({permissions,overrides={},wakeCoordinator,queueRecent=[],graphql}={}) {
+function helpers({permissions,overrides={},wakeCoordinator,queueRecent=[],graphql,aiGovernance}={}) {
   const calls=[],graphqlCalls=[],queueCalls=[],wakeCalls=[];
   const serviceToken=async()=> 'central-app-read-token';
   const github=async(path,token,options={})=>{
@@ -37,7 +37,7 @@ function helpers({permissions,overrides={},wakeCoordinator,queueRecent=[],graphq
     throw new Error(`Unexpected GitHub request: ${path}`);
   };
   const githubGraphql=async(query,variables,token)=>{graphqlCalls.push({query,variables,token});if(!graphql)throw new Error('Unexpected GitHub GraphQL request');return graphql(query,variables,token,graphqlCalls.length);};
-  return {calls,graphqlCalls,queueCalls,wakeCalls,Failure,json,github,githubGraphql,serviceToken,pages:async()=>[],wakeCoordinator:async(...args)=>{wakeCalls.push(args);if(wakeCoordinator)return wakeCoordinator(...args);},queue:async(path,body)=>{queueCalls.push({path,body});if(path==='/queue/status')return json({error:'not_found'},404);if(path==='/queue/recent')return json({requests:queueRecent});return json({...body.request,intent:body.request,status:'preparing'},201);},seal:async value=>Buffer.from(JSON.stringify(value)).toString('base64url'),unseal:async value=>{const result=JSON.parse(Buffer.from(value,'base64url').toString());if(result.exp<=Date.now())throw new Error('expired');return result;}};
+  return {calls,graphqlCalls,queueCalls,wakeCalls,Failure,json,github,githubGraphql,serviceToken,pages:async()=>[],wakeCoordinator:async(...args)=>{wakeCalls.push(args);if(wakeCoordinator)return wakeCoordinator(...args);},queue:async(path,body)=>{queueCalls.push({path,body});if(path==='/queue/status')return json({error:'not_found'},404);if(path==='/queue/recent')return json({requests:queueRecent});return json({...body.request,intent:body.request,status:'preparing'},201);},aiGovernance:aiGovernance||(()=>json({error:'key_not_found'},404)),seal:async value=>Buffer.from(JSON.stringify(value)).toString('base64url'),unseal:async value=>{const result=JSON.parse(Buffer.from(value,'base64url').toString());if(result.exp<=Date.now())throw new Error('expired');return result;}};
 }
 
 const session={token:'user-token',handle:'a'.repeat(43),capabilities:{read:true,write:true,admin:false}};
@@ -105,6 +105,45 @@ test('versioned status contract fails closed for every terminal and incomplete s
   assert.equal(isCompleteChannelStatus('NEW_PROVIDER_STATE'),false);
   assert.equal(isReusableChannelStatus('NEW_PROVIDER_STATE'),false);
   assert.equal(isReportIncompleteChannelStatus('NEW_PROVIDER_STATE'),true);
+});
+
+test('browser BYOK facade derives scope, requires admin writes, and never returns raw keys',async()=>{
+  const source=CONFIGURED_TARGETS[0],raw='provider-fixture-secret-1234',calls=[];
+  const aiGovernance=async(tenantId,path,body)=>{calls.push({tenantId,path,body});return json({schema_version:'byok-key-metadata-v1',tenant_id:tenantId,repo_id:source.repository_id,scanner_id:'governed-ai-reviewer',key_version:1,status:'active',masked:'****1234',last4:'1234',fingerprint:'fingerprint',created_at:'2026-12-09T00:00:00Z',rotated_at:null,revoked_at:null},201);};
+  const admin=helpers({permissions:{pull:true,push:true,admin:true},aiGovernance});
+  const response=await repositoryApi(post('/api/project-ai-governance',{project_id:source.id,scanner_id:'governed-ai-reviewer',operation:'set',credential:raw}),env,{...session,capabilities:{read:true,write:true,admin:true}},admin),payload=await response.json();
+  assert.equal(response.status,201);assert.equal(calls[0].tenantId,String(source.repository_id));assert.equal(calls[0].body.repo_id,source.repository_id);assert.equal(calls[0].body.scanner_id,'governed-ai-reviewer');assert.equal(calls[0].body.credential,raw);assert.equal(payload.vault.masked,'****1234');assert.ok(!JSON.stringify(payload).includes(raw));
+  let invoked=false;const nonAdmin=helpers({permissions:{pull:true,push:true,admin:false},aiGovernance:async()=>{invoked=true;return json({});}});
+  await assert.rejects(()=>repositoryApi(post('/api/project-ai-governance',{project_id:source.id,scanner_id:'governed-ai-reviewer',operation:'revoke'}),env,session,nonAdmin),error=>error.status===403&&error.code==='repository_admin_required');assert.equal(invoked,false);
+});
+
+test('browser BYOK status reports fail-closed readiness without inventing key material',async()=>{
+  const source=CONFIGURED_TARGETS[0],h=helpers({aiGovernance:async()=>json({error:'key_not_found'},404)});
+  const response=await repositoryApi(get(`/api/project-ai-governance?project_id=${source.id}&scanner_id=governed-ai-reviewer`),env,session,h),payload=await response.json();
+  assert.equal(response.status,200);assert.equal(payload.vault.status,'not_configured');assert.equal(payload.vault.masked,null);assert.equal(payload.budget.enforcement_status,'blocked');assert.equal(payload.budget.provider_status,'disabled');assert.equal(JSON.stringify(payload).includes('credential'),false);
+});
+
+test('browser BYOK readiness validates the reviewed provider endpoint',async()=>{
+  const source=CONFIGURED_TARGETS[0],h=helpers({aiGovernance:async()=>json({error:'key_not_found'},404)}),path=`/api/project-ai-governance?project_id=${source.id}&scanner_id=governed-ai-reviewer`;
+  const invalid=await (await repositoryApi(get(path),{...env,AI_REVIEWER_PROVIDER_MODE:'byok',AI_REVIEWER_PROVIDER_URL:'https://unreviewed.example/v1',AI_REVIEWER_PROVIDER_HOSTS:'provider.example'},session,h)).json();
+  assert.equal(invalid.budget.provider_status,'misconfigured');
+  const limits={MAX_SCAN_COST_USD:'5.000000000',MAX_SCAN_TOKENS:'200000',MAX_SCANNER_SCAN_COST_USD:'2.000000000',MAX_SCANNER_SCAN_TOKENS:'100000',MAX_SCANNER_DAILY_COST_USD:'25.000000000',MAX_SCANNER_DAILY_TOKENS:'1000000',MAX_SCANNER_MONTHLY_COST_USD:'250.000000000',MAX_SCANNER_MONTHLY_TOKENS:'10000000'};
+  const configured={...env,...limits,AI_REVIEWER_PROVIDER_MODE:'byok',AI_REVIEWER_PROVIDER_URL:'https://provider.example/v1',AI_REVIEWER_PROVIDER_HOSTS:'provider.example',AI_REVIEWER_MODEL_ID:'gpt-6-luna'};
+  const valid=await (await repositoryApi(get(path),configured,session,h)).json();
+  assert.equal(valid.budget.provider_status,'configured');assert.equal(valid.budget.enforcement_status,'ready');assert.equal(valid.budget.model,'gpt-6-luna');
+  const fixture=await (await repositoryApi(get(path),{...configured,AI_REVIEWER_MODEL_ID:'',AI_REVIEWER_MODEL:'gpt-6-luna'},session,h)).json();
+  assert.equal(fixture.budget.provider_status,'misconfigured');assert.equal(fixture.budget.model,'fixture/read-only-reviewer-v1');
+  const fractional=await (await repositoryApi(get(path),{...configured,MAX_SCAN_TOKENS:'1.5'},session,h)).json();
+  assert.equal(fractional.budget.enforcement_status,'blocked');
+});
+
+test('browser BYOK facade rejects oversized or ambiguous scanner mutations before vault access',async()=>{
+  const source=CONFIGURED_TARGETS[0];let invoked=false;
+  const admin=helpers({permissions:{pull:true,push:true,admin:true},aiGovernance:async()=>{invoked=true;return json({});}}),actor={...session,capabilities:{read:true,write:true,admin:true}};
+  await assert.rejects(()=>repositoryApi(post('/api/project-ai-governance',{project_id:source.id,scanner_id:'governed-ai-reviewer',operation:'set',credential:'x'.repeat(13*1024)}),env,actor,admin),error=>error.status===413);
+  await assert.rejects(()=>repositoryApi(post('/api/project-ai-governance',{project_id:source.id,scanner_id:'governed-ai-reviewer',operation:'revoke',tenant_id:'attacker'}),env,actor,admin),error=>error.status===400&&error.code==='invalid_request');
+  await assert.rejects(()=>repositoryApi(post('/api/project-ai-governance',{project_id:source.id,scanner_id:'../../shared',operation:'revoke'}),env,actor,admin),error=>error.status===400&&error.code==='invalid_request');
+  assert.equal(invoked,false);
 });
 
 test('pull-only collaborators can list and launch from the exact fixed target registry',async()=>{
@@ -193,7 +232,11 @@ test('read-only collaborators can preview an exact branch revision and trusted c
   assert.equal(result.channels.find(channel=>channel.id==='semgrep').default_selected,true);
   assert.equal(result.channels.find(channel=>channel.id==='snyk').mode,'vendor');
   assert.equal(result.channels.find(channel=>channel.id==='snyk').default_selected,true);
+  assert.equal(result.scanner_portfolio.proposal_count,158);
+  assert.equal(result.scanner_portfolio.platform_count,1);
+  assert.ok(result.scanner_portfolio.tools.some(tool=>tool.tool_id==='governed-ai-reviewer'));
   assert.ok(result.preview_token);
+  assert.ok(result.preview_token.length<4096);
   assert.ok(h.calls.every(call=>!call.options.method));
 });
 

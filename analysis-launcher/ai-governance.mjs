@@ -85,7 +85,7 @@ function validatePilotRequest(body) {
     && validPilotContext(body.context,body);
 }
 
-function reviewedProviderUrl(env) {
+export function reviewedProviderUrl(env) {
   let url;
   try { url = new URL(env.AI_REVIEWER_PROVIDER_URL || ''); } catch { throw new Error('provider_configuration_invalid'); }
   const hosts=String(env.AI_REVIEWER_PROVIDER_HOSTS || '').split(',').map(value=>value.trim().toLowerCase()).filter(Boolean);
@@ -225,7 +225,7 @@ function parsePositiveInteger(value, name) {
   return parsed;
 }
 
-function budgetLimits(env) {
+export function budgetLimits(env) {
   return {
     scan:{cost:parseUsd(env.MAX_SCAN_COST_USD,'max_scan_cost'), tokens:parsePositiveInteger(env.MAX_SCAN_TOKENS,'max_scan_tokens')},
     scanner_scan:{cost:parseUsd(env.MAX_SCANNER_SCAN_COST_USD,'max_scanner_scan_cost'), tokens:parsePositiveInteger(env.MAX_SCANNER_SCAN_TOKENS,'max_scanner_scan_tokens')},

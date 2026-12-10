@@ -7,8 +7,10 @@ The project workspace separates evidence review into two focused sections:
 - **Issues** is the interactive investigation surface for searching, filtering, grouping,
   and opening retained findings and their source evidence.
 - **Coverage** contains the status, finding count, and explicit evidence limitation for
-  every requested scanner channel. Unknown or unavailable evidence is not presented as
-  zero findings.
+  every requested scanner channel. It also classifies the complete proposal catalog into
+  four mutually exclusive buckets: **Active & Running**, **Ready to Unlock**, **Not
+  Applicable**, and **Platform Roadmap**. Unknown or unavailable evidence is not
+  presented as zero findings.
 - **Reports** is an export center. It provides a direct complete issues PDF plus the
   immutable JSON and Markdown source artifacts. It does not repeat the interactive issue
   register or channel table.
@@ -17,6 +19,14 @@ The generated PDF includes every retained finding, source locations, scanner
 attribution, remediation guidance, coverage limitations, and immutable report
 provenance. Opening these sections or downloading an artifact is read-only and never
 submits analysis, modifies a configured source repository, or publishes source feedback.
+
+Bucket routing is computed from the versioned catalog metadata, immutable
+`repo_profile.json`, execution-channel status, and—only for governed AI slots—masked key,
+provider, pricing, and hard-budget readiness. Domain/engine filters are URL-backed. The
+Not Applicable drawer retains the exact deterministic profile reason, while pending
+catalog entries remain visible in Platform Roadmap instead of disappearing. Ready
+repo/runtime tools expose a generated helper only; Phase 3A does not write source config,
+install a GitHub App, or open a setup pull request.
 
 The governed AI reviewer is a selectable advisory channel, with live external provider
 mode disabled by default. Accepted rows enter only after exact `ai-finding-v1` validation,

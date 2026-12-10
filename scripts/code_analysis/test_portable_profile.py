@@ -105,11 +105,71 @@ class PortableTests(unittest.TestCase):
                 result=execute('eslint',{'mode':'portable','commands':{'eslint':{'argv':['eslint','.']}}},root,root/'output')
             self.assertEqual(result['status'],'FAILED')
 
+    def test_eslint_rule_pack_ids_require_successful_canary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);source=root/'source';source.mkdir();out=root/'output'
+            def successful(argv,**kwargs):
+                if '--eval' not in argv:
+                    (source/'eslint-results.json').write_text('[]')
+                return subprocess.CompletedProcess(argv,0)
+            profile={'mode':'portable','commands':{'eslint':{
+                'argv':['npx','--no-install','eslint','src','--format','json','--output-file','eslint-results.json']}}}
+            with patch('scripts.code_analysis.portable_runner.subprocess.run',side_effect=successful):
+                verified=execute('eslint',profile,source,out)
+            self.assertEqual(verified['executed_tool_ids'],[
+                'eslint-plugin-no-unsanitized','eslint-plugin-security'])
+
+            nested={'mode':'portable','commands':{'eslint':{
+                'argv':['npx','--no-install','eslint','client','--format','json',
+                        '--output-file','eslint-results.json']}}}
+            calls=[]
+            def nested_target(argv,**kwargs):
+                calls.append(argv)
+                (source/'eslint-results.json').write_text('[]')
+                return subprocess.CompletedProcess(argv,0)
+            with patch('scripts.code_analysis.portable_runner.subprocess.run',side_effect=nested_target):
+                nested_result=execute('eslint',nested,source,out)
+            self.assertIn('client/security-rule-canary.js',next(argv[-1] for argv in calls if '--eval' in argv))
+            self.assertIn('eslint-plugin-security',nested_result['executed_tool_ids'])
+
+            def missing_rule_pack(argv,**kwargs):
+                if '--eval' not in argv:
+                    (source/'eslint-results.json').write_text('[]')
+                return subprocess.CompletedProcess(argv,1 if '--eval' in argv else 0)
+            with patch('scripts.code_analysis.portable_runner.subprocess.run',side_effect=missing_rule_pack):
+                unverified=execute('eslint',profile,source,out)
+            self.assertEqual(unverified['status'],'COMPLETED')
+            self.assertNotIn('executed_tool_ids',unverified)
+
+            overridden={'mode':'portable','commands':{'eslint':{
+                'argv':['npx','--no-install','eslint','src','--config','alternate.config.mjs',
+                        '--format','json','--output-file','eslint-results.json']}}}
+            calls=[]
+            def alternate_config(argv,**kwargs):
+                calls.append(argv)
+                (source/'eslint-results.json').write_text('[]')
+                return subprocess.CompletedProcess(argv,0)
+            with patch('scripts.code_analysis.portable_runner.subprocess.run',side_effect=alternate_config):
+                withheld=execute('eslint',overridden,source,out)
+            self.assertEqual(withheld['status'],'COMPLETED')
+            self.assertNotIn('executed_tool_ids',withheld)
+            self.assertFalse(any('--eval' in argv for argv in calls))
+
     def test_execution_failure_overrides_retained_static_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);(root/'execution-status.json').write_text(json.dumps({'scanner_family':'Bandit','status':'FAILED'}))
             result=build_analysis_channels({'tools':[{'tool':'Bandit','channel':'bandit','class':'security'}]},root,{'channel_status':[{'channel':'bandit','scanner_family':'Bandit','status':'COMPLETED','artifact_files':['bandit-results.json']}]})
             self.assertEqual(result[0]['status'],'FAILED');self.assertIsNone(result[0]['findings'])
+
+    def test_analysis_channel_preserves_exact_executed_tool_ids(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);(root/'execution-status.json').write_text(json.dumps({
+                'scanner_family':'ESLint','status':'COMPLETED',
+                'executed_tool_ids':['eslint-plugin-security']}))
+            result=build_analysis_channels(
+                {'tools':[{'tool':'ESLint','channel':'eslint','class':'security'}]},root,
+                {'channel_status':[{'channel':'eslint','scanner_family':'ESLint','status':'COMPLETED'}]})
+            self.assertEqual(result[0]['executed_tool_ids'],['eslint-plugin-security'])
 
     def test_real_bandit_canary_detects_issue_in_non_product_layout(self):
         try:__import__('bandit')

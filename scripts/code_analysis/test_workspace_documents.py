@@ -22,12 +22,23 @@ class WorkspaceDocumentTests(unittest.TestCase):
             'observation_count': len(findings),
             'severities': {'LOW': len(findings)},
             'channels': [{'channel': 'workflow-annotations', 'status': 'COMPLETED_OPTIONAL',
-                          'evidence_state': 'measured_zero'}],
+                          'evidence_state': 'measured_zero',
+                          'executed_tool_ids': ['eslint-plugin-security']},
+                         {'channel': 'ext-governed-ai-reviewer', 'status': 'POLICY_FINDINGS',
+                          'ai_execution': {'execution_status': 'succeeded'}}],
             'publication_gate': {'satisfied': True},
+            'repo_profile': {'schema_version': 'repo-profile-identity-v1',
+                             'digest': 'a' * 64, 'capabilities': ['repository']},
         }
         documents = cast(dict[str, Any], build_workspace_documents(report, findings))
         self.assertEqual(documents['coverage.json']['schema_version'], 'project-coverage-v1')
         self.assertEqual(documents['coverage.json']['channels'][0]['evidence_state'], 'measured_zero')
+        self.assertEqual(documents['coverage.json']['channels'][0]['executed_tool_ids'],
+                         ['eslint-plugin-security'])
+        self.assertEqual(documents['coverage.json']['channels'][1]['ai_execution']['execution_status'], 'succeeded')
+        self.assertEqual(documents['coverage.json']['repo_profile']['digest'], 'a' * 64)
+        self.assertEqual(documents['coverage.json']['scanner_portfolio']['proposal_count'], 158)
+        self.assertEqual(documents['coverage.json']['scanner_portfolio']['platform_count'], 1)
         self.assertEqual(documents['findings-catalog.json']['pages'], 2)
         self.assertEqual(len(documents['findings-pages/0.json']), FINDINGS_PAGE_SIZE)
         self.assertEqual(len(documents['findings-pages/1.json']), 1)

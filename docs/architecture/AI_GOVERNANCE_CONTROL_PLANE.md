@@ -11,7 +11,9 @@ cross-scanner observability remains tracked in #161.
 
 ```mermaid
 flowchart LR
-  operator[Trusted control-plane caller] -->|WORKER_API_TOKEN| worker[Worker internal API]
+  admin[Authenticated repository admin] -->|bounded set rotate revoke| facade[Browser governance facade]
+  facade --> worker[Worker internal API]
+  operator[Trusted control-plane caller] -->|WORKER_API_TOKEN| worker
   worker --> tenant[Tenant AiGovernanceStore]
   tenant --> vault[(Per-repo per-scanner ciphertext slots)]
   tenant --> budgets[(Atomic aggregates and cost ledger)]
@@ -22,12 +24,21 @@ flowchart LR
   tenant -->|fixed host allowlist; raw key stays inside DO| provider[Optional BYOK provider]
 ```
 
-Vault and budget requests accept at most 16 KiB; the pilot context route accepts at most
+The same-origin browser facade accepts at most 12 KiB, requires a live collaborator
+session, and requires repository-admin permission for mutation. It derives tenant and
+repository identity from the trusted project registry; the browser supplies neither.
+Status responses contain masked metadata and readiness only. During set/rotate, the
+operator-entered credential exists only for the bounded request and is cleared before the
+response is handled; it is never returned or retained in React state, browser storage,
+logs, reports, or source-executing jobs.
+
+Internal vault and budget requests accept at most 16 KiB; the pilot context route accepts at most
 96 KiB and then enforces a 64 KiB `agent-context-v1` payload. Every route requires
 `WORKER_API_TOKEN`. It routes
 each request to a tenant-named Durable Object. The body still carries the tenant identity;
 the Durable Object validates it and all repository/scanner identifiers before accessing a
-slot. Browser and public APIs expose none of these routes.
+slot. The browser facade exposes no reservation, settlement, decrypt, or provider-broker
+operation and cannot select an arbitrary tenant, repository, or scanner slot.
 
 ## Vault contract
 
@@ -70,7 +81,7 @@ once and stores only its state and token counts, not prompt or output content.
 |---|---|---|
 | Cross-scanner or cross-tenant decryption | Tenant DO partition plus authenticated tenant/repo/scanner/version AAD | A compromised Worker runtime or KEK can access active slots |
 | Database/ciphertext disclosure | Random DEK and nonces; KEK remains a Worker secret; inactive ciphertext is removed | KEK compromise requires credential rotation; external KMS custody is not implemented |
-| Raw key in browser, logs, artifacts, or source jobs | Internal-only route, metadata-only response, bounded safe diagnostics, secret manifest forbids source jobs | A trusted control-plane caller necessarily submits a key to the Worker API |
+| Raw key retained in browser state/storage, responses, logs, artifacts, or source jobs | Uncontrolled password field is cleared before response handling; server responses are metadata-only; diagnostics are bounded; the secret manifest forbids source jobs | A repository admin necessarily enters a new key into a transient browser control and sends it over TLS to the Worker |
 | Replay or duplicate billing | Canonical request digest bound to reservation UUID; atomic transaction | Provider-side usage cannot be reconciled until Phase 2C/#161 |
 | Concurrent denial-of-wallet race | All aggregates checked and incremented in one Durable Object transaction | Limits are tenant-DO local; future multi-region/provider limits need acceptance testing |
 | Missing/stale price interpreted as free | Missing, invalid, or expired pricing writes a denial and returns 429 | Table maintenance is an operator responsibility |
@@ -94,7 +105,8 @@ once and stores only its state and token counts, not prompt or output content.
 
 Adversarial tests cover AAD tampering, cross-scanner/tenant/repository/version failure,
 rotation/revocation, response leakage, oversized requests, concurrent cap races,
-idempotent retries, settlement overage, release, and stale pricing.
+idempotent retries, settlement overage, release, stale pricing, admin enforcement, and
+browser DOM/storage non-retention after submission.
 
 Before the first production migration, rollback is a normal Git revert. After the Durable
 Object class has been migrated, disable callers and routes and remove the binding, but keep
