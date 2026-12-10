@@ -1,0 +1,55 @@
+{
+  "schema_version": "wave-a2-scanner-pins-v1",
+  "phpstan": {
+    "version": "2.4.0",
+    "url": "https://github.com/phpstan/phpstan/releases/download/2.4.0/phpstan.phar",
+    "sha256": "1c11abdb3f030d51decea6c533be6d1f7145c672a06bb1213e466857c2a57b76"
+  },
+  "psalm": {
+    "version": "7.35.0",
+    "url": "https://github.com/vimeo/psalm/releases/download/7.35.0/psalm.phar",
+    "sha256": "469cbc790545197a8fa4bfd506b8d5dc4dc6ec0d79d4e11387d6144702696fff"
+  },
+  "composer_audit": {
+    "version": "2.11.4",
+    "url": "https://github.com/composer/composer/releases/download/2.11.4/composer.phar",
+    "sha256": "564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de"
+  },
+  "rubocop": {
+    "version": "1.93.0",
+    "gems": [
+      {"name":"ast","version":"2.4.3","url":"https://rubygems.org/gems/ast-2.4.3.gem","sha256":"954615157c1d6a382bc27d690d973195e79db7f55e9765ac7c481c60bdb4d383"},
+      {"name":"json","version":"3.2.0","url":"https://rubygems.org/gems/json-3.2.0.gem","sha256":"4a4e222a9ee6ffb296ab3171b6b39d85fec83afc4e7b57eee17edf68c74aec87"},
+      {"name":"language_server-protocol","version":"3.17.0.5","url":"https://rubygems.org/gems/language_server-protocol-3.17.0.5.gem","sha256":"fd1e39a51a28bf3eec959379985a72e296e9f9acfce46f6a79d31ca8760803cc"},
+      {"name":"lint_roller","version":"1.1.0","url":"https://rubygems.org/gems/lint_roller-1.1.0.gem","sha256":"2c0c845b632a7d172cb849cc90c1bce937a28c5c8ccccb50dfd46a485003cc87"},
+      {"name":"parallel","version":"1.27.0","url":"https://rubygems.org/gems/parallel-1.27.0.gem","sha256":"4ac151e1806b755fb4e2dc2332cbf0e54f2e24ba821ff2d3dcf86bf6dc4ae130"},
+      {"name":"parser","version":"3.3.10.2","url":"https://rubygems.org/gems/parser-3.3.10.2.gem","sha256":"6f60c84aa4bdcedb6d1a2434b738fe8a8136807b6adc8f7f53b97da9bc4e9357"},
+      {"name":"prism","version":"2.2.0","url":"https://rubygems.org/gems/prism-2.2.0.gem","sha256":"34e8bfae4d247e14d24e21b3db8486745d3e6683582d5103ceff6372f674d1c1"},
+      {"name":"racc","version":"1.8.1","url":"https://rubygems.org/gems/racc-1.8.1.gem","sha256":"4a7f6929691dbec8b5209a0b373bc2614882b55fc5d2e447a21aaa691303d62f"},
+      {"name":"rainbow","version":"3.1.1","url":"https://rubygems.org/gems/rainbow-3.1.1.gem","sha256":"039491aa3a89f42efa1d6dec2fc4e62ede96eb6acd95e52f1ad581182b79bc6a"},
+      {"name":"regexp_parser","version":"2.11.3","url":"https://rubygems.org/gems/regexp_parser-2.11.3.gem","sha256":"ca13f381a173b7a93450e53459075c9b76a10433caadcb2f1180f2c741fc55a4"},
+      {"name":"rubocop-ast","version":"1.54.0","url":"https://rubygems.org/gems/rubocop-ast-1.54.0.gem","sha256":"11f7cadec54e593e905b1bb78f2b28bdd4b8e13b34cb82fe49c876e3dd5008c1"},
+      {"name":"ruby-progressbar","version":"1.13.0","url":"https://rubygems.org/gems/ruby-progressbar-1.13.0.gem","sha256":"80fc9c47a9b640d6834e0dc7b3c94c9df37f08cb072b7761e4a71e22cff29b33"},
+      {"name":"unicode-display_width","version":"3.2.0","url":"https://rubygems.org/gems/unicode-display_width-3.2.0.gem","sha256":"0cdd96b5681a5949cdbc2c55e7b420facae74c4aaf9a9815eee1087cb1853c42"},
+      {"name":"unicode-emoji","version":"4.2.0","url":"https://rubygems.org/gems/unicode-emoji-4.2.0.gem","sha256":"519e69150f75652e40bf736106cfbc8f0f73aa3fb6a65afe62fefa7f80b0f80f"},
+      {"name":"rubocop","version":"1.93.0","url":"https://rubygems.org/gems/rubocop-1.93.0.gem","sha256":"cb675628d17fe21dfab42f84848040ca2785c22ee4df41c888bfc404f3e74684"}
+    ]
+  },
+  "bundler_audit": {
+    "version": "0.9.3",
+    "gems": [
+      {"name":"thor","version":"1.4.0","url":"https://rubygems.org/gems/thor-1.4.0.gem","sha256":"8763e822ccb0f1d7bee88cde131b19a65606657b847cc7b7b4b82e772bcd8a3d"},
+      {"name":"bundler-audit","version":"0.9.3","url":"https://rubygems.org/gems/bundler-audit-0.9.3.gem","sha256":"81c8766c71e47d0d28a0f98c7eed028539f21a6ea3cd8f685eb6f42333c9b4e9"}
+    ],
+    "advisory_db": {
+      "revision": "b1a41cd1d1464a317abc560eec50da5e5000af9e",
+      "url": "https://github.com/rubysec/ruby-advisory-db/archive/b1a41cd1d1464a317abc560eec50da5e5000af9e.tar.gz",
+      "sha256": "e6ce801ca05cfb7a0e54f47bfdb14479a61b1bebd88793491a43e0086d8e9dc2"
+    }
+  },
+  "cppcheck": {
+    "version": "2.22.0",
+    "url": "https://github.com/danmar/cppcheck/archive/refs/tags/2.22.0.tar.gz",
+    "sha256": "d74945deb2d50393430e07596b766f8a779512c7f60dac2a30ea64e059ece57b"
+  }
+}

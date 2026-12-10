@@ -48,3 +48,9 @@ universal, Go, and Rust tools. It validates immutable identities from
 `config/code-analysis/wave-a1-pins.json`, parses native formats, and writes only bounded,
 sanitized findings. Secret scanner values and snippets must never enter native artifacts,
 logs, or canonical findings.
+
+`adapters/wave_a2_scanners.py` applies the same boundary to PHPStan, Psalm,
+composer-audit, RuboCop, bundler-audit, and cppcheck. It uses generated scanner
+configuration rather than repository extensions, installs only the checksum-locked gem
+closure, pins ruby-advisory-db to one commit, rejects unsafe archive members and paths,
+and retains sanitized canonical JSON instead of raw scanner output.

@@ -8,6 +8,9 @@ uses Semantic Versioning.
 
 ### Added
 
+- Added six checksum-pinned, capability-gated Wave A2 scanners: PHPStan, Psalm,
+  composer-audit, RuboCop, bundler-audit, and cppcheck, with sanitized native parsers,
+  exact language/lockfile applicability, upstream attribution, and independent jobs.
 - Added a catalog-driven enterprise scanner inventory that classifies all 158 proposal
   tools plus the governed platform reviewer into Active & Running, Ready to Unlock,
   Not Applicable, or Platform Roadmap using immutable repository-profile evidence.

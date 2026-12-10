@@ -83,6 +83,13 @@ Digger and Whispers are universal repository jobs. Every job retains only saniti
 native JSON, runs without source credentials, and has its own timeout and artifact so one
 scanner failure cannot cancel sibling evidence.
 
+Wave A2 adds independent jobs for PHPStan and Psalm (`language:php`), composer-audit
+(`language:php` plus `artifact:composer-lockfile`), RuboCop (`language:ruby`),
+bundler-audit (`language:ruby` plus `artifact:gem-lockfile`), and cppcheck
+(`language:c-cpp`). The jobs use immutable checksums, ignore repository scanner plugins
+or rules, execute without source or vendor credentials, and publish only bounded,
+sanitized native evidence.
+
 ## Concurrency and recovery
 
 - Durable admission happens before the Worker attempts a GitHub dispatch.

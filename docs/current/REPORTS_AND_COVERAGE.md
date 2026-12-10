@@ -31,6 +31,9 @@ install a GitHub App, or open a setup pull request.
 Each catalog card exposes its operational usage tier, exact SPDX expression, and upstream
 attribution link. These labels are informational boundaries, not legal advice. Scanner
 coverage and advisory findings do not guarantee secure, compliant, or defect-free code.
+Wave A2 findings retain the exact upstream tool version and rule/native identifier where
+available. Raw scanner payloads are not report artifacts; adapters normalize safe
+repository-relative paths and retain only bounded, sanitized canonical evidence.
 
 The governed AI reviewer is a selectable advisory channel, with live external provider
 mode disabled by default. Accepted rows enter only after exact `ai-finding-v1` validation,

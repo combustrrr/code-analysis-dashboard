@@ -1,0 +1,11 @@
+[
+  {
+    "severity": "error",
+    "line_from": 12,
+    "line_to": 12,
+    "type": "InvalidReturnType",
+    "message": "The declared return type does not match the returned value.",
+    "file_name": "src/Example.php",
+    "shortcode": 11
+  }
+]

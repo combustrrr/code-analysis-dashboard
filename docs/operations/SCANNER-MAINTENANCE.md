@@ -52,6 +52,12 @@ and the Whispers wheel are checked by SHA-256, Credential Digger uses an immutab
 digest, the Rust channel manifest is hash checked, and govulncheck uses an exact module
 version with the public Go checksum database enabled. Updating any of these identities
 requires fixtures, workflow regeneration, catalog audit, and scanner compatibility.
+Wave A2 pins are reviewed in `config/code-analysis/wave-a2-pins.json`. PHPStan, Psalm,
+and Composer PHARs and the cppcheck source archive are SHA-256 checked. RuboCop and
+bundler-audit install only their enumerated, checksum-locked gem closure; bundler-audit
+also uses one immutable ruby-advisory-db commit and checksum. Updating a version,
+dependency closure, advisory revision, or checksum requires sanitized native fixtures,
+applicability tests, workflow regeneration, portfolio audit, and scanner compatibility.
 An adapter crash, timeout, missing result, malformed result, or wrong revision is
 reported for that channel. Healthy sibling evidence remains publishable. A rerun
 cannot borrow the adapter'"'"'s old output. Vendor checks unavailable through a plan

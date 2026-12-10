@@ -1,6 +1,6 @@
 {
   "schema_version": "tool-attributions-v1",
-  "catalog_version": "2026.12.40",
+  "catalog_version": "2026.12.41",
   "tools": [
     {
       "tool_id": "aider",
@@ -410,7 +410,7 @@
     {
       "tool_id": "bundler-audit",
       "tool": "bundler-audit",
-      "channel": null,
+      "channel": "ext-bundler-audit",
       "usage_tier": "copyleft",
       "license_spdx": "GPL-3.0-only",
       "upstream_url": "https://github.com/rubysec/bundler-audit",
@@ -518,7 +518,7 @@
     {
       "tool_id": "composer-audit",
       "tool": "composer audit",
-      "channel": null,
+      "channel": "ext-composer-audit",
       "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/composer/composer",
@@ -554,7 +554,7 @@
     {
       "tool_id": "cppcheck",
       "tool": "cppcheck",
-      "channel": null,
+      "channel": "ext-cppcheck",
       "usage_tier": "copyleft",
       "license_spdx": "GPL-3.0-only",
       "upstream_url": "https://github.com/danmar/cppcheck",
@@ -1319,7 +1319,7 @@
     {
       "tool_id": "phpstan",
       "tool": "PHPStan",
-      "channel": null,
+      "channel": "ext-phpstan",
       "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/phpstan/phpstan",
@@ -1391,7 +1391,7 @@
     {
       "tool_id": "psalm",
       "tool": "Psalm",
-      "channel": null,
+      "channel": "ext-psalm",
       "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/vimeo/psalm",
@@ -1481,7 +1481,7 @@
     {
       "tool_id": "rubocop",
       "tool": "RuboCop",
-      "channel": null,
+      "channel": "ext-rubocop",
       "usage_tier": "free_oss",
       "license_spdx": "MIT",
       "upstream_url": "https://github.com/rubocop/rubocop",

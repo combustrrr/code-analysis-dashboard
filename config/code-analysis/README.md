@@ -39,4 +39,6 @@ The same schema requires `usage_tier` to be one of `free_oss`, `copyleft`,
 `public_oss_only`, or `commercial_or_byok`. This operational label complements and
 never replaces the exact SPDX expression or upstream attribution. Wave A1 release,
 module, Rust-channel, wheel, and container identities are centralized in
-`wave-a1-pins.json`.
+`wave-a1-pins.json`. Wave A2 PHARs, gem closures, advisory database revision, and
+cppcheck source archive are centralized with exact SHA-256 identities in
+`wave-a2-pins.json`.

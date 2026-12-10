@@ -63,6 +63,10 @@ def detect_paths(paths: list[str], profile: dict | None = None) -> dict:
             add('artifact:lockfile', path)
         if name in {'package-lock.json', 'npm-shrinkwrap.json'}:
             add('artifact:npm-lockfile', path)
+        if name == 'composer.lock':
+            add('artifact:composer-lockfile', path)
+        if name == 'Gemfile.lock':
+            add('artifact:gem-lockfile', path)
         if name in {'Cargo.toml', 'Cargo.lock'}:
             add('build:cargo', path)
         if name in {'go.mod', 'go.sum'}:
