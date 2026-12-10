@@ -269,19 +269,19 @@ Upstream security controls require upstream-authorized credentials. Credentials 
 only to a fork cannot establish upstream posture. PR-only scanners require a real,
 selected pull request; branch analysis does not manufacture review evidence.
 
-## Codex review boundary
+## Pluggable AI review boundary
 
-The ChatGPT Codex GitHub connector is the primary AI reviewer for non-draft pull
-requests targeting `main`. Automatic review starts when an eligible pull request opens
-or becomes ready; `@codex review` requests a manual pass. A review with findings names
-the reviewed commit. A no-findings pass completes with a pull-request thumbs-up; retain
-the current head SHA, trigger, and completion time as its evidence. A material head
-change requires a fresh review.
+The authoritative [engineering-change policy](../governance/ENGINEERING-CHANGES.md)
+defines a provider-independent, exact-head Pluggable AI Review Gate. Codex and other
+hosted reviewers may satisfy that gate when available. Quota or provider availability is
+not a release dependency because the repository-owned governed reviewer and structured
+Local Adversarial Review are approved fallback routes. A material head change requires
+fresh evidence from the selected route.
 
 Codex receives the pull-request diff, repository context, applicable root `AGENTS.md`
 review routing, comments, and check state through the installed connector. No OpenAI API
 key is stored in the repository, and no source-executing workflow receives a Codex,
-publication, or deployment credential. Codex findings are advisory review evidence: they
+publication, or deployment credential. External-review findings are advisory evidence: they
 do not replace deterministic checks, protected merge controls, maintainer approval, or
 canonical scanner publication. Disable automatic review in Codex settings and restrict
 or uninstall the connector to roll back the integration.
