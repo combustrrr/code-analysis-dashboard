@@ -1,6 +1,10 @@
 import json
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from scripts.code_analysis.adapters import wave_a1_scanners as wave
 from scripts.code_analysis.scanner_catalog import applicable, contract_by_channel
@@ -63,6 +67,29 @@ class WaveA1ParserTests(unittest.TestCase):
         self.assertEqual(wave.normalize_file("/source/src/main.rs", source), "src/main.rs")
         with self.assertRaises(ValueError):
             wave.normalize_file("../outside.txt", source)
+
+    def test_process_boundary_rejects_unreviewed_executables_and_arguments(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            with self.assertRaises(ValueError):
+                wave._reviewed_command(["python", "-V"], work)
+            with self.assertRaises(ValueError):
+                wave._reviewed_command([sys.executable, "unsafe\nargument"], work)
+            unknown = work / "unreviewed-tool"
+            unknown.write_bytes(b"fixture")
+            with self.assertRaises(ValueError):
+                wave._reviewed_command([str(unknown), "--version"], work)
+
+    def test_process_boundary_uses_shell_free_validated_argv(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            completed = subprocess.CompletedProcess((sys.executable, "-V"), 0, "ok", "")
+            with patch.object(wave.subprocess, "run", return_value=completed) as run:
+                self.assertIs(wave._run([sys.executable, "-V"], work), completed)
+            argv, kwargs = run.call_args
+            self.assertEqual(argv[0][0], str(Path(sys.executable).resolve()))
+            self.assertFalse(kwargs["shell"])
+            self.assertEqual(kwargs["cwd"], work.resolve())
 
 
 if __name__ == "__main__":

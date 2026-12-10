@@ -14,6 +14,7 @@ import sys
 import tarfile
 import tempfile
 import zipfile
+from collections.abc import Set as AbstractSet
 from pathlib import Path
 
 if not __package__:
@@ -26,6 +27,13 @@ ROOT = Path(__file__).resolve().parents[3]
 PINS = json.loads((ROOT / "config/code-analysis/wave-a1-pins.json").read_text(encoding="utf-8"))
 MAX_NATIVE_BYTES = 20_000_000
 MAX_FINDINGS = 50_000
+MAX_COMMAND_ARGUMENTS = 64
+MAX_COMMAND_ARGUMENT_BYTES = 16_384
+REVIEWED_EXECUTABLE_NAMES = frozenset({
+    "cargo", "cargo-audit", "cargo-audit.exe", "cargo.exe", "docker", "docker.exe",
+    "go", "go.exe", "gosec", "gosec.exe", "rustup", "rustup.exe", "staticcheck",
+    "staticcheck.exe", "whispers", "whispers.exe",
+})
 CHANNEL_TO_PIN = {
     "ext-credential-digger": "credential_digger", "ext-whispers": "whispers",
     "ext-clippy": "clippy", "ext-cargo-audit": "cargo_audit",
@@ -189,9 +197,36 @@ def _release_binary(name: str, repository: str, executable: str, directory: Path
     return path
 
 
-def _run(command: list[str], cwd: Path, allowed: set[int] = {0}) -> subprocess.CompletedProcess[str]:
-    completed = subprocess.run(command, cwd=cwd, text=True, capture_output=True, timeout=900, check=False,
-                               env={**os.environ, "GOTOOLCHAIN": "local", "GOSUMDB": "sum.golang.org"})
+def _reviewed_command(command: list[str] | tuple[str, ...], cwd: Path) -> tuple[tuple[str, ...], Path]:
+    """Fail closed unless a bounded argv targets a reviewed absolute executable."""
+    work = cwd.resolve(strict=True)
+    if not work.is_dir() or not command or len(command) > MAX_COMMAND_ARGUMENTS:
+        raise ValueError("scanner command or working directory is outside the reviewed bounds")
+    argv = tuple(command)
+    if any(not isinstance(value, str) or not value or "\x00" in value or "\r" in value or "\n" in value
+           or len(value.encode("utf-8")) > MAX_COMMAND_ARGUMENT_BYTES for value in argv):
+        raise ValueError("scanner command contains an invalid argument")
+    executable = Path(argv[0])
+    if not executable.is_absolute():
+        raise ValueError("scanner executable must be an absolute reviewed path")
+    try:
+        resolved = executable.resolve(strict=True)
+    except OSError as error:
+        raise ValueError("scanner executable does not exist") from error
+    name = resolved.name.lower()
+    if (not executable.is_absolute() or not resolved.is_file()
+            or (name not in REVIEWED_EXECUTABLE_NAMES and not re.fullmatch(r"python(?:\d+(?:\.\d+)*)?(?:\.exe)?", name))):
+        raise ValueError("scanner executable is not in the reviewed allowlist")
+    return (str(resolved), *argv[1:]), work
+
+
+def _run(command: list[str] | tuple[str, ...], cwd: Path,
+         allowed: AbstractSet[int] = frozenset({0})) -> subprocess.CompletedProcess[str]:
+    argv, work = _reviewed_command(command, cwd)
+    completed = subprocess.run(  # NOSONAR -- argv is shell-free, bounded, absolute, and allowlisted above.
+        argv, cwd=work, text=True, capture_output=True, timeout=900, check=False, shell=False,
+        env={**os.environ, "GOTOOLCHAIN": "local", "GOSUMDB": "sum.golang.org"},
+    )
     if completed.returncode not in allowed or len(completed.stdout.encode()) + len(completed.stderr.encode()) > MAX_NATIVE_BYTES:
         raise RuntimeError(f"scanner exited with bounded status {completed.returncode}")
     return completed
@@ -263,7 +298,12 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--source", type=Path, required=True)
     args = parser.parse_args()
-    request = json.loads(args.request.read_text(encoding="utf-8"))
+    request_path = args.request.resolve(strict=True)
+    source = args.source.resolve(strict=True)
+    output = args.output.resolve()
+    if not request_path.is_file() or not source.is_dir() or not output.parent.is_dir():
+        raise ValueError("Wave A1 paths must identify an existing request, source, and output directory")
+    request = json.loads(request_path.read_text(encoding="utf-8"))
     target, channel = request["target"], request["channel"]
     result = {"source_repository": target["source_repository"], "source_sha": target["head_sha"],
               "status": "OPERATIONAL_FAILURE", "reason": "Pinned scanner could not complete.",
@@ -272,18 +312,18 @@ def main() -> None:
         raise ValueError("Unsupported Wave A1 channel")
     required = "language:rust" if channel in {"ext-clippy", "ext-cargo-audit"} else "language:go" if channel in {"ext-staticcheck", "ext-gosec", "ext-govulncheck"} else None
     suffix = ".rs" if required == "language:rust" else ".go" if required == "language:go" else None
-    if suffix and not any(path.is_file() for path in args.source.rglob(f"*{suffix}")):
+    if suffix and not any(path.is_file() for path in source.rglob(f"*{suffix}")):
         result.update(status="NOT_APPLICABLE", reason=f"No {'Rust' if suffix == '.rs' else 'Go'} source was found.")
-        args.output.write_text(json.dumps(result, sort_keys=True), encoding="utf-8")
+        output.write_text(json.dumps(result, sort_keys=True), encoding="utf-8")
         return
     try:
-        findings, version = _scan(channel, args.source, args.output.parent)
+        findings, version = _scan(channel, source, output.parent)
         if len(findings) > MAX_FINDINGS:
             raise ValueError("scanner findings exceed the bounded result limit")
         for row in findings:
-            row["file"] = normalize_file(row.get("file"), args.source)
+            row["file"] = normalize_file(row.get("file"), source)
             row.update(tool_version=version, ruleset_version=version)
-        native = args.output.parent / "native.json"
+        native = output.parent / "native.json"
         native.write_text(json.dumps(findings, sort_keys=True), encoding="utf-8")
         if native.stat().st_size > MAX_NATIVE_BYTES:
             raise ValueError("sanitized native evidence exceeds its byte bound")
@@ -291,7 +331,7 @@ def main() -> None:
                       findings=findings, native_artifacts=["native.json"], scanner_version=version)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, json.JSONDecodeError):
         pass
-    args.output.write_text(json.dumps(result, sort_keys=True), encoding="utf-8")
+    output.write_text(json.dumps(result, sort_keys=True), encoding="utf-8")
 
 
 if __name__ == "__main__":
