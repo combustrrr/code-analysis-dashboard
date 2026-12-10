@@ -440,8 +440,8 @@ export default function CoverageTab({
       <Alert
         showIcon
         type="info"
-        title="Coverage does not guarantee that the code is secure"
-        description="Not-applicable and roadmap entries remain visible for audit. A configured scanner is active only when its runtime or governance checks fail closed successfully."
+        title="Scope & disclaimer"
+        description="Coverage does not guarantee that the code is secure, compliant, or defect-free. Advisory findings are non-authoritative. Not-applicable and roadmap entries remain visible for audit; a scanner is active only with complete execution evidence."
       />
       <div
         className="scanner-inventory-filters"
@@ -542,6 +542,20 @@ export default function CoverageTab({
                           <div>
                             <dt>License</dt>
                             <dd>{tool.license_spdx || "NOASSERTION"}</dd>
+                          </div>
+                          <div>
+                            <dt>Usage tier</dt>
+                            <dd>{tool.usage_tier.replaceAll("_", " ")}</dd>
+                          </div>
+                          <div>
+                            <dt>Upstream</dt>
+                            <dd>
+                              {tool.upstream_url ? (
+                                <a href={tool.upstream_url} target="_blank" rel="noreferrer" title={tool.attribution_notice}>
+                                  Project and attribution
+                                </a>
+                              ) : "Unavailable"}
+                            </dd>
                           </div>
                           {channel && (
                             <>

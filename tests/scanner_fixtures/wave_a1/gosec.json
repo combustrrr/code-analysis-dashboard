@@ -1,0 +1,1 @@
+{"Issues":[{"rule_id":"G104","file":"main.go","line":"9","details":"fixture unchecked error","severity":"MEDIUM","cwe":{"id":"703"}}]}

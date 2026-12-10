@@ -4,7 +4,9 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-ALLOWED_EXECUTABLES = frozenset({"aws", "curl", "git", "schemathesis"})
+ALLOWED_EXECUTABLES = frozenset({
+    "aws", "cargo", "curl", "docker", "git", "go", "rustup", "schemathesis",
+})
 
 
 def required_executable(name: str) -> str:

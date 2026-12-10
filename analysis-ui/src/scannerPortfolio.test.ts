@@ -2,7 +2,7 @@ import {describe,expect,it} from 'vitest';
 import {classifyPortfolio,deriveRepoSetup,type RepoProfile,type ScannerPortfolio} from './scannerPortfolio';
 
 const profile:RepoProfile={languages:[{name:'typescript',byte_ratio_ppm:1000000}],package_managers:[{name:'npm',manifests:['package.json']}],frameworks:[{name:'Vite',evidence:['package.json']}],infrastructure:{dockerfiles:[],compose:[],kubernetes:[],terraform:[],cloudformation:[],helm:[]},capabilities:['repository','language:typescript','language:javascript-typescript','build:npm','surface:ui','configured:frontend-profile']};
-const base={kind:'deterministic_scanner',license_spdx:'MIT',upstream_url:'https://example.test',attribution_notice:'fixture'};
+const base={kind:'deterministic_scanner',usage_tier:'free_oss' as const,license_spdx:'MIT',upstream_url:'https://example.test',attribution_notice:'fixture'};
 const portfolio:ScannerPortfolio={schema_version:'scanner-portfolio-v1',catalog_version:'test',proposal_count:4,platform_count:1,tools:[
  {...base,tool_id:'universal',tool:'Universal',engine_type:'deterministic',setup_mode:'zero_config_direct',target_domain:'security_sast',project_scope:'universal_any_repo',project_scope_targets:[],capabilities:['repository'],channel:'universal',state:'active'},
  {...base,tool_id:'configured',tool:'Configured',engine_type:'deterministic',setup_mode:'repo_config_required',target_domain:'accessibility',project_scope:'framework_or_iac_specific',project_scope_targets:['web user interfaces'],capabilities:['surface:ui','configured:frontend-profile'],channel:'configured',state:'active'},
@@ -18,6 +18,7 @@ describe('scanner portfolio classifier',()=>{
   expect(Object.fromEntries(rows.map(row=>[row.tool_id,row.bucket]))).toEqual({configured:'ready',future:'roadmap',governed:'ready','rust-only':'not_applicable',universal:'active'});
   expect(rows.find(row=>row.tool_id==='rust-only')?.reason).toContain('No Rust source');
   expect(new Set(rows.map(row=>row.tool_id)).size).toBe(rows.length);
+  expect(rows.find(row=>row.tool_id==='universal')).toMatchObject({usage_tier:'free_oss',license_spdx:'MIT',upstream_url:'https://example.test',attribution_notice:'fixture'});
  });
 
  it('requires complete exact-channel evidence before calling zero-config scanners active',()=>{

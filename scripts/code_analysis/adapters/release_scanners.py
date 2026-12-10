@@ -8,6 +8,7 @@ import json
 import os
 import platform
 import tarfile
+import time
 import zipfile
 from pathlib import Path
 from urllib.error import URLError
@@ -302,8 +303,16 @@ def install_kotlin_scanner(directory: Path, channel: str) -> tuple[Path, str]:
             content = stream.read(limit + 1)
     else:
         url = f'https://repo.maven.apache.org/maven2/{coordinate}/{version}/{filename}'
-        with open_url(url, timeout=60, allowed_hosts={'repo.maven.apache.org'}) as response:
-            content = response.read(limit + 1)
+        content = b''
+        for attempt in range(3):
+            try:
+                with open_url(url, timeout=60, allowed_hosts={'repo.maven.apache.org'}) as response:
+                    content = response.read(limit + 1)
+                break
+            except OSError:
+                if attempt == 2:
+                    raise
+                time.sleep(0.5 * (attempt + 1))
     if len(content) > limit or hashlib.sha256(content).hexdigest() != digest:
         raise ValueError('Kotlin scanner archive checksum or size validation failed')
     if cache is not None and not cached:

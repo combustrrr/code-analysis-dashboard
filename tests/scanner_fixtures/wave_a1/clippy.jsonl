@@ -1,0 +1,1 @@
+{"reason":"compiler-message","message":{"level":"warning","message":"fixture redundant clone","code":{"code":"clippy::redundant_clone"},"spans":[{"file_name":"src/main.rs","line_start":5,"is_primary":true}]}}

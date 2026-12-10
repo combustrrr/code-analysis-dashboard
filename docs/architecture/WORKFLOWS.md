@@ -77,6 +77,12 @@ Actions workflows. Community scanner jobs are maintained in
 `python -m scripts.code_analysis.generate_source_workflow`. The reusable source
 workflows are generated with `python -m scripts.code_analysis.generate_reusable_workflows`.
 
+Wave A1 adds independent capability-gated jobs for Clippy and cargo-audit
+(`language:rust`) and staticcheck, gosec, and govulncheck (`language:go`). Credential
+Digger and Whispers are universal repository jobs. Every job retains only sanitized
+native JSON, runs without source credentials, and has its own timeout and artifact so one
+scanner failure cannot cancel sibling evidence.
+
 ## Concurrency and recovery
 
 - Durable admission happens before the Worker attempts a GitHub dispatch.

@@ -35,3 +35,8 @@ Each of the 158 proposal rows also records `engine_type`, `setup_mode`,
 `target_domain`, `project_scope`, and the exact `project_scope_targets` for
 language- or stack-specific tools. Allowed values are declared once in the catalog's
 `proposal-tool-categorization-v1` schema and validated by the audit generator.
+The same schema requires `usage_tier` to be one of `free_oss`, `copyleft`,
+`public_oss_only`, or `commercial_or_byok`. This operational label complements and
+never replaces the exact SPDX expression or upstream attribution. Wave A1 release,
+module, Rust-channel, wheel, and container identities are centralized in
+`wave-a1-pins.json`.

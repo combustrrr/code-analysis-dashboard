@@ -23,6 +23,26 @@ TARGET_DOMAINS = {"security_sast", "security_secrets", "security_sca_sbom", "sec
                   "code_quality", "licensing_compliance", "accessibility", "performance",
                   "architecture_review"}
 PROJECT_SCOPES = {"universal_any_repo", "language_specific", "framework_or_iac_specific"}
+USAGE_TIERS = {"free_oss", "copyleft", "public_oss_only", "commercial_or_byok"}
+
+SETUP_MODE_OVERRIDES = {
+    "Brakeman": "repo_config_required",
+    "cdxgen": "repo_config_required",
+    "Find Security Bugs": "repo_config_required",
+    "GuardDog": "external_service_required",
+    "Infer": "repo_config_required",
+    "MCP-Scan": "repo_config_required",
+    "MegaLinter": "repo_config_required",
+    "ModelAudit": "repo_config_required",
+    "octoscan": "auth_or_byok_required",
+    "OWASP Dependency-Check": "external_service_required",
+    "Packj": "external_service_required",
+    "Pyre": "repo_config_required",
+    "Pysa": "repo_config_required",
+    "Qlty CLI": "repo_config_required",
+    "SpotBugs": "repo_config_required",
+    "Super-Linter": "repo_config_required",
+}
 
 EXTERNAL_SERVICE_TOOLS = {"Codacy", "DeepSource", "deps.dev API", "FOSSA", "Mozilla HTTP Observatory", "Socket.dev"}
 AGENT_EXTERNAL_SERVICE_TOOLS = {"GitHub Copilot CLI", "GitHub Copilot code review", "Kodus", "Qodo PR-Agent"}
@@ -136,6 +156,22 @@ def credited(row: dict[str, Any], *, fallback_tool: str | None = None) -> dict[s
             "source_refs": row.get("source_refs") or SOURCE_REFS}
 
 
+def usage_tier(row: dict[str, Any], *, categories: dict[str, Any] | None = None) -> str:
+    """Classify operational use without weakening the independent SPDX credit."""
+    tool = str(row.get("tool") or "")
+    expression = str(row.get("license_spdx") or spdx_for(str(row.get("license") or "unreviewed")))
+    setup_mode = str((categories or categorization(row)).get("setup_mode"))
+    if tool == "Brakeman" or "Brakeman-Public-Use" in expression:
+        return "public_oss_only"
+    if setup_mode in {"auth_or_byok_required", "external_service_required"} or expression == "NOASSERTION" or any(
+        token in expression for token in ("Proprietary", "Provider-Terms", "Service-Terms", "API-Terms", "BSL")
+    ):
+        return "commercial_or_byok"
+    if any(token in expression for token in ("GPL-", "AGPL-", "LGPL-", "MPL-")):
+        return "copyleft"
+    return "free_oss"
+
+
 def categorization(row: dict[str, Any]) -> dict[str, Any]:
     """Return reviewed, deterministic category fields for one proposal row."""
     tool = str(row["tool"])
@@ -143,7 +179,9 @@ def categorization(row: dict[str, Any]) -> dict[str, Any]:
     capabilities = set(row.get("capabilities", []))
     engine_type = ("hybrid" if tool in HYBRID_TOOLS else
                    "agentic_ai" if row_kind in {"ai_agent", "ai_orchestrator"} else "deterministic")
-    if engine_type == "agentic_ai" and tool in AGENT_EXTERNAL_SERVICE_TOOLS:
+    if tool in SETUP_MODE_OVERRIDES:
+        setup_mode = SETUP_MODE_OVERRIDES[tool]
+    elif engine_type == "agentic_ai" and tool in AGENT_EXTERNAL_SERVICE_TOOLS:
         setup_mode = "external_service_required"
     elif engine_type == "agentic_ai":
         setup_mode = "auth_or_byok_required"
@@ -217,7 +255,7 @@ def update_catalog(path: Path = CATALOG) -> None:
             in_contracts = True
         elif in_contracts and stripped == "},":
             in_contracts = False
-        if stripped == '"portfolio": [':
+        if stripped in {'"portfolio": [', '"platform_tools": ['}:
             in_portfolio = True
         elif in_portfolio and stripped == "]":
             in_portfolio = False
@@ -230,10 +268,12 @@ def update_catalog(path: Path = CATALOG) -> None:
         if in_portfolio and (stripped.startswith('{"tool":') or stripped.startswith('{"tool_id":')):
             comma = stripped.endswith(",")
             row = credited(json.loads(stripped[:-1] if comma else stripped))
-            row.update(categorization(row))
+            categories = categorization(row)
+            row.update(categories)
+            row["usage_tier"] = usage_tier(row, categories=categories)
             ordered = {"tool_id": row.get("tool_id") or slug(row["tool"]), "tool": row["tool"],
                        "kind": row.get("kind") or kind(row)}
-            for key in ("engine_type", "setup_mode", "target_domain", "project_scope", "project_scope_targets",
+            for key in ("engine_type", "setup_mode", "target_domain", "project_scope", "project_scope_targets", "usage_tier",
                         "channel", "upstream_url", "source", "observed_version", "license_spdx", "license",
                         "attribution_notice", "source_refs", "capabilities", "state", "activation_evidence",
                         "activation_requirements", "execution_evidence_id"):
@@ -270,7 +310,8 @@ def build(root: Path = ROOT) -> tuple[dict[str, Any], dict[str, Any], str]:
             or set(category_schema.get("engine_type", [])) != ENGINE_TYPES
             or set(category_schema.get("setup_mode", [])) != SETUP_MODES
             or set(category_schema.get("target_domain", [])) != TARGET_DOMAINS
-            or set(category_schema.get("project_scope", [])) != PROJECT_SCOPES):
+            or set(category_schema.get("project_scope", [])) != PROJECT_SCOPES
+            or set(category_schema.get("usage_tier", [])) != USAGE_TIERS):
         raise ValueError("proposal categorization schema is invalid")
     deployed = set(projects["scanner_catalog"]["baseline_channels"] + projects["scanner_catalog"]["extension_channels"])
     workflow = "\n".join((root / path).read_text(encoding="utf-8") for path in
@@ -284,6 +325,7 @@ def build(root: Path = ROOT) -> tuple[dict[str, Any], dict[str, Any], str]:
         contract = credited(contracts[descriptor["channel"]], fallback_tool=descriptor["tool"])
         row = {"tool_id": slug(descriptor["tool"]), "tool": descriptor["tool"], "kind": "ai_agent" if descriptor.get("evidence_source") == "AI_ADVISORY" else "deterministic_scanner",
                "channel": descriptor["channel"], **{key: contract[key] for key in ("license_spdx", "upstream_url", "attribution_notice", "source_refs")}}
+        row["usage_tier"] = usage_tier(row)
         rows.append(row)
     rows.extend(catalog["portfolio"])
     represented_channels = {row.get("channel") for row in rows if row.get("channel")}
@@ -291,13 +333,15 @@ def build(root: Path = ROOT) -> tuple[dict[str, Any], dict[str, Any], str]:
         if extension.get("channel") in represented_channels:
             continue
         contract = credited(extension.get("catalog_contract", {}), fallback_tool=extension.get("name"))
-        rows.append({"tool_id": slug(extension["name"]), "tool": extension["name"],
+        extension_row = {"tool_id": slug(extension["name"]), "tool": extension["name"],
                      "kind": "ai_agent" if extension.get("evidence_source") == "AI_ADVISORY" else "deterministic_scanner",
                      "channel": extension["channel"], "state": "active",
                      "license_spdx": contract["license_spdx"], "upstream_url": contract["upstream_url"],
                      "attribution_notice": contract["attribution_notice"],
                      "source_refs": ["deployed-service-catalog"],
-                     "activation_evidence": "Deployed extension contract and generated producer path."})
+                     "activation_evidence": "Deployed extension contract and generated producer path."}
+        extension_row["usage_tier"] = usage_tier(extension_row)
+        rows.append(extension_row)
     seen: set[str] = set()
     audited = []
     for row in rows:
@@ -306,7 +350,7 @@ def build(root: Path = ROOT) -> tuple[dict[str, Any], dict[str, Any], str]:
             errors.append(f"duplicate tool_id: {identifier}")
             continue
         seen.add(identifier)
-        for field in ("license_spdx", "upstream_url", "attribution_notice"):
+        for field in ("license_spdx", "upstream_url", "attribution_notice", "usage_tier"):
             if not isinstance(row.get(field), str) or not row[field].strip():
                 errors.append(f"{identifier}: missing {field}")
         if not str(row.get("upstream_url", "")).startswith("https://"):
@@ -327,6 +371,10 @@ def build(root: Path = ROOT) -> tuple[dict[str, Any], dict[str, Any], str]:
                 errors.append(f"{identifier}: invalid target_domain")
             if categories["project_scope"] not in PROJECT_SCOPES:
                 errors.append(f"{identifier}: invalid project_scope")
+            if row.get("usage_tier") != usage_tier(row, categories=expected_categories):
+                errors.append(f"{identifier}: usage_tier differs from reviewed rules")
+            if row.get("usage_tier") not in USAGE_TIERS:
+                errors.append(f"{identifier}: invalid usage_tier")
             targets = categories["project_scope_targets"]
             if (not isinstance(targets, list) or targets != sorted(set(targets))
                     or not all(isinstance(value, str) and value for value in targets)
@@ -362,6 +410,7 @@ def build(root: Path = ROOT) -> tuple[dict[str, Any], dict[str, Any], str]:
                         "channel": channel, "implementation_status": status,
                         "operational_state": "ACTIVE" if identifier in core_ids else str(row.get("state", "pending")).upper().replace("-", "_"),
                         **(categories if identifier in proposal_ids else {}),
+                        "usage_tier": row.get("usage_tier"),
                         "license_spdx": row.get("license_spdx"), "upstream_url": row.get("upstream_url"),
                         "attribution_notice": row.get("attribution_notice"), "source_refs": row.get("source_refs", []),
                         "repository_evidence": evidence, "gaps": gaps})
@@ -380,6 +429,7 @@ def build(root: Path = ROOT) -> tuple[dict[str, Any], dict[str, Any], str]:
                                "code_quality", "licensing_compliance", "accessibility", "performance",
                                "architecture_review")),
             ("project_scope", ("universal_any_repo", "language_specific", "framework_or_iac_specific")),
+            ("usage_tier", ("free_oss", "copyleft", "public_oss_only", "commercial_or_byok")),
         )
     }
     document = {"schema_version": "portfolio-gap-audit-v1", "catalog_version": catalog["catalog_version"],
@@ -389,7 +439,7 @@ def build(root: Path = ROOT) -> tuple[dict[str, Any], dict[str, Any], str]:
                 "summary": {"tools": len(proposal_audit), **summary, "categories": category_counts},
                 "tools": proposal_audit}
     attributions = {"schema_version": "tool-attributions-v1", "catalog_version": catalog["catalog_version"],
-                    "tools": [{key: row[key] for key in ("tool_id", "tool", "channel", "license_spdx", "upstream_url", "attribution_notice")}
+                    "tools": [{key: row[key] for key in ("tool_id", "tool", "channel", "usage_tier", "license_spdx", "upstream_url", "attribution_notice")}
                               for row in audited]}
     lines = ["# Portfolio Gap Audit", "", f"Catalog version: `{catalog['catalog_version']}`", "",
              "This audit covers the 158 tools in the extended proposal portfolio. Deployed built-in and extension",
@@ -406,12 +456,12 @@ def build(root: Path = ROOT) -> tuple[dict[str, Any], dict[str, Any], str]:
             result.extend(["This table also retains deterministic discovery-source proposals so all 158 catalog tools are represented exactly once.", ""])
         else:
             result.extend(["This table includes `agentic_ai` and any future `hybrid` engines so every AI-bearing proposal remains in one review lane.", ""])
-        result.extend(["| Tool | Engine | Project scope | Exact languages / stacks / manifests | Setup mode | Target domain | SPDX | Executable status |",
-                       "| --- | --- | --- | --- | --- | --- | --- | --- |"])
+        result.extend(["| Tool | Engine | Project scope | Exact languages / stacks / manifests | Setup mode | Target domain | Usage tier | SPDX | Executable status |",
+                       "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"])
         for row in sorted(values, key=lambda value: (scope_order[value["project_scope"]], value["tool"].casefold())):
             targets = ", ".join(row["project_scope_targets"]) or "Any repository"
             result.append(f"| {row['tool']} | `{row['engine_type']}` | `{row['project_scope']}` | {targets} | "
-                          f"`{row['setup_mode']}` | `{row['target_domain']}` | `{row['license_spdx']}` | "
+                          f"`{row['setup_mode']}` | `{row['target_domain']}` | `{row['usage_tier']}` | `{row['license_spdx']}` | "
                           f"**{row['implementation_status']}** |")
         result.append("")
         return result

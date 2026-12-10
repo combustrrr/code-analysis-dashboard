@@ -1,6 +1,6 @@
 import proposalCatalog from '../config/code-analysis/proposal-tool-catalog.json' with {type:'json'};
 
-const CATEGORIZATION_FIELDS=['engine_type','setup_mode','target_domain','project_scope'];
+const CATEGORIZATION_FIELDS=['engine_type','setup_mode','target_domain','project_scope','usage_tier'];
 const TEXT_FIELDS=['tool_id','tool','kind','channel','license_spdx','upstream_url','attribution_notice','state','activation_requirements'];
 
 function project(row){

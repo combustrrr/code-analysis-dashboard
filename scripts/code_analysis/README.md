@@ -42,3 +42,9 @@ serializes only an allowed or redacted decision. There is deliberately no provid
 BYOK storage, or spend enforcement in this Phase 2A boundary.
 Do not move compatibility entry points without changing and validating every workflow,
 systemd unit, document, and regression contract in the same reviewed change.
+
+`adapters/wave_a1_scanners.py` is the single trusted execution boundary for the Wave A1
+universal, Go, and Rust tools. It validates immutable identities from
+`config/code-analysis/wave-a1-pins.json`, parses native formats, and writes only bounded,
+sanitized findings. Secret scanner values and snippets must never enter native artifacts,
+logs, or canonical findings.

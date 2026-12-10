@@ -18,6 +18,11 @@ export type TargetDomain =
   | "architecture_review";
 export type ProjectScope =
   "universal_any_repo" | "language_specific" | "framework_or_iac_specific";
+export type UsageTier =
+  | "free_oss"
+  | "copyleft"
+  | "public_oss_only"
+  | "commercial_or_byok";
 export type ScannerBucket = "active" | "ready" | "not_applicable" | "roadmap";
 export type PortfolioTool = {
   tool_id: string;
@@ -28,6 +33,7 @@ export type PortfolioTool = {
   setup_mode: SetupMode;
   target_domain: TargetDomain;
   project_scope: ProjectScope;
+  usage_tier: UsageTier;
   project_scope_targets: string[];
   capabilities: string[];
   license_spdx?: string;

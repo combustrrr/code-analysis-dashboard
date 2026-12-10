@@ -28,6 +28,10 @@ catalog entries remain visible in Platform Roadmap instead of disappearing. Read
 repo/runtime tools expose a generated helper only; Phase 3A does not write source config,
 install a GitHub App, or open a setup pull request.
 
+Each catalog card exposes its operational usage tier, exact SPDX expression, and upstream
+attribution link. These labels are informational boundaries, not legal advice. Scanner
+coverage and advisory findings do not guarantee secure, compliant, or defect-free code.
+
 The governed AI reviewer is a selectable advisory channel, with live external provider
 mode disabled by default. Accepted rows enter only after exact `ai-finding-v1` validation,
 one bounded retry, pre-egress DLP, budget reservation/settlement, and stable advisory

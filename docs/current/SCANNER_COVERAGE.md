@@ -31,7 +31,12 @@ manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surface
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The tooling catalog contains 105 governed channels. CSP Evaluator reviews policies
+The tooling catalog contains 112 governed channels. Credential Digger and Whispers add
+universal, redacted secret-pattern coverage. Staticcheck, gosec, and govulncheck are
+selected only when `repo_profile.json` proves `language:go`; Clippy and cargo-audit are
+selected only for `language:rust`. The five language-specific scanners remain visibly
+not applicable, with an exact missing-capability reason, for other repositories.
+CSP Evaluator reviews policies
 in HTML meta elements. ktlint and Detekt review Kotlin sources with independent
 rules alongside PMD. ScanCode Toolkit inventories
 file-level licenses and package manifests alongside Syft. Pa11y runs HTML_CodeSniffer

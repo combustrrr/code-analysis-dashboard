@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 
 CATALOG = Path(__file__).parents[2] / 'config' / 'code-analysis' / 'proposal-tool-catalog.json'
-CATEGORIZATION_FIELDS = ('engine_type', 'setup_mode', 'target_domain', 'project_scope')
+CATEGORIZATION_FIELDS = ('engine_type', 'setup_mode', 'target_domain', 'project_scope', 'usage_tier')
 TEXT_FIELDS = ('tool_id', 'tool', 'kind', 'channel', 'license_spdx', 'upstream_url',
                'attribution_notice', 'state', 'activation_requirements', 'execution_evidence_id')
 
