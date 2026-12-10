@@ -299,10 +299,16 @@ def _valid_spdx(expression: str, ids: set[str], exceptions: set[str]) -> bool:
     return True
 
 
-def build(root: Path = ROOT) -> tuple[dict[str, Any], dict[str, Any], str]:
+def build(
+    root: Path = ROOT,
+    *,
+    projects_document: dict[str, Any] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any], str]:
     catalog = json.loads((root / CATALOG.relative_to(ROOT)).read_text(encoding="utf-8"))
     service = json.loads((root / "config/code-analysis/service.json").read_text(encoding="utf-8"))
-    projects = json.loads((root / PROJECTS.relative_to(ROOT)).read_text(encoding="utf-8"))
+    projects = projects_document
+    if projects is None:
+        projects = json.loads((root / PROJECTS.relative_to(ROOT)).read_text(encoding="utf-8"))
     spdx = json.loads((root / SPDX.relative_to(ROOT)).read_text(encoding="utf-8"))
     ids, exceptions = set(spdx["identifiers"]), set(spdx["exceptions"])
     category_schema = catalog.get("categorization_schema", {})
