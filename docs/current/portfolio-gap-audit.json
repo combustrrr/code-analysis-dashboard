@@ -12,8 +12,8 @@
   },
   "summary": {
     "tools": 158,
-    "Implemented": 57,
-    "Partially Wired": 9,
+    "Implemented": 66,
+    "Partially Wired": 0,
     "Pending": 92,
     "categories": {
       "engine_type": {
@@ -1034,7 +1034,7 @@
       "tool": "cargo-audit",
       "kind": "deterministic_scanner",
       "channel": "ext-cargo-audit",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -1052,12 +1052,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "cargo-fuzz",
@@ -1203,7 +1202,7 @@
       "tool": "Clippy",
       "kind": "deterministic_scanner",
       "channel": "ext-clippy",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -1221,12 +1220,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "clusterfuzzlite",
@@ -1397,7 +1395,7 @@
       "tool": "Credential Digger",
       "kind": "deterministic_scanner",
       "channel": "ext-credential-digger",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -1413,12 +1411,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "crosshair",
@@ -1593,7 +1590,7 @@
       "tool": "detekt",
       "kind": "deterministic_scanner",
       "channel": "ext-detekt",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -1611,12 +1608,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "dlint",
@@ -2162,7 +2158,7 @@
       "tool": "gosec",
       "kind": "deterministic_scanner",
       "channel": "ext-gosec",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -2180,19 +2176,18 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "govulncheck",
       "tool": "govulncheck",
       "kind": "deterministic_scanner",
       "channel": "ext-govulncheck",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -2210,12 +2205,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "grype",
@@ -2562,7 +2556,7 @@
       "tool": "ktlint",
       "kind": "deterministic_scanner",
       "channel": "ext-ktlint",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -2580,12 +2574,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "kube-linter",
@@ -3931,7 +3924,7 @@
       "tool": "staticcheck",
       "kind": "deterministic_scanner",
       "channel": "ext-staticcheck",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -3949,12 +3942,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "stylelint",
@@ -4304,7 +4296,7 @@
       "tool": "Whispers",
       "kind": "deterministic_scanner",
       "channel": "ext-whispers",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -4320,12 +4312,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "megalinter",
