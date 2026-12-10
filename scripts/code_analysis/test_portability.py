@@ -135,6 +135,17 @@ class PortabilityTests(unittest.TestCase):
         pins = set(__import__('re').findall(r'pytest==([0-9.]+)', workflow))
         self.assertEqual(pins, {authoritative})
 
+    def test_portable_python_installs_are_exactly_pinned_binary_distributions(self):
+        from scripts.code_analysis.portable_workflow import CI_REQUIREMENTS, scanner_jobs
+        for name, job in scanner_jobs().items():
+            if name == 'portable-osv-scanner':
+                continue
+            install = next(step['run'] for step in job['steps']
+                           if step.get('name') == 'Install pinned scanner dependencies')
+            self.assertIn('--only-binary=:all:', install)
+            self.assertNotIn(' -r ', install)
+            self.assertTrue(all(requirement in install for requirement in CI_REQUIREMENTS))
+
     def test_trusted_profile_runner_installs_its_pinned_runtime(self):
         jobs = yaml.safe_load(generate())['jobs']
         for name in ('scanner-1-typescript-quality', 'scanner-4-test-coverage',
