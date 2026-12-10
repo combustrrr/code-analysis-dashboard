@@ -16,6 +16,16 @@ from scripts.code_analysis.scanner_catalog import (
 
 
 class ScannerCatalogTests(unittest.TestCase):
+    def test_kotlin_benchmark_materializes_mixed_case_source_fixture(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            fixture = source / 'Fixture.KT.fixture'
+            fixture.touch()
+
+            scanner_benchmark.materialize_generic_fixtures('ext-detekt', source)
+
+            self.assertTrue((source / 'Fixture.KT').is_file())
+
     def test_benchmark_continues_after_one_producer_fails(self):
         corpus = Path("test-corpus")
         working = {"findings": [{"rule_id": "fixture", "file": "input.py", "start_line": 1}]}

@@ -56,6 +56,13 @@ CACHE_ENV = {
     'ext-ktlint': 'SCANNER_BENCHMARK_KOTLIN_CACHE',
     'ext-detekt': 'SCANNER_BENCHMARK_KOTLIN_CACHE',
 }
+
+
+def materialize_generic_fixtures(channel: str, source: Path) -> None:
+    if channel not in {'ext-pmd', 'ext-scancode', 'ext-csp-evaluator', 'ext-detekt', 'ext-ktlint'}:
+        return
+    for fixture in source.rglob('*.fixture'):
+        fixture.rename(fixture.with_suffix(''))
 SEEDED_RULES = {
     "ext-tflint": "terraform_unused_declarations",
     "ext-pmd": "UseEqualsToCompareStrings",
@@ -97,9 +104,7 @@ def execute(channel: str, source: Path, *, shared_cache: str | None = None) -> t
         if channel in {"ext-tflint", "ext-tfsec"}:
             for fixture in isolated_source.rglob("*.tf.fixture"):
                 fixture.rename(fixture.with_suffix(""))
-        if channel in {"ext-pmd", "ext-scancode", "ext-csp-evaluator"}:
-            for fixture in isolated_source.rglob("*.fixture"):
-                fixture.rename(fixture.with_suffix(""))
+        materialize_generic_fixtures(channel, isolated_source)
         if channel == "ext-kics":
             fixture = isolated_source / "main.tf.fixture"
             fixture.rename(isolated_source / "main.tf")
