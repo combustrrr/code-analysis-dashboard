@@ -6,8 +6,8 @@ This audit covers the 158 tools in the extended proposal portfolio. Deployed bui
 aliases remain in `tool-attributions.json`, but are excluded from these proposal counts.
 
 - Tools: 158
-- Implemented: 66
-- Partially Wired: 6
+- Implemented: 72
+- Partially Wired: 0
 - Pending: 86
 
 ## Categorization Summary
@@ -83,12 +83,12 @@ This table also retains deterministic discovery-source proposals so all 158 cata
 | Talisman | `deterministic` | `universal_any_repo` | Any repository | `zero_config_direct` | `security_secrets` | `free_oss` | `MIT` | **Implemented** |
 | Whispers | `deterministic` | `universal_any_repo` | Any repository | `zero_config_direct` | `security_secrets` | `free_oss` | `Apache-2.0` | **Implemented** |
 | auditjs | `deterministic` | `language_specific` | JavaScript, TypeScript | `repo_config_required` | `security_sca_sbom` | `free_oss` | `Apache-2.0` | **Pending** |
-| bundler-audit | `deterministic` | `language_specific` | Ruby | `zero_config_direct` | `security_sca_sbom` | `copyleft` | `GPL-3.0-only` | **Partially Wired** |
+| bundler-audit | `deterministic` | `language_specific` | Ruby | `zero_config_direct` | `security_sca_sbom` | `copyleft` | `GPL-3.0-only` | **Implemented** |
 | cargo-audit | `deterministic` | `language_specific` | Rust | `zero_config_direct` | `security_sca_sbom` | `free_oss` | `Apache-2.0 OR MIT` | **Implemented** |
 | cargo-fuzz | `deterministic` | `language_specific` | Rust | `repo_config_required` | `security_sast` | `free_oss` | `MIT OR Apache-2.0` | **Pending** |
 | Clippy | `deterministic` | `language_specific` | Rust | `zero_config_direct` | `code_quality` | `free_oss` | `Apache-2.0 OR MIT` | **Implemented** |
-| composer audit | `deterministic` | `language_specific` | PHP | `zero_config_direct` | `security_sca_sbom` | `free_oss` | `MIT` | **Partially Wired** |
-| cppcheck | `deterministic` | `language_specific` | C, C++ | `zero_config_direct` | `security_sast` | `copyleft` | `GPL-3.0-only` | **Partially Wired** |
+| composer audit | `deterministic` | `language_specific` | PHP | `zero_config_direct` | `security_sca_sbom` | `free_oss` | `MIT` | **Implemented** |
+| cppcheck | `deterministic` | `language_specific` | C, C++ | `zero_config_direct` | `security_sast` | `copyleft` | `GPL-3.0-only` | **Implemented** |
 | CrossHair | `deterministic` | `language_specific` | Python | `repo_config_required` | `code_quality` | `free_oss` | `MIT` | **Pending** |
 | depcheck | `deterministic` | `language_specific` | JavaScript, TypeScript | `repo_config_required` | `code_quality` | `free_oss` | `MIT` | **Implemented** |
 | dependency-cruiser | `deterministic` | `language_specific` | JavaScript, TypeScript | `zero_config_direct` | `architecture_review` | `free_oss` | `MIT` | **Implemented** |
@@ -115,14 +115,14 @@ This table also retains deterministic discovery-source proposals so all 158 cata
 | Madge | `deterministic` | `language_specific` | JavaScript, TypeScript | `zero_config_direct` | `architecture_review` | `free_oss` | `MIT` | **Implemented** |
 | markdownlint-cli2 | `deterministic` | `language_specific` | Markdown | `zero_config_direct` | `code_quality` | `free_oss` | `MIT` | **Implemented** |
 | mutmut | `deterministic` | `language_specific` | Python | `repo_config_required` | `code_quality` | `free_oss` | `BSD-3-Clause` | **Pending** |
-| PHPStan | `deterministic` | `language_specific` | PHP | `zero_config_direct` | `code_quality` | `free_oss` | `MIT` | **Partially Wired** |
+| PHPStan | `deterministic` | `language_specific` | PHP | `zero_config_direct` | `code_quality` | `free_oss` | `MIT` | **Implemented** |
 | pip-licenses | `deterministic` | `language_specific` | Python | `repo_config_required` | `licensing_compliance` | `free_oss` | `MIT` | **Pending** |
 | PMD | `deterministic` | `language_specific` | JVM bytecode, Java | `zero_config_direct` | `code_quality` | `free_oss` | `BSD-3-Clause` | **Implemented** |
-| Psalm | `deterministic` | `language_specific` | PHP | `zero_config_direct` | `code_quality` | `free_oss` | `MIT` | **Partially Wired** |
+| Psalm | `deterministic` | `language_specific` | PHP | `zero_config_direct` | `code_quality` | `free_oss` | `MIT` | **Implemented** |
 | Pyre | `deterministic` | `language_specific` | Python | `repo_config_required` | `code_quality` | `free_oss` | `MIT` | **Pending** |
 | Pysa | `deterministic` | `language_specific` | Python | `repo_config_required` | `security_sast` | `free_oss` | `MIT` | **Pending** |
 | pytype | `deterministic` | `language_specific` | Python | `zero_config_direct` | `code_quality` | `free_oss` | `Apache-2.0` | **Implemented** |
-| RuboCop | `deterministic` | `language_specific` | Ruby | `zero_config_direct` | `code_quality` | `free_oss` | `MIT` | **Partially Wired** |
+| RuboCop | `deterministic` | `language_specific` | Ruby | `zero_config_direct` | `code_quality` | `free_oss` | `MIT` | **Implemented** |
 | Safety CLI | `deterministic` | `language_specific` | Python | `auth_or_byok_required` | `security_sca_sbom` | `commercial_or_byok` | `MIT AND LicenseRef-Provider-Terms` | **Pending** |
 | size-limit | `deterministic` | `language_specific` | JavaScript, TypeScript | `repo_config_required` | `performance` | `free_oss` | `MIT` | **Pending** |
 | SpotBugs | `deterministic` | `language_specific` | JVM bytecode, Java | `repo_config_required` | `code_quality` | `copyleft` | `LGPL-2.1-only` | **Pending** |
