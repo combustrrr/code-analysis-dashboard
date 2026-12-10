@@ -12,8 +12,8 @@
   },
   "summary": {
     "tools": 158,
-    "Implemented": 66,
-    "Partially Wired": 6,
+    "Implemented": 72,
+    "Partially Wired": 0,
     "Pending": 86,
     "categories": {
       "engine_type": {
@@ -1007,7 +1007,7 @@
       "tool": "bundler-audit",
       "kind": "deterministic_scanner",
       "channel": "ext-bundler-audit",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -1025,12 +1025,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "cargo-audit",
@@ -1286,7 +1285,7 @@
       "tool": "composer audit",
       "kind": "deterministic_scanner",
       "channel": "ext-composer-audit",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -1304,12 +1303,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "conftest",
@@ -1373,7 +1371,7 @@
       "tool": "cppcheck",
       "kind": "deterministic_scanner",
       "channel": "ext-cppcheck",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -1392,12 +1390,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "credential-digger",
@@ -3317,7 +3314,7 @@
       "tool": "PHPStan",
       "kind": "deterministic_scanner",
       "channel": "ext-phpstan",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -3335,12 +3332,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "picklescan",
@@ -3522,7 +3518,7 @@
       "tool": "Psalm",
       "kind": "deterministic_scanner",
       "channel": "ext-psalm",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -3540,12 +3536,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "pyre",
@@ -3663,7 +3658,7 @@
       "tool": "RuboCop",
       "kind": "deterministic_scanner",
       "channel": "ext-rubocop",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -3681,12 +3676,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "safety-cli",
