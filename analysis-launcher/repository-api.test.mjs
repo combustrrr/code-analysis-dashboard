@@ -423,7 +423,7 @@ test('pull-only collaborator launch persists a pinned v6 profile and idempotent 
 
 test('confirmed project launch admits the full applicable catalog and still rejects oversized bodies',async()=>{
   const source=CONFIGURED_TARGETS[0],headSha='7'.repeat(40),baseSha='8'.repeat(40);
-  const paths=['src/app.py','src/app.ts','src/component.tsx','src/Main.java','src/tool.sh','src/native.c','src/style.css','src/index.html','src/query.sql','package.json','package-lock.json','pyproject.toml','requirements.txt','Dockerfile','docker/Dockerfile.worker','.github/workflows/ci.yml','infra/main.tf','openapi.json','model.pkl','Makefile','.env.example','.editorconfig','README.md'];
+  const paths=['src/app.py','src/app.ts','src/component.tsx','src/Main.java','src/KotlinSource.KT','src/tool.sh','src/native.c','src/style.css','src/index.html','src/query.sql','package.json','package-lock.json','pyproject.toml','requirements.txt','Dockerfile','docker/Dockerfile.worker','.github/workflows/ci.yml','infra/main.tf','openapi.json','model.pkl','Makefile','.env.example','.editorconfig','README.md'];
   const tree=paths.map((path,index)=>({path,type:'blob',sha:(index+1).toString(16).padStart(40,'0'),size:2}));
   const allScannerConfig={...config,scanner_catalog:catalogFor(SUPPORTED_SCANNERS),projects:config.projects.map(project=>({...project,
     profile:{mode:'agentic-soc',python_test_command:['python','-m','pytest'],commands:{atheris:{argv:['python','fuzz.py'],cwd:'.'}},frontend_build_command:['npm','run','build'],frontend_preview_command:['npm','run','preview'],frontend_preview_url:'http://127.0.0.1:4173/',frontend_lighthouse_budgets:{performance:90,accessibility:90,lcp_ms:2500,cls:0.1}},
