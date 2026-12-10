@@ -2,7 +2,7 @@
 
 Status: **Authoritative**
 
-Last reviewed: 2026-12-02
+Last reviewed: 2026-12-10
 
 Owner: repository maintainers
 
@@ -191,6 +191,14 @@ or release checks for the changed surface. Record exact commands and results in 
 request. Do not weaken assertions, convert failures to warnings, or skip a gate merely to
 merge.
 
+The deterministic merge gate is provider-independent and mandatory for the exact pull-
+request head. It includes the configured aggregate CI and Pyright checks, SonarQube Cloud
+with zero new issues and zero new security hotspots, dependency review, workflow/security/
+catalog audits, and the repository's Playwright and accessibility checks. A documentation-
+only or otherwise inapplicable lane may be omitted only when the workflow's reviewed path
+policy makes that state explicit; a failed, cancelled, stale, or unexpectedly skipped
+required check is never replaced by AI review or maintainer approval.
+
 ### 8. Review, merge, deploy, and verify
 
 - Complete the pull-request template. Required checkboxes are assertions backed by the
@@ -199,21 +207,31 @@ merge.
   for the exact pull-request head. Resolve findings or record a technically supported
   disposition. SonarQube Cloud is static analysis, not reviewer approval; an informational
   zero-coverage measure on a documentation-only diff is not a failed quality gate.
-- Obtain the configured Codex Code Review for maintainer-authored, non-draft pull requests
-  targeting `main`. Automatic review is expected when the pull request is opened or marked
-  ready; if it does not start, post the exact `@codex review` command. Wait for either a
-  review receipt bound to the current head SHA or, when Codex has no findings, its
-  pull-request thumbs-up completion after the current-head trigger. After a material head
-  change, request a fresh review and do not rely on findings for an older revision.
-- During the bounded provider comparison in issue #425, CodeRabbit may be requested as an
-  optional second opinion. Its skipped, unavailable, or rate-limited state is not approval
-  and does not replace a completed Codex review or any deterministic check.
+- Satisfy the **Pluggable AI Review Gate** for the exact pull-request head. Available
+  external reviewers such as Codex, CodeRabbit, Copilot, or Qodo are welcome, but no one
+  hosted provider is the gate. Record one of these evidence routes in the pull request:
+  1. an exact-head external AI review that completed successfully;
+  2. an `ext-governed-ai-reviewer` run bound to the pull-request diff and head SHA; or
+  3. a structured **Local Adversarial Review** posted on the pull request after the
+     deterministic gates complete. It names the reviewed head and scope and explicitly
+     audits fail-closed behavior, secret and credential boundaries, input validation,
+     edge cases and failure modes, and regression coverage, with every finding resolved
+     or given a technically supported disposition.
+- Treat a material head change as invalidating the selected AI-review evidence. Re-run the
+  chosen route for the new head. A branch review or evidence for an older commit is stale.
+- External reviewer quota exhaustion, subscription state, skipped checks, rate limits, or
+  provider unavailability must never block a pull request that has passed every mandatory
+  deterministic gate and has exact-head evidence from route 2 or 3 above. Do not add
+  credentials, loosen isolation, or bypass deterministic checks merely to make a hosted
+  reviewer run.
+- Any valid finding posted by an external or repository-owned reviewer before merge must
+  still be resolved or dispositioned, even when another route already satisfied the gate.
+  During the bounded provider comparison in issue #425, CodeRabbit remains a useful
+  optional second opinion and separate advisory-evidence source.
 - Treat `passed`, `failed`, `completed with findings`, `skipped`, `unavailable`, and
-  `quota/subscription blocked` as different states. A skipped or unavailable reviewer is
-  not approval. If an optional service remains unavailable after an explicit attempt,
-  record the limitation and perform the risk-appropriate independent or deliberate
-  self-review; do not add credentials, weaken isolation, or bypass required checks merely
-  to make a reviewer run.
+  `quota/subscription blocked` as different states. A skipped or unavailable external
+  reviewer is not approval; it is the recorded reason for selecting repository-owned
+  route 2 or 3.
 - Resolve review findings or record why they do not apply. Put cross-issue findings on
   the affected issue so later work has the context.
 - Merge only the reviewed head after required checks pass. Never merge a stale or
@@ -243,8 +261,9 @@ A change is complete only when:
 The repository may have one active maintainer and only limited application users. That
 reduces coordination overhead, not engineering risk. Required checks, immutable evidence,
 least privilege, rollback, and documentation still apply. When an independent reviewer is
-unavailable, the owner records a deliberate self-review after CI, separates high-risk
-changes from unrelated work, and obtains independent review before claims that require it.
+unavailable, the owner completes the exact-head Local Adversarial Review defined above
+after deterministic CI, separates high-risk changes from unrelated work, and obtains
+independent review before claims that require it.
 Repository settings currently allowing administrator bypass or lacking required approval
 remain explicit limitations; checked-in policy must not be described as enforced external
 state.
