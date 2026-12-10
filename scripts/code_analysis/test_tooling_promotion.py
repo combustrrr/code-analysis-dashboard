@@ -7,21 +7,24 @@ from scripts.code_analysis.executable_surface import (
     WORKFLOW_PATHS,
     relevant,
 )
-from scripts.code_analysis.promote_tooling import FILES, replacement
+from scripts.code_analysis.promote_tooling import AUDIT_JSON, AUDIT_MD, FILES, PROJECTS_FILE, replacement
 from scripts.code_analysis.scanner_catalog import identity as scanner_catalog_identity
 
 
 class PromotionTests(unittest.TestCase):
     def test_changes_only_exact_immutable_pins(self):
-        files={FILES[0]:json.dumps({'tooling_sha':'a'*40,'projects':[{'id':'1'}]})}
+        files={PROJECTS_FILE:json.dumps({'tooling_sha':'a'*40,'projects':[{'id':'1'}]})}
         definition={'schema_version':'workflow-definition-v1','sha':'b'*40,'digest':'c'*64,
                     'workflows':{path:'d'*64 for path in WORKFLOW_PATHS}}
         catalog=scanner_catalog_identity()
         result=replacement(files,'b'*40,definition,catalog)
-        promoted=json.loads(result[FILES[0]])
+        self.assertEqual(set(result),set(FILES))
+        promoted=json.loads(result[PROJECTS_FILE])
         self.assertEqual(promoted['projects'][0]['id'],'1')
         self.assertEqual(promoted['projects'][0]['enabled_scanners'],sorted(catalog['baseline_channels']+catalog['extension_channels']))
         self.assertEqual(promoted['scanner_catalog'],catalog)
+        self.assertEqual(json.loads(result[AUDIT_JSON])['schema_version'],'portfolio-gap-audit-v1')
+        self.assertTrue(result[AUDIT_MD].startswith('# Portfolio Gap Audit\n'))
         self.assertTrue(all('a'*40 not in x for x in result.values()))
         with self.assertRaises(ValueError):replacement(files,'main',definition,catalog)
     def test_docs_and_pin_only_commits_do_not_loop(self):

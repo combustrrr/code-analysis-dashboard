@@ -8,25 +8,34 @@ from pathlib import Path
 
 from scripts.code_analysis import github_service as github
 from scripts.code_analysis.executable_surface import identity, relevant
+from scripts.code_analysis.portfolio_audit import build as build_portfolio_audit
 from scripts.code_analysis.process_access import required_executable
 from scripts.code_analysis.scanner_catalog import identity as scanner_catalog_identity
 
-FILES=('.github/code-analysis/projects.json',)
+PROJECTS_FILE='.github/code-analysis/projects.json'
+AUDIT_JSON='docs/current/portfolio-gap-audit.json'
+AUDIT_MD='docs/current/PORTFOLIO_GAP_AUDIT.md'
+FILES=(PROJECTS_FILE,AUDIT_JSON,AUDIT_MD)
 PREFIX='tooling-rollout/'
 
 def replacement(files,candidate,workflow_definition,scanner_catalog):
     if not re.fullmatch('[a-f0-9]{40}',candidate):raise ValueError('Immutable tooling required')
-    old=json.loads(files[FILES[0]])['tooling_sha']
+    old=json.loads(files[PROJECTS_FILE])['tooling_sha']
     if not re.fullmatch('[a-f0-9]{40}',old):raise ValueError('Invalid previous tooling')
-    document=json.loads(files[FILES[0]])
+    document=json.loads(files[PROJECTS_FILE])
     document['tooling_sha']=candidate
     document['workflow_definition']=workflow_definition
     document['scanner_catalog']=scanner_catalog
     channels=sorted(scanner_catalog['baseline_channels']+scanner_catalog['extension_channels'])
     for project in document['projects']:
         project['enabled_scanners']=channels
-    result={FILES[0]:json.dumps(document,indent=2)+"\n"}
-    if any(old not in files[name] for name in FILES):raise ValueError('Managed wrappers disagree with approved tooling')
+    audit,_,markdown=build_portfolio_audit(projects_document=document)
+    result={
+        PROJECTS_FILE:json.dumps(document,indent=2)+"\n",
+        AUDIT_JSON:json.dumps(audit,indent=2,ensure_ascii=False)+"\n",
+        AUDIT_MD:markdown,
+    }
+    if old not in files[PROJECTS_FILE]:raise ValueError('Managed wrappers disagree with approved tooling')
     return result
 
 def contents(repo,ref):
