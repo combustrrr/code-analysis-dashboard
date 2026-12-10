@@ -30,6 +30,32 @@ evidence; a build or merge alone is not live verification.
 
 ```
 
+## Pluggable AI review gate
+
+Follow the exact-head evidence routes in the authoritative engineering-change policy.
+Select and document at least one route; external-provider unavailability is a state, not
+an approval.
+
+- [ ] Exact-head external AI review completed
+- [ ] `ext-governed-ai-reviewer` completed against this PR diff
+- [ ] Structured Local Adversarial Review posted below
+
+Reviewed head SHA:
+
+Selected route and evidence URL/run:
+
+External reviewer availability or limitation:
+
+### Local Adversarial Review (complete only when selected)
+
+- [ ] Fail-closed behavior and partial/unavailable states reviewed
+- [ ] Secret, credential, and source-execution boundaries reviewed
+- [ ] Untrusted input validation, bounds, and path/identity checks reviewed
+- [ ] Edge cases, concurrency, retries, stale state, and rollback reviewed
+- [ ] Regression tests cover the changed behavior and failure paths
+
+Findings and dispositions (or `No findings`):
+
 ## Security and provenance impact
 
 Describe changed boundaries and the evidence that the repository's security,
