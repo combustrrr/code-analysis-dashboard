@@ -16,6 +16,16 @@ from scripts.code_analysis.scanner_catalog import (
 
 
 class ScannerCatalogTests(unittest.TestCase):
+    def test_kotlin_benchmark_materializes_mixed_case_source_fixture(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            fixture = source / 'Fixture.KT.fixture'
+            fixture.touch()
+
+            scanner_benchmark.materialize_generic_fixtures('ext-detekt', source)
+
+            self.assertTrue((source / 'Fixture.KT').is_file())
+
     def test_benchmark_continues_after_one_producer_fails(self):
         corpus = Path("test-corpus")
         working = {"findings": [{"rule_id": "fixture", "file": "input.py", "start_line": 1}]}
@@ -56,7 +66,7 @@ class ScannerCatalogTests(unittest.TestCase):
         projects = json.loads(Path('.github/code-analysis/projects.json').read_text())
         deployed = projects['scanner_catalog']
         accepted = set(deployed['baseline_channels']) | set(deployed['extension_channels'])
-        self.assertEqual(len(channels), 103)
+        self.assertEqual(len(channels), 105)
         self.assertEqual(len(accepted), deployed['channel_count'])
         for project in projects['projects']:
             self.assertEqual(set(project['enabled_scanners']), accepted)
@@ -68,13 +78,13 @@ class ScannerCatalogTests(unittest.TestCase):
                               'ext-git-secrets', 'ext-conftest', 'ext-nosey-parker', 'ext-tach',
                               'ext-import-linter', 'ext-poutine', 'ext-pytype', 'ext-vacuum',
                               'ext-kics', 'ext-frizbee', 'ext-syft', 'ext-tflint', 'ext-tfsec', 'ext-grype',
-                              'ext-pmd', 'ext-pa11y', 'ext-scancode', 'ext-csp-evaluator'}, channels)
-        self.assertEqual(identity()['channel_count'], 103)
+                              'ext-pmd', 'ext-pa11y', 'ext-scancode', 'ext-csp-evaluator', 'ext-detekt', 'ext-ktlint'}, channels)
+        self.assertEqual(identity()['channel_count'], 105)
         self.assertFalse(catalog['selection_policy']['repository_name_rules'])
 
     def test_every_channel_has_complete_governance_and_immutable_selection_contract(self):
         contracts = contract_by_channel()
-        self.assertEqual(len(contracts), 103)
+        self.assertEqual(len(contracts), 105)
         for channel, contract in contracts.items():
             with self.subTest(channel=channel):
                 self.assertIn(contract['layer'], {'baseline', 'extension'})
@@ -172,7 +182,7 @@ class ScannerCatalogTests(unittest.TestCase):
                          'ext-git-secrets', 'ext-conftest', 'ext-nosey-parker', 'ext-tach',
                          'ext-import-linter', 'ext-poutine', 'ext-pytype', 'ext-vacuum',
                          'ext-kics', 'ext-frizbee', 'ext-syft', 'ext-tflint', 'ext-tfsec', 'ext-grype',
-                         'ext-pmd', 'ext-pa11y', 'ext-scancode', 'ext-csp-evaluator'} <= active_channels)
+                         'ext-pmd', 'ext-pa11y', 'ext-scancode', 'ext-csp-evaluator', 'ext-detekt', 'ext-ktlint'} <= active_channels)
 
 
 if __name__ == '__main__':

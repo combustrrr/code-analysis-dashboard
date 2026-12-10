@@ -5,6 +5,7 @@ import base64
 import hashlib
 import io
 import json
+import os
 import platform
 import tarfile
 import zipfile
@@ -40,6 +41,14 @@ NOSEY_PARKER_ASSETS = {
 }
 POUTINE_VERSION = '1.1.6'
 PMD_VERSION = '7.30.0'
+KTLINT_VERSION = '1.8.0'
+DETEKT_VERSION = '1.23.8'
+KOTLIN_JARS = {
+    'ext-ktlint': ('com/pinterest/ktlint/ktlint-cli', 'ktlint-cli', KTLINT_VERSION,
+                   '369ad2b789f95a011f807e1fcb690ccef80bd7cd014fd139e73ae82dcc0baeab'),
+    'ext-detekt': ('io/gitlab/arturbosch/detekt/detekt-cli', 'detekt-cli', DETEKT_VERSION,
+                   '3afe89a11120303c73c9bdda3d8fe558dd9070a6937d27819ddc04b275381245'),
+}
 PMD_DIGEST = '14fbf34dbcb51e895e27c33898cd6d7e9d028b1cc22ae23a5e8b100f7538446e'
 FRIZBEE_VERSION = '0.1.12'
 SYFT_VERSION = '1.57.2'
@@ -279,6 +288,29 @@ def install_tfsec(directory: Path) -> Path:
     filename, checksum = asset
     data = verified_release('aquasecurity/tfsec', f'v{TFSEC_VERSION}', filename, checksum, max_bytes=80_000_000)
     return write_executable(directory, filename, data, max_bytes=80_000_000)
+
+
+def install_kotlin_scanner(directory: Path, channel: str) -> tuple[Path, str]:
+    coordinate, artifact, version, digest = KOTLIN_JARS[channel]
+    filename = f'{artifact}-{version}-all.jar'
+    limit = 80_000_000
+    cache_directory = os.environ.get('SCANNER_BENCHMARK_KOTLIN_CACHE')
+    cache = Path(cache_directory) / filename if cache_directory else None
+    cached = cache is not None and cache.is_file()
+    if cache is not None and cached:
+        with cache.open('rb') as stream:
+            content = stream.read(limit + 1)
+    else:
+        url = f'https://repo.maven.apache.org/maven2/{coordinate}/{version}/{filename}'
+        with open_url(url, timeout=60, allowed_hosts={'repo.maven.apache.org'}) as response:
+            content = response.read(limit + 1)
+    if len(content) > limit or hashlib.sha256(content).hexdigest() != digest:
+        raise ValueError('Kotlin scanner archive checksum or size validation failed')
+    if cache is not None and not cached:
+        cache.write_bytes(content)
+    jar = directory / filename
+    jar.write_bytes(content)
+    return jar, version
 
 
 def install_pmd(directory: Path) -> Path:

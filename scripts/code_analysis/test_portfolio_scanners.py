@@ -22,6 +22,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     editorconfig_checker,
     grype,
     import_linter_config,
+    kotlin_sources,
     kube_linter,
     kubernetes_manifests,
     lockfile_lint,
@@ -45,6 +46,18 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_kotlin_source_inventory_normalizes_mixed_case_suffixes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            uppercase = source / 'Uppercase.KT'
+            mixed_case = source / 'Script.KtS'
+            java = source / 'Ignored.JAVA'
+            uppercase.touch()
+            mixed_case.touch()
+            java.touch()
+
+            self.assertEqual(kotlin_sources(source), [mixed_case, uppercase])
+
     def test_grype_retains_manifest_and_database_from_file_backed_json(self):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary)

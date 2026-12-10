@@ -3294,6 +3294,98 @@ jobs:
           .extension-output/ext-poutine-native/'
         retention-days: 7
         if-no-files-found: error
+  ext-detekt:
+    name: Detekt
+    needs:
+    - identity
+    if: ${{ contains(fromJSON(needs.identity.outputs.jobs), 'ext-detekt') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        ref: ${{ inputs.tooling_sha }}
+        persist-credentials: false
+        repository: combustrrr/code-analysis-dashboard
+    - name: Load reviewed execution project configuration
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TOOLING_SHA: ${{ inputs.tooling_sha }}
+        TARGET_JSON: ${{ inputs.target }}
+        EXPECTED_PROFILE: code-analysis-dashboard
+      run: python -I "$GITHUB_WORKSPACE/./scripts/code_analysis/prepare_project.py"
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.11'
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        repository: ${{ fromJSON(inputs.target).source_repository }}
+        ref: ${{ fromJSON(inputs.target).head_sha }}
+        path: .source
+        persist-credentials: false
+    - name: Run trusted scanner adapter
+      env:
+        TARGET_JSON: ${{ inputs.target }}
+        TOOLING_SHA: ${{ inputs.tooling_sha }}
+        IS_REUSABLE_ANALYSIS: 'true'
+      run: python -m scripts.code_analysis.extension_runner ext-detekt
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: ext-detekt
+        path: '.extension-output/ext-detekt.channel-evidence
+
+          .extension-output/ext-detekt-native/'
+        retention-days: 7
+        if-no-files-found: error
+  ext-ktlint:
+    name: ktlint
+    needs:
+    - identity
+    if: ${{ contains(fromJSON(needs.identity.outputs.jobs), 'ext-ktlint') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        ref: ${{ inputs.tooling_sha }}
+        persist-credentials: false
+        repository: combustrrr/code-analysis-dashboard
+    - name: Load reviewed execution project configuration
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TOOLING_SHA: ${{ inputs.tooling_sha }}
+        TARGET_JSON: ${{ inputs.target }}
+        EXPECTED_PROFILE: code-analysis-dashboard
+      run: python -I "$GITHUB_WORKSPACE/./scripts/code_analysis/prepare_project.py"
+    - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+      with:
+        python-version: '3.11'
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        repository: ${{ fromJSON(inputs.target).source_repository }}
+        ref: ${{ fromJSON(inputs.target).head_sha }}
+        path: .source
+        persist-credentials: false
+    - name: Run trusted scanner adapter
+      env:
+        TARGET_JSON: ${{ inputs.target }}
+        TOOLING_SHA: ${{ inputs.tooling_sha }}
+        IS_REUSABLE_ANALYSIS: 'true'
+      run: python -m scripts.code_analysis.extension_runner ext-ktlint
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      if: always()
+      with:
+        name: ext-ktlint
+        path: '.extension-output/ext-ktlint.channel-evidence
+
+          .extension-output/ext-ktlint-native/'
+        retention-days: 7
+        if-no-files-found: error
   ext-pmd:
     name: PMD
     needs:
@@ -3924,7 +4016,9 @@ jobs:
       with:
         python-version: '3.11'
     - name: Install pinned scanner dependencies
-      run: python -m pip install -r .ci/requirements.txt
+      run: 'python -m pip install --only-binary=:all: PyYAML==6.0.4 bandit==1.9.4 click==8.5.1 defusedxml==0.7.1
+        jsonschema==4.26.0 pytest==9.2.0 pyright==1.1.414 psutil==7.2.2 radon==6.0.1 ruff==0.17.6 vulture==2.16
+        xenon==0.9.3'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}
@@ -3966,7 +4060,9 @@ jobs:
       with:
         python-version: '3.11'
     - name: Install pinned scanner dependencies
-      run: python -m pip install -r .ci/requirements.txt
+      run: 'python -m pip install --only-binary=:all: PyYAML==6.0.4 bandit==1.9.4 click==8.5.1 defusedxml==0.7.1
+        jsonschema==4.26.0 pytest==9.2.0 pyright==1.1.414 psutil==7.2.2 radon==6.0.1 ruff==0.17.6 vulture==2.16
+        xenon==0.9.3'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}
@@ -4008,7 +4104,9 @@ jobs:
       with:
         python-version: '3.11'
     - name: Install pinned scanner dependencies
-      run: python -m pip install -r .ci/requirements.txt
+      run: 'python -m pip install --only-binary=:all: PyYAML==6.0.4 bandit==1.9.4 click==8.5.1 defusedxml==0.7.1
+        jsonschema==4.26.0 pytest==9.2.0 pyright==1.1.414 psutil==7.2.2 radon==6.0.1 ruff==0.17.6 vulture==2.16
+        xenon==0.9.3'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}
@@ -4052,7 +4150,9 @@ jobs:
       with:
         python-version: '3.11'
     - name: Install pinned scanner dependencies
-      run: python -m pip install -r .ci/requirements.txt
+      run: 'python -m pip install --only-binary=:all: PyYAML==6.0.4 bandit==1.9.4 click==8.5.1 defusedxml==0.7.1
+        jsonschema==4.26.0 pytest==9.2.0 pyright==1.1.414 psutil==7.2.2 radon==6.0.1 ruff==0.17.6 vulture==2.16
+        xenon==0.9.3'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}
@@ -4094,7 +4194,9 @@ jobs:
       with:
         python-version: '3.11'
     - name: Install pinned scanner dependencies
-      run: python -m pip install -r .ci/requirements.txt
+      run: 'python -m pip install --only-binary=:all: PyYAML==6.0.4 bandit==1.9.4 click==8.5.1 defusedxml==0.7.1
+        jsonschema==4.26.0 pytest==9.2.0 pyright==1.1.414 psutil==7.2.2 radon==6.0.1 ruff==0.17.6 vulture==2.16
+        xenon==0.9.3'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}
@@ -4139,7 +4241,9 @@ jobs:
       with:
         python-version: '3.11'
     - name: Install pinned scanner dependencies
-      run: python -m pip install -r .ci/requirements.txt coverage==7.18.0 pytest==9.2.0
+      run: 'python -m pip install --only-binary=:all: PyYAML==6.0.4 bandit==1.9.4 click==8.5.1 defusedxml==0.7.1
+        jsonschema==4.26.0 pytest==9.2.0 pyright==1.1.414 psutil==7.2.2 radon==6.0.1 ruff==0.17.6 vulture==2.16
+        xenon==0.9.3 coverage==7.18.0'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}
@@ -4182,7 +4286,9 @@ jobs:
       with:
         python-version: '3.11'
     - name: Install pinned scanner dependencies
-      run: python -m pip install -r .ci/requirements.txt atheris==2.3.0
+      run: 'python -m pip install --only-binary=:all: PyYAML==6.0.4 bandit==1.9.4 click==8.5.1 defusedxml==0.7.1
+        jsonschema==4.26.0 pytest==9.2.0 pyright==1.1.414 psutil==7.2.2 radon==6.0.1 ruff==0.17.6 vulture==2.16
+        xenon==0.9.3 atheris==2.3.0'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}
@@ -4224,7 +4330,9 @@ jobs:
       with:
         python-version: '3.11'
     - name: Install pinned scanner dependencies
-      run: python -m pip install -r .ci/requirements.txt
+      run: 'python -m pip install --only-binary=:all: PyYAML==6.0.4 bandit==1.9.4 click==8.5.1 defusedxml==0.7.1
+        jsonschema==4.26.0 pytest==9.2.0 pyright==1.1.414 psutil==7.2.2 radon==6.0.1 ruff==0.17.6 vulture==2.16
+        xenon==0.9.3'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}
@@ -4267,7 +4375,9 @@ jobs:
       with:
         python-version: '3.11'
     - name: Install pinned scanner dependencies
-      run: python -m pip install -r .ci/requirements.txt
+      run: 'python -m pip install --only-binary=:all: PyYAML==6.0.4 bandit==1.9.4 click==8.5.1 defusedxml==0.7.1
+        jsonschema==4.26.0 pytest==9.2.0 pyright==1.1.414 psutil==7.2.2 radon==6.0.1 ruff==0.17.6 vulture==2.16
+        xenon==0.9.3'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}
@@ -4398,6 +4508,8 @@ jobs:
     - ext-tach
     - ext-import-linter
     - ext-poutine
+    - ext-detekt
+    - ext-ktlint
     - ext-pmd
     - ext-scancode
     - ext-grype

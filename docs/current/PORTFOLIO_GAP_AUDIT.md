@@ -1,14 +1,14 @@
 # Portfolio Gap Audit
 
-Catalog version: `2026.12.38`
+Catalog version: `2026.12.39`
 
 This audit covers the 158 tools in the extended proposal portfolio. Deployed built-in and extension
 aliases remain in `tool-attributions.json`, but are excluded from these proposal counts.
 
 - Tools: 158
 - Implemented: 57
-- Partially Wired: 0
-- Pending: 101
+- Partially Wired: 2
+- Pending: 99
 
 ## Categorization Summary
 
@@ -83,7 +83,7 @@ This table also retains deterministic discovery-source proposals so all 158 cata
 | CrossHair | `deterministic` | `language_specific` | Python | `repo_config_required` | `code_quality` | `MIT` | **Pending** |
 | depcheck | `deterministic` | `language_specific` | JavaScript, TypeScript | `repo_config_required` | `code_quality` | `MIT` | **Implemented** |
 | dependency-cruiser | `deterministic` | `language_specific` | JavaScript, TypeScript | `zero_config_direct` | `architecture_review` | `MIT` | **Implemented** |
-| detekt | `deterministic` | `language_specific` | Kotlin | `zero_config_direct` | `code_quality` | `Apache-2.0` | **Pending** |
+| detekt | `deterministic` | `language_specific` | Kotlin | `zero_config_direct` | `code_quality` | `Apache-2.0` | **Partially Wired** |
 | Dlint | `deterministic` | `language_specific` | Python | `zero_config_direct` | `security_sast` | `BSD-3-Clause` | **Implemented** |
 | Dodgy | `deterministic` | `language_specific` | Python | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
 | eslint-plugin-no-unsanitized | `deterministic` | `language_specific` | JavaScript, TypeScript | `zero_config_direct` | `security_sast` | `MPL-2.0` | **Implemented** |
@@ -101,7 +101,7 @@ This table also retains deterministic discovery-source proposals so all 158 cata
 | Infer | `deterministic` | `language_specific` | C, C++, JVM bytecode, Java | `zero_config_direct` | `security_sast` | `MIT` | **Pending** |
 | Interrogate | `deterministic` | `language_specific` | Python | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
 | Jazzer | `deterministic` | `language_specific` | JVM bytecode, Java | `repo_config_required` | `security_sast` | `Apache-2.0` | **Pending** |
-| ktlint | `deterministic` | `language_specific` | Kotlin | `zero_config_direct` | `code_quality` | `MIT` | **Pending** |
+| ktlint | `deterministic` | `language_specific` | Kotlin | `zero_config_direct` | `code_quality` | `MIT` | **Partially Wired** |
 | libFuzzer | `deterministic` | `language_specific` | C, C++ | `repo_config_required` | `security_sast` | `Apache-2.0 WITH LLVM-exception` | **Pending** |
 | Madge | `deterministic` | `language_specific` | JavaScript, TypeScript | `zero_config_direct` | `architecture_review` | `MIT` | **Implemented** |
 | markdownlint-cli2 | `deterministic` | `language_specific` | Markdown | `zero_config_direct` | `code_quality` | `MIT` | **Implemented** |
