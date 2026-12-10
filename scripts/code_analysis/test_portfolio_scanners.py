@@ -335,6 +335,20 @@ class PortfolioScannerAdapterTests(unittest.TestCase):
             self.assertEqual(request.call_count, 2)
             self.assertEqual(request.call_args.kwargs['allowed_hosts'], {'api.github.com'})
 
+    def test_kotlin_scanner_retries_transport_failure_before_checksum_validation(self):
+        payload = b'pinned-kotlin-jar-fixture'
+        pin = ('fixture/group', 'fixture-cli', '1.2.3', hashlib.sha256(payload).hexdigest())
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            release_scanners.KOTLIN_JARS, {'ext-ktlint': pin}
+        ), patch.object(
+            release_scanners, 'open_url', side_effect=[URLError('connection reset'), io.BytesIO(payload)]
+        ) as request, patch.object(release_scanners.time, 'sleep') as sleep:
+            jar, version = release_scanners.install_kotlin_scanner(Path(directory), 'ext-ktlint')
+            self.assertEqual(jar.read_bytes(), payload)
+            self.assertEqual(version, '1.2.3')
+            self.assertEqual(request.call_count, 2)
+            sleep.assert_called_once_with(0.5)
+
     def test_npm_audit_uses_shrinkwrap_precedence_in_a_credentialless_workspace(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
