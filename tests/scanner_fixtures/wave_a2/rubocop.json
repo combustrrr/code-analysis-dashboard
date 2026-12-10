@@ -1,0 +1,19 @@
+{
+  "metadata": {"rubocop_version": "fixture", "ruby_engine": "ruby"},
+  "files": [
+    {
+      "path": "lib/example.rb",
+      "offenses": [
+        {
+          "severity": "warning",
+          "message": "Use a guard clause instead of wrapping the code inside a conditional expression.",
+          "cop_name": "Style/GuardClause",
+          "corrected": false,
+          "correctable": true,
+          "location": {"start_line": 4, "start_column": 3, "last_line": 6, "last_column": 5, "length": 30, "line": 4, "column": 3}
+        }
+      ]
+    }
+  ],
+  "summary": {"offense_count": 1, "target_file_count": 1, "inspected_file_count": 1}
+}

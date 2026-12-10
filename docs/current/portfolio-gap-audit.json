@@ -1,6 +1,6 @@
 {
   "schema_version": "portfolio-gap-audit-v1",
-  "catalog_version": "2026.12.40",
+  "catalog_version": "2026.12.41",
   "generated_from": {
     "issue": "https://github.com/combustrrr/code-analysis-dashboard/issues/127",
     "chat_export_sha256": "1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede",
@@ -13,8 +13,8 @@
   "summary": {
     "tools": 158,
     "Implemented": 66,
-    "Partially Wired": 0,
-    "Pending": 92,
+    "Partially Wired": 6,
+    "Pending": 86,
     "categories": {
       "engine_type": {
         "deterministic": 124,
@@ -1006,9 +1006,9 @@
       "tool_id": "bundler-audit",
       "tool": "bundler-audit",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-bundler-audit",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "security_sca_sbom",
@@ -1024,9 +1024,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run for Gemfile.lock with ruby-advisory-db provenance."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -1282,9 +1285,9 @@
       "tool_id": "composer-audit",
       "tool": "composer audit",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-composer-audit",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "security_sca_sbom",
@@ -1300,9 +1303,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run for composer.lock with advisory-source status."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -1366,9 +1372,9 @@
       "tool_id": "cppcheck",
       "tool": "cppcheck",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-cppcheck",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "security_sast",
@@ -1385,9 +1391,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run for C/C++ sources with compile database when available."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -3307,9 +3316,9 @@
       "tool_id": "phpstan",
       "tool": "PHPStan",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-phpstan",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "code_quality",
@@ -3325,9 +3334,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run for PHP sources with reviewed analysis level."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -3509,9 +3521,9 @@
       "tool_id": "psalm",
       "tool": "Psalm",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-psalm",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "code_quality",
@@ -3527,9 +3539,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run for PHP sources independently of PHPStan."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -3647,9 +3662,9 @@
       "tool_id": "rubocop",
       "tool": "RuboCop",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-rubocop",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "code_quality",
@@ -3665,9 +3680,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run for Ruby sources with reviewed configuration."
+        "missing deployed catalog membership"
       ]
     },
     {

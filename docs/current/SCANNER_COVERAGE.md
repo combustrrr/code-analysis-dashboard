@@ -31,11 +31,16 @@ manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surface
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The tooling catalog contains 112 governed channels. Credential Digger and Whispers add
+The candidate tooling catalog contains 118 governed channels. Credential Digger and Whispers add
 universal, redacted secret-pattern coverage. Staticcheck, gosec, and govulncheck are
 selected only when `repo_profile.json` proves `language:go`; Clippy and cargo-audit are
 selected only for `language:rust`. The five language-specific scanners remain visibly
 not applicable, with an exact missing-capability reason, for other repositories.
+PHPStan and Psalm are selected for `language:php`; composer-audit additionally requires
+an exact `composer.lock` capability. RuboCop is selected for `language:ruby`, while
+bundler-audit additionally requires `Gemfile.lock`. cppcheck is selected for
+`language:c-cpp`. Until protected promotion advances the deployed catalog identity,
+these six candidate channels are reported as Partially Wired rather than operational.
 CSP Evaluator reviews policies
 in HTML meta elements. ktlint and Detekt review Kotlin sources with independent
 rules alongside PMD. ScanCode Toolkit inventories

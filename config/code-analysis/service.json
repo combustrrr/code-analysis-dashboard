@@ -1106,6 +1106,78 @@
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:go"],"license":"BSD-3-Clause","source":"https://github.com/golang/vuln","pin_source":"config/code-analysis/wave-a1-pins.json","native_format":"json-lines-sanitized","sarif":false,"overlap":["osv","trivy"],"expected_value":"Reachability-aware Go vulnerability findings verified through the public Go checksum database."}
+    },
+    {
+      "channel": "ext-phpstan",
+      "name": "PHPStan",
+      "class": "code",
+      "surface": "php-static-analysis",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/wave_a2_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:php"],"license":"MIT","source":"https://github.com/phpstan/phpstan","pin_source":"config/code-analysis/wave-a2-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["ext-psalm"],"expected_value":"Config-independent PHP correctness diagnostics from a checksum-pinned PHAR without loading repository extensions."}
+    },
+    {
+      "channel": "ext-psalm",
+      "name": "Psalm",
+      "class": "code",
+      "surface": "php-static-analysis",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/wave_a2_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:php"],"license":"MIT","source":"https://github.com/vimeo/psalm","pin_source":"config/code-analysis/wave-a2-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["ext-phpstan"],"expected_value":"Independent PHP type and correctness diagnostics using a generated, extension-free configuration."}
+    },
+    {
+      "channel": "ext-composer-audit",
+      "name": "composer audit",
+      "class": "dependencies",
+      "surface": "php-dependencies",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/wave_a2_scanners.py",
+      "timeout_minutes": 15,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:php","artifact:composer-lockfile"],"license":"MIT","source":"https://github.com/composer/composer","pin_source":"config/code-analysis/wave-a2-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["osv","trivy"],"expected_value":"Composer advisory findings for the immutable composer.lock using a checksum-pinned Composer PHAR."}
+    },
+    {
+      "channel": "ext-rubocop",
+      "name": "RuboCop",
+      "class": "code",
+      "surface": "ruby-quality",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/wave_a2_scanners.py",
+      "timeout_minutes": 20,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:ruby"],"license":"MIT","source":"https://github.com/rubocop/rubocop","pin_source":"config/code-analysis/wave-a2-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["semgrep"],"expected_value":"Ruby style, correctness, and maintainability diagnostics using a checksum-locked gem closure and reviewed configuration."}
+    },
+    {
+      "channel": "ext-bundler-audit",
+      "name": "bundler-audit",
+      "class": "dependencies",
+      "surface": "ruby-dependencies",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/wave_a2_scanners.py",
+      "timeout_minutes": 15,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:ruby","artifact:gem-lockfile"],"license":"GPL-3.0-only","source":"https://github.com/rubysec/bundler-audit","pin_source":"config/code-analysis/wave-a2-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["osv","trivy"],"expected_value":"Ruby dependency advisories from Gemfile.lock using checksum-pinned gems and an immutable ruby-advisory-db revision."}
+    },
+    {
+      "channel": "ext-cppcheck",
+      "name": "cppcheck",
+      "class": "security",
+      "surface": "c-cpp-sast",
+      "mode": "source",
+      "adapter": "scripts/code_analysis/adapters/wave_a2_scanners.py",
+      "timeout_minutes": 30,
+      "evidence_source": "DETERMINISTIC",
+      "sensitive": false,
+      "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:c-cpp"],"license":"GPL-3.0-only","source":"https://github.com/danmar/cppcheck","pin_source":"config/code-analysis/wave-a2-pins.json","native_format":"xml-sanitized","sarif":false,"overlap":["ext-flawfinder","semgrep","codeql"],"expected_value":"Independent C and C++ security, portability, performance, and correctness diagnostics from checksum-pinned source."}
     }
   ],
   "launch_endpoint": "https://code-analysis-launcher.icsarthak9.workers.dev"

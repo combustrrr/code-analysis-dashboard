@@ -1,0 +1,15 @@
+{
+  "advisories": {
+    "example/package": [
+      {
+        "advisoryId": "PKSA-fixture-0001",
+        "packageName": "example/package",
+        "title": "Fixture dependency advisory",
+        "cve": "CVE-2000-0001",
+        "affectedVersions": "<1.2.3",
+        "reportedAt": "2000-01-01T00:00:00+00:00"
+      }
+    ]
+  },
+  "abandoned": []
+}

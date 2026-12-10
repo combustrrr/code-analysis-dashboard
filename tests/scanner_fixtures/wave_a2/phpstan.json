@@ -1,0 +1,17 @@
+{
+  "totals": {"errors": 0, "file_errors": 1},
+  "files": {
+    "src/Example.php": {
+      "errors": 1,
+      "messages": [
+        {
+          "message": "Method Example::value() should return string but returns int.",
+          "line": 8,
+          "ignorable": true,
+          "identifier": "return.type"
+        }
+      ]
+    }
+  },
+  "errors": []
+}

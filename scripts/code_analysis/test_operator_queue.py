@@ -42,12 +42,14 @@ class OperatorQueueTests(unittest.TestCase):
         paths = ['.github/workflows/ci.yml', 'backend/app.py', 'frontend/package.json',
                  'scripts/check.sh', 'deploy/main.tf', 'Dockerfile', '.mcp/config.json',
                  'native/main.cpp', 'web/site.css', 'web/index.html', 'db/schema.sql',
-                 'models/model.pkl', 'pnpm-lock.yaml']
+                 'models/model.pkl', 'pnpm-lock.yaml', 'composer.lock', 'Gemfile.lock']
         profile = {'mode': 'portable', 'python_test_command': ['pytest']}
         script = "import('./analysis-launcher/profile-policy.mjs').then(m=>console.log(JSON.stringify(m.detectedCapabilities(JSON.parse(process.argv[1]),JSON.parse(process.argv[2])))))"
         launcher = json.loads(subprocess.check_output(
             ['node', '-e', script, json.dumps(paths), json.dumps(profile)], text=True))
         self.assertEqual(detect_paths(paths, profile), launcher)
+        self.assertIn('artifact:composer-lockfile', launcher['capabilities'])
+        self.assertIn('artifact:gem-lockfile', launcher['capabilities'])
 
     def test_preferred_branch_batch_is_explicit_and_serialized(self):
         workflow = Path('.github/workflows/preferred-branch-analysis.yml').read_text(encoding='utf-8')

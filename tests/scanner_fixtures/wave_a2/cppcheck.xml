@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<results version="2">
+  <cppcheck version="fixture"/>
+  <errors>
+    <error id="bufferAccessOutOfBounds" severity="error" msg="Buffer is accessed out of bounds." verbose="Fixture diagnostic." cwe="788">
+      <location file="src/example.cpp" line="9" column="12"/>
+    </error>
+  </errors>
+</results>
