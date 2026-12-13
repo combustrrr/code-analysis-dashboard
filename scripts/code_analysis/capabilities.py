@@ -1,12 +1,11 @@
 """Deterministic capability evidence from an immutable source checkout."""
 from __future__ import annotations
 
-import json
 import hashlib
+import json
 import re
-from pathlib import Path
-
 import tomllib
+from pathlib import Path
 
 IGNORED = {'.git', '.venv', 'venv', 'node_modules', 'vendor', 'dist', 'build',
            '.tox', '.mypy_cache', '.pytest_cache', 'coverage', '.next'}
@@ -34,6 +33,18 @@ DEPENDENCY_NAMES = {
 }
 MODEL_SUFFIXES = {'.bin', '.ckpt', '.h5', '.joblib', '.keras', '.npy', '.npz', '.onnx',
                   '.pkl', '.pickle', '.pt', '.pth', '.safetensors'}
+
+
+def contains_yaml_key(text: str, keys: set[str], *, list_item: bool = False) -> bool:
+    """Find an exact top-level-ish YAML key with linear, bounded parsing."""
+    for line in text.splitlines():
+        candidate = line.lstrip()
+        if list_item and candidate.startswith('-'):
+            candidate = candidate[1:].lstrip()
+        key, separator, _value = candidate.partition(':')
+        if separator and key in keys:
+            return True
+    return False
 
 
 def detect_paths(paths: list[str], profile: dict | None = None) -> dict:
@@ -223,7 +234,7 @@ def detect(source: Path, profile: dict | None = None) -> dict:
         if 'AWSTemplateFormatVersion' in text or re.search(r'(?m)^\s*Type:\s*AWS::', text):
             add('surface:cloudformation', relative)
             add('artifact:cloudformation', relative)
-        if re.search(r'(?m)^\s*-?\s*(hosts|tasks|roles):\s*', text):
+        if contains_yaml_key(text, {'hosts', 'tasks', 'roles'}, list_item=True):
             add('artifact:ansible', relative)
 
     ui_dependencies = {'react', 'react-dom', 'vue', '@angular/core', 'svelte', 'next', 'vite'}

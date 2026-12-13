@@ -95,6 +95,18 @@ class WaveA3ScannerTests(unittest.TestCase):
             capabilities = set(detect(root)["capabilities"])
             self.assertLessEqual(set(wave.CAPABILITIES.values()), capabilities)
 
+    def test_ansible_content_detection_uses_exact_bounded_keys(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            playbook = root / "deployment.yml"
+            playbook.write_text(" " * 100_000 + "- hosts: all\n", encoding="utf-8")
+            prose = root / "notes.yml"
+            prose.write_text("description: hosts: is only prose\n", encoding="utf-8")
+
+            self.assertTrue(wave._ansible(playbook))
+            self.assertFalse(wave._ansible(prose))
+            self.assertIn("artifact:ansible", detect(root)["capabilities"])
+
     def test_path_only_detector_and_launcher_can_detect_standard_artifacts(self):
         paths = [
             "roles/api/tasks/main.yml",

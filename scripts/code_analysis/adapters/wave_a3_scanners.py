@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
+from scripts.code_analysis.capabilities import contains_yaml_key
 from scripts.code_analysis.network_access import open_url
 from scripts.code_analysis.process_access import required_executable
 
@@ -658,7 +659,7 @@ def _ansible(path: Path) -> bool:
     if path.suffix.lower() not in {".yaml", ".yml"}:
         return False
     text = path.read_text(encoding="utf-8", errors="replace")[:1_000_000]
-    return bool(re.search(r"(?m)^\s*-?\s*(hosts|tasks|roles):\s*", text))
+    return contains_yaml_key(text, {"hosts", "tasks", "roles"}, list_item=True)
 
 
 def _applicable(channel: str, source: Path) -> bool:
