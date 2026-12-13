@@ -79,6 +79,7 @@ test('setup creates only a dedicated branch, managed workflow commit, and pull r
   const response=await onboardingApi(post('/api/onboarding/setup-pr',{installation_id:9,repository_id:77,preview_token:preview.preview_token}),env,session,f.helpers),payload=await response.json();
   assert.equal(response.status,201);assert.equal(payload.status,'created');assert.equal(payload.pull_request.number,12);
   assert.deepEqual(f.writes.map(value=>[value.method,value.path]),[['POST','repos/developer/example/git/refs'],['PUT','repos/developer/example/contents/.github/workflows/code-analysis-dashboard.yml'],['POST','repos/developer/example/pulls']]);
+  assert.deepEqual(f.tokens.at(-1).permissions,{contents:'write',workflows:'write',pull_requests:'write'});
   assert.equal(f.writes[0].body.ref,'refs/heads/code-analysis/setup-77');assert.equal(f.writes[0].body.sha,branchSha);assert.equal(f.writes[1].body.branch,'code-analysis/setup-77');assert.equal(f.writes[2].body.base,'main');assert.ok(f.writes.every(value=>!value.path.endsWith('/git/refs/heads/main')));
   assert.match(f.writes[2].body.body,/Base SHA: `b{40}`/);assert.match(f.writes[2].body.body,/Proposed head SHA: `c{40}`/);assert.match(f.writes[2].body.body,/No default-branch write or automatic merge/);
 });
