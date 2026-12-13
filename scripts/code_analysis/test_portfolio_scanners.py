@@ -349,6 +349,24 @@ class PortfolioScannerAdapterTests(unittest.TestCase):
             self.assertEqual(request.call_count, 2)
             sleep.assert_called_once_with(0.5)
 
+    def test_kotlin_scanner_falls_back_to_second_pinned_maven_endpoint(self):
+        payload = b'pinned-kotlin-jar-fixture'
+        pin = ('fixture/group', 'fixture-cli', '1.2.3', hashlib.sha256(payload).hexdigest())
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            release_scanners.KOTLIN_JARS, {'ext-ktlint': pin}
+        ), patch.object(
+            release_scanners, 'open_url',
+            side_effect=[URLError('primary unavailable'), URLError('primary unavailable'), io.BytesIO(payload)]
+        ) as request, patch.object(release_scanners.time, 'sleep'):
+            jar, version = release_scanners.install_kotlin_scanner(Path(directory), 'ext-ktlint')
+            self.assertEqual(jar.read_bytes(), payload)
+            self.assertEqual(version, '1.2.3')
+            self.assertEqual(request.call_count, 3)
+            self.assertEqual(
+                [call.kwargs['allowed_hosts'] for call in request.call_args_list],
+                [{'repo.maven.apache.org'}, {'repo.maven.apache.org'}, {'repo1.maven.org'}],
+            )
+
     def test_kotlin_benchmark_reuses_verified_cache_without_per_run_jar_copies(self):
         payload = b'pinned-kotlin-jar-fixture'
         pin = ('fixture/group', 'fixture-cli', '1.2.3', hashlib.sha256(payload).hexdigest())

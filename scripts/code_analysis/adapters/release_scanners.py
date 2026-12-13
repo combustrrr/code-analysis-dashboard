@@ -50,6 +50,10 @@ KOTLIN_JARS = {
     'ext-detekt': ('io/gitlab/arturbosch/detekt/detekt-cli', 'detekt-cli', DETEKT_VERSION,
                    '3afe89a11120303c73c9bdda3d8fe558dd9070a6937d27819ddc04b275381245'),
 }
+KOTLIN_MAVEN_REPOSITORIES = (
+    ('https://repo.maven.apache.org/maven2', 'repo.maven.apache.org'),
+    ('https://repo1.maven.org/maven2', 'repo1.maven.org'),
+)
 PMD_DIGEST = '14fbf34dbcb51e895e27c33898cd6d7e9d028b1cc22ae23a5e8b100f7538446e'
 FRIZBEE_VERSION = '0.1.12'
 SYFT_VERSION = '1.57.2'
@@ -302,17 +306,24 @@ def install_kotlin_scanner(directory: Path, channel: str) -> tuple[Path, str]:
         with cache.open('rb') as stream:
             content = stream.read(limit + 1)
     else:
-        url = f'https://repo.maven.apache.org/maven2/{coordinate}/{version}/{filename}'
         content = b''
-        for attempt in range(3):
-            try:
-                with open_url(url, timeout=60, allowed_hosts={'repo.maven.apache.org'}) as response:
-                    content = response.read(limit + 1)
+        unavailable: OSError | None = None
+        for repository, host in KOTLIN_MAVEN_REPOSITORIES:
+            url = f'{repository}/{coordinate}/{version}/{filename}'
+            for attempt in range(2):
+                try:
+                    with open_url(url, timeout=60, allowed_hosts={host}) as response:
+                        candidate = response.read(limit + 1)
+                    if len(candidate) <= limit and hashlib.sha256(candidate).hexdigest() == digest:
+                        content = candidate
+                        break
+                except OSError as error:
+                    unavailable = error
+                    time.sleep(0.5 * (attempt + 1))
+            if content:
                 break
-            except OSError:
-                if attempt == 2:
-                    raise
-                time.sleep(0.5 * (attempt + 1))
+        if not content and unavailable is not None:
+            raise unavailable
     if len(content) > limit or hashlib.sha256(content).hexdigest() != digest:
         raise ValueError('Kotlin scanner archive checksum or size validation failed')
     if cache is not None:
