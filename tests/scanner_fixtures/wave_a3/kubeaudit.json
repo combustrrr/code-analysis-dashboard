@@ -1,0 +1,1 @@
+{"events":[{"AuditResultName":"RunAsNonRoot","ResourceNamespace":"default","ResourceKind":"Deployment","ResourceName":"api","msg":"runAsNonRoot is not set","Level":"error","file":"k8s/deployment.yaml","line":12}]}

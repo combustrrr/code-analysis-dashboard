@@ -1,0 +1,1 @@
+{"details":[{"code":"CIS-DI-0001","level":"WARN","title":"Create a non-root user","alerts":["Last user should not be root"]}]}

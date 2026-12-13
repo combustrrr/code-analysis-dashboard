@@ -58,6 +58,12 @@ bundler-audit install only their enumerated, checksum-locked gem closure; bundle
 also uses one immutable ruby-advisory-db commit and checksum. Updating a version,
 dependency closure, advisory revision, or checksum requires sanitized native fixtures,
 applicability tests, workflow regeneration, portfolio audit, and scanner compatibility.
+Wave A3 identities are reviewed in `config/code-analysis/wave-a3-pins.json`; Python tools
+use the complete hash-locked wheel set in `wave-a3-python-requirements.txt`, cfn-nag uses
+an enumerated checksum-locked gem closure, and native release assets are SHA-256 checked.
+The shipping-image, signed-container, and SLSA descriptor files are data-only allowlists:
+they must retain immutable digests or checkout-contained paths and must never introduce a
+shell command, mutable tag, cluster credential, or provider credential.
 An adapter crash, timeout, missing result, malformed result, or wrong revision is
 reported for that channel. Healthy sibling evidence remains publishable. A rerun
 cannot borrow the adapter'"'"'s old output. Vendor checks unavailable through a plan

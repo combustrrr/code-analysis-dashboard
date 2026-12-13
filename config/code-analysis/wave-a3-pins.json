@@ -1,0 +1,37 @@
+{
+  "schema_version": "wave-a3-scanner-pins-v1",
+  "python_lock": "config/code-analysis/wave-a3-python-requirements.txt",
+  "agentic_radar": {"version":"0.14.2","commit":"4bad7ffe9a9f96bed6a7f625ef516a632068f2ae"},
+  "ansible_lint": {"version":"26.11.1","commit":"b5609548ec49df35aabb89b6cb71de8f398cd195"},
+  "modelscan": {"version":"0.8.8","commit":"61fcec9c2a37c24c1fb12d84ede30fe248a364bd"},
+  "cfn_nag": {
+    "version":"0.8.10",
+    "gems":[
+      {"name":"cfn-nag","version":"0.8.10","url":"https://rubygems.org/gems/cfn-nag-0.8.10.gem","sha256":"052aea03f2cd92ff34ea51a2e8fe287b4489dc4c57f04d1ca6e5855fe325d333"},
+      {"name":"aws-eventstream","version":"1.2.0","url":"https://rubygems.org/gems/aws-eventstream-1.2.0.gem","sha256":"ffa53482c92880b001ff2fb06919b9bb82fd847cbb0fa244985d2ebb6dd0d1df"},
+      {"name":"aws-partitions","version":"1.516.0","url":"https://rubygems.org/gems/aws-partitions-1.516.0.gem","sha256":"2066c3f19a395e705dad0c375d01f5490a8defcabf6287a6082710068323a4cb"},
+      {"name":"aws-sdk-core","version":"3.121.1","url":"https://rubygems.org/gems/aws-sdk-core-3.121.1.gem","sha256":"0693bd547661da7b0ce49f2e38465dddd43087c6399fb6ce871c01c049bb545a"},
+      {"name":"aws-sdk-kms","version":"1.49.0","url":"https://rubygems.org/gems/aws-sdk-kms-1.49.0.gem","sha256":"d1af5126ac6728ad9d55b9f68f54ffc3f761d8469729a758e0db5272d6c92a96"},
+      {"name":"aws-sdk-s3","version":"1.103.0","url":"https://rubygems.org/gems/aws-sdk-s3-1.103.0.gem","sha256":"5816f08c0994d1cef35c3415925c728454457c9c26ebfab9a89353d7b4354af7"},
+      {"name":"aws-sigv4","version":"1.4.0","url":"https://rubygems.org/gems/aws-sigv4-1.4.0.gem","sha256":"0a3be41096724a617fcfde8bb96f711c16335db42b9d2afc7a9f68b0d3f101f2"},
+      {"name":"cfn-model","version":"0.6.6","url":"https://rubygems.org/gems/cfn-model-0.6.6.gem","sha256":"5a7223fbd059629d554678c8c5432d811b668f425a274e56f7dc59e7cde871ac"},
+      {"name":"jmespath","version":"1.4.0","url":"https://rubygems.org/gems/jmespath-1.4.0.gem","sha256":"ee5930ed833d3472fce31abf2f4a39852718e90b099dc2a6713234d600539cb4"},
+      {"name":"kwalify","version":"0.7.2","url":"https://rubygems.org/gems/kwalify-0.7.2.gem","sha256":"4eee60e7dc2c4f182af30e1a64639bc1787a985462b4615bba7117acfd78fdd9"},
+      {"name":"lightly","version":"0.3.3","url":"https://rubygems.org/gems/lightly-0.3.3.gem","sha256":"63c9010bbe4c3250151a084132e9cd68447897d4b1f4f9f14eabe3234d16f269"},
+      {"name":"little-plugger","version":"1.1.4","url":"https://rubygems.org/gems/little-plugger-1.1.4.gem","sha256":"d5f347c00d9d648040ef7c17d6eb09d3d0719adf19ca30d1a3b6fb26d0a631bb"},
+      {"name":"logging","version":"2.2.2","url":"https://rubygems.org/gems/logging-2.2.2.gem","sha256":"963359dbdab725a3320eab179017d20d5b9731d7148e1efa8432c184a48a461a"},
+      {"name":"multi_json","version":"1.15.0","url":"https://rubygems.org/gems/multi_json-1.15.0.gem","sha256":"1fd04138b6e4a90017e8d1b804c039031399866ff3fbabb7822aea367c78615d"},
+      {"name":"netaddr","version":"2.0.5","url":"https://rubygems.org/gems/netaddr-2.0.5.gem","sha256":"b5b7cb7a09a74f7cbf8db7fcf48e4f135cf834c141970639a72ae7dd93a5f664"},
+      {"name":"optimist","version":"3.0.1","url":"https://rubygems.org/gems/optimist-3.0.1.gem","sha256":"336b753676d6117cad9301fac7e91dab4228f747d4e7179891ad3a163c64e2ed"},
+      {"name":"psych","version":"3.3.2","url":"https://rubygems.org/gems/psych-3.3.2.gem","sha256":"c56a258f2382ec8809119c26e0c10b8f5859bfe1fef8abb263901075a7e52a82"},
+      {"name":"rexml","version":"3.2.5","url":"https://rubygems.org/gems/rexml-3.2.5.gem","sha256":"a33c3bf95fda7983ec7f05054f3a985af41dbc25a0339843bd2479e93cabb123"}
+    ]
+  },
+  "dockle": {"version":"0.4.15","url":"https://github.com/goodwithtech/dockle/releases/download/v0.4.15/dockle_0.4.15_Linux-64bit.tar.gz","sha256":"8bfc9183d1d3d67800edb45bea4bb63ddf1d28bec5f89944075a07007d79caad"},
+  "kubeaudit": {"version":"0.22.2","url":"https://github.com/Shopify/kubeaudit/releases/download/v0.22.2/kubeaudit_0.22.2_linux_amd64.tar.gz","sha256":"55d5ac82713c6ca0d2186c33d7b99977b6f3965ac5aafeb59fb5d3e1ba6a0d60"},
+  "kubent": {"version":"0.7.3","url":"https://github.com/doitintl/kube-no-trouble/releases/download/0.7.3/kubent-0.7.3-linux-amd64.tar.gz","sha256":"ac96ace138f18a864a6b5bd64643cecbab2887f868da35853812cfdecd307b6d"},
+  "kubescape": {"version":"4.0.21","url":"https://github.com/kubescape/kubescape/releases/download/v4.0.21/kubescape_4.0.21_linux_amd64.tar.gz","sha256":"f901b27b3143441eff8a1c57216794b0765df6e322fd62fb82f81c1c314086ae"},
+  "terrascan": {"version":"1.19.9","url":"https://github.com/tenable/terrascan/releases/download/v1.19.9/terrascan_1.19.9_Linux_x86_64.tar.gz","sha256":"9275d75210b7df52f8870252035803288646674f5701ced82812037700a39670"},
+  "cosign": {"version":"3.1.6","url":"https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-amd64","sha256":"318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6"},
+  "slsa_verifier": {"version":"2.7.1","url":"https://github.com/slsa-framework/slsa-verifier/releases/download/v2.7.1/slsa-verifier-linux-amd64","sha256":"946dbec729094195e88ef78e1734324a27869f03e2c6bd2f61cbc06bd5350339"}
+}

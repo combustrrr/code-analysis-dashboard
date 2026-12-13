@@ -1,0 +1,1 @@
+[{"check_name":"name[missing]","message":"All tasks should be named.","severity":"warning","location":{"path":"playbooks/site.yml","line":4}}]

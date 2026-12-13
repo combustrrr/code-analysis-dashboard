@@ -90,6 +90,13 @@ bundler-audit (`language:ruby` plus `artifact:gem-lockfile`), and cppcheck
 or rules, execute without source or vendor credentials, and publish only bounded,
 sanitized native evidence.
 
+Wave A3 adds independent jobs for Agentic Radar (`surface:agentic-workflow`), ansible-lint,
+cfn-nag, Dockle, kubeaudit, kubent, Kubescape, Terrascan, ModelScan, cosign verify, and
+slsa-verifier. Each job is selected only from deterministic profile evidence. Container
+and provenance verification consume bounded descriptors under `.code-analysis`; mutable
+image tags, paths outside the checkout, missing certificate identity constraints, cluster
+credentials, and repository-provided scanner plugins are rejected.
+
 ## Concurrency and recovery
 
 - Durable admission happens before the Worker attempts a GitHub dispatch.

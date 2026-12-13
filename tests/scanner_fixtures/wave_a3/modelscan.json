@@ -1,0 +1,1 @@
+{"issues":[{"module":"pickle.code_reduce","description":"Model contains a code execution operator","severity":"critical","source":"models/unsafe.pkl","line":1}]}

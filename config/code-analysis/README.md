@@ -41,4 +41,6 @@ never replaces the exact SPDX expression or upstream attribution. Wave A1 releas
 module, Rust-channel, wheel, and container identities are centralized in
 `wave-a1-pins.json`. Wave A2 PHARs, gem closures, advisory database revision, and
 cppcheck source archive are centralized with exact SHA-256 identities in
-`wave-a2-pins.json`.
+`wave-a2-pins.json`. Wave A3 wheel, gem, and native-release identities are centralized
+in `wave-a3-pins.json`; the Python dependency closure is separately hash locked in
+`wave-a3-python-requirements.txt`.

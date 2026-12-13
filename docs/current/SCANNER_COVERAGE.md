@@ -31,7 +31,7 @@ manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surface
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
-The candidate tooling catalog contains 118 governed channels. Credential Digger and Whispers add
+The candidate tooling catalog contains 129 governed channels. Credential Digger and Whispers add
 universal, redacted secret-pattern coverage. Staticcheck, gosec, and govulncheck are
 selected only when `repo_profile.json` proves `language:go`; Clippy and cargo-audit are
 selected only for `language:rust`. The five language-specific scanners remain visibly
@@ -39,8 +39,16 @@ not applicable, with an exact missing-capability reason, for other repositories.
 PHPStan and Psalm are selected for `language:php`; composer-audit additionally requires
 an exact `composer.lock` capability. RuboCop is selected for `language:ruby`, while
 bundler-audit additionally requires `Gemfile.lock`. cppcheck is selected for
-`language:c-cpp`. Until protected promotion advances the deployed catalog identity,
-these six candidate channels are reported as Partially Wired rather than operational.
+`language:c-cpp`.
+
+Wave A3 selects Agentic Radar for a proved agent-workflow surface; ansible-lint and
+cfn-nag for Ansible and CloudFormation artifacts; kubeaudit, kubent, and Kubescape for
+Kubernetes manifests; Terrascan for IaC; and ModelScan for recognized model files.
+Dockle, cosign verify, and slsa-verifier require bounded `.code-analysis` descriptors
+whose image targets are immutable digests and whose provenance targets remain inside
+the checkout. Repositories without the exact capability receive a deterministic
+not-applicable reason. Until protected promotion advances the deployed catalog identity,
+these eleven candidate channels are reported as Partially Wired rather than operational.
 CSP Evaluator reviews policies
 in HTML meta elements. ktlint and Detekt review Kotlin sources with independent
 rules alongside PMD. ScanCode Toolkit inventories
