@@ -200,6 +200,66 @@ class ReleaseGovernanceTests(unittest.TestCase):
     def test_checked_in_supply_chain_policy_is_internally_consistent(self):
         release.validate_policy(release.ROOT, today=date(2026, 12, 1))
 
+    def test_policy_accepts_exact_version_license_exception(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config/supply-chain").mkdir(parents=True)
+            (root / ".github").mkdir()
+            policy = {
+                "vulnerability": {"block_at_or_above": "high", "scopes": ["runtime"]},
+                "licenses": {"deny": ["GPL-3.0-or-later"]},
+                "exceptions": {"maximum_days": 90},
+            }
+            exception = {
+                "schema_version": "1",
+                "exceptions": [
+                    {
+                        "id": "reviewed-copyleft-cli",
+                        "type": "dependency_license",
+                        "value": "pkg:pypi/example-cli@1.2.3",
+                        "owner": "security-maintainers",
+                        "rationale": "Isolated CLI, not linked into the application.",
+                        "scope": "scanner-installation",
+                        "expires": "2027-02-28",
+                    }
+                ],
+            }
+            action = {
+                "fail-on-severity": "high",
+                "fail-on-scopes": ["runtime"],
+                "deny-licenses": ["GPL-3.0-or-later"],
+                "allow-ghsas": [],
+                "allow-dependencies-licenses": ["pkg:pypi/example-cli@1.2.3"],
+                "allow-dependencies": [],
+                "comment-summary-in-pr": "never",
+                "retry-on-snapshot-warnings": True,
+                "warn-only": False,
+            }
+            (root / "config/supply-chain/dependency-policy.json").write_text(
+                json.dumps(policy)
+            )
+            (root / "config/supply-chain/dependency-exceptions.json").write_text(
+                json.dumps(exception)
+            )
+            (root / ".github/dependency-review-config.yml").write_text(
+                json.dumps(action)
+            )
+            (root / "config/supply-chain/osps-baseline.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": "1",
+                        "baseline_version": "2026.08.28",
+                        "review_due": "2027-03-01",
+                        "controls": [],
+                    }
+                )
+            )
+            (root / "config/supply-chain/revoked-releases.json").write_text(
+                json.dumps({"schema_version": "1", "revoked_releases": []})
+            )
+
+            release.validate_policy(root, today=date(2026, 12, 1))
+
     def test_workflow_audit_enforces_release_trust_separation(self):
         from scripts.code_analysis.audit_workflows import audit_supply_chain_workflows
 

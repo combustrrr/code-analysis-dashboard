@@ -66,7 +66,7 @@ class ScannerCatalogTests(unittest.TestCase):
         projects = json.loads(Path('.github/code-analysis/projects.json').read_text())
         deployed = projects['scanner_catalog']
         accepted = set(deployed['baseline_channels']) | set(deployed['extension_channels'])
-        self.assertEqual(len(channels), 118)
+        self.assertEqual(len(channels), 129)
         self.assertEqual(len(accepted), deployed['channel_count'])
         for project in projects['projects']:
             self.assertEqual(set(project['enabled_scanners']), accepted)
@@ -82,13 +82,16 @@ class ScannerCatalogTests(unittest.TestCase):
                               'ext-detekt', 'ext-ktlint', 'ext-credential-digger', 'ext-whispers',
                               'ext-clippy', 'ext-cargo-audit', 'ext-staticcheck', 'ext-gosec',
                               'ext-govulncheck', 'ext-phpstan', 'ext-psalm', 'ext-composer-audit',
-                              'ext-rubocop', 'ext-bundler-audit', 'ext-cppcheck'}, channels)
-        self.assertEqual(identity()['channel_count'], 118)
+                              'ext-rubocop', 'ext-bundler-audit', 'ext-cppcheck',
+                              'ext-agentic-radar', 'ext-ansible-lint', 'ext-cfn-nag', 'ext-dockle',
+                              'ext-kubeaudit', 'ext-kubent', 'ext-kubescape', 'ext-terrascan',
+                              'ext-modelscan', 'ext-cosign-verify', 'ext-slsa-verifier'}, channels)
+        self.assertEqual(identity()['channel_count'], 129)
         self.assertFalse(catalog['selection_policy']['repository_name_rules'])
 
     def test_every_channel_has_complete_governance_and_immutable_selection_contract(self):
         contracts = contract_by_channel()
-        self.assertEqual(len(contracts), 118)
+        self.assertEqual(len(contracts), 129)
         for channel, contract in contracts.items():
             with self.subTest(channel=channel):
                 self.assertIn(contract['layer'], {'baseline', 'extension'})

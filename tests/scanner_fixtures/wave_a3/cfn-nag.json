@@ -1,0 +1,1 @@
+[{"filename":"infra/template.yaml","violations":[{"id":"W35","type":"WARN","message":"Bucket logging is not configured","line_number":7}]}]

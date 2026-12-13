@@ -54,3 +54,10 @@ composer-audit, RuboCop, bundler-audit, and cppcheck. It uses generated scanner
 configuration rather than repository extensions, installs only the checksum-locked gem
 closure, pins ruby-advisory-db to one commit, rejects unsafe archive members and paths,
 and retains sanitized canonical JSON instead of raw scanner output.
+
+`adapters/wave_a3_scanners.py` is the trusted boundary for Agentic Radar, ansible-lint,
+cfn-nag, Dockle, kubeaudit, kubent, Kubescape, Terrascan, ModelScan, cosign verify, and
+slsa-verifier. It verifies the reviewed Wave A3 lock manifests, bounds downloads and
+native output, rejects unsafe archive members and descriptor values, invokes only an
+absolute executable allowlist without a shell, and converts native output to sanitized
+canonical findings.

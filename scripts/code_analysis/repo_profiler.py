@@ -126,6 +126,15 @@ def _profile(entries: list[dict[str, Any]], manifest_text: dict[str, str], profi
     if infrastructure["cloudformation"] and "surface:cloudformation" not in capabilities["capabilities"]:
         capabilities["capabilities"].append("surface:cloudformation")
         capabilities["evidence"]["surface:cloudformation"] = infrastructure["cloudformation"]
+    if infrastructure["cloudformation"] and "artifact:cloudformation" not in capabilities["capabilities"]:
+        capabilities["capabilities"].append("artifact:cloudformation")
+        capabilities["evidence"]["artifact:cloudformation"] = infrastructure["cloudformation"]
+    agent_frameworks = {"AutoGen", "CrewAI", "LangChain", "LangGraph", "n8n", "OpenAI Agents"}
+    agent_evidence = _evidence([path for row in frameworks if row["name"] in agent_frameworks
+                                for path in row["evidence"]])
+    if agent_evidence and "surface:agentic-workflow" not in capabilities["capabilities"]:
+        capabilities["capabilities"].append("surface:agentic-workflow")
+        capabilities["evidence"]["surface:agentic-workflow"] = agent_evidence
     if any(row["name"] in {"React", "Vue", "Angular", "Svelte", "Next.js", "Vite"} for row in frameworks) and "surface:ui" not in capabilities["capabilities"]:
         capabilities["capabilities"].append("surface:ui")
         capabilities["evidence"]["surface:ui"] = ["dependency-manifest"]

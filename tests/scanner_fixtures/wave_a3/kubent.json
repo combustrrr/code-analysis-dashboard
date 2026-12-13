@@ -1,0 +1,1 @@
+{"deprecated":[{"ruleSet":"deprecated-1-25","apiVersion":"batch/v1beta1","kind":"CronJob","namespace":"default","name":"nightly","replaceWith":"batch/v1","file":"k8s/cronjob.yaml","line":1}]}

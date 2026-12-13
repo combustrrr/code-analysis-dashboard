@@ -20,7 +20,8 @@ Workflow ownership is grouped by responsibility:
 
 The generated source workflow also emits one isolated job per service extension,
 including the Wave A1 universal, Go, and Rust scanners and the Wave A2 PHP, Ruby, and
-C/C++ scanners. Edit `service.json` and its
+C/C++ scanners. Wave A3 adds capability-gated IaC, Kubernetes, model-artifact,
+container-signature, provenance, and agent-workflow scanners. Edit `service.json` and its
 trusted adapter, then regenerate; never hand-edit generated scanner jobs.
 - `reusable-*.yml`: immutable workflow implementations referenced by installed wrappers.
 - `pages.yml`: static UI build and publication.

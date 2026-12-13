@@ -535,6 +535,7 @@ def validate_policy(root: Path = ROOT, today: date | None = None) -> None:
         raise ReleaseError("dependency license deny list is invalid")
     active_ghsas: list[str] = []
     active_dependencies: list[str] = []
+    active_dependency_licenses: list[str] = []
     rows = exceptions.get("exceptions")
     if exceptions.get("schema_version") != "1" or not isinstance(rows, list):
         raise ReleaseError("dependency exception register is invalid")
@@ -567,6 +568,11 @@ def validate_policy(root: Path = ROOT, today: date | None = None) -> None:
             active_ghsas.append(row["value"])
         elif row["type"] == "dependency" and row["value"]:
             active_dependencies.append(row["value"])
+        elif row["type"] == "dependency_license" and re.fullmatch(
+            r"pkg:[a-z0-9.+-]+/[A-Za-z0-9._~-]+@[A-Za-z0-9._+~-]+",
+            row["value"],
+        ):
+            active_dependency_licenses.append(row["value"])
         else:
             raise ReleaseError(
                 f"dependency exception type or value is invalid: {row['id']}"
@@ -576,6 +582,7 @@ def validate_policy(root: Path = ROOT, today: date | None = None) -> None:
         "fail-on-scopes": policy["vulnerability"]["scopes"],
         "deny-licenses": denied,
         "allow-ghsas": sorted(active_ghsas),
+        "allow-dependencies-licenses": sorted(active_dependency_licenses),
         "allow-dependencies": sorted(active_dependencies),
         "comment-summary-in-pr": "never",
         "retry-on-snapshot-warnings": True,

@@ -1,4 +1,14 @@
 {
   "schema_version": "1",
-  "exceptions": []
+  "exceptions": [
+    {
+      "id": "wave-a3-ansible-lint-copyleft-cli",
+      "type": "dependency_license",
+      "value": "pkg:pypi/ansible-lint@26.11.1",
+      "owner": "security-maintainers",
+      "rationale": "Reviewed copyleft scanner CLI runs as an isolated subprocess and is not linked into or redistributed with the application.",
+      "scope": "wave-a3-scanner-installation",
+      "expires": "2027-03-01"
+    }
+  ]
 }

@@ -1,6 +1,6 @@
 {
   "schema_version": "repo-profile-rules-v1",
-  "version": "2026.12.1",
+  "version": "2026.12.2",
   "excluded_directories": [
     ".git", ".next", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox",
     ".venv", "build", "coverage", "dist", "node_modules", "vendor", "venv"
@@ -36,6 +36,7 @@
   },
   "frameworks": {
     "Angular": ["@angular/core"],
+    "AutoGen": ["autogen", "pyautogen"],
     "ASP.NET": ["microsoft.aspnetcore"],
     "CrewAI": ["crewai"],
     "Django": ["django"],
@@ -45,6 +46,8 @@
     "LangGraph": ["langgraph"],
     "Laravel": ["laravel/framework"],
     "Next.js": ["next"],
+    "n8n": ["n8n"],
+    "OpenAI Agents": ["openai-agents", "openai_agents"],
     "React": ["react", "react-dom"],
     "Ruby on Rails": ["rails"],
     "Spring": ["spring-boot", "org.springframework"],

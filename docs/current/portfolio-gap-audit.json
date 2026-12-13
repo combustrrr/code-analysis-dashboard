@@ -1,6 +1,6 @@
 {
   "schema_version": "portfolio-gap-audit-v1",
-  "catalog_version": "2026.12.41",
+  "catalog_version": "2026.12.42",
   "generated_from": {
     "issue": "https://github.com/combustrrr/code-analysis-dashboard/issues/127",
     "chat_export_sha256": "1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede",
@@ -13,8 +13,8 @@
   "summary": {
     "tools": 158,
     "Implemented": 72,
-    "Partially Wired": 0,
-    "Pending": 86,
+    "Partially Wired": 11,
+    "Pending": 75,
     "categories": {
       "engine_type": {
         "deterministic": 124,
@@ -897,9 +897,9 @@
       "tool_id": "agentic-radar",
       "tool": "Agentic Radar",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-agentic-radar",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "architecture_review",
@@ -915,18 +915,21 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Add deterministic agent-workflow capability evidence and benchmark CrewAI, LangGraph, and MCP fixtures."
+        "missing deployed catalog membership"
       ]
     },
     {
       "tool_id": "ansible-lint",
       "tool": "ansible-lint",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-ansible-lint",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "security_iac",
@@ -942,9 +945,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run offline against discovered playbooks with pinned rules."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -1147,9 +1153,9 @@
       "tool_id": "cfn-nag",
       "tool": "cfn-nag",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-cfn-nag",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "security_iac",
@@ -1165,9 +1171,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run independently of cfn-lint for CloudFormation security rules."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -1343,9 +1352,9 @@
       "tool_id": "cosign-verify",
       "tool": "cosign verify",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-cosign-verify",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "security_sca_sbom",
@@ -1361,9 +1370,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run keyless verification whenever a shipping image or signed blob is present."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -1653,9 +1665,9 @@
       "tool_id": "dockle",
       "tool": "Dockle",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-dockle",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "security_iac",
@@ -1671,9 +1683,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run against exact shipping-image digest beside Trivy."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -2650,9 +2665,9 @@
       "tool_id": "kubeaudit",
       "tool": "kubeaudit",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-kubeaudit",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "security_iac",
@@ -2668,18 +2683,21 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run manifest mode only and normalize audit results."
+        "missing deployed catalog membership"
       ]
     },
     {
       "tool_id": "kubent",
       "tool": "kubent",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-kubent",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "security_iac",
@@ -2695,18 +2713,21 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Use file mode only and record target Kubernetes version."
+        "missing deployed catalog membership"
       ]
     },
     {
       "tool_id": "kubescape",
       "tool": "Kubescape",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-kubescape",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "security_iac",
@@ -2722,9 +2743,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Use framework scans against local manifests and pin controls."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -2955,9 +2979,9 @@
       "tool_id": "modelscan",
       "tool": "ModelScan",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-modelscan",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "security_sast",
@@ -2973,9 +2997,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Add a non-executing hostile-model corpus and artifact-size bounds."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -3795,9 +3822,9 @@
       "tool_id": "slsa-verifier",
       "tool": "slsa-verifier",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "CAPABILITY_GATED",
+      "channel": "ext-slsa-verifier",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "security_sca_sbom",
@@ -3813,9 +3840,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Run whenever a source or binary artifact includes SLSA provenance."
+        "missing deployed catalog membership"
       ]
     },
     {
@@ -4107,9 +4137,9 @@
       "tool_id": "terrascan",
       "tool": "Terrascan",
       "kind": "deterministic_scanner",
-      "channel": null,
-      "implementation_status": "Pending",
-      "operational_state": "ACTIVATION_PLANNED",
+      "channel": "ext-terrascan",
+      "implementation_status": "Partially Wired",
+      "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
       "target_domain": "security_iac",
@@ -4126,9 +4156,12 @@
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
-      "repository_evidence": [],
+      "repository_evidence": [
+        "generated-producer-path",
+        "catalog-activation-evidence"
+      ],
       "gaps": [
-        "Pin policies and benchmark independently of Checkov, Trivy, and KICS."
+        "missing deployed catalog membership"
       ]
     },
     {

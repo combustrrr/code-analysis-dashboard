@@ -14,6 +14,9 @@
     "SSPL-1.0"
   ],
   "allow-ghsas": [],
+  "allow-dependencies-licenses": [
+    "pkg:pypi/ansible-lint@26.11.1"
+  ],
   "allow-dependencies": [],
   "comment-summary-in-pr": "never",
   "retry-on-snapshot-warnings": true,

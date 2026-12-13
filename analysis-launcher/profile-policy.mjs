@@ -109,10 +109,16 @@ export function detectedCapabilities(paths,profile={}){
     }
     if(/(^|\/)serverless\.ya?ml$/.test(path))add('surface:iac',path);
     if(/\.ya?ml$/.test(path))add('surface:yaml',path);
+    const lowerPath=path.toLowerCase();
+    if(name==='ansible.cfg'||`/${lowerPath}`.includes('/roles/')||`/${lowerPath}`.includes('/playbooks/'))add('artifact:ansible',path);
+    if(/\.(?:bin|ckpt|h5|joblib|keras|npy|npz|onnx|pkl|pickle|pt|pth|safetensors)$/i.test(path))add('artifact:ml-model',path);
+    if(lowerPath==='.code-analysis/shipping-images.json')add('artifact:shipping-image',path);
+    if(lowerPath==='.code-analysis/signed-containers.json')add('artifact:signed-container',path);
+    if(lowerPath==='.code-analysis/slsa-targets.json'||/\.intoto\.jsonl?$/.test(lowerPath))add('artifact:provenance',path);
     if(/(^|\/)(?:openapi|swagger)\.(?:json|ya?ml)$/i.test(path))add('api:openapi',path);
     if(/\.(?:graphql|gql)$/.test(path))add('api:graphql',path);
     if(/\.(?:pkl|pickle|joblib|pt|pth|bin|npy|npz)$/i.test(path))add('artifact:pickle-model',path);
-    if(/(^|\/)(?:mcp\.json|mcp\.ya?ml)$/.test(path)||path.split('/').includes('.mcp'))add('surface:mcp',path);
+    if(/(^|\/)(?:mcp\.json|mcp\.ya?ml)$/.test(path)||path.split('/').includes('.mcp')){add('surface:mcp',path);add('surface:agentic-workflow',path);}
   }
   const commands=profile?.commands&&typeof profile.commands==='object'?profile.commands:{};
   const frontend=['frontend_build_command','frontend_preview_command','frontend_preview_url','frontend_lighthouse_budgets'].every(key=>key in profile);

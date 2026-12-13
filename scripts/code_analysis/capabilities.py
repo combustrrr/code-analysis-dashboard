@@ -1,12 +1,11 @@
 """Deterministic capability evidence from an immutable source checkout."""
 from __future__ import annotations
 
-import json
 import hashlib
+import json
 import re
-from pathlib import Path
-
 import tomllib
+from pathlib import Path
 
 IGNORED = {'.git', '.venv', 'venv', 'node_modules', 'vendor', 'dist', 'build',
            '.tox', '.mypy_cache', '.pytest_cache', 'coverage', '.next'}
@@ -32,6 +31,20 @@ DEPENDENCY_NAMES = {
     'pyproject.toml', 'requirements.txt', 'requirements-dev.txt',
     'requirements-test.txt', 'setup.cfg', 'setup.py', 'uv.lock', 'yarn.lock',
 }
+MODEL_SUFFIXES = {'.bin', '.ckpt', '.h5', '.joblib', '.keras', '.npy', '.npz', '.onnx',
+                  '.pkl', '.pickle', '.pt', '.pth', '.safetensors'}
+
+
+def contains_yaml_key(text: str, keys: set[str], *, list_item: bool = False) -> bool:
+    """Find an exact top-level-ish YAML key with linear, bounded parsing."""
+    for line in text.splitlines():
+        candidate = line.lstrip()
+        if list_item and candidate.startswith('-'):
+            candidate = candidate[1:].lstrip()
+        key, separator, _value = candidate.partition(':')
+        if separator and key in keys:
+            return True
+    return False
 
 
 def detect_paths(paths: list[str], profile: dict | None = None) -> dict:
@@ -87,6 +100,17 @@ def detect_paths(paths: list[str], profile: dict | None = None) -> dict:
             add('surface:iac', path)
         if suffix in {'.yml', '.yaml'}:
             add('surface:yaml', path)
+        lower_path = path.lower()
+        if name == 'ansible.cfg' or '/roles/' in f'/{lower_path}' or '/playbooks/' in f'/{lower_path}':
+            add('artifact:ansible', path)
+        if suffix in MODEL_SUFFIXES:
+            add('artifact:ml-model', path)
+        if lower_path == '.code-analysis/shipping-images.json':
+            add('artifact:shipping-image', path)
+        if lower_path == '.code-analysis/signed-containers.json':
+            add('artifact:signed-container', path)
+        if lower_path == '.code-analysis/slsa-targets.json' or lower_path.endswith(('.intoto.jsonl', '.intoto.json')):
+            add('artifact:provenance', path)
         if suffix == '.toml':
             add('artifact:toml', path)
         if suffix in {'.html', '.htm'}:
@@ -111,6 +135,7 @@ def detect_paths(paths: list[str], profile: dict | None = None) -> dict:
             add('artifact:pickle-model', path)
         if name in {'mcp.json', 'mcp.yaml', 'mcp.yml'} or '.mcp' in path.split('/'):
             add('surface:mcp', path)
+            add('surface:agentic-workflow', path)
 
     profile = profile or {}
     if all(key in profile for key in ('frontend_build_command', 'frontend_preview_command',
@@ -208,13 +233,18 @@ def detect(source: Path, profile: dict | None = None) -> dict:
             add('api:openapi', relative)
         if 'AWSTemplateFormatVersion' in text or re.search(r'(?m)^\s*Type:\s*AWS::', text):
             add('surface:cloudformation', relative)
+            add('artifact:cloudformation', relative)
+        if contains_yaml_key(text, {'hosts', 'tasks', 'roles'}, list_item=True):
+            add('artifact:ansible', relative)
 
     ui_dependencies = {'react', 'react-dom', 'vue', '@angular/core', 'svelte', 'next', 'vite'}
     if dependencies & ui_dependencies:
         add('surface:ui', 'dependency-manifest')
-    agent_dependencies = {'mcp', '@modelcontextprotocol/sdk', 'langchain', 'langgraph', 'crewai'}
+    agent_dependencies = {'mcp', '@modelcontextprotocol/sdk', 'langchain', 'langgraph', 'crewai',
+                          'autogen', 'pyautogen', 'openai-agents', 'n8n'}
     if dependencies & agent_dependencies:
         add('surface:mcp', 'dependency-manifest')
+        add('surface:agentic-workflow', 'dependency-manifest')
     return {
         'schema_version': 'source-capabilities-v1',
         'capabilities': sorted(evidence),

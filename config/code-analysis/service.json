@@ -1178,6 +1178,50 @@
       "evidence_source": "DETERMINISTIC",
       "sensitive": false,
       "catalog_contract": {"profile":"credentialless-source","layer":"extension","capabilities":["language:c-cpp"],"license":"GPL-3.0-only","source":"https://github.com/danmar/cppcheck","pin_source":"config/code-analysis/wave-a2-pins.json","native_format":"xml-sanitized","sarif":false,"overlap":["ext-flawfinder","semgrep","codeql"],"expected_value":"Independent C and C++ security, portability, performance, and correctness diagnostics from checksum-pinned source."}
+    },
+    {
+      "channel":"ext-agentic-radar","name":"Agentic Radar","class":"code","surface":"agentic-workflows","mode":"source","adapter":"scripts/code_analysis/adapters/wave_a3_scanners.py","timeout_minutes":25,"evidence_source":"DETERMINISTIC","sensitive":false,
+      "catalog_contract":{"profile":"credentialless-source","layer":"extension","capabilities":["surface:agentic-workflow"],"license":"Apache-2.0","source":"https://github.com/splx-ai/agentic-radar","pin_source":"config/code-analysis/wave-a3-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["ext-governed-ai-reviewer"],"expected_value":"Static agent, tool, MCP, and workflow architecture inventory without runtime agent execution or provider credentials."}
+    },
+    {
+      "channel":"ext-ansible-lint","name":"ansible-lint","class":"infrastructure","surface":"ansible","mode":"source","adapter":"scripts/code_analysis/adapters/wave_a3_scanners.py","timeout_minutes":25,"evidence_source":"DETERMINISTIC","sensitive":false,
+      "catalog_contract":{"profile":"credentialless-source","layer":"extension","capabilities":["artifact:ansible"],"license":"GPL-3.0-or-later","source":"https://github.com/ansible/ansible-lint","pin_source":"config/code-analysis/wave-a3-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["checkov","ext-yamllint"],"expected_value":"Offline Ansible syntax, safety, and maintainability findings from a complete hash-locked wheel closure."}
+    },
+    {
+      "channel":"ext-cfn-nag","name":"cfn-nag","class":"infrastructure","surface":"cloudformation-security","mode":"source","adapter":"scripts/code_analysis/adapters/wave_a3_scanners.py","timeout_minutes":25,"evidence_source":"DETERMINISTIC","sensitive":false,
+      "catalog_contract":{"profile":"credentialless-source","layer":"extension","capabilities":["artifact:cloudformation"],"license":"MIT","source":"https://github.com/stelligent/cfn_nag","pin_source":"config/code-analysis/wave-a3-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["ext-cfn-lint","checkov"],"expected_value":"CloudFormation security-rule findings independent of schema validation, using a checksum-locked Ruby gem closure."}
+    },
+    {
+      "channel":"ext-dockle","name":"Dockle","class":"infrastructure","surface":"shipping-image-hardening","mode":"source","adapter":"scripts/code_analysis/adapters/wave_a3_scanners.py","timeout_minutes":25,"evidence_source":"DETERMINISTIC","sensitive":false,
+      "catalog_contract":{"profile":"credentialless-source","layer":"extension","capabilities":["artifact:shipping-image"],"license":"Apache-2.0","source":"https://github.com/goodwithtech/dockle","pin_source":"config/code-analysis/wave-a3-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["shipping-image-cves","trivy"],"expected_value":"CIS-aligned hardening findings for exact digest-pinned shipping images."}
+    },
+    {
+      "channel":"ext-kubeaudit","name":"kubeaudit","class":"infrastructure","surface":"kubernetes-security","mode":"source","adapter":"scripts/code_analysis/adapters/wave_a3_scanners.py","timeout_minutes":20,"evidence_source":"DETERMINISTIC","sensitive":false,
+      "catalog_contract":{"profile":"credentialless-source","layer":"extension","capabilities":["surface:kubernetes"],"license":"MIT","source":"https://github.com/Shopify/kubeaudit","pin_source":"config/code-analysis/wave-a3-pins.json","native_format":"json-lines-sanitized","sarif":false,"overlap":["ext-kube-linter","ext-kube-score","ext-kubescape"],"expected_value":"Manifest-only Kubernetes security audit findings without cluster credentials."}
+    },
+    {
+      "channel":"ext-kubent","name":"kubent","class":"infrastructure","surface":"kubernetes-deprecation","mode":"source","adapter":"scripts/code_analysis/adapters/wave_a3_scanners.py","timeout_minutes":20,"evidence_source":"DETERMINISTIC","sensitive":false,
+      "catalog_contract":{"profile":"credentialless-source","layer":"extension","capabilities":["surface:kubernetes"],"license":"MIT","source":"https://github.com/doitintl/kube-no-trouble","pin_source":"config/code-analysis/wave-a3-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["ext-pluto"],"expected_value":"File-mode Kubernetes API deprecation findings without live cluster access."}
+    },
+    {
+      "channel":"ext-kubescape","name":"Kubescape","class":"infrastructure","surface":"kubernetes-security","mode":"source","adapter":"scripts/code_analysis/adapters/wave_a3_scanners.py","timeout_minutes":30,"evidence_source":"DETERMINISTIC","sensitive":false,
+      "catalog_contract":{"profile":"credentialless-source","layer":"extension","capabilities":["surface:kubernetes"],"license":"Apache-2.0","source":"https://github.com/kubescape/kubescape","pin_source":"config/code-analysis/wave-a3-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["ext-kubeaudit","ext-kube-linter","ext-kube-score"],"expected_value":"Offline NSA framework checks over local Kubernetes manifests without cluster credentials."}
+    },
+    {
+      "channel":"ext-terrascan","name":"Terrascan","class":"infrastructure","surface":"iac-security","mode":"source","adapter":"scripts/code_analysis/adapters/wave_a3_scanners.py","timeout_minutes":25,"evidence_source":"DETERMINISTIC","sensitive":false,
+      "catalog_contract":{"profile":"credentialless-source","layer":"extension","capabilities":["surface:iac"],"license":"Apache-2.0","source":"https://github.com/tenable/terrascan","pin_source":"config/code-analysis/wave-a3-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["checkov","ext-kics","ext-tfsec"],"expected_value":"Independent IaC policy findings from a checksum-pinned native release."}
+    },
+    {
+      "channel":"ext-modelscan","name":"ModelScan","class":"security","surface":"ml-model-security","mode":"source","adapter":"scripts/code_analysis/adapters/wave_a3_scanners.py","timeout_minutes":25,"evidence_source":"DETERMINISTIC","sensitive":false,
+      "catalog_contract":{"profile":"credentialless-source","layer":"extension","capabilities":["artifact:ml-model"],"license":"Apache-2.0","source":"https://github.com/protectai/modelscan","pin_source":"config/code-analysis/wave-a3-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["ext-picklescan","ext-fickling"],"expected_value":"Non-executing hostile-model format inspection from a complete hash-locked wheel closure."}
+    },
+    {
+      "channel":"ext-cosign-verify","name":"cosign verify","class":"dependencies","surface":"container-signature","mode":"source","adapter":"scripts/code_analysis/adapters/wave_a3_scanners.py","timeout_minutes":20,"evidence_source":"DETERMINISTIC","sensitive":false,
+      "catalog_contract":{"profile":"credentialless-source","layer":"extension","capabilities":["artifact:signed-container"],"license":"Apache-2.0","source":"https://github.com/sigstore/cosign","pin_source":"config/code-analysis/wave-a3-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["sbom-license-provenance"],"expected_value":"Keyless signature verification for exact digest-pinned images with explicit certificate identity and issuer."}
+    },
+    {
+      "channel":"ext-slsa-verifier","name":"slsa-verifier","class":"dependencies","surface":"provenance-verification","mode":"source","adapter":"scripts/code_analysis/adapters/wave_a3_scanners.py","timeout_minutes":20,"evidence_source":"DETERMINISTIC","sensitive":false,
+      "catalog_contract":{"profile":"credentialless-source","layer":"extension","capabilities":["artifact:provenance"],"license":"Apache-2.0","source":"https://github.com/slsa-framework/slsa-verifier","pin_source":"config/code-analysis/wave-a3-pins.json","native_format":"json-sanitized","sarif":false,"overlap":["sbom-license-provenance"],"expected_value":"SLSA provenance subject and source binding for declared local artifacts."}
     }
   ],
   "launch_endpoint": "https://code-analysis-launcher.icsarthak9.workers.dev"
