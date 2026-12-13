@@ -11,6 +11,8 @@ from typing import Any, cast
 
 import yaml
 
+from scripts.code_analysis.dependency_locks import install_command
+
 ROOT = Path(__file__).resolve().parents[2]
 CHECKOUT = 'actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803'
 UPLOAD = 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'
@@ -129,6 +131,24 @@ def render_source_step(step: dict[str, Any], name: str) -> dict[str, Any] | None
         step['continue-on-error'] = True
     if name == 'atheris-state-machine' and 'run' in step:
         step['run'] = step['run'].replace('../tests/security_canary/', '../.analysis-tooling/tests/security_canary/')
+    lock_for_step = {
+        'Install pinned tools': 'ci-py311',
+        'Install tools': 'ci-py311',
+        'Install Semgrep': 'semgrep-py311',
+        'Install Checkov': 'checkov-py311',
+        'Install trusted reporting dependencies': 'ci-py311',
+    }.get(str(step.get('name', '')))
+    if lock_for_step:
+        step['run'] = install_command(lock_for_step, '$GITHUB_WORKSPACE/.analysis-tooling')
+    if step.get('name') == 'Install dependencies + Pyright':
+        step['run'] = ('PYTHONPATH="$GITHUB_WORKSPACE/.analysis-tooling" '
+                       'python -m scripts.code_analysis.run_profile python-install '
+                       '--source "$GITHUB_WORKSPACE"')
+    if step.get('name') == 'Install bounded fuzz target':
+        step['run'] = ('PYTHONPATH="$GITHUB_WORKSPACE/.analysis-tooling" '
+                       'python -m scripts.code_analysis.run_profile python-install '
+                       '--source "$GITHUB_WORKSPACE"\n'
+                       + install_command('atheris-py312', '$GITHUB_WORKSPACE/.analysis-tooling'))
     return step
 
 
@@ -143,7 +163,7 @@ def configure_profile_steps(name: str, number: int, job: dict[str, Any],
         job['env'].pop('SNYK_TOKEN', None)
         job['env']['SNYK_CONFIGURED'] = 'false'
         steps.insert(1, tooling_checkout())
-    if name in {'test-coverage', 'typescript-quality'}:
+    if name in {'test-coverage', 'typescript-quality', 'python-types', 'checkov'}:
         if not any(step.get('with', {}).get('path') == '.analysis-tooling' for step in steps):
             steps.insert(1, tooling_checkout())
         tasks = {'Install dependencies': 'python-install', 'Run pytest with coverage': 'python-test',
@@ -159,7 +179,10 @@ def configure_profile_steps(name: str, number: int, job: dict[str, Any],
         steps = [step for step in steps if step.get('name') != 'Start FastAPI Backend in Background']
         for step in steps:
             if step.get('name') == 'Install dependencies & Schemathesis':
-                step['run'] = 'PYTHONPATH="$GITHUB_WORKSPACE/.analysis-tooling" python -m scripts.code_analysis.run_profile python-install --source "$GITHUB_WORKSPACE"\npython -m pip install schemathesis==3.39.16 httpx==0.29.0'
+                step['run'] = ('PYTHONPATH="$GITHUB_WORKSPACE/.analysis-tooling" '
+                               'python -m scripts.code_analysis.run_profile python-install '
+                               '--source "$GITHUB_WORKSPACE"\n'
+                               + install_command('schemathesis-py311', '$GITHUB_WORKSPACE/.analysis-tooling'))
             elif step.get('name') == 'Run API Fuzzing (Schemathesis)':
                 step['run'] = 'PYTHONPATH="$GITHUB_WORKSPACE/.analysis-tooling" python -m scripts.code_analysis.run_profile api-fuzz --source "$GITHUB_WORKSPACE"'
             elif (step.get('name') in {'Upload Fuzzing Report', 'Upload schemathesis-report as artifact'}
@@ -214,7 +237,7 @@ def scorecard_steps() -> list[dict[str, Any]]:
              'path': 'openssf-scorecard.sarif\nscorecard-status.json\nscorecard-native.json', 'retention-days': 7}}]
 
 
-def isolate_steps(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def isolate_steps(steps: list[dict[str, Any]], name: str) -> list[dict[str, Any]]:
     isolated: list[dict[str, Any]] = []
     for step in steps:
         if step.get('uses', '').startswith('actions/checkout@') and step.get('with', {}).get('path') == '.analysis-tooling':
@@ -240,8 +263,9 @@ def isolate_steps(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
                                if 'trusted_entry.py' in str(step.get('run', '')))
             isolated.insert(setup_index, {'name': 'Set up Python 3.11 for trusted analysis runtime',
                                           'uses': PYTHON, 'with': {'python-version': '3.11'}})
-        isolated.insert(setup_index + 1, {'name': 'Install pinned trusted analysis runtime',
-                         'run': 'python -m pip install --requirement "$RUNNER_TEMP/analysis-tooling/.ci/requirements.txt"'})
+        runtime_lock = 'trusted-runtime-py312' if name == 'atheris-state-machine' else 'ci-py311'
+        isolated.insert(setup_index + 1, {'name': 'Install hash-locked trusted analysis runtime',
+                         'run': install_command(runtime_lock, '$RUNNER_TEMP/analysis-tooling')})
     return isolated
 
 
@@ -308,7 +332,7 @@ def build_template_job(name: str, original: object, number: int,
         configure_sonar_access(steps)
     if name == 'openssf-scorecard':
         steps = scorecard_steps()
-    isolated = isolate_steps(steps)
+    isolated = isolate_steps(steps, name)
     configure_portable_steps(profile, name, isolated)
     job['steps'] = isolated
     strip_isolated_step_secrets(job, name)
@@ -389,7 +413,8 @@ def generate(config: dict[str, Any] | None = None) -> str:
         'runs-on': 'ubuntu-24.04', 'timeout-minutes': 30, 'permissions': {'contents': 'read', 'actions': 'read'},
         'steps': [{'uses': CHECKOUT, 'with': {'ref': '${{ inputs.tooling_sha }}', 'persist-credentials': False}},
             {'uses': PYTHON, 'with': {'python-version': '3.11'}},
-            {'name': 'Install trusted reporting dependencies', 'run': 'python -m pip install click==8.5.1 ruff==0.17.6'},
+            {'name': 'Install hash-locked trusted reporting dependencies',
+             'run': install_command('ci-py311')},
             {'uses': CHECKOUT, 'with': {'repository': '${{ fromJSON(inputs.target).source_repository }}',
                 'ref': '${{ fromJSON(inputs.target).head_sha }}', 'path': '.source', 'persist-credentials': False}},
             {'name': 'Collect exact producer artifacts and assemble report',

@@ -64,6 +64,18 @@ an enumerated checksum-locked gem closure, and native release assets are SHA-256
 The shipping-image, signed-container, and SLSA descriptor files are data-only allowlists:
 they must retain immutable digests or checkout-contained paths and must never introduce a
 shell command, mutable tag, cluster credential, or provider credential.
+
+Workflow-owned Python environments use purpose-specific input and resolved lock files in
+`.ci/python-locks/`. Every resolved dependency must carry a SHA-256 distribution hash,
+and generated workflows install with both `--require-hashes` and
+`--only-binary=:all:`. Regenerate a changed profile with the reviewed `uv==0.9.26`
+compiler for the workflow's declared Python version and the
+`x86_64-manylinux_2_34` runner platform, inspect the complete transitive diff, regenerate
+the source/reusable workflows, and run compatibility before promotion. A missing wheel,
+hash, or registered lock fails closed; do not fall back to an unhashed install.
+The uv compiler itself is excluded from automatic dependency updates because an updater
+cannot safely replace the executable currently generating its own candidate lock. Review
+and update its direct pin and regenerated locks together in a focused maintenance change.
 An adapter crash, timeout, missing result, malformed result, or wrong revision is
 reported for that channel. Healthy sibling evidence remains publishable. A rerun
 cannot borrow the adapter'"'"'s old output. Vendor checks unavailable through a plan
@@ -166,7 +178,8 @@ Stable major, minor, patch, digest, and pin updates can
 auto-merge only after that required check and every other branch protection passes.
 The grouped PR makes the exact scanner stack the unit that is tested and promoted.
 Add a scanner's real compatibility test before registering its pin for automatic merge.
-Update the Semgrep and Click pins in the standalone SAST workflow template together.
+Update the Semgrep and Click pins in the standalone SAST workflow template and
+`.ci/python-locks/semgrep-py311.in` together.
 Check Semgrep's published Click requirement, resolve the candidate pair in an isolated
 Python 3.11 environment, and update the matching service test. Renovate leaves this pair
 to maintainers and continues updating Click where the service pins it separately.

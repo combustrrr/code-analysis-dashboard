@@ -5,7 +5,7 @@ import shutil
 from pathlib import Path
 
 ALLOWED_EXECUTABLES = frozenset({
-    "aws", "cargo", "curl", "docker", "gem", "git", "go", "make", "php", "rustup",
+    "aws", "cargo", "curl", "docker", "gem", "git", "go", "make", "php", "rustup", "uv",
     "schemathesis",
 })
 

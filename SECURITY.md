@@ -10,7 +10,8 @@ for provenance but are not supported unless `SUPPORT.md` explicitly says otherwi
 
 ## Reporting a vulnerability
 
-Use GitHub's **Report a vulnerability** option in the repository Security tab.
+Use GitHub's **Report a vulnerability** option in the repository Security tab or open the
+[private vulnerability report form](https://github.com/combustrrr/code-analysis-dashboard/security/advisories/new).
 This creates a private vulnerability report for the maintainers. Do not include
 credentials, detected secret values, personal data, or exploit details in a
 public issue, discussion, pull request, workflow log, or dashboard report.

@@ -78,6 +78,7 @@ def sync(root: Path):
     if count != 1:
         raise ValueError('Missing portable OSV action constant')
     portable_path.write_text(portable, encoding='utf-8')
+    subprocess.run([sys.executable, '-m', 'scripts.code_analysis.generate_python_locks'], cwd=root, check=True)
     subprocess.run([sys.executable, '-m', 'scripts.code_analysis.generate_source_workflow'], cwd=root, check=True)
     subprocess.run([sys.executable, '-m', 'scripts.code_analysis.generate_reusable_workflows'], cwd=root, check=True)
 

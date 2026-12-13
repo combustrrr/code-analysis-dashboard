@@ -131,20 +131,20 @@ class PortabilityTests(unittest.TestCase):
 
     def test_portable_pytest_pin_matches_authoritative_inventory(self):
         authoritative = next(line.split('==', 1)[1] for line in Path('.ci/requirements.txt').read_text(encoding='utf-8').splitlines() if line.startswith('pytest=='))
-        workflow = generate(self.config())
-        pins = set(__import__('re').findall(r'pytest==([0-9.]+)', workflow))
-        self.assertEqual(pins, {authoritative})
+        lock = Path('.ci/python-locks/ci-py311.txt').read_text(encoding='utf-8')
+        self.assertIn(f'pytest=={authoritative} \\', lock)
 
     def test_portable_python_installs_are_exactly_pinned_binary_distributions(self):
-        from scripts.code_analysis.portable_workflow import CI_REQUIREMENTS, scanner_jobs
+        from scripts.code_analysis.portable_workflow import scanner_jobs
         for name, job in scanner_jobs().items():
             if name == 'portable-osv-scanner':
                 continue
             install = next(step['run'] for step in job['steps']
-                           if step.get('name') == 'Install pinned scanner dependencies')
+                           if step.get('name') == 'Install hash-locked scanner dependencies')
             self.assertIn('--only-binary=:all:', install)
-            self.assertNotIn(' -r ', install)
-            self.assertTrue(all(requirement in install for requirement in CI_REQUIREMENTS))
+            self.assertIn('--require-hashes', install)
+            self.assertIn('.ci/python-locks/', install)
+            self.assertNotIn('==', install)
 
     def test_trusted_profile_runner_installs_its_pinned_runtime(self):
         jobs = yaml.safe_load(generate())['jobs']
@@ -154,9 +154,10 @@ class PortabilityTests(unittest.TestCase):
             runner = next(index for index, step in enumerate(steps)
                           if 'trusted_entry.py' in str(step.get('run', '')))
             runtime = next(index for index, step in enumerate(steps)
-                           if step.get('name') == 'Install pinned trusted analysis runtime')
+                           if step.get('name') == 'Install hash-locked trusted analysis runtime')
             self.assertLess(runtime, runner)
-            self.assertIn('$RUNNER_TEMP/analysis-tooling/.ci/requirements.txt', steps[runtime]['run'])
+            self.assertIn('--require-hashes', steps[runtime]['run'])
+            self.assertIn('$RUNNER_TEMP/analysis-tooling/.ci/python-locks/ci-py311.txt', steps[runtime]['run'])
         upload = next(step for step in jobs['scanner-7-schemathesis-fuzz']['steps']
                       if step.get('with', {}).get('name') == 'schemathesis-report')
         self.assertEqual(upload['with']['path'],

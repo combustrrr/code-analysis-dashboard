@@ -76,6 +76,11 @@ Actions workflows. Community scanner jobs are maintained in
 `11-source-analysis.yml` and `12-scanner-diagnostics.yml` are generated with
 `python -m scripts.code_analysis.generate_source_workflow`. The reusable source
 workflows are generated with `python -m scripts.code_analysis.generate_reusable_workflows`.
+`preferred-branch-analysis.yml` is generated with
+`python -m scripts.code_analysis.generate_operational_workflows`; its top-level token is
+read-only and only the `enqueue` job receives `actions: write` to dispatch the already
+authorized coordinator. All workflow-owned Python installs select a purpose-specific
+SHA-256 lock under `.ci/python-locks/` and fail closed in pip hash mode.
 
 Wave A1 adds independent capability-gated jobs for Clippy and cargo-audit
 (`language:rust`) and staticcheck, gosec, and govulncheck (`language:go`). Credential

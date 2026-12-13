@@ -9,6 +9,8 @@ from typing import Any
 
 import yaml
 
+from scripts.code_analysis.dependency_locks import validate_all_locks
+
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
 ANALYSIS_WORKFLOWS = {f"0{number}-" for number in range(1, 10)}
@@ -177,6 +179,19 @@ def audit_supply_chain_workflows() -> list[str]:
     release = load("release.yml")
     dependency = load("dependency-review.yml")
     load("scorecard.yml")
+    preferred = load("preferred-branch-analysis.yml")
+    preferred_jobs = preferred.get("jobs") or {}
+    if preferred.get("permissions") != {"contents": "read"}:
+        errors.append(
+            ".github/workflows/preferred-branch-analysis.yml: top-level permissions must remain read-only"
+        )
+    if (preferred_jobs.get("enqueue") or {}).get("permissions") != {
+        "contents": "read",
+        "actions": "write",
+    }:
+        errors.append(
+            ".github/workflows/preferred-branch-analysis.yml: actions write must be scoped to enqueue"
+        )
     release_jobs = release.get("jobs") or {}
     if release.get("permissions") != {}:
         errors.append(
@@ -260,7 +275,12 @@ def audit_supply_chain_workflows() -> list[str]:
 
 
 def audit() -> list[str]:
-    errors = [*audit_service_layout(), *audit_runtime_isolation(), *audit_supply_chain_workflows()]
+    errors = [
+        *audit_service_layout(),
+        *audit_runtime_isolation(),
+        *audit_supply_chain_workflows(),
+        *validate_all_locks(),
+    ]
     for path in sorted(WORKFLOWS.glob("*.y*ml")):
         relative = path.relative_to(ROOT).as_posix()
         try:
@@ -293,6 +313,11 @@ def audit() -> list[str]:
                         f"{relative}: job {job_name} uses deprecated Node 20 action {action}"
                     )
             script = str(step.get("run") or "")
+            for line in script.splitlines():
+                if re.search(r"\b(?:python\s+-m\s+)?pip\s+install\b", line) and "--require-hashes" not in line:
+                    errors.append(
+                        f"{relative}: job {job_name} uses a Python install without --require-hashes"
+                    )
             for missing in missing_tooling_paths(script):
                 errors.append(f"{relative}: job {job_name} references absent trusted tooling {missing}")
             if UNTRUSTED_INLINE.search(script):
