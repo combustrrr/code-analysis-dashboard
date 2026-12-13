@@ -92,7 +92,7 @@ class ExtensionTests(unittest.TestCase):
         self.assertNotIn('source_repository', json.dumps(jobs['ext-vendor']))
         self.assertIn('secrets.VENDOR_ACCESS_TOKEN', json.dumps(jobs['ext-vendor']))
         self.assertIn('ext-example', jobs['report']['needs'])
-        self.assertEqual(jobs['ext-example']['permissions'], {'contents':'read'})
+        self.assertEqual(jobs['ext-example']['permissions'], {'contents':'read', 'actions':'read'})
 
     def test_sensitive_adapter_text_is_withheld(self):
         self.extension['sensitive'] = True

@@ -21,15 +21,16 @@ const decodeContent=value=>{try{const binary=atob(String(value||'').replace(/\s/
 const permittedKeys=(value,allowed)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(key=>allowed.has(key));
 const toolForChannel=channel=>SCANNER_PORTFOLIO.tools.find(tool=>tool.channel===channel||tool.tool_id===channel.replace(/^ext-/,''));
 
-async function approvedToolingSha(env,github,serviceToken,Failure){
+export async function approvedConfiguration(env,github,serviceToken,Failure){
   const token=await serviceToken();if(!token)throw new Failure(503,'The approved onboarding tooling revision is unavailable.','tooling_revision_unavailable');
   const repository=await github(`repos/${env.ANALYSIS_REPOSITORY}`,token);
   if(!repository?.default_branch||repository.id!==Number(env.ANALYSIS_REPOSITORY_ID))throw new Failure(503,'The approved onboarding tooling repository is unavailable.','tooling_revision_unavailable');
   const file=await github(`repos/${repository.full_name}/contents/.github/code-analysis/projects.json?ref=${encodeURIComponent(repository.default_branch)}`,token);
   let configuration;try{configuration=JSON.parse(decodeContent(file?.content));}catch{throw new Failure(503,'The approved onboarding tooling registry is invalid.','tooling_revision_unavailable');}
   if(!validateTargetRegistry(configuration,repository))throw new Failure(503,'The approved onboarding tooling registry is invalid.','tooling_revision_unavailable');
-  return configuration.tooling_sha.toLowerCase();
+  return configuration;
 }
+export async function approvedToolingSha(env,github,serviceToken,Failure){return(await approvedConfiguration(env,github,serviceToken,Failure)).tooling_sha.toLowerCase();}
 
 export function defaultOnboardingPolicy(installation){
   return{schema_version:'organization-onboarding-policy-v1',installation_id:installation.id,account:{id:installation.account.id,login:installation.account.login,type:installation.account.type},revision:0,default_enabled_channels:[...BASELINE_SCANNERS].filter(channel=>SUPPORTED_SCANNERS.includes(channel)).sort(lexical),private_repo_usage_tiers:['free_oss','copyleft'],ai_default_enabled:false,updated_at:null,updated_by:null};
@@ -40,7 +41,7 @@ function validatePolicyInput(value,installation){
   return{...defaultOnboardingPolicy(installation),default_enabled_channels:[...value.default_enabled_channels].sort(lexical),private_repo_usage_tiers:[...value.private_repo_usage_tiers].sort(lexical),ai_default_enabled:value.ai_default_enabled};
 }
 
-function setupChannels(policy,profile,isPrivate){
+export function setupChannels(policy,profile,isPrivate){
   const capabilities=new Set(profile.capabilities||[]),allowedTiers=new Set(policy.private_repo_usage_tiers),selected=[];
   for(const channel of policy.default_enabled_channels){
     const required=SCANNER_CAPABILITIES[channel]||[],tool=toolForChannel(channel);
@@ -78,12 +79,12 @@ async function installationRepositories(github,token,installationId){
   return{repositories:rows.slice(0,MAX_REPOSITORIES),truncated:true};
 }
 
-async function installationFor(github,token,id){
+export async function installationFor(github,token,id){
   if(!Number.isSafeInteger(id)||id<=0)return null;
   return(await installations(github,token)).installations.find(value=>value.id===id)||null;
 }
 
-async function repositoryFor(github,token,installationId,repositoryId,{admin=false}={}){
+export async function repositoryFor(github,token,installationId,repositoryId,{admin=false}={}){
   const installation=await installationFor(github,token,installationId);
   if(!installation||!Number.isSafeInteger(repositoryId)||repositoryId<=0)return null;
   const repository=(await installationRepositories(github,token,installation.id)).repositories.find(value=>value.id===repositoryId);
@@ -93,7 +94,7 @@ async function repositoryFor(github,token,installationId,repositoryId,{admin=fal
   return{installation,repository:live};
 }
 
-async function canManageInstallation(github,token,session,installation){
+export async function canManageInstallation(github,token,session,installation){
   if(installation.account.type==='User')return installation.account.id===session.user_id&&installation.account.login.toLowerCase()===session.login.toLowerCase();
   try{const membership=await github(`user/memberships/orgs/${encodeURIComponent(installation.account.login)}`,token);return membership?.state==='active'&&membership?.role==='admin';}catch{return false;}
 }
@@ -105,8 +106,8 @@ async function readGithubJson(githubRequest,path,token,Failure,{missing=false}={
   return response.status===204?null:response.json();
 }
 
-async function profileRepository(repository,token,github,githubGraphql,Failure){
-  const branch=await github(`repos/${repository.full_name}/branches/${encodeURIComponent(repository.default_branch)}`,token),headSha=branch?.commit?.sha;
+export async function profileRepository(repository,token,github,githubGraphql,Failure,{sha,profile={mode:'portable'}}={}){
+  const branch=sha?null:await github(`repos/${repository.full_name}/branches/${encodeURIComponent(repository.default_branch)}`,token),headSha=sha||branch?.commit?.sha;
   if(!SHA.test(headSha||''))throw new Failure(502,'GitHub did not resolve the repository default branch to an immutable SHA.','revision_unavailable');
   const tree=await github(`repos/${repository.full_name}/git/trees/${headSha}?recursive=1`,token);
   if(tree?.truncated||!Array.isArray(tree?.tree)||tree.tree.length>200000)throw new Failure(409,'The immutable repository inventory is incomplete or oversized.','capability_inventory_incomplete');
@@ -124,11 +125,11 @@ async function profileRepository(repository,token,github,githubGraphql,Failure){
       manifestText[entry.path]=blob.text;
     }
   }
-  const document=repoProfile(blobs,{profile:{mode:'portable'},manifest_text:manifestText,source:{repository_id:repository.id,full_name:repository.full_name,sha:headSha.toLowerCase()}});
+  const document=repoProfile(blobs,{profile,manifest_text:manifestText,source:{repository_id:repository.id,full_name:repository.full_name,sha:headSha.toLowerCase()}});
   return{head_sha:headSha.toLowerCase(),document,identity:{schema_version:'repo-profile-identity-v1',profile_schema_version:document.schema_version,digest:await digest(document),...Object.fromEntries(Object.entries(document).filter(([key])=>key!=='schema_version'))}};
 }
 
-function publicRepository(repository){return{id:repository.id,full_name:repository.full_name,private:repository.private===true,archived:repository.archived===true,disabled:repository.disabled===true,default_branch:repository.default_branch,permissions:{pull:repository.permissions?.pull===true,push:repository.permissions?.push===true,admin:repository.permissions?.admin===true}};}
+export function publicRepository(repository){return{id:repository.id,full_name:repository.full_name,private:repository.private===true,archived:repository.archived===true,disabled:repository.disabled===true,default_branch:repository.default_branch,permissions:{pull:repository.permissions?.pull===true,push:repository.permissions?.push===true,admin:repository.permissions?.admin===true}};}
 
 export async function onboardingApi(request,env,session,helpers){
   const {github,githubGraphql,githubRequest,githubWrite,json,Failure,seal,unseal,installationToken,onboardingStore,serviceToken}=helpers,url=new URL(request.url);
@@ -207,7 +208,7 @@ export async function onboardingApi(request,env,session,helpers){
     let commitSha=ref?.object?.sha||profile.head_sha;
     if(branchText!==content){const commit=await githubWrite(repository.full_name,'write-workflow',writeToken,{body:{message:'chore: configure Code Analysis Dashboard',content:utf8b64(content),branch,...(branchFile?.sha?{sha:branchFile.sha}:{})},expected:[200,201]});commitSha=commit?.commit?.sha||commitSha;}
     if(!open)open=await githubWrite(repository.full_name,'create-pr',writeToken,{body:{title:'chore: configure Code Analysis Dashboard',head:branch,base:repository.default_branch,body:`## Code Analysis Dashboard setup\n\nAdds the credentialless repository-profile workflow generated from the server-authorized repository and organization defaults. This proposal does not admit the repository to centralized scanner execution.\n\n- Base SHA: \`${profile.head_sha}\`\n- Proposed head SHA: \`${commitSha}\`\n- Tooling SHA: \`${toolingSha}\`\n- Profile digest: \`${profile.identity.digest}\`\n- Selected baseline channels: ${channels.map(value=>`\`${value}\``).join(', ')}\n- Workflow runtime permission: \`contents: read\`\n- Setup API token permissions: one-repository \`contents: write\` and \`pull_requests: write\`; the token is not available to this workflow\n- Data boundary: bounded repository tree and recognized manifests were profiled; no raw token or detected secret value is retained\n- Expected cost: GitHub-hosted runner minutes only; governed AI is ${policy.ai_default_enabled?'policy-enabled where applicable':'disabled by default'}\n\n### Verification\n\nReview the exact workflow diff and action/tooling pins. After merge, confirm the repository-profile job succeeds at the displayed immutable source SHA and retains only the bounded profile artifact.\n\n### Removal / rollback\n\nClose this PR to reject setup. After merge, remove the managed workflow through a reviewed inverse PR and revoke or restrict this GitHub App installation to disable future setup actions. No default-branch write or automatic merge is performed by the service.`},expected:[201]});
-    const receipt={schema_version:'setup-pr-receipt-v1',repository_id:repository.id,repository:repository.full_name,installation_id:installation.id,default_branch:repository.default_branch,base_sha:profile.head_sha,branch,head_sha:commitSha,workflow_path:path,workflow_digest:contentDigest,profile_digest:profile.identity.digest,policy_revision:Number(policy.revision||0),pull_request_number:open.number,pull_request_url:open.html_url,updated_at:new Date().toISOString(),updated_by:{id:session.user_id,login:session.login}};
+    const receipt={schema_version:'setup-pr-receipt-v1',repository_id:repository.id,repository:repository.full_name,installation_id:installation.id,default_branch:repository.default_branch,base_sha:profile.head_sha,branch,head_sha:commitSha,workflow_path:path,workflow_digest:contentDigest,profile_digest:profile.identity.digest,selected_channels:channels,policy_revision:Number(policy.revision||0),pull_request_number:open.number,pull_request_url:open.html_url,updated_at:new Date().toISOString(),updated_by:{id:session.user_id,login:session.login}};
     await onboardingStore(`repository:${repository.id}`,'/setup/put',{setup:receipt});
     return json({schema_version:'setup-pr-result-v1',status:reused?'updated':'created',repository:repository.full_name,default_branch:repository.default_branch,workflow_path:path,pull_request:{number:open.number,url:open.html_url,branch,head_sha:commitSha}},reused?200:201);
   }

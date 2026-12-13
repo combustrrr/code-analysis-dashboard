@@ -22,6 +22,7 @@ test('organization onboarding previews the exact workflow and creates only a set
   if(url.pathname==='/api/onboarding/policy')return route.fulfill({headers,json:{policy,available_default_channels:['ext-semgrep']}});
   if(url.pathname==='/api/onboarding/preview')return route.fulfill({headers,json:{preview_token:'sealed-preview',base_sha:'b'.repeat(40),repository,policy,selected_channels:['ext-semgrep'],repo_profile:{digest:'d'.repeat(64),languages:[{name:'typescript',byte_ratio_ppm:750000}],capabilities:['language:typescript']},workflow:{path:'.github/workflows/code-analysis-dashboard.yml',content:'name: Code Analysis Dashboard profile\n',digest:'e'.repeat(64),diff:'--- /dev/null\n+++ b/.github/workflows/code-analysis-dashboard.yml\n@@ -0,0 +1,1 @@\n+name: Code Analysis Dashboard profile\n'}}});
   if(url.pathname==='/api/onboarding/setup-pr'){setupRequests++;return route.fulfill({status:201,headers,json:{status:'created',pull_request:{number:48,url:'https://github.com/example/secure-service/pull/48',branch:'code-analysis/setup-77',head_sha:'c'.repeat(40)}}});}
+  if(url.pathname==='/api/admission/status')return route.fulfill({headers,json:{schema_version:'repository-admission-status-v1',repository,admission:null,tombstone:null}});
   throw new Error(`Unexpected request ${url.pathname}`);
  });
  await page.goto('/#/projects');

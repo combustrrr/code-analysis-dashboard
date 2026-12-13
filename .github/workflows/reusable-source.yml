@@ -28,6 +28,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Validate trusted tooling and selected target
       id: identity
       env:
@@ -37,6 +49,8 @@ jobs:
         REQUEST_ID: ${{ inputs.request_id }}
         IS_REUSABLE_ANALYSIS: 'true'
       run: python -m scripts.code_analysis.source_identity
+    permissions:
+      actions: read
   scanner-2-codeql:
     name: CodeQL (Semantic SAST)
     runs-on: ubuntu-24.04
@@ -44,6 +58,7 @@ jobs:
     permissions:
       contents: read
       security-events: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -56,6 +71,18 @@ jobs:
         fetch-depth: 2
         persist-credentials: false
         repository: ${{ fromJSON(inputs.target).source_repository }}
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE"'
     - name: Checkout trusted analysis tooling
       uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -118,6 +145,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - name: Checkout
       uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -126,6 +154,18 @@ jobs:
         fetch-depth: 0
         persist-credentials: false
         repository: ${{ fromJSON(inputs.target).source_repository }}
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE"'
     - name: Checkout trusted analysis tooling
       uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -183,6 +223,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      actions: read
     steps:
     - name: Checkout (full history for historical scan)
       uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -191,6 +232,18 @@ jobs:
         fetch-depth: 0
         persist-credentials: false
         repository: ${{ fromJSON(inputs.target).source_repository }}
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE"'
     - name: Run pinned Gitleaks without PR mutation
       run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1 detect --source=/repo --report-format=sarif
         --report-path=/repo/gitleaks-results.sarif --redact --exit-code=0
@@ -215,6 +268,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - name: Checkout
       uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -222,6 +276,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         persist-credentials: false
         repository: ${{ fromJSON(inputs.target).source_repository }}
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE"'
     - name: Run Trivy (filesystem scan)
       uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
       with:
@@ -260,6 +326,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      actions: read
     steps:
     - name: Checkout
       uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -267,6 +334,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         persist-credentials: false
         repository: ${{ fromJSON(inputs.target).source_repository }}
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE"'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: combustrrr/code-analysis-dashboard
@@ -382,6 +461,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -404,6 +484,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -428,6 +520,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -450,6 +543,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -514,6 +619,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -536,6 +642,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -560,6 +678,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -582,6 +701,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -606,6 +737,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -628,6 +760,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -652,6 +796,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -674,6 +819,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -698,6 +855,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -720,6 +878,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -744,6 +914,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -766,6 +937,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -790,6 +973,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -812,6 +996,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -836,6 +1032,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -858,6 +1055,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -882,6 +1091,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -904,6 +1114,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -928,6 +1150,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -950,6 +1173,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -974,6 +1209,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -996,6 +1232,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1020,6 +1268,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1042,6 +1291,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1066,6 +1327,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1088,6 +1350,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1112,6 +1386,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1134,6 +1409,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1158,6 +1445,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1180,6 +1468,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1204,6 +1504,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1226,6 +1527,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1250,6 +1563,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1272,6 +1586,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1296,6 +1622,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1318,6 +1645,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1342,6 +1681,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1364,6 +1704,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1388,6 +1740,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1410,6 +1763,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1434,6 +1799,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1456,6 +1822,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1480,6 +1858,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1502,6 +1881,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1526,6 +1917,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1548,6 +1940,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1572,6 +1976,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1594,6 +1999,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1618,6 +2035,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1640,6 +2058,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1664,6 +2094,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1686,6 +2117,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1710,6 +2153,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1732,6 +2176,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1756,6 +2212,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1778,6 +2235,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1802,6 +2271,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1824,6 +2294,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1848,6 +2330,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1870,6 +2353,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1894,6 +2389,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1916,6 +2412,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1940,6 +2448,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -1962,6 +2471,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -1986,6 +2507,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2008,6 +2530,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2032,6 +2566,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2054,6 +2589,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2078,6 +2625,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2100,6 +2648,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2124,6 +2684,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2146,6 +2707,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2170,6 +2743,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2192,6 +2766,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2216,6 +2802,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2238,6 +2825,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2262,6 +2861,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2284,6 +2884,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2308,6 +2920,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2330,6 +2943,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2354,6 +2979,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2376,6 +3002,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2400,6 +3038,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2422,6 +3061,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2446,6 +3097,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2468,6 +3120,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2492,6 +3156,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2514,6 +3179,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2538,6 +3215,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2560,6 +3238,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2584,6 +3274,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2606,6 +3297,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2630,6 +3333,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2652,6 +3356,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2676,6 +3392,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2698,6 +3415,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2722,6 +3451,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2744,6 +3474,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2768,6 +3510,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2790,6 +3533,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2814,6 +3569,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2836,6 +3592,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2860,6 +3628,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2882,6 +3651,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2906,6 +3687,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2928,6 +3710,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2952,6 +3746,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -2974,6 +3769,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -2998,6 +3805,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3020,6 +3828,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3044,6 +3864,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3066,6 +3887,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3090,6 +3923,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3112,6 +3946,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3136,6 +3982,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3158,6 +4005,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3182,6 +4041,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3204,6 +4064,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3228,6 +4100,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3250,6 +4123,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3274,6 +4159,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3296,6 +4182,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3320,6 +4218,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3342,6 +4241,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3366,6 +4277,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3388,6 +4300,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3412,6 +4336,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3434,6 +4359,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3458,6 +4395,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3480,6 +4418,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3504,6 +4454,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3526,6 +4477,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3550,6 +4513,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3572,6 +4536,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3596,6 +4572,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3618,6 +4595,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3642,6 +4631,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3664,6 +4654,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3688,6 +4690,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3710,6 +4713,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3734,6 +4749,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3756,6 +4772,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3780,6 +4808,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3802,6 +4831,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3826,6 +4867,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3848,6 +4890,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3872,6 +4926,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3894,6 +4949,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3918,6 +4985,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3940,6 +5008,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -3964,6 +5044,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -3986,6 +5067,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4010,6 +5103,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4032,6 +5126,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4056,6 +5162,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4078,6 +5185,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4102,6 +5221,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4124,6 +5244,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4148,6 +5280,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4170,6 +5303,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4194,6 +5339,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4216,6 +5362,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4240,6 +5398,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4262,6 +5421,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4286,6 +5457,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4308,6 +5480,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4332,6 +5516,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4354,6 +5539,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4378,6 +5575,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4400,6 +5598,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4424,6 +5634,7 @@ jobs:
     timeout-minutes: 35
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4446,6 +5657,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4470,6 +5693,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4492,6 +5716,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4516,6 +5752,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4538,6 +5775,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4562,6 +5811,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4584,6 +5834,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4608,6 +5870,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4630,6 +5893,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4654,6 +5929,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4676,6 +5952,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4700,6 +5988,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4722,6 +6011,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4746,6 +6047,7 @@ jobs:
     timeout-minutes: 35
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4768,6 +6070,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4792,6 +6106,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4814,6 +6129,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4838,6 +6165,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4860,6 +6188,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4884,6 +6224,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4906,6 +6247,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4930,6 +6283,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -4952,6 +6306,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run trusted scanner adapter
       env:
         TARGET_JSON: ${{ inputs.target }}
@@ -4976,6 +6342,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - &id001
       uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -5001,6 +6368,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Install hash-locked zizmor
       run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
         ".ci/python-locks/zizmor-py311.txt"'
@@ -5027,6 +6406,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - *id001
     - name: Load reviewed execution project configuration
@@ -5038,6 +6418,17 @@ jobs:
       run: python -I "$GITHUB_WORKSPACE/./scripts/code_analysis/prepare_project.py"
     - *id002
     - *id003
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Install hash-locked njsscan
       run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
         ".ci/python-locks/njsscan-py311.txt"'
@@ -5077,6 +6468,7 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      actions: read
     steps:
     - *id001
     - name: Load reviewed execution project configuration
@@ -5088,6 +6480,17 @@ jobs:
       run: python -I "$GITHUB_WORKSPACE/./scripts/code_analysis/prepare_project.py"
     - *id002
     - *id003
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Install verified TruffleHog 3.100.1
       run: 'curl --fail --location --retry 3 https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.1/trufflehog_3.100.1_linux_amd64.tar.gz
         -o trufflehog.tar.gz
@@ -5122,6 +6525,7 @@ jobs:
     timeout-minutes: 35
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -5147,6 +6551,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run reviewed bandit adapter
       run: python -I scripts/code_analysis/trusted_entry.py portable_runner bandit --source .source --output portable-output/bandit
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -5165,6 +6581,7 @@ jobs:
     timeout-minutes: 35
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -5190,6 +6607,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run reviewed ruff adapter
       run: python -I scripts/code_analysis/trusted_entry.py portable_runner ruff --source .source --output portable-output/ruff
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -5208,6 +6637,7 @@ jobs:
     timeout-minutes: 35
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -5233,6 +6663,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run reviewed radon adapter
       run: python -I scripts/code_analysis/trusted_entry.py portable_runner radon --source .source --output portable-output/radon
     - name: Run reviewed xenon adapter
@@ -5253,6 +6695,7 @@ jobs:
     timeout-minutes: 35
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -5278,6 +6721,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run reviewed vulture adapter
       run: python -I scripts/code_analysis/trusted_entry.py portable_runner vulture --source .source --output portable-output/vulture
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -5296,6 +6751,7 @@ jobs:
     timeout-minutes: 35
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -5321,6 +6777,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run reviewed eslint adapter
       run: python -I scripts/code_analysis/trusted_entry.py portable_runner eslint --source .source --output portable-output/eslint
     - name: Run reviewed typescript adapter
@@ -5342,6 +6810,7 @@ jobs:
     timeout-minutes: 35
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -5368,6 +6837,18 @@ jobs:
         path: .source
         persist-credentials: false
         fetch-depth: 0
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run reviewed coverage adapter
       run: python -I scripts/code_analysis/trusted_entry.py portable_runner coverage --source .source --output portable-output/coverage
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -5386,6 +6867,7 @@ jobs:
     timeout-minutes: 35
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -5411,6 +6893,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run reviewed atheris adapter
       run: python -I scripts/code_analysis/trusted_entry.py portable_runner atheris --source .source --output portable-output/atheris
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -5429,6 +6923,7 @@ jobs:
     timeout-minutes: 35
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -5454,6 +6949,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run reviewed schemathesis adapter
       run: python -I scripts/code_analysis/trusted_entry.py portable_runner schemathesis --source .source --output
         portable-output/schemathesis
@@ -5473,6 +6980,7 @@ jobs:
     timeout-minutes: 35
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -5498,6 +7006,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Run reviewed pyright adapter
       run: python -I scripts/code_analysis/trusted_entry.py portable_runner pyright --source .source --output portable-output/pyright
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -5516,6 +7036,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+      actions: read
     steps:
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
@@ -5535,6 +7056,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Prepare OSV output directory
       run: mkdir -p portable-output/osv
     - name: Run portable OSV-Scanner
@@ -5702,6 +7235,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Collect exact producer artifacts and assemble report
       env:
         GH_TOKEN: ${{ github.token }}

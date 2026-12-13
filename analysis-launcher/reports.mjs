@@ -52,7 +52,7 @@ export function canonicalReportTarget(manifest) {
     (id && manifest.targets.find(target => target.canonical_target_id === id)) ||
     (manifest.targets.length === 1 ? manifest.targets[0] : null);
 }
-export async function publicReports(request,env) {
+export async function publicReports(request,env,{authorizeProject}={}) {
   const url = new URL(request.url);
   if (request.method !== 'GET' || !['/api/public/scans','/api/public/manifest','/api/public/asset','/api/public/threat-report'].includes(url.pathname)) return null;
   const repository = url.searchParams.get('repository');
@@ -106,22 +106,22 @@ export async function publicReports(request,env) {
     const token=await mintToken();if(token)headers.Authorization=`Bearer ${token}`;
     const repo = await github('repos/'+repository);
     if(repo.private) return Response.json({error:'Private reports are not supported.'},{status:403});
-    const config=await projectConfig(repo);
-    if(!config.projects.some(p=>String(p.id)===project)) return Response.json({error:'Report project is unavailable.'},{status:404,headers:{'Cache-Control':'no-store'}});
+    const config=await projectConfig(repo),configured=config.projects.some(p=>String(p.id)===project),admission=configured?null:await authorizeProject?.({project,repository:repo.full_name});
+    if(!configured&&!admission) return Response.json({error:'Report project is unavailable.'},{status:404,headers:{'Cache-Control':'no-store'}});
     
     if (!env.ANALYSIS_REPORTS) throw new ReportFailure('Storage binding not configured.', 500, 'storage_not_configured');
     if(url.pathname.endsWith('/scans')){
       const indexObj=await env.ANALYSIS_REPORTS.get(reportIndexStorageKey(repo.full_name,project));
       if(!indexObj||typeof indexObj.json!=='function')throw new ReportFailure('Scan index not found in storage.',404,'scan_index_not_found');
       const index=await indexObj.json();
-      if(index.schema_version!=='analysis-scan-index-v1'||index.project_id!==project||index.analysis_repository?.toLowerCase()!==repo.full_name.toLowerCase()||!Array.isArray(index.available_scans)||!(await Promise.all(index.available_scans.map(validScanIndexRow))).every(Boolean)||index.preferred_scan_key!==undefined&&!index.available_scans.some(row=>row.scan_key===index.preferred_scan_key))throw new ReportFailure('Scan index identity could not be verified.',502,'scan_index_identity');
+      if(index.schema_version!=='analysis-scan-index-v1'||index.project_id!==project||index.analysis_repository?.toLowerCase()!==repo.full_name.toLowerCase()||admission&&index.admission?.digest!==admission.digest||!Array.isArray(index.available_scans)||!(await Promise.all(index.available_scans.map(validScanIndexRow))).every(Boolean)||index.preferred_scan_key!==undefined&&!index.available_scans.some(row=>row.scan_key===index.preferred_scan_key))throw new ReportFailure('Scan index identity could not be verified.',502,'scan_index_identity');
       return Response.json(index,{headers:{'Cache-Control':'public, max-age=300'}});
     }
     const requestedScope=`analysis-scans/${requestedScanKey}`;
     const manifestObj = await env.ANALYSIS_REPORTS.get(reportStorageKey(repo.full_name,requestedScanKey));
     if (!manifestObj) throw new ReportFailure('Report not found in storage.', 502, 'report_not_found');
     const manifest = await manifestObj.json();
-    if(manifest.schema_version !== 'analysis-report-v1' || manifest.project_id !== project || manifest.analysis_repository?.toLowerCase() !== repo.full_name.toLowerCase() || !await validScanIdentity(manifest.scan_identity,requestedScanKey) || manifest.storage_scope!==requestedScope) throw new ReportFailure('Report identity could not be verified.', 502, 'report_identity');
+    if(manifest.schema_version !== 'analysis-report-v1' || manifest.project_id !== project || manifest.analysis_repository?.toLowerCase() !== repo.full_name.toLowerCase() || admission&&manifest.admission?.digest!==admission.digest || !await validScanIdentity(manifest.scan_identity,requestedScanKey) || manifest.storage_scope!==requestedScope) throw new ReportFailure('Report identity could not be verified.', 502, 'report_identity');
     const staleAfter = resolveLimit(env.REPORT_STALE_AFTER_MS || env.MAX_REPORT_AGE_MS, DEFAULT_REPORT_STALE_AFTER_MS);
     const freshness=reportFreshness(manifest,staleAfter);
     if(url.pathname.endsWith('/manifest')) return Response.json({...manifest,report_freshness:freshness},{headers:{'Cache-Control':'public, max-age=300'}});

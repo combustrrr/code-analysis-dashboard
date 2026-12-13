@@ -97,6 +97,20 @@ policy/receipt data exists; deleting the class is a separate destructive migrati
 Existing setup branches and PRs are repository-owned Git history and are not deleted by
 the service rollback.
 
+## Phase 3C deployment and rollback
+
+Deploy the Worker admission routes/store reader and queue scope fence before promoting
+the coordinator and generated source workflows, then deploy the UI. Admit a canary only
+after its Phase 3B workflow is merged. Verify default/branch/PR/SHA resolution, distinct
+strict-v6 identities, credential-free scanner jobs, report access, revocation, BYOK
+revocation, and explicit deletion/tombstoning. Installation removal is reconciled on use;
+there is no webhook dependency.
+
+Rollback by disabling new admissions, revoking active scopes, stopping the coordinator,
+and reverting UI/workflows/Worker in reverse order. Keep the Durable Object class and
+tombstones deployed. Do not delete reports as part of rollback; deletion is a separate
+administrator-confirmed destructive operation.
+
 ## Frontend route cutover
 
 The authenticated information architecture uses `#/projects`, `#/projects/:projectId`,

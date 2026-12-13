@@ -9,7 +9,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scripts.code_analysis.network_access import open_url
 from scripts.code_analysis.process_access import required_executable
-from scripts.code_analysis.projects import service_config, validate
+from scripts.code_analysis.projects import validate
+from scripts.code_analysis.repository_admission import service_config_for_intent
 
 
 def fetch(path):
@@ -44,12 +45,22 @@ def main():
     if document['execution_repository']['id'] != execution['id'] or document['tooling_sha'] != actual:
         raise ValueError('Execution repository or approved tooling identity mismatch')
     project_id = target['project_id']
+    from scripts.code_analysis.queue_contract import decode_queue_intent
+    intent = decode_queue_intent(target.get('queue_intent_envelope'))
     template = json.loads((root / 'config/code-analysis/service.json').read_text(encoding='utf-8-sig'))
-    config = service_config(document, project_id, template)
-    source = fetch('repos/' + config['source_repository'])
-    if source['id'] != config['source_repository_id'] or source['private']:
+    if str(intent.get('project_id')) != str(project_id):
+        raise ValueError('Producer project differs from the accepted request')
+    config = service_config_for_intent(document, intent, template)
+    admission = intent.get('admission')
+    source = config['source_repository'] if admission else fetch('repos/' + config['source_repository'])
+    if admission:
+        if (config['source_repository_id'] != admission['repository_id']
+                or config['source_repository'] != admission['repository']):
+            raise ValueError('Admitted source repository identity changed')
+    elif source['id'] != config['source_repository_id'] or source['private']:
         raise ValueError('Source repository identity or visibility changed')
-    if target['repository'].lower() != source['full_name'].lower():
+    source_name = source if isinstance(source, str) else source['full_name']
+    if target['repository'].lower() != source_name.lower():
         raise ValueError('Selected target is outside the configured source')
     # The dashboard producer is bound to its named reviewed profile. Never run a
     # repository harness against another project simply because Python is detected.

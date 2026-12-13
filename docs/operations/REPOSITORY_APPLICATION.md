@@ -15,9 +15,9 @@ Native feedback is disabled for observer and connected self-analysis targets ali
 later configured-source policy supersedes the earlier sign-in rollout's connected-only
 feedback allowance: no findings, checks, SARIF, comments, commits, or pull requests are
 written to any analyzed source. The execution repository is also the Actions and Release
-queue host for every admitted analysis target. An external repository's setup workflow
-runs only its bounded, credentialless profile bootstrap until a later reviewed registry
-admission.
+queue host for every admitted analysis target. A Phase 3B external repository remains a
+bootstrap-only target until a repository administrator explicitly creates the separate
+Phase 3C admission described below.
 
 ## Organization onboarding and Setup PR
 
@@ -54,7 +54,7 @@ a separate data deletion is approved; repository owners control existing branche
 - `admin` access is required for configuration changes. Profiles for executable analysis
   targets remain in the trusted, versioned project registry. The separate onboarding
   flow can propose a credentialless profile workflow for an App-installed repository;
-  that proposal does not add the repository to the analysis registry.
+  that proposal does not itself authorize analysis.
 - Report visibility is separately controlled by `REPORT_ACCESS`. Its default is
   `collaborators`; disabling dashboard-wide viewer verification never makes private
   report endpoints anonymous.
@@ -64,6 +64,27 @@ project IDs. A caller cannot select another execution repository or substitute a
 source repository in a URL. The project registry endpoint is authenticated; anonymous
 report visibility, if deliberately enabled, does not expose the project list or grant
 launch/setup capabilities.
+
+## Arbitrary-repository admission and offboarding
+
+After the managed setup workflow is merged, an installation administrator may explicitly
+admit the repository. The Worker re-fetches numeric installation and repository IDs,
+requires live admin authority, and creates a signed `repository-admission-v1` scope.
+That scope is separate from the static registry and is the only authority for dynamic
+strict-v6 dispatch and report access.
+
+Targets are selected as default branch, named branch, open same-repository pull request,
+or full 40-character commit SHA. GitHub resolves each value under the selected
+installation before preview and again before launch. The sealed preview becomes stale if
+the SHA, profile, policy, tooling, or admission generation changes. Fork PRs are rejected
+until an explicit cross-repository policy is approved.
+
+Private source enters the execution host through a coordinator-only, contents-read
+snapshot job. The token is masked, never persisted, and never enters a scanner job;
+scanners receive only the bounded one-day artifact. Revoke cancels the queue scope and
+BYOK slots. Delete additionally purges retained report/index and state objects and keeps
+only a value-free tombstone. Installation loss is reconciled on every use and token mint;
+the service does not currently claim webhook-driven instantaneous uninstall detection.
 
 ## Project register contract
 

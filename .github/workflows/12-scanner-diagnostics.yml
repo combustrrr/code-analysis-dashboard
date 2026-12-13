@@ -23,6 +23,18 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
+      if: ${{ fromJSON(inputs.target).admission == null }}
+    - name: Download server-authorized source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      with:
+        name: admitted-source-${{ inputs.request_id }}
+        path: ${{ runner.temp }}/admitted-source
+    - name: Extract bounded admitted source snapshot
+      if: ${{ fromJSON(inputs.target).admission != null }}
+      run: 'mkdir -p "$GITHUB_WORKSPACE/.source"
+
+        tar -xzf "$RUNNER_TEMP/admitted-source/source-snapshot.tar.gz" -C "$GITHUB_WORKSPACE/.source"'
     - name: Validate trusted tooling and selected target
       id: identity
       env:
@@ -31,6 +43,8 @@ jobs:
         TOOLING_SHA: ${{ inputs.tooling_sha }}
         REQUEST_ID: ${{ inputs.request_id }}
       run: python -m scripts.code_analysis.source_identity
+    permissions:
+      actions: read
 'on':
   workflow_dispatch:
     inputs:

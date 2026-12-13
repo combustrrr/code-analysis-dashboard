@@ -355,6 +355,7 @@ class ConfigurationSnapshotTests(unittest.TestCase):
         from scripts.code_analysis import prepare_project
         from scripts.code_analysis.applicability import selection
         from scripts.code_analysis.projects import service_config, validate
+        from scripts.code_analysis.queue_contract import encode_queue_intent
 
         approved = validate(json.loads(Path('.github/code-analysis/projects.json').read_text(encoding='utf-8')))
         execution = {**approved['execution_repository'], 'default_branch': 'main'}
@@ -363,7 +364,9 @@ class ConfigurationSnapshotTests(unittest.TestCase):
         revision = 'e' * 40
         channel = 'ext-poutine'
         target = {'execution_sha': revision, 'project_id': project['id'],
-                  'repository': project['source_repository']['full_name']}
+                  'repository': project['source_repository']['full_name'],
+                  'queue_intent_envelope': encode_queue_intent({
+                      'schema_version': 'analysis-request-v6', 'project_id': project['id']})}
         blob = {'content': base64.b64encode(json.dumps(approved).encode()).decode()}
 
         with tempfile.TemporaryDirectory() as directory:

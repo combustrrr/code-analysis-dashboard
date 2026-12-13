@@ -141,6 +141,13 @@ def restore_target_capabilities(row: dict, intent: dict, runtime_capabilities: d
     return runtime_capabilities
 
 
+def verify_admitted_source_revision(git: str, source_root: Path, expected_sha: str) -> None:
+    observed = subprocess.check_output(
+        [git, '-C', str(source_root), 'rev-parse', 'HEAD'], text=True).strip().lower()
+    if observed != expected_sha:
+        raise ValueError('Admitted source snapshot differs from the accepted immutable SHA')
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--assemble', action='store_true')
@@ -148,9 +155,20 @@ def main():
     a = p.parse_args()
     row = json.loads(os.environ['TARGET_JSON'])
     intent = validate_durable_request(row)
-    validated = target(row['repository'], row['branch'], row['head_sha'], pr=row.get('pr'),
-                       source_repository=row['source_repository'], base_sha=row.get('base_sha'), base_branch=row.get('base_branch'), kind=row.get('kind'))
+    if intent.get('admission'):
+        from scripts.code_analysis.repository_admission import validate_admission
+        admission = validate_admission(intent['admission'])
+        if (row.get('source_repository') != admission['repository']
+                or intent.get('source_repository_id') != admission['repository_id']):
+            raise ValueError('Producer source differs from the active repository admission')
+        validated = dict(row)
+    else:
+        validated = target(row['repository'], row['branch'], row['head_sha'], pr=row.get('pr'),
+                           source_repository=row['source_repository'], base_sha=row.get('base_sha'), base_branch=row.get('base_branch'), kind=row.get('kind'))
     git = required_executable('git')
+    if intent.get('admission'):
+        source_root = Path('.source') if Path('.source').exists() else Path('.')
+        verify_admitted_source_revision(git, source_root, row['head_sha'])
     tooling_revision = subprocess.check_output([git, 'rev-parse', 'HEAD'], text=True).strip() if os.environ.get('IS_REUSABLE_ANALYSIS') == 'true' else os.environ['GITHUB_SHA']
     if validated.get('head_sha') != row['head_sha'] or os.environ['TOOLING_SHA'] != tooling_revision:
         raise ValueError('dispatch identity or tooling revision mismatch')
@@ -163,10 +181,10 @@ def main():
     if observed_catalog != approved_catalog:
         raise ValueError('Scanner catalog differs from the immutable accepted identity')
     from scripts.code_analysis.capabilities import detect
-    from scripts.code_analysis.projects import service_config
+    from scripts.code_analysis.repository_admission import service_config_for_intent
     template = json.loads(Path('config/code-analysis/service.json').read_text(encoding='utf-8-sig'))
     projects = json.loads(Path('.github/code-analysis/projects.json').read_text(encoding='utf-8-sig'))
-    runtime_config = service_config(projects, str(intent['project_id']), template)
+    runtime_config = service_config_for_intent(projects, intent, template)
     runtime_capabilities = detect(Path('.source'), runtime_config['profile']) if Path('.source').exists() else None
     runtime_profile = None
     if Path('.source').exists():
@@ -189,7 +207,7 @@ def main():
                      analysis_plan=intent.get('analysis_plan'),source_capabilities=intent.get('source_capabilities'),
                      execution_capabilities=runtime_capabilities,
                      source_repository_id=intent.get('source_repository_id'),
-                     scan_identity=intent.get('scan_identity'))
+                     scan_identity=intent.get('scan_identity'),admission=intent.get('admission'))
     if not a.assemble:
         from scripts.code_analysis.applicability import selection
         jobs, _, languages = selection(runtime_config, Path('.source'), row.get('execution_channels') or row.get('requested_channels'))
@@ -254,7 +272,8 @@ def main():
                   scan_identity=intent.get('scan_identity'),
                   pr_context=intent.get('pr_context'),requested_channels=intent.get('requested_channels'),
                   execution_channels=row.get('execution_channels') or intent.get('requested_channels'),
-                  reused_channels=row.get('reused_channels',[]),profile_digest=intent.get('profile_digest'))
+                  reused_channels=row.get('reused_channels',[]),profile_digest=intent.get('profile_digest'),
+                  admission=intent.get('admission'))
     report.update(scanner_catalog=approved_catalog, repo_profile=intent.get('repo_profile'),
                   analysis_plan=intent.get('analysis_plan'), source_capabilities=intent.get('source_capabilities'),
                   execution_capabilities=runtime_capabilities)
