@@ -12,8 +12,8 @@
   },
   "summary": {
     "tools": 158,
-    "Implemented": 72,
-    "Partially Wired": 11,
+    "Implemented": 83,
+    "Partially Wired": 0,
     "Pending": 75,
     "categories": {
       "engine_type": {
@@ -898,7 +898,7 @@
       "tool": "Agentic Radar",
       "kind": "deterministic_scanner",
       "channel": "ext-agentic-radar",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -916,19 +916,18 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "ansible-lint",
       "tool": "ansible-lint",
       "kind": "deterministic_scanner",
       "channel": "ext-ansible-lint",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -946,12 +945,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "auditjs",
@@ -1154,7 +1152,7 @@
       "tool": "cfn-nag",
       "kind": "deterministic_scanner",
       "channel": "ext-cfn-nag",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -1172,12 +1170,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "checkmake",
@@ -1353,7 +1350,7 @@
       "tool": "cosign verify",
       "kind": "deterministic_scanner",
       "channel": "ext-cosign-verify",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -1371,12 +1368,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "cppcheck",
@@ -1666,7 +1662,7 @@
       "tool": "Dockle",
       "kind": "deterministic_scanner",
       "channel": "ext-dockle",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -1684,12 +1680,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "dodgy",
@@ -2666,7 +2661,7 @@
       "tool": "kubeaudit",
       "kind": "deterministic_scanner",
       "channel": "ext-kubeaudit",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -2684,19 +2679,18 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "kubent",
       "tool": "kubent",
       "kind": "deterministic_scanner",
       "channel": "ext-kubent",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -2714,19 +2708,18 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "kubescape",
       "tool": "Kubescape",
       "kind": "deterministic_scanner",
       "channel": "ext-kubescape",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -2744,12 +2737,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "legitify",
@@ -2980,7 +2972,7 @@
       "tool": "ModelScan",
       "kind": "deterministic_scanner",
       "channel": "ext-modelscan",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -2998,12 +2990,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "mozilla-http-observatory",
@@ -3823,7 +3814,7 @@
       "tool": "slsa-verifier",
       "kind": "deterministic_scanner",
       "channel": "ext-slsa-verifier",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -3841,12 +3832,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "socket-dev",
@@ -4138,7 +4128,7 @@
       "tool": "Terrascan",
       "kind": "deterministic_scanner",
       "channel": "ext-terrascan",
-      "implementation_status": "Partially Wired",
+      "implementation_status": "Implemented",
       "operational_state": "ACTIVE",
       "engine_type": "deterministic",
       "setup_mode": "zero_config_direct",
@@ -4157,12 +4147,11 @@
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [
+        "deployed-catalog-membership",
         "generated-producer-path",
         "catalog-activation-evidence"
       ],
-      "gaps": [
-        "missing deployed catalog membership"
-      ]
+      "gaps": []
     },
     {
       "tool_id": "tflint",
