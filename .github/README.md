@@ -10,6 +10,8 @@ Workflow ownership is grouped by responsibility:
 - `13`-`15`: scanner updates, compatibility, and tooling promotion.
 - `maintenance-health.yml`: outcome, freshness, and blocked-candidate monitoring for
   scanner, tooling, and Dependabot maintenance.
+- `preferred-branch-analysis.yml`: generated administrator batch admission with
+  `actions: write` confined to its single dispatching job.
 - `dependency-review.yml`: pull-request vulnerability, license, and exception policy.
 - `scorecard.yml`: retained OpenSSF Scorecard observations and OSPS-baseline input.
 - `sonar-governance.yml`: protected, manual reconciliation of the SonarQube Cloud
@@ -34,6 +36,11 @@ trusted adapter, then regenerate; never hand-edit generated scanner jobs.
 Generated workflows must be regenerated from the Python generator. Workflow changes
 must preserve source isolation, credential separation, exact provenance, and branch
 protection.
+
+Workflow-owned Python installs resolve through the purpose-specific SHA-256 lockfiles in
+`.ci/python-locks/` and must use pip hash enforcement. Generate preferred-branch
+admission with `python -m scripts.code_analysis.generate_operational_workflows`; generate
+Python locks with the reviewed command documented in the scanner-maintenance runbook.
 
 `reusable-vendor.yml` owns the governed AI reviewer job. It receives the Worker internal
 token but no raw provider key and performs no source checkout; source reusable workflows

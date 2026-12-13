@@ -7,11 +7,34 @@ from scripts.code_analysis.executable_surface import (
     WORKFLOW_PATHS,
     relevant,
 )
-from scripts.code_analysis.promote_tooling import AUDIT_JSON, AUDIT_MD, FILES, PROJECTS_FILE, replacement
+from scripts.code_analysis.promote_tooling import (
+    AUDIT_JSON,
+    AUDIT_MD,
+    FILES,
+    PROJECTS_FILE,
+    expected_changed_files,
+    replacement,
+)
 from scripts.code_analysis.scanner_catalog import identity as scanner_catalog_identity
 
 
 class PromotionTests(unittest.TestCase):
+    def test_identical_generated_audits_allow_one_file_promotion(self):
+        current = {
+            PROJECTS_FILE: '{"tooling_sha":"old"}\n',
+            AUDIT_JSON: '{"same":true}\n',
+            AUDIT_MD: '# Same\n',
+        }
+        expected = {
+            **current,
+            PROJECTS_FILE: '{"tooling_sha":"new"}\n',
+        }
+        self.assertEqual(expected_changed_files(current, expected), {PROJECTS_FILE})
+
+    def test_managed_file_comparison_rejects_incomplete_inputs(self):
+        with self.assertRaises(ValueError):
+            expected_changed_files({PROJECTS_FILE: "old"}, {PROJECTS_FILE: "new"})
+
     def test_changes_only_exact_immutable_pins(self):
         files={PROJECTS_FILE:json.dumps({'tooling_sha':'a'*40,'projects':[{'id':'1'}]})}
         definition={'schema_version':'workflow-definition-v1','sha':'b'*40,'digest':'c'*64,

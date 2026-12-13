@@ -31,6 +31,10 @@ uses Semantic Versioning.
 
 ### Security
 
+- Upgraded the dashboard lint toolchain so every resolved `minimatch` is patched, moved
+  preferred-branch dispatch permission to its one privileged job, added a direct private
+  vulnerability-reporting link, and enforced SHA-256 hash locks for workflow Python
+  dependencies.
 - Setup PR mutations require live repository-admin reauthorization and a sealed,
   short-lived preview bound to installation, repository, base SHA, policy, profile,
   promoted tooling, path, and content digests. Per-repository App tokens are restricted
@@ -58,6 +62,11 @@ uses Semantic Versioning.
 - Added credentialless CI feedback for every branch push, scanner compatibility on
   scanner-relevant commits, and a protected manual workflow that verifies the SonarQube
   Cloud rolling new-code policy without running a conflicting second analysis method.
+
+### Fixed
+
+- Allowed the protected tooling-promotion reconciler to accept a one-file managed update
+  when regenerated portfolio audit files are already byte-identical.
 
 ## [1.0.1] - 2026-12-02
 

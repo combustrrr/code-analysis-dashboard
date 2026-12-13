@@ -251,6 +251,8 @@ jobs:
     environment: release
     permissions:
       actions: read
+      # Required only here so gh release create can publish the already accepted,
+      # immutable assets after the protected release environment is approved.
       contents: write
     steps:
       - name: Require configured protected release environment

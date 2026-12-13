@@ -4,6 +4,7 @@ import json
 import re
 from pathlib import Path
 
+from scripts.code_analysis.dependency_locks import install_command
 from scripts.code_analysis.generate_source_workflow import CHECKOUT, PYTHON, UPLOAD
 
 
@@ -40,7 +41,7 @@ def scanner_jobs():
         "timeout-minutes": 20,
         "permissions": {"contents": "read"},
         "steps": common + [
-            {"name": "Install pinned zizmor", "run": "python -m pip install zizmor==1.33.1"},
+            {"name": "Install hash-locked zizmor", "run": install_command("zizmor-py311")},
             {"name": "Analyze exact-revision workflow definitions", "run":
              "zizmor --format sarif .source/.github/workflows > github-actions-security.sarif"},
             {"name": "Record completed zizmor evidence", "run":
@@ -59,7 +60,7 @@ def scanner_jobs():
         "timeout-minutes": 25,
         "permissions": {"contents": "read"},
         "steps": common + [
-            {"name": "Install pinned njsscan", "run": "python -m pip install njsscan==1.0.2"},
+            {"name": "Install hash-locked njsscan", "run": install_command("njsscan-py311")},
             {"name": "Analyze exact-revision JavaScript and TypeScript", "run":
              "set +e\n"
              "njsscan --sarif --output owasp-js.sarif .source\n"

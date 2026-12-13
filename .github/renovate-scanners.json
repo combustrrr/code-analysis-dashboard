@@ -43,6 +43,7 @@
       "managerFilePatterns": [
         "/^config/code-analysis/workflow-templates/.*\\.yml$/",
         "/^\\.github/workflows/(06-canary-validation|13-scanner-updates|reusable-vendor)\\.yml$/",
+        "/^\\.ci/python-locks/.*\\.in$/",
         "/^scripts/code_analysis/(generate_source_workflow|community_workflow|portable_workflow)\\.py$/",
         "/^scripts/code_analysis/adapters/additive_scanners\\.py$/",
         "/^\\.github/code-analysis/projects\\.json$/"
@@ -84,7 +85,7 @@
   "prHourlyLimit": 1,
   "minimumReleaseAge": "3 days",
   "ignoreUnstable": true,
-  "ignoreDeps": ["python", "node"],
+  "ignoreDeps": ["python", "node", "uv"],
   "rangeStrategy": "pin",
   "automerge": true,
   "automergeType": "pr",
@@ -119,7 +120,10 @@
       "description": "Update this Semgrep and Click runtime pair together after verifying Semgrep's published Click requirement",
       "matchManagers": ["custom.regex"],
       "matchDatasources": ["pypi"],
-      "matchFileNames": ["config/code-analysis/workflow-templates/02-security-sast.yml"],
+      "matchFileNames": [
+        "config/code-analysis/workflow-templates/02-security-sast.yml",
+        ".ci/python-locks/semgrep-py311.in"
+      ],
       "matchPackageNames": ["semgrep", "click"],
       "enabled": false
     }
@@ -129,6 +133,8 @@
     "fileFilters": [
       ".ci/scorecard.json",
       ".ci/trufflehog.json",
+      ".ci/requirements.txt",
+      ".ci/python-locks/**",
       "config/code-analysis/workflow-templates/**",
       "scripts/code_analysis/generate_source_workflow.py",
       "scripts/code_analysis/community_workflow.py",

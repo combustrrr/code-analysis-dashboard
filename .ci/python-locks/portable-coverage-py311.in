@@ -1,0 +1,2 @@
+-r ci-py311.in
+coverage==7.18.0

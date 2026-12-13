@@ -147,7 +147,8 @@ jobs:
       with:
         python-version: '3.11'
     - name: Install Semgrep
-      run: pip install semgrep==1.187.0 click==8.4.2 python-dateutil==2.9.0.post0
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        "$RUNNER_TEMP/analysis-tooling/.ci/python-locks/semgrep-py311.txt"'
     - name: Validate custom Semgrep rules
       run: semgrep --validate --config=$RUNNER_TEMP/analysis-tooling/.github/semgrep-rules/
     - name: Run Semgrep (JSON output)
@@ -266,12 +267,28 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         persist-credentials: false
         repository: ${{ fromJSON(inputs.target).source_repository }}
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        repository: combustrrr/code-analysis-dashboard
+        ref: ${{ inputs.tooling_sha }}
+        path: .analysis-tooling
+        persist-credentials: false
+    - name: Load reviewed execution project configuration
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TOOLING_SHA: ${{ inputs.tooling_sha }}
+        TARGET_JSON: ${{ inputs.target }}
+        EXPECTED_PROFILE: code-analysis-dashboard
+      run: python -I "$GITHUB_WORKSPACE/.analysis-tooling/scripts/code_analysis/prepare_project.py"
+    - name: Keep trusted tooling outside the source scan tree
+      run: mv "$GITHUB_WORKSPACE/.analysis-tooling" "$RUNNER_TEMP/analysis-tooling"
     - name: Set up Python 3.11
       uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
         python-version: '3.11'
     - name: Install Checkov
-      run: pip install "checkov==3.4.14"
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        "$RUNNER_TEMP/analysis-tooling/.ci/python-locks/checkov-py311.txt"'
     - name: Run Checkov
       run: "checkov \\\n  --directory . \\\n  --framework dockerfile,github_actions \\\n  --output sarif \\\n  --output-file-path\
         \ checkov.sarif \\\n  --soft-fail || true\n"
@@ -4984,8 +5001,9 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
-    - name: Install pinned zizmor
-      run: python -m pip install zizmor==1.33.1
+    - name: Install hash-locked zizmor
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        ".ci/python-locks/zizmor-py311.txt"'
     - name: Analyze exact-revision workflow definitions
       run: zizmor --format sarif .source/.github/workflows > github-actions-security.sarif
     - name: Record completed zizmor evidence
@@ -5020,8 +5038,9 @@ jobs:
       run: python -I "$GITHUB_WORKSPACE/./scripts/code_analysis/prepare_project.py"
     - *id002
     - *id003
-    - name: Install pinned njsscan
-      run: python -m pip install njsscan==1.0.2
+    - name: Install hash-locked njsscan
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        ".ci/python-locks/njsscan-py311.txt"'
     - name: Analyze exact-revision JavaScript and TypeScript
       run: 'set +e
 
@@ -5119,10 +5138,9 @@ jobs:
     - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
         python-version: '3.11'
-    - name: Install pinned scanner dependencies
-      run: 'python -m pip install --only-binary=:all: PyYAML==6.0.4 bandit==1.9.4 click==8.5.1 defusedxml==0.7.1
-        jsonschema==4.26.0 pytest==9.2.0 pyright==1.1.414 psutil==7.2.2 radon==6.0.1 ruff==0.17.6 vulture==2.16
-        xenon==0.9.3'
+    - name: Install hash-locked scanner dependencies
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        ".ci/python-locks/ci-py311.txt"'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}
@@ -5163,10 +5181,9 @@ jobs:
     - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
         python-version: '3.11'
-    - name: Install pinned scanner dependencies
-      run: 'python -m pip install --only-binary=:all: PyYAML==6.0.4 bandit==1.9.4 click==8.5.1 defusedxml==0.7.1
-        jsonschema==4.26.0 pytest==9.2.0 pyright==1.1.414 psutil==7.2.2 radon==6.0.1 ruff==0.17.6 vulture==2.16
-        xenon==0.9.3'
+    - name: Install hash-locked scanner dependencies
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        ".ci/python-locks/ci-py311.txt"'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}
@@ -5207,10 +5224,9 @@ jobs:
     - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
         python-version: '3.11'
-    - name: Install pinned scanner dependencies
-      run: 'python -m pip install --only-binary=:all: PyYAML==6.0.4 bandit==1.9.4 click==8.5.1 defusedxml==0.7.1
-        jsonschema==4.26.0 pytest==9.2.0 pyright==1.1.414 psutil==7.2.2 radon==6.0.1 ruff==0.17.6 vulture==2.16
-        xenon==0.9.3'
+    - name: Install hash-locked scanner dependencies
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        ".ci/python-locks/ci-py311.txt"'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}
@@ -5253,10 +5269,9 @@ jobs:
     - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
         python-version: '3.11'
-    - name: Install pinned scanner dependencies
-      run: 'python -m pip install --only-binary=:all: PyYAML==6.0.4 bandit==1.9.4 click==8.5.1 defusedxml==0.7.1
-        jsonschema==4.26.0 pytest==9.2.0 pyright==1.1.414 psutil==7.2.2 radon==6.0.1 ruff==0.17.6 vulture==2.16
-        xenon==0.9.3'
+    - name: Install hash-locked scanner dependencies
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        ".ci/python-locks/ci-py311.txt"'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}
@@ -5297,10 +5312,9 @@ jobs:
     - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
         python-version: '3.11'
-    - name: Install pinned scanner dependencies
-      run: 'python -m pip install --only-binary=:all: PyYAML==6.0.4 bandit==1.9.4 click==8.5.1 defusedxml==0.7.1
-        jsonschema==4.26.0 pytest==9.2.0 pyright==1.1.414 psutil==7.2.2 radon==6.0.1 ruff==0.17.6 vulture==2.16
-        xenon==0.9.3'
+    - name: Install hash-locked scanner dependencies
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        ".ci/python-locks/ci-py311.txt"'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}
@@ -5344,10 +5358,9 @@ jobs:
     - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
         python-version: '3.11'
-    - name: Install pinned scanner dependencies
-      run: 'python -m pip install --only-binary=:all: PyYAML==6.0.4 bandit==1.9.4 click==8.5.1 defusedxml==0.7.1
-        jsonschema==4.26.0 pytest==9.2.0 pyright==1.1.414 psutil==7.2.2 radon==6.0.1 ruff==0.17.6 vulture==2.16
-        xenon==0.9.3 coverage==7.18.0'
+    - name: Install hash-locked scanner dependencies
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        ".ci/python-locks/portable-coverage-py311.txt"'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}
@@ -5389,10 +5402,9 @@ jobs:
     - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
         python-version: '3.11'
-    - name: Install pinned scanner dependencies
-      run: 'python -m pip install --only-binary=:all: PyYAML==6.0.4 bandit==1.9.4 click==8.5.1 defusedxml==0.7.1
-        jsonschema==4.26.0 pytest==9.2.0 pyright==1.1.414 psutil==7.2.2 radon==6.0.1 ruff==0.17.6 vulture==2.16
-        xenon==0.9.3 atheris==2.3.0'
+    - name: Install hash-locked scanner dependencies
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        ".ci/python-locks/portable-atheris-py311.txt"'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}
@@ -5433,10 +5445,9 @@ jobs:
     - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
         python-version: '3.11'
-    - name: Install pinned scanner dependencies
-      run: 'python -m pip install --only-binary=:all: PyYAML==6.0.4 bandit==1.9.4 click==8.5.1 defusedxml==0.7.1
-        jsonschema==4.26.0 pytest==9.2.0 pyright==1.1.414 psutil==7.2.2 radon==6.0.1 ruff==0.17.6 vulture==2.16
-        xenon==0.9.3'
+    - name: Install hash-locked scanner dependencies
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        ".ci/python-locks/ci-py311.txt"'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}
@@ -5478,10 +5489,9 @@ jobs:
     - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
         python-version: '3.11'
-    - name: Install pinned scanner dependencies
-      run: 'python -m pip install --only-binary=:all: PyYAML==6.0.4 bandit==1.9.4 click==8.5.1 defusedxml==0.7.1
-        jsonschema==4.26.0 pytest==9.2.0 pyright==1.1.414 psutil==7.2.2 radon==6.0.1 ruff==0.17.6 vulture==2.16
-        xenon==0.9.3'
+    - name: Install hash-locked scanner dependencies
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        ".ci/python-locks/ci-py311.txt"'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}
@@ -5683,8 +5693,9 @@ jobs:
     - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
         python-version: '3.11'
-    - name: Install trusted reporting dependencies
-      run: python -m pip install click==8.5.1 ruff==0.17.6
+    - name: Install hash-locked trusted reporting dependencies
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        ".ci/python-locks/ci-py311.txt"'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}

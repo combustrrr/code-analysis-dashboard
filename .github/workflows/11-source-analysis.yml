@@ -74,7 +74,8 @@ jobs:
         cache: pip
         cache-dependency-path: ${{ runner.temp }}/analysis-tooling/.ci/requirements.txt
     - name: Install pinned tools
-      run: python -m pip install --requirement $RUNNER_TEMP/analysis-tooling/.ci/requirements.txt
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        "$RUNNER_TEMP/analysis-tooling/.ci/python-locks/ci-py311.txt"'
     - name: Enforce code-analysis workflow policy
       run: (cd $RUNNER_TEMP/analysis-tooling && python -m scripts.code_analysis.audit_workflows)
     - name: "Ruff lint (default rules \u2014 matches existing python-static CI gate)"
@@ -133,7 +134,8 @@ jobs:
         cache: pip
         cache-dependency-path: ${{ runner.temp }}/analysis-tooling/.ci/requirements.txt
     - name: Install tools
-      run: python -m pip install --requirement $RUNNER_TEMP/analysis-tooling/.ci/requirements.txt
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        "$RUNNER_TEMP/analysis-tooling/.ci/python-locks/ci-py311.txt"'
     - name: Run Bandit (JSON, advisory for baseline)
       run: "bandit \\\n  -r backend/ \\\n  -c backend/pyproject.toml \\\n  --format json \\\n  --output bandit-results.json\
         \ \\\n  --exit-zero\n"
@@ -177,22 +179,26 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         persist-credentials: false
         repository: ${{ fromJSON(inputs.target).source_repository }}
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        repository: ${{ github.repository }}
+        ref: ${{ inputs.tooling_sha }}
+        path: .analysis-tooling
+        persist-credentials: false
+    - name: Keep trusted tooling outside the source scan tree
+      run: mv "$GITHUB_WORKSPACE/.analysis-tooling" "$RUNNER_TEMP/analysis-tooling"
     - name: Set up Python 3.11
       uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
         python-version: '3.11'
         cache: pip
         cache-dependency-path: backend/requirements-dev.txt
+    - name: Install hash-locked trusted analysis runtime
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        "$RUNNER_TEMP/analysis-tooling/.ci/python-locks/ci-py311.txt"'
     - name: Install dependencies + Pyright
-      run: 'python -m pip install --upgrade pip
-
-        pip install -r backend/requirements.txt
-
-        pip install -r backend/requirements-dev.txt
-
-        pip install "pyright==1.1.414"
-
-        '
+      run: python -I "$RUNNER_TEMP/analysis-tooling/scripts/code_analysis/trusted_entry.py" run_profile python-install
+        --source "$GITHUB_WORKSPACE"
     - name: Run Pyright (advisory)
       run: "pyright backend/app \\\n  --outputjson > pyright-results.json \\\n  || true\n"
     - name: Upload pyright-results as artifact
@@ -242,8 +248,9 @@ jobs:
       uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
         python-version: '3.11'
-    - name: Install pinned trusted analysis runtime
-      run: python -m pip install --requirement "$RUNNER_TEMP/analysis-tooling/.ci/requirements.txt"
+    - name: Install hash-locked trusted analysis runtime
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        "$RUNNER_TEMP/analysis-tooling/.ci/python-locks/ci-py311.txt"'
     - name: Install locked dependencies
       run: python -I "$RUNNER_TEMP/analysis-tooling/scripts/code_analysis/trusted_entry.py" run_profile javascript-install
         --source "$GITHUB_WORKSPACE"
@@ -398,7 +405,8 @@ jobs:
       with:
         python-version: '3.11'
     - name: Install Semgrep
-      run: pip install semgrep==1.187.0 click==8.4.2 python-dateutil==2.9.0.post0
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        "$RUNNER_TEMP/analysis-tooling/.ci/python-locks/semgrep-py311.txt"'
     - name: Validate custom Semgrep rules
       run: semgrep --validate --config=$RUNNER_TEMP/analysis-tooling/.github/semgrep-rules/
     - name: Run Semgrep (JSON output)
@@ -593,12 +601,21 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         persist-credentials: false
         repository: ${{ fromJSON(inputs.target).source_repository }}
+    - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        repository: ${{ github.repository }}
+        ref: ${{ inputs.tooling_sha }}
+        path: .analysis-tooling
+        persist-credentials: false
+    - name: Keep trusted tooling outside the source scan tree
+      run: mv "$GITHUB_WORKSPACE/.analysis-tooling" "$RUNNER_TEMP/analysis-tooling"
     - name: Set up Python 3.11
       uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
         python-version: '3.11'
     - name: Install Checkov
-      run: pip install "checkov==3.4.14"
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        "$RUNNER_TEMP/analysis-tooling/.ci/python-locks/checkov-py311.txt"'
     - name: Run Checkov
       run: "checkov \\\n  --directory . \\\n  --framework dockerfile,github_actions \\\n  --output sarif \\\n  --output-file-path\
         \ checkov.sarif \\\n  --soft-fail || true\n"
@@ -827,7 +844,8 @@ jobs:
         cache: pip
         cache-dependency-path: ${{ runner.temp }}/analysis-tooling/.ci/requirements.txt
     - name: Install tools
-      run: python -m pip install --requirement $RUNNER_TEMP/analysis-tooling/.ci/requirements.txt
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        "$RUNNER_TEMP/analysis-tooling/.ci/python-locks/ci-py311.txt"'
     - name: "Radon \u2014 cyclomatic complexity report"
       run: 'echo "=== Cyclomatic Complexity (all functions) ==="
 
@@ -892,7 +910,8 @@ jobs:
         cache: pip
         cache-dependency-path: ${{ runner.temp }}/analysis-tooling/.ci/requirements.txt
     - name: Install tools
-      run: python -m pip install --requirement $RUNNER_TEMP/analysis-tooling/.ci/requirements.txt
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        "$RUNNER_TEMP/analysis-tooling/.ci/python-locks/ci-py311.txt"'
     - name: Run Vulture
       run: "vulture backend/ \\\n  --min-confidence 80 \\\n  > vulture-results.txt || true\n# Print human-readable\
         \ summary\nvulture backend/ --min-confidence 80 || true\n"
@@ -936,8 +955,9 @@ jobs:
         python-version: '3.11'
         cache: pip
         cache-dependency-path: backend/requirements-dev.txt
-    - name: Install pinned trusted analysis runtime
-      run: python -m pip install --requirement "$RUNNER_TEMP/analysis-tooling/.ci/requirements.txt"
+    - name: Install hash-locked trusted analysis runtime
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        "$RUNNER_TEMP/analysis-tooling/.ci/python-locks/ci-py311.txt"'
     - name: Install dependencies
       run: python -I "$RUNNER_TEMP/analysis-tooling/scripts/code_analysis/trusted_entry.py" run_profile python-install
         --source "$GITHUB_WORKSPACE"
@@ -1008,13 +1028,15 @@ jobs:
         python-version: '3.11'
         cache: pip
         cache-dependency-path: backend/requirements-dev.txt
-    - name: Install pinned trusted analysis runtime
-      run: python -m pip install --requirement "$RUNNER_TEMP/analysis-tooling/.ci/requirements.txt"
+    - name: Install hash-locked trusted analysis runtime
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        "$RUNNER_TEMP/analysis-tooling/.ci/python-locks/ci-py311.txt"'
     - name: Install dependencies & Schemathesis
       run: 'python -I "$RUNNER_TEMP/analysis-tooling/scripts/code_analysis/trusted_entry.py" run_profile python-install
         --source "$GITHUB_WORKSPACE"
 
-        python -m pip install schemathesis==3.39.16 httpx==0.29.0'
+        python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        "$RUNNER_TEMP/analysis-tooling/.ci/python-locks/schemathesis-py311.txt"'
     - name: Run API Fuzzing (Schemathesis)
       id: schemathesis
       run: python -I "$RUNNER_TEMP/analysis-tooling/scripts/code_analysis/trusted_entry.py" run_profile api-fuzz
@@ -1071,13 +1093,16 @@ jobs:
         python-version: '3.12'
         cache: pip
         cache-dependency-path: backend/requirements.txt
+    - name: Install hash-locked trusted analysis runtime
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        "$RUNNER_TEMP/analysis-tooling/.ci/python-locks/trusted-runtime-py312.txt"'
     - name: Install bounded fuzz target
       shell: bash
-      run: 'set -euo pipefail
+      run: 'python -I "$RUNNER_TEMP/analysis-tooling/scripts/code_analysis/trusted_entry.py" run_profile python-install
+        --source "$GITHUB_WORKSPACE"
 
-        pip install -r backend/requirements.txt "atheris==3.1.0"
-
-        '
+        python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        "$RUNNER_TEMP/analysis-tooling/.ci/python-locks/atheris-py312.txt"'
     - name: Run deterministic case-decision fuzz campaign
       id: atheris
       shell: bash
@@ -4832,8 +4857,9 @@ jobs:
         ref: ${{ fromJSON(inputs.target).head_sha }}
         path: .source
         persist-credentials: false
-    - name: Install pinned zizmor
-      run: python -m pip install zizmor==1.33.1
+    - name: Install hash-locked zizmor
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        ".ci/python-locks/zizmor-py311.txt"'
     - name: Analyze exact-revision workflow definitions
       run: zizmor --format sarif .source/.github/workflows > github-actions-security.sarif
     - name: Record completed zizmor evidence
@@ -4861,8 +4887,9 @@ jobs:
     - *id001
     - *id002
     - *id003
-    - name: Install pinned njsscan
-      run: python -m pip install njsscan==1.0.2
+    - name: Install hash-locked njsscan
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        ".ci/python-locks/njsscan-py311.txt"'
     - name: Analyze exact-revision JavaScript and TypeScript
       run: 'set +e
 
@@ -5066,8 +5093,9 @@ jobs:
     - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
         python-version: '3.11'
-    - name: Install trusted reporting dependencies
-      run: python -m pip install click==8.5.1 ruff==0.17.6
+    - name: Install hash-locked trusted reporting dependencies
+      run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement
+        ".ci/python-locks/ci-py311.txt"'
     - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       with:
         repository: ${{ fromJSON(inputs.target).source_repository }}

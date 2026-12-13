@@ -60,15 +60,13 @@ class ScannerUpdateTests(unittest.TestCase):
         self.assertIn("frontend(arguments.source, target['project_id'])", common)
 
     def test_zizmor_pin_is_stable_and_synchronized_across_generated_workflows(self):
-        paths = (
+        pin_sources = (
             'config/code-analysis/workflow-templates/03-dependency-security.yml',
-            'scripts/code_analysis/community_workflow.py',
-            '.github/workflows/11-source-analysis.yml',
-            '.github/workflows/reusable-source.yml',
-            '.github/workflows/reusable-source-full.yml',
+            '.ci/python-locks/zizmor-py311.in',
+            '.ci/python-locks/zizmor-py311.txt',
         )
         pins = {}
-        for path in paths:
+        for path in pin_sources:
             matches = set(re.findall(
                 r'zizmor==([0-9]+\.[0-9]+\.[0-9]+)',
                 Path(path).read_text(encoding='utf-8'),
@@ -80,6 +78,16 @@ class ScannerUpdateTests(unittest.TestCase):
             1,
             f'Zizmor pins must be synchronized by sync_scanner_workflows: {pins}',
         )
+        community = Path('scripts/code_analysis/community_workflow.py').read_text(encoding='utf-8')
+        self.assertIn('install_command("zizmor-py311")', community)
+        for path in (
+            '.github/workflows/11-source-analysis.yml',
+            '.github/workflows/reusable-source.yml',
+            '.github/workflows/reusable-source-full.yml',
+        ):
+            workflow = Path(path).read_text(encoding='utf-8')
+            self.assertIn('.ci/python-locks/zizmor-py311.txt', workflow)
+            self.assertIn('--require-hashes', workflow)
 
     def test_standalone_tooling_cannot_borrow_product_configuration(self):
         import tempfile
@@ -107,7 +115,7 @@ class ScannerUpdateTests(unittest.TestCase):
         self.assertFalse(policy['ignoreTests'])
         self.assertTrue(policy['ignoreUnstable'])
         self.assertEqual(policy['minimumReleaseAge'], '3 days')
-        self.assertEqual(set(policy['ignoreDeps']), {'python', 'node'})
+        self.assertEqual(set(policy['ignoreDeps']), {'python', 'node', 'uv'})
         runtime_rule = next(rule for rule in policy['packageRules']
                             if set(rule.get('matchPackageNames', [])) == {'python', 'node'})
         self.assertFalse(runtime_rule['enabled'])
@@ -122,7 +130,8 @@ class ScannerUpdateTests(unittest.TestCase):
         self.assertEqual(semgrep_rule['matchManagers'], ['custom.regex'])
         self.assertEqual(semgrep_rule['matchDatasources'], ['pypi'])
         self.assertEqual(semgrep_rule['matchFileNames'],
-                         ['config/code-analysis/workflow-templates/02-security-sast.yml'])
+                         ['config/code-analysis/workflow-templates/02-security-sast.yml',
+                          '.ci/python-locks/semgrep-py311.in'])
         # Renovate removed requiredStatusChecks; enforce the named gate through
         # branch protection rather than a deprecated configuration key.
         updater = Path('.github/workflows/13-scanner-updates.yml').read_text()

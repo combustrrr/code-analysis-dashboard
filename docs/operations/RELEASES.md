@@ -51,8 +51,10 @@ The tag-triggered workflow accepts only stable `vMAJOR.MINOR.PATCH` identifiers.
    write permission. It verifies every hash, the exact repository, tag ref, source SHA,
    signer workflow, hosted builder, release predicate, and archive-to-SBOM binding.
 5. `publish` re-enters the protected Environment, refuses an existing release, and creates
-   the GitHub Release only after clean acceptance succeeds. It never uses overwrite or
-   clobber behavior.
+   the GitHub Release only after clean acceptance succeeds. Its job-scoped
+   `contents: write` permission exists solely because `gh release create` must create that
+   immutable release and upload the accepted assets; no build or source-executing job
+   receives it. It never uses overwrite or clobber behavior.
 
 Test builds remain ordinary CI or workflow artifacts. They cannot enter the release path
 without a reviewed changelog entry and immutable tag. A rerun after publication fails
