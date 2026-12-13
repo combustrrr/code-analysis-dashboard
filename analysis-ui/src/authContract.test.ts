@@ -1,11 +1,13 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 import {AUTH_PENDING_MS,AUTH_SESSION_KEY,clearSessionHandle,pendingAuthValid,readSessionHandle,safeReturnRoute,writeSessionHandle,type PendingAuth} from './authClient';
 import {decodeAuthError,decodeBootstrap} from './authContract';
+import {friendlyAuthError} from './useLaunchAuth';
 import bootstrap from './test-fixtures/auth-bootstrap-v1.json';
 
 describe('auth bootstrap contract',()=>{
  it('accepts the versioned Worker response and rejects drift',()=>{expect(decodeBootstrap(bootstrap).session.login).toBe('developer');expect(()=>decodeBootstrap({...bootstrap,schema_version:'future'})).toThrow(/incompatible/);expect(()=>decodeBootstrap({...bootstrap,registry:{projects:[]}})).toThrow(/incompatible/);});
  it('normalizes structured and compatibility errors',()=>{expect(decodeAuthError({error:{code:'github_rate_limited',message:'Wait',recoverable:true,action:'RETRY',retry_after_seconds:60}},429)).toMatchObject({action:'RETRY',retry_after_seconds:60});expect(decodeAuthError({code:'session_invalid',error:'Expired'},401).action).toBe('SIGN_OUT');});
+ it('distinguishes an unconfirmed setup write from an interrupted sign-in',()=>{expect(friendlyAuthError({code:'github_write_unavailable',message:'write timeout',recoverable:true,action:'RETRY'})).toMatch(/did not confirm the setup branch or pull request/);});
 });
 
 describe('tab-scoped auth storage',()=>{

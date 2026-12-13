@@ -40,6 +40,11 @@ its matching server receipt and expected PR/head SHA, stale policy/profile/tooli
 evidence, or missing App permission fails closed. No operation updates the default
 branch ref.
 
+Each bounded GitHub setup write has a 20-second timeout. A timeout or malformed GitHub
+response is reported as an unconfirmed setup write, not as an OAuth failure. Before
+retrying, refresh discovery and verify whether the dedicated setup branch or pull request
+exists; the service never claims success without a matching server-retained setup receipt.
+
 Before enabling setup in production, approve the GitHub App Contents and Pull requests
 write permission update and promote the exact tooling revision containing
 `reusable-onboarding.yml`. Roll back by disabling the onboarding surface, revoking those

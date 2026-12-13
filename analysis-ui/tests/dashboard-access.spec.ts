@@ -21,7 +21,11 @@ test('organization onboarding previews the exact workflow and creates only a set
   if(url.pathname==='/api/onboarding/repositories')return route.fulfill({headers,json:{schema_version:'onboarding-repository-catalog-v1',installation_inventory_truncated:false,installations:[{id:9,account:{id:73,login:'example',type:'Organization'},can_manage_policy:true,repository_inventory_truncated:false,repositories:[repository]}]}});
   if(url.pathname==='/api/onboarding/policy')return route.fulfill({headers,json:{policy,available_default_channels:['ext-semgrep']}});
   if(url.pathname==='/api/onboarding/preview')return route.fulfill({headers,json:{preview_token:'sealed-preview',base_sha:'b'.repeat(40),repository,policy,selected_channels:['ext-semgrep'],repo_profile:{digest:'d'.repeat(64),languages:[{name:'typescript',byte_ratio_ppm:750000}],capabilities:['language:typescript']},workflow:{path:'.github/workflows/code-analysis-dashboard.yml',content:'name: Code Analysis Dashboard profile\n',digest:'e'.repeat(64),diff:'--- /dev/null\n+++ b/.github/workflows/code-analysis-dashboard.yml\n@@ -0,0 +1,1 @@\n+name: Code Analysis Dashboard profile\n'}}});
-  if(url.pathname==='/api/onboarding/setup-pr'){setupRequests++;return route.fulfill({status:201,headers,json:{status:'created',pull_request:{number:48,url:'https://github.com/example/secure-service/pull/48',branch:'code-analysis/setup-77',head_sha:'c'.repeat(40)}}});}
+  if(url.pathname==='/api/onboarding/setup-pr'){
+   setupRequests++;
+   if(setupRequests===1)return route.fulfill({status:503,headers,json:{code:'github_write_unavailable',error:'No successful write was confirmed.',recoverable:true,action:'RETRY'}});
+   return route.fulfill({status:201,headers,json:{status:'created',pull_request:{number:48,url:'https://github.com/example/secure-service/pull/48',branch:'code-analysis/setup-77',head_sha:'c'.repeat(40)}}});
+  }
   if(url.pathname==='/api/admission/status')return route.fulfill({headers,json:{schema_version:'repository-admission-status-v1',repository,admission:null,tombstone:null}});
   throw new Error(`Unexpected request ${url.pathname}`);
  });
@@ -39,8 +43,11 @@ test('organization onboarding previews the exact workflow and creates only a set
  const accessibility=await new AxeBuilder({page}).include('.onboarding-modal').withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
  expect(accessibility.violations).toEqual([]);
  await page.getByRole('button',{name:'Create setup pull request'}).click();
+ await expect(page.getByText('GitHub did not confirm the setup branch or pull request. Refresh repository discovery, check for an existing setup proposal, then retry.')).toBeVisible();
+ await expect(page.getByRole('link',{name:/Open pull request/})).toHaveCount(0);
+ await page.getByRole('button',{name:'Create setup pull request'}).click();
  await expect(page.getByRole('link',{name:'Open pull request #48'})).toHaveAttribute('href','https://github.com/example/secure-service/pull/48');
- expect(setupRequests).toBe(1);
+ expect(setupRequests).toBe(2);
  await page.setViewportSize({width:390,height:844});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
