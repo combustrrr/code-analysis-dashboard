@@ -149,6 +149,9 @@ def install(channel: str, cwd: Path) -> tuple[list[str], str]:
             jar, version = install_kotlin_scanner(cwd, channel)
         except ValueError as error:
             raise ScannerEvidenceError('Kotlin scanner distribution failed integrity validation.') from error
+        except OSError as error:
+            raise ScannerEvidenceError(
+                'Kotlin scanner distribution was unavailable from both pinned Maven mirrors.') from error
         return [java, '-Xmx768m', '-jar', str(jar)], version
     if channel == 'ext-scancode':
         return [sys.executable], SCANCODE_VERSION
