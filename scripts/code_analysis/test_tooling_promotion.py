@@ -23,20 +23,18 @@ class PromotionTests(unittest.TestCase):
     def test_approved_dispatch_ref_is_created_idempotently_and_never_moved(self):
         pin='b'*40
         calls=[]
-        def empty(path,body=None):
+        def api(path,body=None):
             calls.append((path,body))
-            if path.startswith('git/matching-refs/'):
-                return []
             self.assertIsNotNone(body)
             assert body is not None
             return {'ref':body['ref'],'object':{'sha':body['sha']}}
-        self.assertEqual(ensure_approved_ref(empty,pin),'tooling-approved/'+pin)
+        self.assertEqual(ensure_approved_ref(api,lambda _name:[],pin),'tooling-approved/'+pin)
         self.assertEqual(calls[-1],('git/refs',{'ref':'refs/tags/tooling-approved/'+pin,'sha':pin}))
-        existing=lambda path,body=None:[{'ref':'refs/tags/tooling-approved/'+pin,'object':{'sha':pin}}]
-        self.assertEqual(ensure_approved_ref(existing,pin),'tooling-approved/'+pin)
-        tampered=lambda path,body=None:[{'ref':'refs/tags/tooling-approved/'+pin,'object':{'sha':'c'*40}}]
+        existing=lambda _name:[{'ref':'refs/tags/tooling-approved/'+pin,'object':{'sha':pin}}]
+        self.assertEqual(ensure_approved_ref(api,existing,pin),'tooling-approved/'+pin)
+        tampered=lambda _name:[{'ref':'refs/tags/tooling-approved/'+pin,'object':{'sha':'c'*40}}]
         with self.assertRaisesRegex(ValueError,'does not match'):
-            ensure_approved_ref(tampered,pin)
+            ensure_approved_ref(api,tampered,pin)
 
     def test_identical_generated_audits_allow_one_file_promotion(self):
         current = {
