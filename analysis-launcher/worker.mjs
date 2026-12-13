@@ -193,7 +193,11 @@ async function bootstrapSession(env,session,row){
 }
 export function coordinatorDispatchRequest(requestId,sourceSha,scanSlot,toolingSha){
   if(!/^[0-9a-f]{40}$/.test(toolingSha||''))throw new Failure(503,'The approved immutable tooling revision is unavailable.','tooling_revision_unavailable');
-  return{ref:`tooling-approved/${toolingSha}`,inputs:{request_id:requestId,source_sha:sourceSha,scan_slot:scanSlot}};
+  // The coordinator owns the trusted configuration snapshot and therefore runs
+  // from the protected default branch. Its claim gate independently hashes that
+  // revision's executable surface against the promoted workflow definition,
+  // while scanner/source/publisher checkouts remain pinned to toolingSha.
+  return{ref:'main',inputs:{request_id:requestId,source_sha:sourceSha,scan_slot:scanSlot}};
 }
 async function wakeCoordinator(env,requestId,sourceSha,scanSlot,toolingSha){
   const token=await reportToken(env,env.ANALYSIS_REPOSITORY,{actions:'write'});

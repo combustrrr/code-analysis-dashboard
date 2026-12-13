@@ -3,9 +3,11 @@
 The dashboard has one analysis entry point. The signed-in application builds an
 immutable `analysis-request-v6` record, including canonical scan identity,
 repository-profile, method-plan, and bound digests, writes it to the Durable Object,
-and sends a best-effort wake to `code-analysis-coordinator.yml` through the protected
-`tooling-approved/<tooling_sha>` tag (never mutable `main`). The tag and runtime
-`GITHUB_SHA` must both resolve to the request's exact approved commit. Every request carries a deterministic
+and sends a best-effort wake to `code-analysis-coordinator.yml` on the protected default
+branch. The coordinator's `GITHUB_SHA` is the exact configuration revision; before any
+scanner starts, its governed executable surface must hash to the request's promoted
+workflow-definition identity. Scanner, source-snapshot, and publisher code is checked out
+separately at the request's immutable `tooling_sha`. Every request carries a deterministic
 `scan-identity-v1` tuple and full/slot digests. The coordinator claims that request, starts
 the applicable scanner lanes in parallel, publishes once behind a per-scan fence,
 and records the terminal state. A 15-minute schedule is recovery only; it never creates

@@ -134,6 +134,12 @@ is operator-triggered; unattended rotation is future work tracked in issue #202.
   workflow-definition identity. The latter contains an approved revision, an aggregate
   digest of every governed executable surface, and exact hashes for the coordinator and
   each reusable source/vendor workflow.
+- Coordinator dispatch uses the protected default branch so the run's exact `GITHUB_SHA`
+  is also the authoritative project-configuration revision. The claim gate hashes that
+  revision's executable surface against the promoted workflow-definition identity;
+  source-executing and publishing checkouts remain pinned to `tooling_sha`. A
+  configuration-only promotion may therefore advance the default-branch SHA without
+  changing executable identity, while unpromoted executable changes fail closed.
 - Matching active requests merge missing channels rather than duplicate work.
 - Channel claims use generation and opaque lease-token fencing.
 - Publication alone is serialized per project.

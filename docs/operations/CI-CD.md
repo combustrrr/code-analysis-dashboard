@@ -132,12 +132,16 @@ The protected PR advances `tooling_sha` and the independently recorded
 `workflow_definition` revision/digest as one compatible pair. Runtime compares the local
 coordinator and reusable definitions with that approved identity before scanner jobs run.
 The protected reconciler creates a lightweight `tooling-approved/<tooling_sha>` tag only
-for the adopted commit and rejects an existing tag that points anywhere else. Every
-initial or recovery wake derives that immutable tag from the request's exact
-`tooling_sha`; it must never dispatch a queued request against mutable `main`. The
-coordinator independently requires its `GITHUB_SHA` to equal the approved commit. A
-missing, moved, or malformed approval ref leaves the durable request unexecuted for
-recovery rather than weakening workflow provenance.
+for the adopted commit and rejects an existing tag that points anywhere else. The tag is
+an auditable immutable marker and rollback reference; it is not the coordinator's
+configuration source. Every initial or recovery wake dispatches the coordinator on the
+protected default branch. The run's exact `GITHUB_SHA` is the authoritative
+`.github/code-analysis/projects.json` revision, and the claim gate hashes the governed
+executable surface at that revision against the request's promoted workflow-definition
+digest. Scanner, source-snapshot, and publisher checkouts remain pinned to the request's
+immutable `tooling_sha`. A configuration-only promotion can advance the default-branch
+SHA without changing executable identity; an unpromoted executable change leaves the
+durable request unexecuted for recovery rather than weakening provenance.
 The isolated `approved_ref` reconciliation job verifies the already-adopted pin before
 candidate scanner benchmarks run, so a failed candidate cannot remove or advance the
 last known-good runtime ref. It may create a missing lightweight tag but never updates or
