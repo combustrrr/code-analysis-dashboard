@@ -62,7 +62,8 @@ async function github(path, token, init = {}) {
     response.status === 401 ? 'github_unauthorized' : response.status === 404 ? 'github_forbidden' : response.status === 429 || secondary ? 'github_rate_limited' : 'github_unavailable');
   return response.status === 204 ? null : response.json();
 }
-async function githubWrite(repository,operation,token,{body,expected=[]}={}){
+export const GITHUB_SETUP_WRITE_TIMEOUT_MS=20_000;
+export async function githubWrite(repository,operation,token,{body,expected=[]}={}){
   const match=/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/.exec(repository||''),routes={
     'create-ref':{method:'POST',suffix:'git/refs'},
     'write-workflow':{method:'PUT',suffix:'contents/.github/workflows/code-analysis-dashboard.yml'},
@@ -71,9 +72,10 @@ async function githubWrite(repository,operation,token,{body,expected=[]}={}){
   if(!match||!route||!expected.every(status=>Number.isSafeInteger(status)))throw new Failure(405,'This GitHub write is outside the setup pull-request boundary.','github_write_disabled');
   const target=new URL('https://api.github.com/');
   target.pathname=`repos/${encodeURIComponent(match[1])}/${encodeURIComponent(match[2])}/${route.suffix}`;
-  let response;try{response=await fetch(target,{method:route.method,signal:AbortSignal.timeout(8000),headers:{Accept:'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'code-analysis-onboarding',Authorization:`Bearer ${token}`},body:JSON.stringify(body)});}catch{throw new Failure(503,'GitHub did not respond before the setup write timeout.','github_unavailable');}
-  if(!expected.includes(response.status))throw new Failure(response.status===401?401:response.status===403||response.status===404?403:response.status===409||response.status===422?409:503,'GitHub rejected the bounded setup pull-request operation.',response.status===401?'github_unauthorized':response.status===403||response.status===404?'github_forbidden':response.status===409||response.status===422?'setup_conflict':'github_unavailable');
-  return response.status===204?null:response.json();
+  let response;try{response=await fetch(target,{method:route.method,signal:AbortSignal.timeout(GITHUB_SETUP_WRITE_TIMEOUT_MS),headers:{Accept:'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'code-analysis-onboarding',Authorization:`Bearer ${token}`},body:JSON.stringify(body)});}catch{throw new Failure(503,'GitHub did not complete the bounded setup pull-request operation before the write timeout. No successful write was confirmed.','github_write_unavailable');}
+  if(!expected.includes(response.status))throw new Failure(response.status===401?401:response.status===403||response.status===404?403:response.status===409||response.status===422?409:503,'GitHub rejected the bounded setup pull-request operation.',response.status===401?'github_unauthorized':response.status===403||response.status===404?'github_forbidden':response.status===409||response.status===422?'setup_conflict':'github_write_unavailable');
+  if(response.status===204)return null;
+  try{return await response.json();}catch{throw new Failure(502,'GitHub returned an invalid response for the bounded setup pull-request operation. No successful write was confirmed.','github_write_unavailable');}
 }
 export async function githubGraphql(query, variables, token) {
   if (typeof query !== 'string' || query.length > 20000 || !/^\s*query\b/.test(query)

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import worker,{githubGraphql,seal,unseal} from './worker.mjs';
+import worker,{GITHUB_SETUP_WRITE_TIMEOUT_MS,githubGraphql,githubWrite,seal,unseal} from './worker.mjs';
 import {AuthExchangeStore} from './auth-exchange.mjs';
 import {authorizationFresh} from './auth-routes.mjs';
 import {createAdmission,revokeAdmission} from './repository-admission.mjs';
@@ -17,6 +17,12 @@ const random=()=>Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toStrin
 const env={APPLICATION_MODE:'repositories',ANALYSIS_REPOSITORY:'combustrrr/code-analysis-dashboard',ANALYSIS_REPOSITORY_ID:'1360051890',DASHBOARD_ORIGIN:'https://combustrrr.github.io',DASHBOARD_BASE_PATH:'/code-analysis-dashboard/',GITHUB_CLIENT_ID:'client',GITHUB_CLIENT_SECRET:'secret',SESSION_KEY:Buffer.alloc(32,7).toString('base64url'),AUTH_EXCHANGES:binding(),WORKER_API_TOKEN:'worker-token',REPORT_ACCESS:'collaborators',DASHBOARD_ACCESS:'collaborators'};
 
 test('bounded repository GraphQL reads never retry a Worker subrequest',async t=>{const calls=t.mock.method(globalThis,'fetch',async()=>new Response(JSON.stringify({message:'temporary'}),{status:503,headers:{'Content-Type':'application/json'}}));await assert.rejects(githubGraphql('query Profile($owner:String!){repository(owner:$owner,name:"repo"){id}}',{owner:'owner'},'token'),error=>error?.code==='github_unavailable');assert.equal(calls.mock.calls.length,1);});
+
+test('bounded setup writes allow the observed GitHub latency without retrying',async t=>{let timeout=0;const signal=new AbortController().signal;t.mock.method(AbortSignal,'timeout',milliseconds=>{timeout=milliseconds;return signal;});const calls=t.mock.method(globalThis,'fetch',async(_input,init)=>{assert.equal(init.signal,signal);return Response.json({object:{sha:'a'.repeat(40)}},{status:201});});const result=await githubWrite('owner/repository','create-ref','installation-token',{body:{ref:'refs/heads/code-analysis/setup-1',sha:'b'.repeat(40)},expected:[201]});assert.equal(timeout,GITHUB_SETUP_WRITE_TIMEOUT_MS);assert.equal(timeout,20_000);assert.equal(result.object.sha,'a'.repeat(40));assert.equal(calls.mock.calls.length,1);});
+
+test('bounded setup writes convert transport failures into a retry-safe code',async t=>{t.mock.method(globalThis,'fetch',async()=>{throw new DOMException('timed out','TimeoutError');});await assert.rejects(githubWrite('owner/repository','create-ref','installation-token',{body:{ref:'refs/heads/code-analysis/setup-1',sha:'b'.repeat(40)},expected:[201]}),error=>error?.status===503&&error?.code==='github_write_unavailable'&&/No successful write was confirmed/.test(error.message));});
+
+test('bounded setup writes reject malformed success responses without claiming a write',async t=>{t.mock.method(globalThis,'fetch',async()=>new Response('not-json',{status:201,headers:{'Content-Type':'text/plain'}}));await assert.rejects(githubWrite('owner/repository','create-ref','installation-token',{body:{ref:'refs/heads/code-analysis/setup-1',sha:'b'.repeat(40)},expected:[201]}),error=>error?.status===502&&error?.code==='github_write_unavailable'&&/No successful write was confirmed/.test(error.message));});
 
 test('encrypted grants preserve confidentiality, integrity, expiry and purpose',async()=>{const grant=await seal({type:'grant',token:'secret-token',exp:Date.now()+60000},env.SESSION_KEY);assert.ok(!grant.includes('secret-token'));assert.equal((await unseal(grant,env.SESSION_KEY,'grant')).token,'secret-token');await assert.rejects(unseal(grant+'x',env.SESSION_KEY,'grant'));await assert.rejects(unseal(grant,env.SESSION_KEY,'oauth'));await assert.rejects(unseal(await seal({type:'grant',exp:1},env.SESSION_KEY),env.SESSION_KEY,'grant'));});
 
