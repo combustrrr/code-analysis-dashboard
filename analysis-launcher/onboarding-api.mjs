@@ -193,7 +193,7 @@ export async function onboardingApi(request,env,session,helpers){
     if(current&&currentText===null)throw new Failure(502,'The existing workflow could not be decoded safely.','workflow_unavailable');
     if(current&&!isManagedWorkflow(currentText))throw new Failure(409,'An unrelated workflow already uses the managed setup path; no file was changed.','workflow_conflict');
     if(currentText===content)return json({schema_version:'setup-pr-result-v1',status:'already_configured',repository:repository.full_name,default_branch:repository.default_branch,workflow_path:path,pull_request:null});
-    const writeToken=await installationToken(env,installation.id,repository.id,{contents:'write',pull_requests:'write'}),branch=setupBranch(repository.id),encodedBranch=encodeURIComponent(branch),owner=repository.owner?.login||repository.full_name.split('/')[0];
+    const writeToken=await installationToken(env,installation.id,repository.id,{contents:'write',workflows:'write',pull_requests:'write'}),branch=setupBranch(repository.id),encodedBranch=encodeURIComponent(branch),owner=repository.owner?.login||repository.full_name.split('/')[0];
     const ref=await readGithubJson(githubRequest,`repos/${repository.full_name}/git/ref/heads/${encodedBranch}`,writeToken,Failure,{missing:true});
     const pulls=await readGithubJson(githubRequest,`repos/${repository.full_name}/pulls?state=open&head=${encodeURIComponent(owner+':'+branch)}&base=${encodeURIComponent(repository.default_branch)}&per_page=10`,writeToken,Failure);let open=Array.isArray(pulls)?pulls.find(row=>row?.head?.ref===branch&&row?.base?.ref===repository.default_branch):null;
     if(ref){

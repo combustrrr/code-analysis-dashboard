@@ -45,10 +45,12 @@ response is reported as an unconfirmed setup write, not as an OAuth failure. Bef
 retrying, refresh discovery and verify whether the dedicated setup branch or pull request
 exists; the service never claims success without a matching server-retained setup receipt.
 
-Before enabling setup in production, approve the GitHub App Contents and Pull requests
-write permission update and promote the exact tooling revision containing
+Before enabling setup in production, approve GitHub App `Contents`, `Workflows`, and
+`Pull requests` write permissions. Each setup token is narrowed to exactly those three
+permissions for one repository; the workflow it writes still runs with `contents: read`.
+Promote the exact tooling revision containing
 `reusable-onboarding.yml`. Roll back by disabling the onboarding surface, revoking those
-two App write permissions, and reverting the application. Retain `OnboardingStore` until
+three App write permissions, and reverting the application. Retain `OnboardingStore` until
 a separate data deletion is approved; repository owners control existing branches/PRs.
 
 ## Access roles
