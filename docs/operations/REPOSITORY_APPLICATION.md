@@ -15,16 +15,46 @@ Native feedback is disabled for observer and connected self-analysis targets ali
 later configured-source policy supersedes the earlier sign-in rollout's connected-only
 feedback allowance: no findings, checks, SARIF, comments, commits, or pull requests are
 written to any analyzed source. The execution repository is also the Actions and Release
-queue host for every target.
+queue host for every admitted analysis target. An external repository's setup workflow
+runs only its bounded, credentialless profile bootstrap until a later reviewed registry
+admission.
+
+## Organization onboarding and Setup PR
+
+Onboarding identity is server-derived from GitHub App installations visible to the
+signed-in user. Clients submit numeric installation and repository IDs; the Worker
+re-fetches the live repository record and requires admin permission for preview and
+setup. Durable organization defaults are keyed by installation ID and setup receipts by
+repository ID.
+
+The exact-diff preview profiles the immutable default-branch SHA and combines its
+capabilities with organization defaults. Default AI selection is disabled. Private
+repositories admit only catalog channels whose `usage_tier` is on the organization
+allowlist. The generated workflow calls the promoted
+`.github/workflows/reusable-onboarding.yml` at an immutable SHA with `contents: read`.
+
+Setup writes only `.github/workflows/code-analysis-dashboard.yml` on
+`code-analysis/setup-<repository_id>`, then opens or reuses a pull request to the
+server-derived default branch. An unrelated file at that path, a setup branch without
+its matching server receipt and expected PR/head SHA, stale policy/profile/tooling
+evidence, or missing App permission fails closed. No operation updates the default
+branch ref.
+
+Before enabling setup in production, approve the GitHub App Contents and Pull requests
+write permission update and promote the exact tooling revision containing
+`reusable-onboarding.yml`. Roll back by disabling the onboarding surface, revoking those
+two App write permissions, and reverting the application. Retain `OnboardingStore` until
+a separate data deletion is approved; repository owners control existing branches/PRs.
 
 ## Access roles
 
 - A current service-repository collaborator with `pull` access can list, select, inspect,
   and explicitly launch analysis for configured targets.
 - Target selection and report refreshes are read-only and never submit a request.
-- `admin` access is required for configuration changes. Profiles are maintained in the
-  trusted, versioned project registry; the dashboard has no arbitrary-repository setup
-  or per-user GitHub App installation flow.
+- `admin` access is required for configuration changes. Profiles for executable analysis
+  targets remain in the trusted, versioned project registry. The separate onboarding
+  flow can propose a credentialless profile workflow for an App-installed repository;
+  that proposal does not add the repository to the analysis registry.
 - Report visibility is separately controlled by `REPORT_ACCESS`. Its default is
   `collaborators`; disabling dashboard-wide viewer verification never makes private
   report endpoints anonymous.
@@ -68,8 +98,9 @@ vendor scanners consume a short-lived source snapshot produced by a separate
 credentialless checkout job; credentialed vendor jobs cannot check out the repository
 or run project-controlled setup/test commands. Trusted validation and publishing run
 separately and preserve source, execution host, workflow run, attempt, and tooling
-provenance. The service App is installed only on the fixed execution host; never install
-it on an upstream/source repository as part of dashboard onboarding.
+provenance. The service App may be installed on explicitly owner-approved accounts or
+organizations for onboarding. Select only intended repositories in GitHub. Installation
+alone does not authorize analysis, publication, or native scanner feedback.
 
 Cloudflare R2 stores current reports and the temporary producer-artifact broker prefix;
 temporary objects use a one-day lifecycle. GitHub Releases retain the bounded request

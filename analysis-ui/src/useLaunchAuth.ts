@@ -5,7 +5,7 @@ import {parseAppRoute,routeHash} from './appRoutes';
 
 export class DashboardApiError extends Error{status:number;code?:string;action?:string;constructor(message:string,status:number,code?:string,action?:string){super(message);this.name='DashboardApiError';this.status=status;this.code=code;this.action=action;}}
 export type AuthState=|{status:'anonymous'}|{status:'redirecting';returnRoute:string;startedAt:number}|{status:'confirming';exchangeCode:string}|{status:'restoring';sessionHandle:string}|{status:'authenticated';session:Session;registry?:ProjectRegistry}|{status:'recoverable_error';error:AuthError}|{status:'unauthorized';reason:'not_collaborator'|'identity_changed'};
-type Session={token:string;login:string;user_id?:number;role?:string;capabilities?:{read:boolean;write:boolean;admin:boolean};registry?:ProjectRegistry};
+type Session={token:string;login:string;user_id?:number;role?:string;capabilities?:{read:boolean;write:boolean;admin:boolean;onboard?:boolean};registry?:ProjectRegistry};
 const SIGNED_IN_HOME=routeHash({kind:'projects'});
 const AUTH_REQUEST_TIMEOUT_MS=12_000;
 

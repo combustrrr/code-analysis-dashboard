@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.code_analysis.generate_reusable_workflows import reusable_source
+from scripts.code_analysis.generate_reusable_workflows import reusable_onboarding, reusable_source
 from scripts.code_analysis.native_feedback import publish, sarif
 from scripts.code_analysis.repository_service import report_publication
 from scripts.code_analysis.scan_identity import build as build_scan_identity
@@ -210,6 +210,13 @@ class RepositoryExecutionTests(unittest.TestCase):
 
     def test_generated_producer_is_current(self):
         self.assertEqual(reusable_source(),Path('.github/workflows/reusable-source.yml').read_text(encoding='utf-8-sig'))
+
+    def test_generated_onboarding_profile_workflow_is_current_and_read_only(self):
+        generated = reusable_onboarding()
+        self.assertEqual(generated, Path('.github/workflows/reusable-onboarding.yml').read_text(encoding='utf-8-sig'))
+        self.assertIn('contents: read', generated)
+        self.assertNotIn('contents: write', generated)
+        self.assertIn("SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}", generated)
 
     def test_portable_producer_includes_credentialless_service_extensions(self):
         workflow = reusable_source()

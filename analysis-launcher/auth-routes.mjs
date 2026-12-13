@@ -4,7 +4,7 @@ export const authRoutePaths=new Set(['/api/auth/redeem','/api/auth/logout','/api
 
 export function authorizationFresh(row,repositoryId,now=Date.now()){
  const value=row?.authorization;
- return Boolean(value&&value.user_id===row.user_id&&value.login?.toLowerCase()===row.login?.toLowerCase()&&value.repository_id===repositoryId&&now-value.verified_at>=0&&now-value.verified_at<AUTH_CACHE_MS);
+ return Boolean(value&&value.user_id===row.user_id&&value.login?.toLowerCase()===row.login?.toLowerCase()&&(value.repository_id===repositoryId||value.role==='onboarding'&&value.repository_id===0)&&now-value.verified_at>=0&&now-value.verified_at<AUTH_CACHE_MS);
 }
 
 export function bootstrapDocument(handle,row,repository,registry){

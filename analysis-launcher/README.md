@@ -9,6 +9,7 @@ project discovery, analysis launch, request activity, and report delivery.
 | Request/application API | `application.mjs` |
 | Report access | `reports.mjs` |
 | Fixed host and targets | `target-registry.mjs`, `repository-api.mjs` |
+| Organization onboarding | `onboarding-api.mjs`, `onboarding-workflow.mjs`, `onboarding-store.mjs` |
 | GitHub App/auth helpers | `github-app.mjs`, `viewer-access.mjs` |
 | AI BYOK and budget control | `ai-governance.mjs`, `model-pricing.mjs` |
 | Diagnostics | `diagnostics.mjs` |
@@ -16,15 +17,17 @@ project discovery, analysis launch, request activity, and report delivery.
 | Tests | `*.test.mjs` |
 
 The Worker owns API delivery and access checks. Scanner execution remains in GitHub
-Actions, and source repositories remain read-only. `dist/`, `.wrangler/`, and local
+Actions. Source analysis remains read-only; the separate onboarding boundary can write
+one managed workflow only on a dedicated setup branch and open/reuse its pull request.
+`dist/`, `.wrangler/`, and local
 development variables are generated or ignored and must not be committed.
 
 Repository mode fixes the execution host to `combustrrr/code-analysis-dashboard` and
 validates the three centrally configured public projects by repository ID, name,
 relationship, branch, and native-feedback policy. Read access lists and inspects
 targets; current collaborator `pull` access is required to launch; `admin` is required for configuration changes.
-Target profiles are managed in the versioned central registry, not through per-user
-source setup or App installation.
+Target profiles are managed in the versioned central registry. A setup PR does not admit
+an installed repository as an executable target.
 
 ## Operational guards
 
@@ -39,6 +42,11 @@ source setup or App installation.
   `MAX_MANIFEST_JSON_BYTES`, `MAX_ASSET_BYTES`, `MAX_MANIFEST_COMPRESSED_BYTES`,
   `MAX_WEBHOOK_BYTES`. A declared `Content-Length` above the cap rejects before
   any bytes are buffered; streamed bodies are counted and cancelled at the cap.
+- **Onboarding scope**: onboarding JSON is capped at 32 KiB. Discovery is bounded to
+  ten installations and 300 repositories per installation. Preview/setup reauthorize
+  live numeric IDs, admin permission, base SHA, policy, profile, promoted tooling, and
+  workflow digest. The write allowlist permits only the deterministic setup branch,
+  managed workflow path, and setup PR.
 - **Report freshness**: immutable scan manifests remain reviewable. The Worker adds
   freshness guidance using `REPORT_STALE_AFTER_MS` without changing report identity.
 - Threat Reports are served only from immutable stored assets. If the published
@@ -74,9 +82,11 @@ source setup or App installation.
 Repository mode uses the installed GitHub App. The sign-in redirect intentionally
 omits an OAuth `scope` parameter: the signed-in user token establishes identity,
 while registry/workflow reads, collaborator checks, and reports use a scoped central
-installation token. Explicit launches verify the user's current `push` permission, then commit an immutable request to the Durable Object queue. The App registration requires only
-`actions: read`, `contents: read`, `metadata: read`, and `pull_requests: read`.
-It does not require `workflows: write`. App permissions are distinct from OAuth
+installation token. Explicit launches verify the user's current `push` permission, then commit an immutable request to the Durable Object queue. The App registration requires
+`actions: read`, `metadata: read`, `contents: write`, and `pull_requests: write`.
+Analysis tokens remain read-only; setup tokens are minted for one repository and are
+restricted again by the application write allowlist. The App does not require
+`workflows: write`. App permissions are distinct from OAuth
 scopes and are approved when the App is installed on the execution repository.
 
 Legacy mode is separate and requires the explicit Worker variable

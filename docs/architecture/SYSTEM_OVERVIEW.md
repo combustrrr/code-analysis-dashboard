@@ -13,7 +13,10 @@ major choices, see the [architecture decisions](../decisions/README.md).
 ## Purpose
 
 The service analyzes explicitly configured repositories at immutable Git SHAs and
-publishes reviewable scanner evidence without modifying those repositories. Its main
+publishes reviewable scanner evidence without scanner-driven source modification. A
+separate administrator-only onboarding boundary may propose one managed, read-only
+workflow through a dedicated setup branch and pull request; it never writes the default
+branch. Its main
 users are developers and reviewers who need to answer four questions:
 
 1. What exact source revision was analyzed?
@@ -33,11 +36,11 @@ flowchart LR
   sources[Configured source repositories]
   vendors[Optional scanner vendors]
 
-  developer -->|uses| dashboard
+  developer -->|uses and previews setup| dashboard
   operator -->|operates| dashboard
   dashboard -->|authenticates and coordinates| github
   dashboard -->|sessions, queue state, reports| cloudflare
-  github -->|read-only exact-SHA checkout| sources
+  github -->|read-only exact-SHA checkout; reviewed setup PR| sources
   github -->|isolated snapshot| vendors
 ```
 
@@ -52,6 +55,7 @@ flowchart LR
   worker --> r2[(R2 evidence storage)]
   worker --> kv[(KV service state)]
   worker --> registry[Trusted GitHub project registry]
+  worker --> onboarding[(Organization policy and setup receipts)]
   worker -->|best-effort wake| actions[Actions coordinator]
   actions -->|claim and heartbeat| control
   actions --> scanners[Isolated scanner jobs]
@@ -98,6 +102,7 @@ sequenceDiagram
 |---|---|---|
 | Browser to Worker | Opaque session handle and bounded API requests | GitHub access token, vendor secrets, raw service credentials |
 | Worker to GitHub | OAuth identity checks, App-backed registry reads, workflow wake | Source execution |
+| Worker onboarding write | One repository token; one dedicated setup ref, one managed workflow path, and one pull request after live admin reauthorization | Direct default-branch writes, arbitrary paths/refs, workflow overwrite, scanner execution, or client-supplied repository claims |
 | Source scanner job | Read exact source SHA and approved tooling | Vendor credentials, publication credentials, source writes |
 | Vendor job | Read credentialless source snapshot and its own vendor secret | Repository checkout credentials, publication credentials |
 | Publisher | Read producer artifacts and write validated report objects | Execute source-controlled commands |
@@ -161,6 +166,7 @@ matches the recorded workflow-definition digest.
 | Data | System of record | Retention behavior |
 |---|---|---|
 | Project configuration | `.github/code-analysis/projects.json` | Reviewed Git history |
+| Organization onboarding defaults and setup receipts | `OnboardingStore` Durable Object, keyed by installation/repository ID | Retained until a separately approved deletion; no token or source content |
 | OAuth exchange and session metadata | Durable Object | Short-lived exchange, idle/grant expiry, explicit logout deletion |
 | Analysis requests and leases | Durable Object | Bounded operational ledger and terminal history |
 | BYOK slots and AI cost ledger | Tenant `AiGovernanceStore` Durable Object | Active ciphertext until rotate/revoke; inactive metadata and value-free budget history |
@@ -172,6 +178,8 @@ matches the recorded workflow-definition digest.
 ## Failure behavior
 
 - Authorization and identity ambiguity fail closed.
+- Stale setup previews, repository/admin scope drift, unrelated workflow conflicts, and
+  missing promoted tooling fail before any repository write.
 - A failed scanner does not erase healthy sibling evidence.
 - A failed publication retains the previous valid current report.
 - A requested canonical publication is complete only after its immutable scan manifest
@@ -195,6 +203,7 @@ matches the recorded workflow-definition digest.
 | Browser application | `analysis-ui/` |
 | Worker routing and OAuth | `analysis-launcher/worker.mjs` |
 | Repository application API | `analysis-launcher/repository-api.mjs` |
+| Organization discovery and setup PR API | `analysis-launcher/onboarding-api.mjs`, `onboarding-workflow.mjs`, and `onboarding-store.mjs` |
 | Durable sessions and analysis ledger | `analysis-launcher/auth-exchange.mjs` |
 | Per-scanner BYOK vault and AI budgets | `analysis-launcher/ai-governance.mjs` and `model-pricing.mjs` |
 | Report reading and validation | `analysis-launcher/reports.mjs` |

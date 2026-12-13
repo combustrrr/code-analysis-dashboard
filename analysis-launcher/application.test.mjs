@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applicationApi, detectedProfile, validatePortableProfile} from './application.mjs';
-import {repositoryApi} from './repository-api.mjs';
-
-test('application facade exposes only the configured repository service', () => {
-  assert.equal(applicationApi, repositoryApi);
+test('application facade composes onboarding before repository services', () => {
+  const source=applicationApi.toString();
+  assert.ok(source.indexOf('onboardingApi')>=0);
+  assert.ok(source.indexOf('repositoryApi')>source.indexOf('onboardingApi'));
 });
 
 test('profile policy remains a pure reviewed boundary', () => {

@@ -2,6 +2,47 @@ import {test,expect} from '@playwright/test';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
+
+test('organization onboarding previews the exact workflow and creates only a setup PR',async({page,context})=>{
+ test.skip(!process.env.TEST_DASHBOARD_ACCESS,'Requires access-test build');
+ const headers={'Access-Control-Allow-Origin':'http://127.0.0.1:4178','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'GET, POST, OPTIONS'};
+ const repository={id:77,full_name:'example/secure-service',private:true,archived:false,disabled:false,default_branch:'main',permissions:{pull:true,push:true,admin:true}};
+ const policy={schema_version:'organization-onboarding-policy-v1',installation_id:9,revision:2,default_enabled_channels:['ext-semgrep'],private_repo_usage_tiers:['free_oss','copyleft'],ai_default_enabled:false,updated_at:'2026-12-13T00:00:00Z'};
+ let setupRequests=0;
+ await context.route('https://launcher.example/**',async route=>{
+  const url=new URL(route.request().url());
+  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+  if(url.pathname==='/api/public/config')return route.fulfill({headers,json:{require_login:true}});
+  if(url.pathname==='/auth/login')return route.fulfill({status:302,headers:{Location:`http://127.0.0.1:4178/#analysis_auth=${'e'.repeat(43)}`}});
+  if(url.pathname==='/api/auth/redeem')return route.fulfill({headers,json:{token:'onboarding-session',login:'admin'}});
+  if(url.pathname==='/api/session')return route.fulfill({headers,json:{login:'admin',user_id:73,role:'onboarding',capabilities:{read:false,write:false,admin:false,onboard:true}}});
+  if(url.pathname==='/api/projects')return route.fulfill({headers,json:{execution_repository:{id:1360051890,full_name:'combustrrr/code-analysis-dashboard'},can_launch:false,can_configure:false,projects:[]}});
+  expect(route.request().headers().authorization).toBe('Bearer onboarding-session');
+  if(url.pathname==='/api/onboarding/repositories')return route.fulfill({headers,json:{schema_version:'onboarding-repository-catalog-v1',installation_inventory_truncated:false,installations:[{id:9,account:{id:73,login:'example',type:'Organization'},can_manage_policy:true,repository_inventory_truncated:false,repositories:[repository]}]}});
+  if(url.pathname==='/api/onboarding/policy')return route.fulfill({headers,json:{policy,available_default_channels:['ext-semgrep']}});
+  if(url.pathname==='/api/onboarding/preview')return route.fulfill({headers,json:{preview_token:'sealed-preview',base_sha:'b'.repeat(40),repository,policy,selected_channels:['ext-semgrep'],repo_profile:{digest:'d'.repeat(64),languages:[{name:'typescript',byte_ratio_ppm:750000}],capabilities:['language:typescript']},workflow:{path:'.github/workflows/code-analysis-dashboard.yml',content:'name: Code Analysis Dashboard profile\n',digest:'e'.repeat(64),diff:'--- /dev/null\n+++ b/.github/workflows/code-analysis-dashboard.yml\n@@ -0,0 +1,1 @@\n+name: Code Analysis Dashboard profile\n'}}});
+  if(url.pathname==='/api/onboarding/setup-pr'){setupRequests++;return route.fulfill({status:201,headers,json:{status:'created',pull_request:{number:48,url:'https://github.com/example/secure-service/pull/48',branch:'code-analysis/setup-77',head_sha:'c'.repeat(40)}}});}
+  throw new Error(`Unexpected request ${url.pathname}`);
+ });
+ await page.goto('/#/projects');
+ await page.locator('.landing-actions').getByRole('button',{name:/Sign in with GitHub/}).click();
+ await expect(page.getByRole('heading',{name:'Projects'})).toBeVisible();
+ await page.getByRole('button',{name:'Onboard repository'}).click();
+ await expect(page.getByRole('dialog',{name:'Onboard a GitHub repository'})).toBeVisible();
+ await page.getByRole('combobox',{name:'Repository'}).fill('example/secure-service / private');
+ await expect(page.getByRole('button',{name:'Generate exact diff preview'})).toBeDisabled();
+ await page.getByRole('checkbox',{name:/I authorize bounded server-side metadata/}).check();
+ await page.getByRole('button',{name:'Generate exact diff preview'}).click();
+ await expect(page.getByLabel('Exact GitHub Actions workflow diff')).toHaveValue(/\+\+\+ b\/\.github\/workflows\/code-analysis-dashboard\.yml/);
+ await expect(page.getByText('No direct pushes')).toBeVisible();
+ const accessibility=await new AxeBuilder({page}).include('.onboarding-modal').withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+ expect(accessibility.violations).toEqual([]);
+ await page.getByRole('button',{name:'Create setup pull request'}).click();
+ await expect(page.getByRole('link',{name:'Open pull request #48'})).toHaveAttribute('href','https://github.com/example/secure-service/pull/48');
+ expect(setupRequests).toBe(1);
+ await page.setViewportSize({width:390,height:844});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
 test('public welcome page explains the evidence workflow at desktop and mobile widths',async({page,context})=>{
  test.skip(!process.env.TEST_DASHBOARD_ACCESS,'Requires access-test build');
  await context.route('https://launcher.example/api/public/config',route=>route.fulfill({status:503,contentType:'application/json',body:'{}'}));

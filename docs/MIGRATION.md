@@ -11,8 +11,9 @@ the [system overview](architecture/SYSTEM_OVERVIEW.md), with acceptance evidence
 - `combustrrr/Agentic-Kibana` is the active read-only external source project for this
   service instance. `ARYDESTROYER/Kavach-AgenticSOC` is deferred pending the explicit
   upstream-owner onboarding and provider prerequisites tracked in issue #194.
-- No scanner workflow, credential, report publication, or dashboard runtime is copied
-  into an upstream/product repository.
+- No scanner credential, report publication authority, or dashboard runtime is copied
+  into an upstream/product repository. An explicitly approved Setup PR may add only the
+  credentialless managed profile workflow pinned to promoted tooling.
 - Source-executing jobs use the configured immutable tooling revision and do not receive
   vendor or publication credentials.
 - Scheduled update launchers and maintenance outcomes are separate. The versioned
@@ -58,6 +59,8 @@ the [system overview](architecture/SYSTEM_OVERVIEW.md), with acceptance evidence
   It does not reuse session crypto. Its single Phase 2C provider route requires an active
   scoped reservation, claims each attempt once, and never returns decrypted credential
   material.
+- `OnboardingStore` (migration `v3`) stores installation-level default policies and
+  repository-level setup receipts. It stores no installation token or source content.
 
 ## Change Rules
 
@@ -76,7 +79,23 @@ the [system overview](architecture/SYSTEM_OVERVIEW.md), with acceptance evidence
    Worker rejects v4/v5 requests and unqualified report reads; there is no compatibility
    window. Preserve the exact Worker version and Pages run in the change or release record.
 7. Do not retire an active host or alter an upstream repository without separate,
-   explicit authorization.
+   explicit authorization. Setup PR creation is that repository-specific proposal
+   boundary; merge and analysis admission remain separate owner/reviewer decisions.
+
+## Phase 3B deployment and rollback
+
+Deploy the `OnboardingStore` migration and Worker reader/routes before the Pages UI.
+Promote the immutable tooling revision containing `reusable-onboarding.yml` before
+allowing setup previews, then approve the GitHub App Contents and Pull requests write
+permission update for the intended installations. Verify discovery, exact diff, setup PR
+creation, and idempotent reuse against a selected canary repository. Do not treat an
+installation or open Setup PR as analysis admission.
+
+Rollback by disabling/reverting the onboarding UI and routes, then revoking the two App
+write permissions. Keep migration `v3` and its class definition deployed while stored
+policy/receipt data exists; deleting the class is a separate destructive migration.
+Existing setup branches and PRs are repository-owned Git history and are not deleted by
+the service rollback.
 
 ## Frontend route cutover
 

@@ -12,6 +12,7 @@ framework is shipped to browsers.
 | Theme tokens | `src/ui.css` |
 | Native controls and icons | `src/ui.tsx`, `src/icons.tsx` |
 | Fixed target selection | `src/Repositories.tsx` |
+| Organization onboarding and setup preview | `src/RepositoryOnboarding.tsx` |
 | Explicit launch flow | `src/ProjectLauncher.tsx` |
 | Integration checks | `src/Integration.tsx` |
 | Shared styling | `src/style.css` |
@@ -22,8 +23,10 @@ The UI contains no report data. It retrieves current manifests/assets through th
 Worker and must preserve exact source, target, request, and publication provenance.
 The authenticated project list comes from the fixed execution-host registry. Selecting
 a configured target only opens its report; the separate launch action is shown only
-when the signed-in user is an authorized execution-host collaborator. The dashboard has no arbitrary
-repository picker, per-user App installation, or setup-commit workflow.
+when the signed-in user is an authorized execution-host collaborator. Organization
+onboarding is a separate server-derived inventory: admins can edit default policies,
+preview the exact pinned workflow diff, and request a dedicated setup PR. The browser
+never receives an installation token and cannot directly admit a repository for scans.
 
 Signed-in users land on Projects and follow one workflow: review current evidence,
 start analysis when authorized, inspect progress in the project, review Issues, and

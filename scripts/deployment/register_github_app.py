@@ -85,9 +85,9 @@ def main() -> None:
         "default_events": [],
         "default_permissions": {
             "actions": "read",
-            "contents": "read",
+            "contents": "write",
             "metadata": "read",
-            "pull_requests": "read",
+            "pull_requests": "write",
         },
     }
 

@@ -122,6 +122,15 @@ canonical-scope duplicate enforcement are tracked in
 2. Run `python scripts/deployment/register_github_app.py --worker-origin <url> --dashboard-url <url> [--application]` to store the new secret via wrangler and update the client ID in `wrangler.jsonc`.
 3. The script never prints the client secret; it passes it directly to wrangler stdin.
 4. Webhooks are disabled; do not create or retain a webhook secret for this service.
+5. Phase 3B uses the same App key; it does not add a secret. The App registration needs
+   Actions read, Metadata read, Contents write, and Pull requests write, with no
+   Workflows permission. Existing installations must approve that permission update.
+   Analysis tokens remain read-only; only the onboarding route mints a one-repository
+   write token after live admin reauthorization.
+6. To revoke onboarding write capability, remove Contents/Pull requests write in the App
+   settings and accept the downgrade on installations after disabling the setup routes.
+   Rotating or revoking the App private key affects both read and setup capabilities and
+   must follow a coordinated Worker deployment.
 
 ### R2 and KV credentials
 

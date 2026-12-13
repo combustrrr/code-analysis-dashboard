@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {OnboardingStore} from './onboarding-store.mjs';
+
+function store(){
+ const values=new Map();
+ const storage={get:key=>values.get(key),put:(key,value)=>values.set(key,value),transaction:fn=>fn(storage)};
+ return new OnboardingStore({storage});
+}
+const post=(instance,path,body)=>instance.fetch(new Request(`https://store${path}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
+
+test('organization policy and setup receipt remain separately addressable',async()=>{
+ const instance=store(),policy={schema_version:'organization-onboarding-policy-v1',installation_id:9},setup={schema_version:'setup-pr-receipt-v1',repository_id:77};
+ assert.equal((await post(instance,'/policy/set',{policy})).status,201);
+ assert.equal((await post(instance,'/setup/put',{setup})).status,201);
+ assert.deepEqual((await (await post(instance,'/policy/get',{})).json()).policy,policy);
+ assert.deepEqual((await (await post(instance,'/setup/get',{})).json()).setup,setup);
+});
+
+test('store rejects unknown schemas and non-POST access',async()=>{
+ const instance=store();
+ assert.equal((await post(instance,'/policy/set',{policy:{schema_version:'legacy'}})).status,400);
+ assert.equal((await instance.fetch(new Request('https://store/policy/get'))).status,404);
+});

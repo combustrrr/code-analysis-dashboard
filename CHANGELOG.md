@@ -8,6 +8,9 @@ uses Semantic Versioning.
 
 ### Added
 
+- Added server-derived GitHub App organization/account discovery, installation-level
+  onboarding defaults, immutable repository profiling, exact managed-workflow diff
+  preview, and idempotent one-click Setup PR creation on a dedicated branch.
 - Added six checksum-pinned, capability-gated Wave A2 scanners: PHPStan, Psalm,
   composer-audit, RuboCop, bundler-audit, and cppcheck, with sanitized native parsers,
   exact language/lockfile applicability, upstream attribution, and independent jobs.
@@ -28,6 +31,10 @@ uses Semantic Versioning.
 
 ### Security
 
+- Setup PR mutations require live repository-admin reauthorization and a sealed,
+  short-lived preview bound to installation, repository, base SHA, policy, profile,
+  promoted tooling, path, and content digests. Per-repository App tokens are restricted
+  to Contents/Pull requests write and cannot update the default branch or another path.
 - Added a bounded same-origin browser facade for per-scanner vault metadata and
   set/rotate/revoke operations. Repository identity is derived server-side, writes
   require live admin permission, and responses expose only masked metadata.
