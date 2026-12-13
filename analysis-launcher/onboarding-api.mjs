@@ -12,8 +12,9 @@ const USAGE_TIERS=new Set(['free_oss','copyleft','public_oss_only','commercial_o
 const POLICY_FIELDS=new Set(['installation_id','default_enabled_channels','private_repo_usage_tiers','ai_default_enabled']);
 const PREVIEW_FIELDS=new Set(['installation_id','repository_id','private_repository_consent']);
 const SETUP_FIELDS=new Set(['installation_id','repository_id','preview_token']);
+const lexical=(left,right)=>String(left).localeCompare(String(right),'en');
 
-const stable=value=>Array.isArray(value)?`[${value.map(stable).join(',')}]`:value&&typeof value==='object'?`{${Object.keys(value).sort().map(key=>`${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`:JSON.stringify(value);
+const stable=value=>Array.isArray(value)?`[${value.map(stable).join(',')}]`:value&&typeof value==='object'?`{${Object.keys(value).sort(lexical).map(key=>`${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`:JSON.stringify(value);
 const digest=async value=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(typeof value==='string'?value:stable(value))))].map(value=>value.toString(16).padStart(2,'0')).join('');
 const utf8b64=value=>{const bytes=new TextEncoder().encode(value);let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);return btoa(binary);};
 const decodeContent=value=>{try{const binary=atob(String(value||'').replace(/\s/g,'')),bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));return new TextDecoder().decode(bytes);}catch{return null;}};
@@ -31,12 +32,12 @@ async function approvedToolingSha(env,github,serviceToken,Failure){
 }
 
 export function defaultOnboardingPolicy(installation){
-  return{schema_version:'organization-onboarding-policy-v1',installation_id:installation.id,account:{id:installation.account.id,login:installation.account.login,type:installation.account.type},revision:0,default_enabled_channels:[...BASELINE_SCANNERS].filter(channel=>SUPPORTED_SCANNERS.includes(channel)).sort(),private_repo_usage_tiers:['free_oss','copyleft'],ai_default_enabled:false,updated_at:null,updated_by:null};
+  return{schema_version:'organization-onboarding-policy-v1',installation_id:installation.id,account:{id:installation.account.id,login:installation.account.login,type:installation.account.type},revision:0,default_enabled_channels:[...BASELINE_SCANNERS].filter(channel=>SUPPORTED_SCANNERS.includes(channel)).sort(lexical),private_repo_usage_tiers:['free_oss','copyleft'],ai_default_enabled:false,updated_at:null,updated_by:null};
 }
 
 function validatePolicyInput(value,installation){
   if(!permittedKeys(value,POLICY_FIELDS)||value.installation_id!==installation.id||!Array.isArray(value.default_enabled_channels)||!value.default_enabled_channels.length||value.default_enabled_channels.length>SUPPORTED_SCANNERS.length||new Set(value.default_enabled_channels).size!==value.default_enabled_channels.length||value.default_enabled_channels.some(channel=>!SUPPORTED_SCANNERS.includes(channel))||!Array.isArray(value.private_repo_usage_tiers)||!value.private_repo_usage_tiers.length||new Set(value.private_repo_usage_tiers).size!==value.private_repo_usage_tiers.length||value.private_repo_usage_tiers.some(tier=>!USAGE_TIERS.has(tier))||typeof value.ai_default_enabled!=='boolean')return null;
-  return{...defaultOnboardingPolicy(installation),default_enabled_channels:[...value.default_enabled_channels].sort(),private_repo_usage_tiers:[...value.private_repo_usage_tiers].sort(),ai_default_enabled:value.ai_default_enabled};
+  return{...defaultOnboardingPolicy(installation),default_enabled_channels:[...value.default_enabled_channels].sort(lexical),private_repo_usage_tiers:[...value.private_repo_usage_tiers].sort(lexical),ai_default_enabled:value.ai_default_enabled};
 }
 
 function setupChannels(policy,profile,isPrivate){
@@ -48,7 +49,7 @@ function setupChannels(policy,profile,isPrivate){
     if(isPrivate&&tool&&!allowedTiers.has(tool.usage_tier))continue;
     selected.push(channel);
   }
-  return [...new Set(selected)].sort();
+  return [...new Set(selected)].sort(lexical);
 }
 
 async function body(request,limit,Failure){
@@ -150,11 +151,11 @@ export async function onboardingApi(request,env,session,helpers){
     if(!installation)throw new Failure(403,'This GitHub App installation is not available to the signed-in user.','installation_not_authorized');
     if(request.method==='POST'&&!(await canManageInstallation(github,session.token,session,installation)))throw new Failure(403,'Organization or account administration access is required to change onboarding defaults.','organization_admin_required');
     const stored=await onboardingStore(`installation:${installation.id}`,'/policy/get',{}),current=(await stored.json()).policy||defaultOnboardingPolicy(installation);
-    if(request.method==='GET')return json({policy:current,available_default_channels:[...BASELINE_SCANNERS].filter(channel=>SUPPORTED_SCANNERS.includes(channel)).sort()});
+    if(request.method==='GET')return json({policy:current,available_default_channels:[...BASELINE_SCANNERS].filter(channel=>SUPPORTED_SCANNERS.includes(channel)).sort(lexical)});
     const next=validatePolicyInput(input,installation);if(!next)throw new Failure(400,'The organization onboarding policy is invalid.','invalid_policy');
     next.revision=Number(current.revision||0)+1;next.updated_at=new Date().toISOString();next.updated_by={id:session.user_id,login:session.login};
     const saved=await onboardingStore(`installation:${installation.id}`,'/policy/set',{policy:next});if(!saved.ok)throw new Failure(503,'Onboarding policy storage is unavailable.','onboarding_store_unavailable');
-    return json({policy:(await saved.json()).policy,available_default_channels:[...BASELINE_SCANNERS].filter(channel=>SUPPORTED_SCANNERS.includes(channel)).sort()},201);
+    return json({policy:(await saved.json()).policy,available_default_channels:[...BASELINE_SCANNERS].filter(channel=>SUPPORTED_SCANNERS.includes(channel)).sort(lexical)},201);
   }
 
   if(request.method==='POST'&&url.pathname==='/api/onboarding/preview'){
@@ -199,13 +200,13 @@ export async function onboardingApi(request,env,session,helpers){
       if(!open||receipt?.schema_version!=='setup-pr-receipt-v1'||receipt.repository_id!==repository.id||receipt.installation_id!==installation.id||receipt.branch!==branch||receipt.pull_request_number!==open.number||receipt.head_sha!==ref?.object?.sha)throw new Failure(409,'The dedicated setup branch or pull request is not the last server-recorded setup proposal. No branch was changed.','setup_branch_conflict');
     }
     const reused=Boolean(open);
-    if(!ref)await githubWrite(`repos/${repository.full_name}/git/refs`,writeToken,{method:'POST',body:{ref:`refs/heads/${branch}`,sha:profile.head_sha},expected:[201]});
+    if(!ref)await githubWrite(repository.full_name,'create-ref',writeToken,{body:{ref:`refs/heads/${branch}`,sha:profile.head_sha},expected:[201]});
     const branchFile=await readGithubJson(githubRequest,`repos/${repository.full_name}/contents/${path}?ref=${encodedBranch}`,writeToken,Failure,{missing:true}),branchText=branchFile?decodeContent(branchFile.content):'';
     if(branchFile&&branchText===null)throw new Failure(502,'The setup branch workflow could not be decoded safely.','workflow_unavailable');
     if(branchFile&&!isManagedWorkflow(branchText))throw new Failure(409,'The dedicated setup branch contains an unrelated workflow. No file was changed.','workflow_conflict');
     let commitSha=ref?.object?.sha||profile.head_sha;
-    if(branchText!==content){const commit=await githubWrite(`repos/${repository.full_name}/contents/${path}`,writeToken,{method:'PUT',body:{message:'chore: configure Code Analysis Dashboard',content:utf8b64(content),branch,...(branchFile?.sha?{sha:branchFile.sha}:{})},expected:[200,201]});commitSha=commit?.commit?.sha||commitSha;}
-    if(!open)open=await githubWrite(`repos/${repository.full_name}/pulls`,writeToken,{method:'POST',body:{title:'chore: configure Code Analysis Dashboard',head:branch,base:repository.default_branch,body:`## Code Analysis Dashboard setup\n\nAdds the credentialless repository-profile workflow generated from the server-authorized repository and organization defaults. This proposal does not admit the repository to centralized scanner execution.\n\n- Base SHA: \`${profile.head_sha}\`\n- Proposed head SHA: \`${commitSha}\`\n- Tooling SHA: \`${toolingSha}\`\n- Profile digest: \`${profile.identity.digest}\`\n- Selected baseline channels: ${channels.map(value=>`\`${value}\``).join(', ')}\n- Workflow runtime permission: \`contents: read\`\n- Setup API token permissions: one-repository \`contents: write\` and \`pull_requests: write\`; the token is not available to this workflow\n- Data boundary: bounded repository tree and recognized manifests were profiled; no raw token or detected secret value is retained\n- Expected cost: GitHub-hosted runner minutes only; governed AI is ${policy.ai_default_enabled?'policy-enabled where applicable':'disabled by default'}\n\n### Verification\n\nReview the exact workflow diff and action/tooling pins. After merge, confirm the repository-profile job succeeds at the displayed immutable source SHA and retains only the bounded profile artifact.\n\n### Removal / rollback\n\nClose this PR to reject setup. After merge, remove the managed workflow through a reviewed inverse PR and revoke or restrict this GitHub App installation to disable future setup actions. No default-branch write or automatic merge is performed by the service.`},expected:[201]});
+    if(branchText!==content){const commit=await githubWrite(repository.full_name,'write-workflow',writeToken,{body:{message:'chore: configure Code Analysis Dashboard',content:utf8b64(content),branch,...(branchFile?.sha?{sha:branchFile.sha}:{})},expected:[200,201]});commitSha=commit?.commit?.sha||commitSha;}
+    if(!open)open=await githubWrite(repository.full_name,'create-pr',writeToken,{body:{title:'chore: configure Code Analysis Dashboard',head:branch,base:repository.default_branch,body:`## Code Analysis Dashboard setup\n\nAdds the credentialless repository-profile workflow generated from the server-authorized repository and organization defaults. This proposal does not admit the repository to centralized scanner execution.\n\n- Base SHA: \`${profile.head_sha}\`\n- Proposed head SHA: \`${commitSha}\`\n- Tooling SHA: \`${toolingSha}\`\n- Profile digest: \`${profile.identity.digest}\`\n- Selected baseline channels: ${channels.map(value=>`\`${value}\``).join(', ')}\n- Workflow runtime permission: \`contents: read\`\n- Setup API token permissions: one-repository \`contents: write\` and \`pull_requests: write\`; the token is not available to this workflow\n- Data boundary: bounded repository tree and recognized manifests were profiled; no raw token or detected secret value is retained\n- Expected cost: GitHub-hosted runner minutes only; governed AI is ${policy.ai_default_enabled?'policy-enabled where applicable':'disabled by default'}\n\n### Verification\n\nReview the exact workflow diff and action/tooling pins. After merge, confirm the repository-profile job succeeds at the displayed immutable source SHA and retains only the bounded profile artifact.\n\n### Removal / rollback\n\nClose this PR to reject setup. After merge, remove the managed workflow through a reviewed inverse PR and revoke or restrict this GitHub App installation to disable future setup actions. No default-branch write or automatic merge is performed by the service.`},expected:[201]});
     const receipt={schema_version:'setup-pr-receipt-v1',repository_id:repository.id,repository:repository.full_name,installation_id:installation.id,default_branch:repository.default_branch,base_sha:profile.head_sha,branch,head_sha:commitSha,workflow_path:path,workflow_digest:contentDigest,profile_digest:profile.identity.digest,policy_revision:Number(policy.revision||0),pull_request_number:open.number,pull_request_url:open.html_url,updated_at:new Date().toISOString(),updated_by:{id:session.user_id,login:session.login}};
     await onboardingStore(`repository:${repository.id}`,'/setup/put',{setup:receipt});
     return json({schema_version:'setup-pr-result-v1',status:reused?'updated':'created',repository:repository.full_name,default_branch:repository.default_branch,workflow_path:path,pull_request:{number:open.number,url:open.html_url,branch,head_sha:commitSha}},reused?200:201);

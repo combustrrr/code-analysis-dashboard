@@ -33,7 +33,7 @@ test('organization onboarding previews the exact workflow and creates only a set
  await expect(page.getByRole('button',{name:'Generate exact diff preview'})).toBeDisabled();
  await page.getByRole('checkbox',{name:/I authorize bounded server-side metadata/}).check();
  await page.getByRole('button',{name:'Generate exact diff preview'}).click();
- await expect(page.getByLabel('Exact GitHub Actions workflow diff')).toContainText('+++ b/.github/workflows/code-analysis-dashboard.yml');
+ await expect(page.getByLabel('Exact GitHub Actions workflow diff')).toHaveValue(/\+\+\+ b\/\.github\/workflows\/code-analysis-dashboard\.yml/);
  await expect(page.getByText('No direct pushes')).toBeVisible();
  const accessibility=await new AxeBuilder({page}).include('.onboarding-modal').withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
  expect(accessibility.violations).toEqual([]);

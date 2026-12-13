@@ -12,7 +12,7 @@ export function setupBranch(repositoryId){
 
 export function workflowDocument({repositoryId,toolingSha,profileDigest,channels,defaultBranch}){
   if(!Number.isSafeInteger(repositoryId)||repositoryId<=0||!SHA.test(toolingSha||'')||!DIGEST.test(profileDigest||'')||!Array.isArray(channels)||!channels.length||channels.length>256||!channels.every(value=>/^[a-z0-9][a-z0-9.-]{0,127}$/.test(value))||typeof defaultBranch!=='string'||!defaultBranch||/[\r\n]/.test(defaultBranch))throw new TypeError('Invalid setup workflow inputs');
-  const channelJson=JSON.stringify([...new Set(channels)].sort());
+  const channelJson=JSON.stringify([...new Set(channels)].sort((left,right)=>left.localeCompare(right,'en')));
   return `${MARKER}\nname: Code Analysis Dashboard profile\n\non:\n  workflow_dispatch:\n  pull_request:\n  push:\n    branches:\n      - ${quote(defaultBranch)}\n\npermissions:\n  contents: read\n\njobs:\n  repository-profile:\n    uses: combustrrr/code-analysis-dashboard/.github/workflows/reusable-onboarding.yml@${toolingSha}\n    with:\n      repository_id: ${quote(repositoryId)}\n      tooling_sha: ${quote(toolingSha)}\n      baseline_profile_digest: ${quote(profileDigest)}\n      enabled_channels_json: ${quote(channelJson)}\n`;
 }
 
