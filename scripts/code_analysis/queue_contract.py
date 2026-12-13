@@ -180,7 +180,15 @@ def scanner_target(claim: dict) -> dict:
         raise ValueError("requested scanner channels must be canonical")
     if not set(intent["requested_channels"]) <= set(catalog["baseline_channels"] + catalog["extension_channels"]):
         raise ValueError("requested scanner is outside the immutable catalog")
-    expected = PROJECTS.get(str(intent["project_id"]))
+    admission = intent.get('admission')
+    if admission is not None:
+        from scripts.code_analysis.repository_admission import validate_admission
+        admission = validate_admission(admission)
+        expected = (admission['repository'], admission['repository_id'])
+        if str(intent['project_id']) != str(admission['repository_id']):
+            raise ValueError('admitted project identity differs from repository identity')
+    else:
+        expected = PROJECTS.get(str(intent["project_id"]))
     if (intent.get("execution_repository_id") != EXECUTION_REPOSITORY_ID
             or expected != (intent["source_repository"], intent["source_repository_id"])
             or not isinstance(intent.get("actor_id"), int)
@@ -221,6 +229,8 @@ def scanner_target(claim: dict) -> dict:
         "source_capability_digest": capabilities["digest"],
         "profile_digest": intent["profile_digest"],
     }
+    if admission is not None:
+        expected_digests['admission_digest'] = admission['digest']
     if not isinstance(analysis_key, dict) or any(analysis_key.get(key) != value for key, value in expected_digests.items()):
         raise ValueError("analysis request digests do not match their canonical documents")
     row = target(intent["source_repository"], branch, intent["source_sha"],
@@ -240,8 +250,13 @@ def scanner_target(claim: dict) -> dict:
                execution_channels=intent.get("requested_channels", []),
                dispatch_id=expected_dispatch_id(intent["request_id"], intent.get("requested_channels", [])),
                workflow_provenance=workflow_provenance,
+               admission=admission,
                queue_intent_envelope=encode_queue_intent(queue_intent))
-    sonar_organization, sonar_project_key = SONAR_PROJECTS[str(intent["project_id"])]
+    if str(intent['project_id']) in SONAR_PROJECTS:
+        sonar_organization, sonar_project_key = SONAR_PROJECTS[str(intent["project_id"])]
+    else:
+        sonar_organization, repository_name = intent['source_repository'].split('/', 1)
+        sonar_project_key = f'{sonar_organization}_{repository_name}'
     row.update(sonar_organization=sonar_organization, sonar_project_key=sonar_project_key,
                sonar_main_branch=branch if str(intent["project_id"]) in SONAR_MANAGED_MAIN_BRANCH else "",
                sonar_analysis_mode="ci_exact_revision")

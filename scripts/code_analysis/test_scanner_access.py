@@ -35,7 +35,9 @@ class ScannerAccessTests(unittest.TestCase):
         for name in ('dashboard_profile', 'agentic_profile'):
             condition = workflow['jobs'][name]['if']
             self.assertIn('always()', condition)
-            self.assertEqual(workflow['jobs'][name]['needs'], 'claim')
+        self.assertEqual(workflow['jobs']['dashboard_profile']['needs'], ['claim', 'source_snapshot'])
+        self.assertEqual(workflow['jobs']['agentic_profile']['needs'], 'claim')
+        self.assertIn("needs.source_snapshot.result == 'success'", workflow['jobs']['dashboard_profile']['if'])
         self.assertEqual(workflow['jobs']['dashboard_profile']['name'],
                          'Source scanners · Code Analysis Dashboard profile')
         self.assertEqual(workflow['jobs']['agentic_profile']['name'],

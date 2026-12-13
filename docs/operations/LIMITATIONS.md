@@ -81,8 +81,9 @@ GitHub URL is reachable or that the referenced run remains accessible.
 
 ## Live integration and free-tier limits
 
-The repository/application integration is not a proof of independent external-
-owner onboarding. It depends on the configured GitHub App, repository permissions,
+The repository/application integration supports owner-approved external repositories,
+but production readiness for any particular external owner is established only by a
+recorded canary. It depends on the configured GitHub App, repository permissions,
 Actions availability, Cloudflare Worker/R2/KV bindings, and provider entitlements.
 Scanner channels can therefore remain unavailable or partial even when request
 routing and workflow readiness checks succeed. Keep missing credentials,

@@ -167,6 +167,7 @@ matches the recorded workflow-definition digest.
 |---|---|---|
 | Project configuration | `.github/code-analysis/projects.json` | Reviewed Git history |
 | Organization onboarding defaults and setup receipts | `OnboardingStore` Durable Object, keyed by installation/repository ID | Retained until a separately approved deletion; no token or source content |
+| Dynamic repository admissions and tombstones | `OnboardingStore` plus queue scope keyed by installation/repository tuple | Active until revoke; deletion clears metadata and retains a value-free tombstone |
 | OAuth exchange and session metadata | Durable Object | Short-lived exchange, idle/grant expiry, explicit logout deletion |
 | Analysis requests and leases | Durable Object | Bounded operational ledger and terminal history |
 | BYOK slots and AI cost ledger | Tenant `AiGovernanceStore` Durable Object | Active ciphertext until rotate/revoke; inactive metadata and value-free budget history |
@@ -204,6 +205,7 @@ matches the recorded workflow-definition digest.
 | Worker routing and OAuth | `analysis-launcher/worker.mjs` |
 | Repository application API | `analysis-launcher/repository-api.mjs` |
 | Organization discovery and setup PR API | `analysis-launcher/onboarding-api.mjs`, `onboarding-workflow.mjs`, and `onboarding-store.mjs` |
+| Arbitrary repository admission, target resolution, and lifecycle | `analysis-launcher/admission-api.mjs`, `repository-admission.mjs`, and `scripts/code_analysis/repository_admission.py` |
 | Durable sessions and analysis ledger | `analysis-launcher/auth-exchange.mjs` |
 | Per-scanner BYOK vault and AI budgets | `analysis-launcher/ai-governance.mjs` and `model-pricing.mjs` |
 | Report reading and validation | `analysis-launcher/reports.mjs` |

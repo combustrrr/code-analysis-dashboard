@@ -10,6 +10,8 @@ import {AiGovernanceStore} from './ai-governance.mjs';
 import {OnboardingStore} from './onboarding-store.mjs';
 import {EXECUTION_REPOSITORY, EXECUTION_REPOSITORY_ID} from './target-registry.mjs';
 import {authErrorDocument,authRoutePaths,authorizationFresh,bootstrapDocument} from './auth-routes.mjs';
+import {admissionStoreKey,verifyAdmission} from './repository-admission.mjs';
+import {repositoryFor} from './onboarding-api.mjs';
 // Credential boundary: this Worker calls GitHub APIs only; it never runs source code.
 const encoder = new TextEncoder();
 const b64 = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
@@ -117,8 +119,8 @@ const restricted = env => env.APPLICATION_MODE === 'repositories' || env.DASHBOA
 const privateReports = env => env.REPORT_ACCESS !== 'public';
 const workerApiAuthorized=(request,env)=>{const authorization=request.headers.get('Authorization');return Boolean(env.WORKER_API_TOKEN)&&authorization===`Bearer ${env.WORKER_API_TOKEN}`||Boolean(env.WORKER_API_TOKEN_NEXT)&&authorization===`Bearer ${env.WORKER_API_TOKEN_NEXT}`;};
 const reportPath = path => path.startsWith('/api/public/') && path !== '/api/public/config';
-const protectedReportResponse = async (request, env) => {
-  const response = await publicReports(request, env);
+const protectedReportResponse = async (request, env, options) => {
+  const response = await publicReports(request, env, options);
   if (!response || !privateReports(env)) return response;
   const headers = new Headers(response.headers);
   headers.set('Cache-Control', 'private, no-store');
@@ -302,6 +304,20 @@ async function route(request, env, executionContext) {
     }
   }
 
+  if(url.pathname==='/api/internal/source-token'){
+    if(!workerApiAuthorized(request,env))throw new Failure(401,'Unauthorized source-token access.','unauthorized');
+    if(request.method!=='POST')throw new Failure(405,'Method not allowed.','method_not_allowed');
+    let body;try{body=await request.json();}catch{throw new Failure(400,'Invalid source-token request.','invalid_request');}
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body?.request_id||'')||!Number.isSafeInteger(body?.generation)||typeof body?.lease_token!=='string')throw new Failure(400,'A fenced queue lease is required.','invalid_request');
+    const queued=await controlRequest(env,'control-plane','/queue/status',{request_id:body.request_id});if(!queued.ok)throw new Failure(409,'The queue lease is unavailable.','stale_lease');
+    const row=await queued.json(),claim=row.claims?.[body.lease_token],admission=row.intent?.admission;
+    if(row.generation!==body.generation||!claim||Number(claim.lease_expires_at)<=Date.now()||!(await verifyAdmission(admission,{active:true})))throw new Failure(409,'The queue lease or repository admission is no longer active.','stale_lease');
+    const stored=await onboardingStoreRequest(env,admissionStoreKey(admission.installation_id,admission.repository_id),'/admission/get',{}),current=(await stored.json()).admission;
+    if(!(await verifyAdmission(current,{active:true}))||current.digest!==admission.digest)throw new Failure(409,'Repository admission was revoked.','repository_revoked');
+    const token=await installationToken(env,admission.installation_id,admission.repository_id,{contents:'read',metadata:'read'});
+    return json({schema_version:'source-token-v1',token,repository:admission.repository,repository_id:admission.repository_id,head_sha:row.intent.source_sha});
+  }
+
   if(url.pathname.startsWith('/api/internal/queue/')){
     if(!workerApiAuthorized(request,env))throw new Failure(401,'Unauthorized queue access.','unauthorized');
     if(request.method!=='POST')throw new Failure(405,'Method not allowed.','method_not_allowed');
@@ -429,17 +445,25 @@ async function route(request, env, executionContext) {
     if (request.method === 'GET' && url.pathname === '/api/session') {const value=authorized.authorization;return json({login:value.login,user_id:value.user_id,role:value.role,capabilities:value.capabilities,verified_at:new Date(value.verified_at).toISOString()});}
   }
   const helpers = helpersFor(env);
-    if (reportPath(url.pathname)) {
-      await access(env, session.token, 'pull');
-      if (privateReports(env) && url.searchParams.has('project_id')) {
+  let authorizeProject;
+  if (reportPath(url.pathname)) {
+      const installationId=Number(url.searchParams.get('installation_id')),dynamic=Number.isSafeInteger(installationId)&&installationId>0;
+      if(!dynamic)await access(env, session.token, 'pull');
+      else authorizeProject=async({project})=>{
+        const repositoryId=Number(project);if(!Number.isSafeInteger(repositoryId)||repositoryId<=0)return null;
+        const resolved=await repositoryFor(github,session.token,installationId,repositoryId);if(!resolved)return null;
+        const stored=await onboardingStoreRequest(env,admissionStoreKey(installationId,repositoryId),'/admission/get',{}),admission=(await stored.json()).admission;
+        return await verifyAdmission(admission,{active:true})&&admission.repository===resolved.repository.full_name?admission:null;
+      };
+      if (!dynamic&&privateReports(env) && url.searchParams.has('project_id')) {
         const identityUrl = new URL('/api/project-identity', url);
         identityUrl.search = new URLSearchParams({project_id:url.searchParams.get('project_id')});
         const identity = await applicationApi(new Request(identityUrl, {headers:{Authorization:request.headers.get('Authorization') || ''}}), env, session, helpers);
         if (!identity) throw new Failure(404, 'Configured project is unavailable.', 'project_unavailable');
         if (!identity.ok) return identity;
       }
-    }
-    const report = await protectedReportResponse(request,env);
+  }
+    const report = await protectedReportResponse(request,env,{authorizeProject});
     if (report) return report;
     const response = await applicationApi(request, env, session, helpers, executionContext);
     if (response) return response;

@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import worker,{githubGraphql,seal,unseal} from './worker.mjs';
 import {AuthExchangeStore} from './auth-exchange.mjs';
 import {authorizationFresh} from './auth-routes.mjs';
+import {createAdmission,revokeAdmission} from './repository-admission.mjs';
 
 function binding(){const objects=new Map();return{idFromName:name=>name,get(id){if(!objects.has(id)){const values=new Map();let tail=Promise.resolve();const storage={get:key=>values.get(key),put:(key,value)=>values.set(key,value),delete:key=>values.delete(key),list:async({prefix}={})=>new Map([...values].filter(([key])=>!prefix||key.startsWith(prefix))),setAlarm:async()=>{},transaction:async fn=>{const previous=tail;let release;tail=new Promise(resolve=>release=resolve);await previous;try{return await fn(storage);}finally{release();}}};const store=new AuthExchangeStore({storage});objects.set(id,{fetch:request=>store.fetch(request),store});}return objects.get(id);}};}
 const post=(store,path,body)=>store.fetch(new Request(`https://control${path}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
@@ -46,6 +47,24 @@ test('queue admission rejects a scan key that does not match its tuple',async()=
 test('queue admission accepts explicit detached-commit identity without reconstruction',async()=>{const store=env.AUTH_EXCHANGES.get('commit-identity').store,request=queueRequest('13100000-0000-4000-8000-000000000001',{selection:{kind:'commit',ref:'a'.repeat(40)}});assert.equal(request.scan_identity.branch_name,'@detached');assert.equal((await post(store,'/queue/admit',{request})).status,201);});
 
 test('queue admission rejects non-v6 and incomplete v6 requests',async()=>{const store=env.AUTH_EXCHANGES.get('v6-only').store;for(const mutate of [request=>request.schema_version='analysis-request-v4',request=>request.schema_version='analysis-request-v5',request=>delete request.scan_identity,request=>delete request.analysis_key,request=>delete request.analysis_plan]){const request=queueRequest(crypto.randomUUID());mutate(request);assert.equal((await post(store,'/queue/admit',{request})).status,400);}});
+
+test('repository scope activation and revocation fence admission and in-flight claims',async()=>{
+ const store=env.AUTH_EXCHANGES.get('repository-lifecycle').store;
+ const actor={id:73,login:'admin'};
+ const admission=await createAdmission({installation:{id:17,account:{id:91,login:'Acme'}},repository:{id:42,full_name:'Acme/outside-registry',private:true,default_branch:'main'},actor,policy:{revision:1},profile:{digest:'a'.repeat(64)},setup:{schema_version:'setup-pr-receipt-v1'}});
+ const make=id=>{const request=queueRequest(id,{project_id:'42',source_repository:'Acme/outside-registry',source_repository_id:42});request.admission=admission;request.analysis_key.admission_digest=admission.digest;return request;};
+ const first=make('13200000-0000-4000-8000-000000000001');
+ assert.equal((await post(store,'/queue/admit',{request:first})).status,409);
+ assert.equal((await post(store,'/queue/activate-scope',{admission})).status,201);
+ assert.equal((await post(store,'/queue/admit',{request:first})).status,201);
+ const revoked=await revokeAdmission(admission,actor,'test revocation');
+ const result=await(await post(store,'/queue/revoke-scope',{admission:revoked})).json();
+ assert.equal(result.cancelled,1);
+ assert.equal((await(await post(store,'/queue/status',{request_id:first.request_id})).json()).status,'cancelled_revoked');
+ const second=make('13200000-0000-4000-8000-000000000002');
+ assert.equal((await post(store,'/queue/admit',{request:second})).status,409);
+ assert.equal((await post(store,'/queue/claim',claimRequest({request_id:first.request_id,source_sha:first.source_sha}))).status,409);
+});
 
 test('recent analysis metadata is newest-first and bounded',async()=>{const store=env.AUTH_EXCHANGES.get('recent').store;for(let index=0;index<22;index++){const id=`80000000-0000-4000-8000-${String(index).padStart(12,'0')}`;await post(store,'/queue/admit',{request:queueRequest(id,{project_id:`p${index}`})});}const result=await (await post(store,'/queue/recent',{})).json();assert.equal(result.requests.length,22);assert.equal(result.requests[0].request_id,'80000000-0000-4000-8000-000000000021');});
 

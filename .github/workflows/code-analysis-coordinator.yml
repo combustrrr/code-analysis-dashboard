@@ -108,6 +108,65 @@ jobs:
               --data "{\"request_id\":\"${REQUEST_ID}\",\"generation\":${GENERATION},\"lease_token\":\"${LEASE_TOKEN}\",\"workflow_run_id\":${GITHUB_RUN_ID},\"workflow_run_attempt\":${GITHUB_RUN_ATTEMPT},\"workflow_provenance_status\":\"${PROVENANCE_STATUS}\"}" \
               "${WORKER_URL}/api/internal/queue/heartbeat" || exit 0
           done
+  source_snapshot:
+    name: Isolate admitted repository source
+    if: needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true' && fromJSON(needs.claim.outputs.target).admission != null
+    needs: claim
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - name: Mint one-repository read token inside the non-executing handoff job
+        id: source-token
+        env:
+          WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          REQUEST_ID: ${{ needs.claim.outputs.request_id }}
+          GENERATION: ${{ needs.claim.outputs.generation }}
+          LEASE_TOKEN: ${{ needs.claim.outputs.lease_token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --request POST \
+            --header "Authorization: Bearer ${WORKER_API_TOKEN}" --header 'Content-Type: application/json' \
+            --data "{\"request_id\":\"${REQUEST_ID}\",\"generation\":${GENERATION},\"lease_token\":\"${LEASE_TOKEN}\"}" \
+            "${WORKER_URL}/api/internal/source-token" > source-token.json
+          token=$(jq -er '.token' source-token.json)
+          echo "::add-mask::${token}"
+          echo "token=${token}" >> "$GITHUB_OUTPUT"
+          jq -e 'del(.token) | .schema_version == "source-token-v1"' source-token.json >/dev/null
+          rm source-token.json
+      - name: Checkout admitted source without persisting credentials
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: ${{ fromJSON(needs.claim.outputs.target).source_repository }}
+          ref: ${{ fromJSON(needs.claim.outputs.target).head_sha }}
+          path: admitted-source
+          fetch-depth: 2
+          persist-credentials: false
+          token: ${{ steps.source-token.outputs.token }}
+      - name: Checkout trusted snapshot tooling
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ needs.claim.outputs.tooling_sha }}
+          path: snapshot-tooling
+          persist-credentials: false
+      - name: Verify and package the exact bounded source
+        env:
+          EXPECTED_SHA: ${{ fromJSON(needs.claim.outputs.target).head_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C admitted-source rev-parse HEAD)" = "$EXPECTED_SHA"
+          test -z "$(git -C admitted-source config --local --get-regexp 'http\..*\.extraheader|credential\..*' || true)"
+          python -I snapshot-tooling/scripts/code_analysis/source_snapshot.py create admitted-source source-snapshot.tar.gz
+      - name: Publish credential-free source snapshot
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: admitted-source-${{ needs.claim.outputs.request_id }}
+          path: source-snapshot.tar.gz
+          if-no-files-found: error
+          retention-days: 1
   vendor:
     if: needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true'
     needs: claim
@@ -133,8 +192,8 @@ jobs:
       WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
   dashboard_profile:
     name: Source scanners · Code Analysis Dashboard profile
-    if: always() && needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true' && needs.claim.outputs.profile_mode == 'code-analysis-dashboard'
-    needs: claim
+    if: always() && needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true' && needs.claim.outputs.profile_mode == 'code-analysis-dashboard' && (fromJSON(needs.claim.outputs.target).admission == null || needs.source_snapshot.result == 'success')
+    needs: [claim, source_snapshot]
     concurrency:
       group: analysis-source-${{ needs.claim.outputs.scan_slot }}
       cancel-in-progress: true

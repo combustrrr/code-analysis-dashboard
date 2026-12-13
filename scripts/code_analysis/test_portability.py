@@ -118,7 +118,7 @@ class PortabilityTests(unittest.TestCase):
             self.assertNotIn(name, workflow)
         self.assertNotIn('scanner-7-atheris-state-machine', jobs)
         self.assertIn(' --output=semgrep-results.json .', workflow)
-        self.assertEqual(jobs['scanner-3-gitleaks']['permissions'], {'contents':'read'})
+        self.assertEqual(jobs['scanner-3-gitleaks']['permissions'], {'contents':'read', 'actions':'read'})
 
     def test_portable_osv_prepares_its_nested_output_directory(self):
         from scripts.code_analysis.portable_workflow import scanner_jobs

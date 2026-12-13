@@ -427,6 +427,7 @@ def report_publication(config, state, report_release, document=None, required_re
         'relationship': state.get('relationship') or previous.get('relationship'),
         'preferred_branch': state.get('preferred_branch') or previous.get('preferred_branch'),
         'last_request_id': state.get('last_request_id') or previous.get('last_request_id'),
+        'admission': state.get('admission') or previous.get('admission'),
         'targets': [],
     }
     if isinstance(previous.get('current_overlay'), dict):
@@ -438,7 +439,7 @@ def report_publication(config, state, report_release, document=None, required_re
         'remaining_channels', 'reused_channels', 'completed_channels', 'failed_channels',
         'status', 'scan_run_id', 'run_attempt', 'execution_sha', 'error', 'channel_statuses',
         'overlay_id', 'scanner_catalog', 'repo_profile', 'analysis_plan', 'source_capabilities',
-        'scan_identity') if key in row}
+        'scan_identity', 'admission') if key in row}
         for row in requests[-20:] if isinstance(row, dict)]
     pending = {}
     pending_exports = {}
@@ -721,6 +722,7 @@ def report_publication(config, state, report_release, document=None, required_re
             'project_id': result['project_id'],
             'analysis_repository': result['analysis_repository'],
             'source_repository': result.get('source_repository'),
+            'admission': result.get('admission'),
             'preferred_branch': preferred_branch,
             'preferred_scan_key': preferred_scan_key,
             'latest_scan_key': current_scan_key,
@@ -790,15 +792,21 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
     by_nonce = {run['display_title']:run for run in reversed(runs)}
     summaries = []
     stored = {}
-    scoped_projects = reconciliation_scope(document['projects'], project_id, external_queue)
+    from scripts.code_analysis.repository_admission import projects_for_intent, service_config_for_intent
+    candidate_projects = projects_for_intent(document, intent) if external_queue else document['projects']
+    scoped_projects = reconciliation_scope(candidate_projects, project_id, external_queue)
+    def runtime_config(project):
+        if external_queue and project.get('admission'):
+            return service_config_for_intent(document, intent, template)
+        return service_config(document, project['id'], template)
     for project in scoped_projects:
         rel = 'analysis-state-' + project['id']
-        config_tmp = service_config(document, project['id'], template)
+        config_tmp = runtime_config(project)
         config_tmp['launch_endpoint'] = template.get('launch_endpoint') or document.get('launch_endpoint')
         stored[project['id']] = (rel, release_manifest.read(config_tmp, rel))
     projects = sorted(scoped_projects, key=lambda p: not (str(p['id']) == str(project_id) and selection or any(r.get('manual_refresh') for r in stored[p['id']][1].get('targets', []))))
     for project in projects:
-        config = service_config(document, project['id'], template)
+        config = runtime_config(project)
         config['source_workflow'] = WORKFLOW
         if external_queue:
             config['active_coordinator_run_id'] = int(os.environ['GITHUB_RUN_ID'])
@@ -810,12 +818,17 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
         current_manifest=(release_manifest.read(config,f'analysis-scans/{selected_scan_key}/manifest')
                           if isinstance(selected_scan_key,str) and re.fullmatch(r'[0-9a-f]{64}',selected_scan_key)
                           else {})
-        source = github.api_object('repos/' + config['source_repository'])
-        if source['id'] != config['source_repository_id'] or source['private']:
-            raise ValueError('Source repository identity/visibility changed')
+        admission = project.get('admission')
+        if admission:
+            source = {'id': admission['repository_id'], 'full_name': admission['repository'],
+                      'private': bool(admission.get('repository_private'))}
+        else:
+            source = github.api_object('repos/' + config['source_repository'])
+            if source['id'] != config['source_repository_id'] or source['private']:
+                raise ValueError('Source repository identity/visibility changed')
         config['source_repository'] = source['full_name']
         release, old = stored[project['id']]
-        rows = github.inventory(config, old)  # Fail closed on incomplete pagination.
+        rows = [] if admission else github.inventory(config, old)  # Admitted targets are already immutable and queue-fenced.
         selected = None
         if selection and str(project['id']) == str(project_id):
             selected = queued_target(intent) if external_queue else github.resolve_selection(config, selection, rows)
@@ -831,7 +844,7 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
                 row.update(status='superseded',error='Automatic discovery no longer launches scans; submit an explicit request.')
         state.update(project_id=project['id'], source_repository=source['full_name'],
                      analysis_repository=repository, relationship=project['relationship'],
-                     preferred_branch=project['preferred_branch'])
+                     preferred_branch=project['preferred_branch'], admission=admission)
         if selection and str(project['id']) == str(project_id) and request_id != old.get('last_request_id'):
             if selected is None:
                 raise ValueError('selected target was not resolved')
@@ -846,7 +859,7 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
                                 tooling_sha=intent['tooling_sha'],workflow_provenance=intent.get('workflow_provenance'),profile_digest=intent['profile_digest'],
                                 scanner_catalog=intent.get('scanner_catalog'),repo_profile=intent.get('repo_profile'),
                                 analysis_plan=intent.get('analysis_plan'),source_capabilities=intent.get('source_capabilities'),
-                                scan_identity=intent.get('scan_identity'),
+                                 scan_identity=intent.get('scan_identity'),admission=intent.get('admission'),
                                 analysis_key_components=intent['analysis_key'],run_again=intent.get('run_again',False))
                 accepted['analysis_key'] = analysis_key(accepted, intent['tooling_sha'], config)
                 requested=accepted['requested_channels']
@@ -879,7 +892,7 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
                     accepted['channel_statuses']=[{**cached_by_id[channel],'evidence_reused':True} for channel in reused]
                 if not execution:
                     accepted.update(status='cached',lifecycle_status='completed',execution_channels=[],remaining_channels=[],reused_channels=list(requested))
-            state['requests'] = [r for r in state.get('requests', []) if r['request_id'] != request_id][-99:] + [{'request_id':request_id,'target_id':selected['id'],'head_sha':selected['head_sha'],'requested_channels':accepted.get('requested_channels',project['enabled_scanners']),'execution_channels':accepted.get('execution_channels',accepted.get('requested_channels',[])),'remaining_channels':accepted.get('remaining_channels',[]),'reused_channels':accepted.get('reused_channels',[]),'completed_channels':accepted.get('completed_channels',[]),'failed_channels':[],'selection':accepted.get('requested_selection'),'pr_context':accepted.get('pr_context'),'scanner_catalog':accepted.get('scanner_catalog'),'repo_profile':accepted.get('repo_profile'),'analysis_plan':accepted.get('analysis_plan'),'source_capabilities':accepted.get('source_capabilities'),'scan_identity':accepted.get('scan_identity'),'channel_statuses':accepted.get('channel_statuses',[]),'status':'reused' if accepted.get('status')=='cached' else 'queued'}]
+            state['requests'] = [r for r in state.get('requests', []) if r['request_id'] != request_id][-99:] + [{'request_id':request_id,'target_id':selected['id'],'head_sha':selected['head_sha'],'requested_channels':accepted.get('requested_channels',project['enabled_scanners']),'execution_channels':accepted.get('execution_channels',accepted.get('requested_channels',[])),'remaining_channels':accepted.get('remaining_channels',[]),'reused_channels':accepted.get('reused_channels',[]),'completed_channels':accepted.get('completed_channels',[]),'failed_channels':[],'selection':accepted.get('requested_selection'),'pr_context':accepted.get('pr_context'),'scanner_catalog':accepted.get('scanner_catalog'),'repo_profile':accepted.get('repo_profile'),'analysis_plan':accepted.get('analysis_plan'),'source_capabilities':accepted.get('source_capabilities'),'scan_identity':accepted.get('scan_identity'),'admission':intent.get('admission'),'channel_statuses':accepted.get('channel_statuses',[]),'status':'reused' if accepted.get('status')=='cached' else 'queued'}]
         state['targets'].sort(key=lambda row: not row.get('manual_refresh',False))
         for row in state['targets']:
             if not bind_requested_analysis_key(row, document['tooling_sha'], config):
