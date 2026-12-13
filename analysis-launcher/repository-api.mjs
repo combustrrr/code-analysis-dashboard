@@ -125,7 +125,7 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     if(admitted.status===409)throw new Failure(409,body.error==='analysis_active'?'This project is already being analyzed. Its newest report will open when ready.':body.error==='active_context_conflict'?'A previous analysis is finishing. Wait a moment, then try again.':'This analysis request was already submitted.',body.error||'idempotency_conflict');
     if(!admitted.ok)throw new Failure(503,body.error==='admission_paused'?(body.reset_notice||'Analysis admission is paused for maintenance.'):'The analysis control plane is temporarily unavailable; no request was accepted.',body.error==='admission_paused'?'admission_paused':'analysis_unavailable');
     let wake_status='scheduled_recovery';
-    try{if(wakeCoordinator){await wakeCoordinator(body.request_id||intent.request_id,intent.source_sha,intent.scan_identity.slot_key);wake_status='signalled';}}catch{}
+    try{if(wakeCoordinator){await wakeCoordinator(body.request_id||intent.request_id,intent.source_sha,intent.scan_identity.slot_key,intent.tooling_sha);wake_status='signalled';}}catch{}
     return{...body,wake_status};
   }
 

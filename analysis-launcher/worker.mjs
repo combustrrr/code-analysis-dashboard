@@ -164,7 +164,7 @@ async function onboardingStoreRequest(env,key,path,body){
  const stub=env.ONBOARDING_STORE.get(env.ONBOARDING_STORE.idFromName(key));
  return stub.fetch(new Request(`https://onboarding${path}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
 }
-const helpersFor=env=>({github,githubGraphql,githubRequest,githubWrite,json,Failure,seal,unseal,pages,installationToken:(...args)=>installationToken(...args),onboardingStore:(key,path,body)=>onboardingStoreRequest(env,key,path,body),serviceToken:()=>reportToken(env,env.ANALYSIS_REPOSITORY,{contents:'read',actions:'read'}),wakeCoordinator:(requestId,sourceSha,scanSlot)=>wakeCoordinator(env,requestId,sourceSha,scanSlot),queue:async(path,body)=>controlRequest(env,'control-plane',path,body),aiGovernance:(tenantId,path,body)=>aiGovernanceRequest(env,tenantId,path,body)});
+const helpersFor=env=>({github,githubGraphql,githubRequest,githubWrite,json,Failure,seal,unseal,pages,installationToken:(...args)=>installationToken(...args),onboardingStore:(key,path,body)=>onboardingStoreRequest(env,key,path,body),serviceToken:()=>reportToken(env,env.ANALYSIS_REPOSITORY,{contents:'read',actions:'read'}),wakeCoordinator:(requestId,sourceSha,scanSlot,toolingSha)=>wakeCoordinator(env,requestId,sourceSha,scanSlot,toolingSha),queue:async(path,body)=>controlRequest(env,'control-plane',path,body),aiGovernance:(tenantId,path,body)=>aiGovernanceRequest(env,tenantId,path,body)});
 async function authorizeSessionUncached(env,session,row){
  let user,repository;try{user=await viewer(env,session.token,{dashboard:restricted(env),reports:privateReports(env),expectedLogin:session.login,etag:row.authorization?.etag});repository=await access(env,session.token,'pull');}catch(error){
    if(error instanceof Failure&&error.code==='viewer_not_authorized'){
@@ -191,10 +191,14 @@ async function bootstrapSession(env,session,row){
  else registry={schema_version:'project-register-v1',checked_at:new Date().toISOString(),refresh_after_seconds:90,summary:{projects:0,preparing:0,analyzing:0,needs_attention:0},execution_repository:{id:Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID),full_name:env.ANALYSIS_REPOSITORY},can_launch:false,can_configure:false,capabilities:{launch:false,configure:false},projects:[]};
  return bootstrapDocument(session.handle,authorized,{id:Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID),full_name:env.ANALYSIS_REPOSITORY},registry);
 }
-async function wakeCoordinator(env,requestId,sourceSha,scanSlot){
+export function coordinatorDispatchRequest(requestId,sourceSha,scanSlot,toolingSha){
+  if(!/^[0-9a-f]{40}$/.test(toolingSha||''))throw new Failure(503,'The approved immutable tooling revision is unavailable.','tooling_revision_unavailable');
+  return{ref:`tooling-approved/${toolingSha}`,inputs:{request_id:requestId,source_sha:sourceSha,scan_slot:scanSlot}};
+}
+async function wakeCoordinator(env,requestId,sourceSha,scanSlot,toolingSha){
   const token=await reportToken(env,env.ANALYSIS_REPOSITORY,{actions:'write'});
   if(!token)throw new Failure(503,'The analysis service could not start processing yet.','service_installation_unavailable');
-  const response=await fetch(`https://api.github.com/repos/${env.ANALYSIS_REPOSITORY}/actions/workflows/code-analysis-coordinator.yml/dispatches`,{method:'POST',headers:{Accept:'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'code-analysis-launcher',Authorization:`Bearer ${token}`},body:JSON.stringify({ref:'main',inputs:{request_id:requestId,source_sha:sourceSha,scan_slot:scanSlot}})});
+  const response=await fetch(`https://api.github.com/repos/${env.ANALYSIS_REPOSITORY}/actions/workflows/code-analysis-coordinator.yml/dispatches`,{method:'POST',headers:{Accept:'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'code-analysis-launcher',Authorization:`Bearer ${token}`},body:JSON.stringify(coordinatorDispatchRequest(requestId,sourceSha,scanSlot,toolingSha))});
   if(response.status!==204)throw new Failure(503,'The analysis service could not start processing yet.','coordinator_wake_failed');
 }
 async function route(request, env, executionContext) {
@@ -330,7 +334,7 @@ async function route(request, env, executionContext) {
     if(action!=='complete'||!response.ok)return response;
     const completed=await response.json();
     let next_started=false;
-    if(completed.needs_wake){try{await wakeCoordinator(env,completed.request_id,completed.intent.source_sha,completed.intent.scan_identity.slot_key);next_started=true;}catch{}}
+    if(completed.needs_wake){try{await wakeCoordinator(env,completed.request_id,completed.intent.source_sha,completed.intent.scan_identity.slot_key,completed.intent.tooling_sha);next_started=true;}catch{}}
     return json({...completed,next_started});
   }
   if(url.pathname==='/api/internal/cutover/reset-reports'){

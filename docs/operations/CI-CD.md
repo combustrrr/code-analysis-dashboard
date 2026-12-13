@@ -131,6 +131,17 @@ from an unvalidated commit.
 The protected PR advances `tooling_sha` and the independently recorded
 `workflow_definition` revision/digest as one compatible pair. Runtime compares the local
 coordinator and reusable definitions with that approved identity before scanner jobs run.
+The protected reconciler creates a lightweight `tooling-approved/<tooling_sha>` tag only
+for the adopted commit and rejects an existing tag that points anywhere else. Every
+initial or recovery wake derives that immutable tag from the request's exact
+`tooling_sha`; it must never dispatch a queued request against mutable `main`. The
+coordinator independently requires its `GITHUB_SHA` to equal the approved commit. A
+missing, moved, or malformed approval ref leaves the durable request unexecuted for
+recovery rather than weakening workflow provenance.
+The isolated `approved_ref` reconciliation job verifies the already-adopted pin before
+candidate scanner benchmarks run, so a failed candidate cannot remove or advance the
+last known-good runtime ref. It may create a missing lightweight tag but never updates or
+deletes an existing ref.
 The coordinator also caps its internal target JSON at 64 KiB. The complete strict v6
 request is transported once in a standard-library gzip/base64 envelope with an explicit
 uncompressed length and SHA-256 digest, preventing large repository-profile evidence
