@@ -13,12 +13,31 @@ from scripts.code_analysis.promote_tooling import (
     FILES,
     PROJECTS_FILE,
     expected_changed_files,
+    ensure_approved_ref,
     replacement,
 )
 from scripts.code_analysis.scanner_catalog import identity as scanner_catalog_identity
 
 
 class PromotionTests(unittest.TestCase):
+    def test_approved_dispatch_ref_is_created_idempotently_and_never_moved(self):
+        pin='b'*40
+        calls=[]
+        def empty(path,body=None):
+            calls.append((path,body))
+            if path.startswith('git/matching-refs/'):
+                return []
+            self.assertIsNotNone(body)
+            assert body is not None
+            return {'ref':body['ref'],'object':{'sha':body['sha']}}
+        self.assertEqual(ensure_approved_ref(empty,pin),'tooling-approved/'+pin)
+        self.assertEqual(calls[-1],('git/refs',{'ref':'refs/tags/tooling-approved/'+pin,'sha':pin}))
+        existing=lambda path,body=None:[{'ref':'refs/tags/tooling-approved/'+pin,'object':{'sha':pin}}]
+        self.assertEqual(ensure_approved_ref(existing,pin),'tooling-approved/'+pin)
+        tampered=lambda path,body=None:[{'ref':'refs/tags/tooling-approved/'+pin,'object':{'sha':'c'*40}}]
+        with self.assertRaisesRegex(ValueError,'does not match'):
+            ensure_approved_ref(tampered,pin)
+
     def test_identical_generated_audits_allow_one_file_promotion(self):
         current = {
             PROJECTS_FILE: '{"tooling_sha":"old"}\n',
@@ -91,7 +110,10 @@ class PromotionTests(unittest.TestCase):
         workflow=yaml.safe_load(Path('.github/workflows/15-tooling-rollout.yml').read_text())
         self.assertEqual(workflow['permissions'],{'contents':'read'})
         self.assertNotIn('secrets.',json.dumps(workflow['jobs']['validate']))
-        self.assertEqual(workflow['jobs']['promote']['needs'],'validate')
+        self.assertEqual(workflow['jobs']['promote']['needs'],['approved_ref','validate'])
+        approved=json.dumps(workflow['jobs']['approved_ref'])
+        self.assertIn('--ensure-approved-ref',approved)
+        self.assertIn('SCANNER_UPDATE_TOKEN',approved)
         self.assertIn('scanner_smoke',json.dumps(workflow['jobs']['validate']))
         reconcile=json.dumps(workflow['jobs']['promote'])
         self.assertIn('deadline=$((SECONDS + 30 * 60))',reconcile)

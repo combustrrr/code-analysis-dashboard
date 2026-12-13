@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import worker,{GITHUB_SETUP_WRITE_TIMEOUT_MS,githubGraphql,githubWrite,seal,unseal} from './worker.mjs';
+import worker,{GITHUB_SETUP_WRITE_TIMEOUT_MS,coordinatorDispatchRequest,githubGraphql,githubWrite,seal,unseal} from './worker.mjs';
 import {AuthExchangeStore} from './auth-exchange.mjs';
 import {authorizationFresh} from './auth-routes.mjs';
 import {createAdmission,revokeAdmission} from './repository-admission.mjs';
@@ -15,6 +15,12 @@ const queueRequest=(id,extra={})=>{const request={schema_version:'analysis-reque
 const claimRequest=(extra={})=>({coordinator_head_sha:'d'.repeat(40),workflow_path:'.github/workflows/code-analysis-coordinator.yml',workflow_run_id:123,workflow_run_attempt:1,...extra});
 const random=()=>Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
 const env={APPLICATION_MODE:'repositories',ANALYSIS_REPOSITORY:'combustrrr/code-analysis-dashboard',ANALYSIS_REPOSITORY_ID:'1360051890',DASHBOARD_ORIGIN:'https://combustrrr.github.io',DASHBOARD_BASE_PATH:'/code-analysis-dashboard/',GITHUB_CLIENT_ID:'client',GITHUB_CLIENT_SECRET:'secret',SESSION_KEY:Buffer.alloc(32,7).toString('base64url'),AUTH_EXCHANGES:binding(),WORKER_API_TOKEN:'worker-token',REPORT_ACCESS:'collaborators',DASHBOARD_ACCESS:'collaborators'};
+
+test('coordinator wake is pinned to the strict-v6 immutable tooling revision',()=>{
+ const request=coordinatorDispatchRequest('11111111-1111-4111-8111-111111111111','a'.repeat(40),'scan-slot','b'.repeat(40));
+ assert.deepEqual(request,{ref:`tooling-approved/${'b'.repeat(40)}`,inputs:{request_id:'11111111-1111-4111-8111-111111111111',source_sha:'a'.repeat(40),scan_slot:'scan-slot'}});
+ assert.throws(()=>coordinatorDispatchRequest('11111111-1111-4111-8111-111111111111','a'.repeat(40),'scan-slot','main'),error=>error?.code==='tooling_revision_unavailable');
+});
 
 test('bounded repository GraphQL reads never retry a Worker subrequest',async t=>{const calls=t.mock.method(globalThis,'fetch',async()=>new Response(JSON.stringify({message:'temporary'}),{status:503,headers:{'Content-Type':'application/json'}}));await assert.rejects(githubGraphql('query Profile($owner:String!){repository(owner:$owner,name:"repo"){id}}',{owner:'owner'},'token'),error=>error?.code==='github_unavailable');assert.equal(calls.mock.calls.length,1);});
 

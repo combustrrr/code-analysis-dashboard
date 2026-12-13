@@ -12,6 +12,19 @@ concurrency:
   group: validated-tooling-rollout
   cancel-in-progress: false
 jobs:
+  approved_ref:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Ensure the current approved tooling dispatch ref
+        env:
+          GH_TOKEN: ${{ secrets.SCANNER_UPDATE_TOKEN }}
+        run: python -m scripts.code_analysis.promote_tooling --ensure-approved-ref
   validate:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
@@ -31,7 +44,7 @@ jobs:
       - run: python -m scripts.code_analysis.scanner_benchmark --install --output scanner-evaluation.json
       - run: python -m scripts.code_analysis.audit_workflows
   promote:
-    needs: validate
+    needs: [approved_ref, validate]
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
