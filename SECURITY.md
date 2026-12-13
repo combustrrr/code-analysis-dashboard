@@ -37,4 +37,8 @@ vulnerability before maintainers have had a reasonable opportunity to respond.
 The dashboard is an external, read-only analysis service. Scanner jobs operate
 on immutable source snapshots and must not receive vendor or publication
 credentials. Reports must preserve provenance and must never expose credential
-values or detected secret values.
+values or detected secret values. The separate onboarding control plane may create one
+managed workflow on a dedicated setup branch and open/reuse its pull request only after
+server-side installation, repository, and admin authorization. It must never write the
+default branch, accept client-asserted repository authority, or expose an installation
+token to the browser or source-executing job.

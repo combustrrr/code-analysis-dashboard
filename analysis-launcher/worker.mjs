@@ -1,12 +1,13 @@
 import {emitDiagnostic} from './diagnostics.mjs';
 import {verifyCollaborator,ViewerAccessError} from './viewer-access.mjs';
-import { reportToken } from './github-app.mjs';
+import { installationToken, reportToken } from './github-app.mjs';
 import { publicReports, auditReportExport } from './reports.mjs';
 import { applicationApi } from './application.mjs';
 import {readBody, BodyLimitError, resolveLimit, DEFAULT_LIMITS} from './request-limits.mjs';
 import {MAX_GITHUB_READ_RETRIES, sleep, retryAfterMs, secondaryRateLimit, transientReadStatus} from './github-retry.mjs';
 import {AuthExchangeStore} from './auth-exchange.mjs';
 import {AiGovernanceStore} from './ai-governance.mjs';
+import {OnboardingStore} from './onboarding-store.mjs';
 import {EXECUTION_REPOSITORY, EXECUTION_REPOSITORY_ID} from './target-registry.mjs';
 import {authErrorDocument,authRoutePaths,authorizationFresh,bootstrapDocument} from './auth-routes.mjs';
 // Credential boundary: this Worker calls GitHub APIs only; it never runs source code.
@@ -37,7 +38,7 @@ function settings(env) {
   const dashboardBase = new URL(env.DASHBOARD_BASE_PATH || '/', `${env.DASHBOARD_ORIGIN}/`);
   if (new URL(env.DASHBOARD_ORIGIN).origin !== env.DASHBOARD_ORIGIN || !env.DASHBOARD_ORIGIN.startsWith('https://') || dashboardBase.origin !== env.DASHBOARD_ORIGIN || !dashboardBase.pathname.endsWith('/') || dashboardBase.search || dashboardBase.hash || !env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET || !env.SESSION_KEY) throw new Failure(503, 'Launcher authentication is not configured.', 'launcher_misconfigured');
 }
-async function github(path, token, init = {}) {
+async function githubRequest(path, token, init = {}) {
   const read = !init.method || init.method.toUpperCase() === 'GET';
   if (!read) throw new Failure(405, 'GitHub repository writes are disabled for this service.', 'github_write_disabled');
   let response, secondary=false;
@@ -50,10 +51,21 @@ async function github(path, token, init = {}) {
     if (!read || attempt >= MAX_GITHUB_READ_RETRIES || (!transientReadStatus(response.status) && !secondary)) break;
     await sleep(retryAfterMs(response));
   }
+  return response;
+}
+async function github(path, token, init = {}) {
+  const response=await githubRequest(path,token,init),secondary=await secondaryRateLimit(response);
   if (!response.ok) throw new Failure(response.status === 401 ? 401 : response.status === 404 ? 403 : response.status === 429 || secondary ? 429 : 503,
     'GitHub could not authorize or complete this request. Check App installation, repository access, and API limits.',
     response.status === 401 ? 'github_unauthorized' : response.status === 404 ? 'github_forbidden' : response.status === 429 || secondary ? 'github_rate_limited' : 'github_unavailable');
   return response.status === 204 ? null : response.json();
+}
+async function githubWrite(path,token,{method,body,expected=[]}={}){
+  const verb=String(method||'').toUpperCase(),allowed=verb==='POST'&&(/\/git\/refs$/.test(path)||/\/pulls$/.test(path))||verb==='PUT'&&/\/contents\/\.github\/workflows\/code-analysis-dashboard\.yml$/.test(path);
+  if(!allowed||!expected.every(status=>Number.isSafeInteger(status)))throw new Failure(405,'This GitHub write is outside the setup pull-request boundary.','github_write_disabled');
+  let response;try{response=await fetch(`https://api.github.com/${path}`,{method:verb,signal:AbortSignal.timeout(8000),headers:{Accept:'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'code-analysis-onboarding',Authorization:`Bearer ${token}`},body:JSON.stringify(body)});}catch{throw new Failure(503,'GitHub did not respond before the setup write timeout.','github_unavailable');}
+  if(!expected.includes(response.status))throw new Failure(response.status===401?401:response.status===403||response.status===404?403:response.status===409||response.status===422?409:503,'GitHub rejected the bounded setup pull-request operation.',response.status===401?'github_unauthorized':response.status===403||response.status===404?'github_forbidden':response.status===409||response.status===422?'setup_conflict':'github_unavailable');
+  return response.status===204?null:response.json();
 }
 export async function githubGraphql(query, variables, token) {
   if (typeof query !== 'string' || query.length > 20000 || !/^\s*query\b/.test(query)
@@ -137,9 +149,25 @@ async function aiGovernanceRequest(env, tenantId, path, body) {
   return stub.fetch(new Request(`https://ai-governance${path}`, {method:'POST',
     headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}));
 }
-const helpersFor=env=>({github,githubGraphql,json,Failure,seal,unseal,pages,serviceToken:()=>reportToken(env,env.ANALYSIS_REPOSITORY,{contents:'read',actions:'read'}),wakeCoordinator:(requestId,sourceSha,scanSlot)=>wakeCoordinator(env,requestId,sourceSha,scanSlot),queue:async(path,body)=>controlRequest(env,'control-plane',path,body),aiGovernance:(tenantId,path,body)=>aiGovernanceRequest(env,tenantId,path,body)});
+async function onboardingStoreRequest(env,key,path,body){
+ if(!env.ONBOARDING_STORE)throw new Failure(503,'Onboarding policy storage is unavailable.','onboarding_store_unavailable');
+ const stub=env.ONBOARDING_STORE.get(env.ONBOARDING_STORE.idFromName(key));
+ return stub.fetch(new Request(`https://onboarding${path}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
+}
+const helpersFor=env=>({github,githubGraphql,githubRequest,githubWrite,json,Failure,seal,unseal,pages,installationToken:(...args)=>installationToken(...args),onboardingStore:(key,path,body)=>onboardingStoreRequest(env,key,path,body),serviceToken:()=>reportToken(env,env.ANALYSIS_REPOSITORY,{contents:'read',actions:'read'}),wakeCoordinator:(requestId,sourceSha,scanSlot)=>wakeCoordinator(env,requestId,sourceSha,scanSlot),queue:async(path,body)=>controlRequest(env,'control-plane',path,body),aiGovernance:(tenantId,path,body)=>aiGovernanceRequest(env,tenantId,path,body)});
 async function authorizeSessionUncached(env,session,row){
- let user,repository;try{[user,repository]=await Promise.all([viewer(env,session.token,{dashboard:restricted(env),reports:privateReports(env),expectedLogin:session.login,etag:row.authorization?.etag}),access(env,session.token,'pull')]);}catch(error){if(error instanceof Failure&&['viewer_not_authorized','session_identity_changed'].includes(error.code||''))await controlRequest(env,'control-plane','/session/delete',{handle:session.handle});throw error;}
+ let user,repository;try{user=await viewer(env,session.token,{dashboard:restricted(env),reports:privateReports(env),expectedLogin:session.login,etag:row.authorization?.etag});repository=await access(env,session.token,'pull');}catch(error){
+   if(error instanceof Failure&&error.code==='viewer_not_authorized'){
+     user=await github('user',session.token);const installed=await github('user/installations?per_page=1&page=1',session.token);
+     if(!Array.isArray(installed?.installations)||!installed.installations.length){await controlRequest(env,'control-plane','/session/delete',{handle:session.handle});throw error;}
+     if(user.id!==session.user_id||user.login?.toLowerCase()!==session.login.toLowerCase()){await controlRequest(env,'control-plane','/session/delete',{handle:session.handle});throw new Failure(401,'Sign in again; the session identity changed.','session_identity_changed');}
+     const role='onboarding',capabilities={read:false,write:false,admin:false,onboard:true},verified_at=Date.now();
+     const cached=await controlRequest(env,'control-plane','/session/authorize',{handle:session.handle,user_id:user.id,login:user.login,repository_id:0,role,capabilities,verified_at,etag:null});
+     if(!cached.ok)throw new Failure(503,'Workspace authorization could not be retained.','exchange_store_unavailable');
+     return{...row,authorization:{user_id:user.id,login:user.login,repository_id:0,role,capabilities,verified_at,etag:null}};
+   }
+   if(error instanceof Failure&&error.code==='session_identity_changed')await controlRequest(env,'control-plane','/session/delete',{handle:session.handle});throw error;
+ }
  if(user.id!==session.user_id)throw new Failure(401,'Sign in again; the session identity changed.','session_identity_changed');
  const role=repository.permissions?.admin?'admin':repository.permissions?.push?'write':'read',capabilities={read:true,write:!!repository.permissions?.push,admin:!!repository.permissions?.admin},verified_at=Date.now();
  const cached=await controlRequest(env,'control-plane','/session/authorize',{handle:session.handle,user_id:user.id,login:user.login,repository_id:repository.id,role,capabilities,verified_at,etag:user.collaborator_etag||row.authorization?.etag});
@@ -148,9 +176,9 @@ async function authorizeSessionUncached(env,session,row){
 }
 async function authorizeSession(env,session,row){const key=session.handle;if(authorizationChecks.has(key))return authorizationChecks.get(key);const task=authorizeSessionUncached(env,session,row).finally(()=>authorizationChecks.delete(key));authorizationChecks.set(key,task);return task;}
 async function bootstrapSession(env,session,row){
- const authorized=await authorizeSession(env,session,row),helpers=helpersFor(env),registryResponse=await applicationApi(new Request('https://worker/api/projects',{headers:{Authorization:`Bearer ${session.handle}`}}),env,session,helpers);
- if(!registryResponse?.ok)throw new Failure(registryResponse?.status||503,'Configured projects could not be loaded.','target_registry_unavailable');
- const registry=await registryResponse.json();
+ const authorized=await authorizeSession(env,session,row),helpers=helpersFor(env);let registry;
+ if(authorized.authorization.capabilities.read){const registryResponse=await applicationApi(new Request('https://worker/api/projects',{headers:{Authorization:`Bearer ${session.handle}`}}),env,{...session,capabilities:authorized.authorization.capabilities},helpers);if(!registryResponse?.ok)throw new Failure(registryResponse?.status||503,'Configured projects could not be loaded.','target_registry_unavailable');registry=await registryResponse.json();}
+ else registry={schema_version:'project-register-v1',checked_at:new Date().toISOString(),refresh_after_seconds:90,summary:{projects:0,preparing:0,analyzing:0,needs_attention:0},execution_repository:{id:Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID),full_name:env.ANALYSIS_REPOSITORY},can_launch:false,can_configure:false,capabilities:{launch:false,configure:false},projects:[]};
  return bootstrapDocument(session.handle,authorized,{id:Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID),full_name:env.ANALYSIS_REPOSITORY},registry);
 }
 async function wakeCoordinator(env,requestId,sourceSha,scanSlot){
@@ -435,4 +463,4 @@ export default { async fetch(request, env, executionContext) {
   }
   return new Response(response.body, { status: response.status, headers });
 } };
-export {AuthExchangeStore,AiGovernanceStore};
+export {AuthExchangeStore,AiGovernanceStore,OnboardingStore};

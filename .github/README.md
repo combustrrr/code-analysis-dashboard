@@ -23,7 +23,11 @@ including the Wave A1 universal, Go, and Rust scanners and the Wave A2 PHP, Ruby
 C/C++ scanners. Wave A3 adds capability-gated IaC, Kubernetes, model-artifact,
 container-signature, provenance, and agent-workflow scanners. Edit `service.json` and its
 trusted adapter, then regenerate; never hand-edit generated scanner jobs.
-- `reusable-*.yml`: immutable workflow implementations referenced by installed wrappers.
+- `reusable-source.yml`, `reusable-source-full.yml`, and `reusable-vendor.yml`: immutable
+  analysis implementations referenced by governed callers.
+- `reusable-onboarding.yml`: generated, credentialless repository-profile bootstrap used
+  by server-previewed Setup PRs. It receives immutable repository/tooling/profile inputs,
+  uses `contents: read`, and publishes only the bounded profile artifact.
 - `pages.yml`: static UI build and publication.
 - `worker-deploy.yml`: validated Cloudflare Worker deployment.
 

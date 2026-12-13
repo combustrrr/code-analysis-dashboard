@@ -1,3 +1,7 @@
-// The configured repository service is the only supported application surface.
 export {detectedProfile, validatePortableProfile} from './profile-policy.mjs';
-export {repositoryApi as applicationApi} from './repository-api.mjs';
+import {onboardingApi} from './onboarding-api.mjs';
+import {repositoryApi} from './repository-api.mjs';
+
+export async function applicationApi(request,env,session,helpers,executionContext){
+  return await onboardingApi(request,env,session,helpers,executionContext)||await repositoryApi(request,env,session,helpers,executionContext);
+}

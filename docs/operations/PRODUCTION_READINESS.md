@@ -58,6 +58,14 @@ scanning and enforcement-mode blocking remain future work. Free hosting is not
 unlimited usage. No automatic purchases, upstream writes or branch-protection
 bypasses are authorized.
 
+Phase 3B adds a bounded Setup PR path, not automatic analysis admission. Production
+acceptance requires evidence that the intended installation approved Contents and Pull
+requests write, discovery returned only server-authorized repositories, the diff pinned
+the promoted tooling SHA, no default-branch write occurred, and a repeated request reused
+the same open PR. Until that canary is retained, describe the flow as deployed but not
+live-proven for arbitrary external organizations. The fixed analysis registry remains
+the only source of executable/reporting targets.
+
 Dashboard login does not privatize the public GitHub Release assets. Keep scanner
 secret redaction and source/script credential isolation intact. See
 [access](DASHBOARD-ACCESS.md) and [architecture](../architecture/SYSTEM_OVERVIEW.md).
@@ -86,4 +94,5 @@ provider state: an authorized owner must validate the installed GitHub App, Work
 secrets and R2/KV bindings, Pages-to-Worker routing, and a real launch through
 publication. The resulting source repository, target revision, workflow run and
 attempt must be inspected before claiming external deployment success. Independent
-external-owner onboarding remains outside the current live-proven scope.
+external-owner setup and later registry admission remain outside the current live-proven
+scope until the Phase 3B canary and a separately reviewed analysis admission are retained.

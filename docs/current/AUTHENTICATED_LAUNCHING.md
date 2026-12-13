@@ -148,9 +148,13 @@ and 5xx responses retain the session for retry; a confirmed collaborator 404 or 
 change revokes it. `POST /api/auth/logout` deletes the durable session before attempting
 GitHub token revocation.
 
-Repository mode always requires current collaborator access for dashboard and project-registry APIs.
-Current collaborator access is sufficient to browse configured projects and explicitly
-launch; repository-admin access is required for configuration changes.
+Repository mode normally requires current execution-host collaborator access for
+project-registry and launch APIs. A signed-in user who is not an execution-host
+collaborator may receive the narrow `onboarding` role only when GitHub confirms at least
+one current installation of this App. That role has no project/report/launch capability;
+it can discover only installation-authorized repositories and use the setup-PR flow.
+Current execution-host collaborator access is sufficient to browse configured projects
+and explicitly launch; repository-admin access is required for project configuration.
 `REPORT_ACCESS` is a
 separate control and defaults to `collaborators`; only the explicit value `public`
 allows anonymous report API reads. Keep reports private when changing or disabling the
@@ -170,7 +174,11 @@ self-analysis. No scanner findings, comments, checks, SARIF, commits, or pull re
 are written to an analyzed source repository. Source-executing jobs receive no vendor or
 publication credentials. A credentialless job snapshots the pinned source for opt-in
 vendor lanes; credential-bearing vendor jobs cannot check out the repository or run
-project-controlled setup/test commands. GitHub
+project-controlled setup/test commands. The only separate source mutation is an
+administrator-confirmed onboarding proposal: after exact diff preview, the Worker may
+write the managed `.github/workflows/code-analysis-dashboard.yml` file to
+`code-analysis/setup-<repository_id>` and open/reuse a pull request. It cannot push to
+the default branch, write another path, or run scanners with that token. GitHub
 Actions artifacts in the public execution repository remain publicly accessible outside
 the authenticated dashboard. Dashboard sign-in and report authorization do not make
 those artifacts confidential; private artifact handling is a separate workstream.
@@ -188,23 +196,27 @@ Keep `DASHBOARD_ORIGIN` set to the HTTPS site origin for CORS, and set
 For this repository that is `https://combustrrr.github.io/code-analysis-dashboard/`,
 so OAuth success and error redirects return to the app rather than the account root.
 
-The current replacement GitHub App is installed on the service repository only; do not
-ask dashboard users to install it on their own repositories.
+The GitHub App may be installed on selected service-owned or customer-approved
+organizations/accounts. GitHub installation scope is the outer repository boundary;
+the Worker never accepts a browser-supplied organization or repository name as
+authority.
 Its credentials are stored in Cloudflare using the canonical GITHUB_* production
 bindings; the Worker uses those bindings in application mode. Never put App keys,
 OAuth secrets, session keys or vendor credentials in browser code, logs or docs.
 Consult worker.mjs and wrangler.jsonc before changing bindings. App installation or
-permission changes require GitHub's approval flow; do not install on upstream.
+permission changes require GitHub's approval flow; never install it without the target
+owner's explicit approval.
 The sign-in redirect deliberately sends no OAuth `scope` parameter. The user token is
 used for identity and GitHub's read/write/admin permission checks. A repository-scoped
 central App token reads the trusted project registry and Actions readiness, checks
 collaborator membership, and serves reports. Launch admission uses the signed-in user's
 server-held token only for read/permission checks and is refused without current
-collaborator access. Runtime installation tokens request read-only Actions and contents
-access. The App registration itself currently advertises broader Actions, contents, and
-workflows write permissions; reduce those registration permissions through the GitHub
-App owner settings and accept the installation update before calling the App least-privilege. Treat any scope change
-as an authorization-boundary change.
+collaborator access. Analysis tokens request read-only Actions and contents access.
+Setup tokens are minted for one server-resolved repository with only `contents: write`
+and `pull_requests: write`; application code further restricts them to the dedicated
+setup ref, managed workflow path, and setup PR. The App does not request Workflows
+permission. Accept the installation permission update before live setup verification,
+and treat every scope change as an authorization-boundary change.
 
 
 Pages builds with VITE_APPLICATION_MODE=repositories and the matching
@@ -218,7 +230,9 @@ separate deployment in `pages.yml`.
 
 Read [dashboard access](../operations/DASHBOARD-ACCESS.md) before changing authorization.
 Project configuration is versioned in the execution-host registry; dashboard APIs do
-not accept arbitrary source/execution repositories. Scan requests require current collaborator access.
+not admit an onboarded repository into analysis merely because a setup PR exists. Scan
+requests remain limited to the reviewed central registry and require current collaborator
+access.
 Current reports are served through the Worker/R2 path and require the
 independent `REPORT_ACCESS=collaborators` policy. Public GitHub Releases and Actions
 artifacts may still expose scanner outputs; this is not complete Trust Lab-only

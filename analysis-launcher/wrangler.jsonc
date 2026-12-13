@@ -67,6 +67,10 @@
       {
         "name": "AI_GOVERNANCE",
         "class_name": "AiGovernanceStore"
+      },
+      {
+        "name": "ONBOARDING_STORE",
+        "class_name": "OnboardingStore"
       }
     ]
   },
@@ -78,6 +82,10 @@
     {
       "tag": "v2",
       "new_sqlite_classes": ["AiGovernanceStore"]
+    },
+    {
+      "tag": "v3",
+      "new_sqlite_classes": ["OnboardingStore"]
     }
   ],
   "observability": {

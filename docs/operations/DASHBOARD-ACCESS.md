@@ -1,17 +1,19 @@
 # Dashboard viewer authorization
 
-This deployment requires GitHub sign-in and current collaborator membership in
-combustrrr/code-analysis-dashboard. Add users through GitHub repository Settings,
-Collaborators; they must accept the invitation before access is granted. Removing
-a collaborator revokes future application access without editing a username list
-or redeploying. Public repository read access does not qualify.
+This deployment requires GitHub sign-in. Full project, report, and launch access also
+requires current collaborator membership in `combustrrr/code-analysis-dashboard`.
+Removing a collaborator revokes that access without editing a username list or
+redeploying. Public repository read access does not qualify. A non-collaborator with a
+current installation of this GitHub App may receive only the `onboarding` role; it has no
+configured-project, report, or launch access.
 
 DASHBOARD_ACCESS is set to collaborators. The Worker identifies the signed-in
 GitHub user and uses its repository-scoped App installation token to check exact
 collaborator membership on every protected request. Missing App access or GitHub
 API failures deny access. The repository owner qualifies through the same check.
-Responses use private, no-store caching. The App is installed only on the execution
-host; dashboard users do not install it on their own repositories.
+Responses use private, no-store caching. Installation on another organization or
+account requires that owner's approval and exposes only the repositories selected in
+GitHub's installation settings.
 
 The execution host is fixed to `combustrrr/code-analysis-dashboard` (repository ID
 `1360051890`). Its versioned `.github/code-analysis/projects.json` registry must contain
@@ -23,13 +25,30 @@ validates IDs, names, relationships, branches, and native-feedback policy and fa
 closed on mismatch. Native feedback is disabled for self-analysis and observer targets
 alike; all configured targets remain read-only analysis sources.
 
-Current collaborators with `pull` access can list, select, inspect, and explicitly
+Current execution-host collaborators with `pull` access can list, select, inspect, and explicitly
 launch analysis for configured projects. Configuration changes require `admin` and are
 made through the trusted versioned registry. Project selection
 does not create workflow runs. Application and report routes accept the fixed execution
 repository plus a configured project ID, never a user-selected source repository.
 The authenticated `/api/projects` route returns the registry and caller capabilities;
-there is no anonymous project-list or arbitrary repository-discovery endpoint.
+there is no anonymous project-list. Authenticated onboarding discovery is separate and
+returns only repositories obtained server-side from the signed-in user's current App
+installations. Preview and setup require live repository-admin permission.
+
+## Onboarding authorization
+
+`GET /api/onboarding/repositories` is a bounded discovery view, not project admission.
+It returns at most ten App installations and 300 repositories per installation and marks
+truncation explicitly. Organization defaults may be changed only by the personal
+installation owner or an active organization administrator. AI is disabled by default;
+private-repository scanner selection honors the stored `usage_tier` allowlist.
+
+Preview and setup accept numeric installation/repository IDs only. The Worker re-resolves
+the repository name, default branch, base SHA, current admin permission, repository
+profile, organization-policy revision, promoted tooling SHA, and managed workflow digest.
+The sealed preview expires after ten minutes. Any drift or an unrelated file at the
+managed path fails closed. Setup creates or updates only the deterministic onboarding
+branch and reuses its open PR. No raw App/OAuth/installation token reaches the browser.
 
 The OAuth authorization request intentionally omits a `scope` parameter. The user
 token supplies identity and GitHub `pull`/`admin` permission checks. The central

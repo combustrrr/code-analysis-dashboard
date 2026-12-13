@@ -1,12 +1,12 @@
 export type ProjectRegistry={execution_repository:{id:number;full_name:string};projects:Array<{id:string|number}>;[key:string]:unknown};
-export type AuthSession={handle:string;login:string;user_id:number;role:'read'|'write'|'admin';capabilities:{read:boolean;write:boolean;admin:boolean};verified_at:string};
+export type AuthSession={handle:string;login:string;user_id:number;role:'onboarding'|'read'|'write'|'admin';capabilities:{read:boolean;write:boolean;admin:boolean;onboard?:boolean};verified_at:string};
 export type AuthBootstrap={schema_version:'auth-bootstrap-v1';session:AuthSession;registry:ProjectRegistry;token?:string;login?:string};
 export type AuthErrorAction='RETRY'|'SIGN_IN'|'SIGN_OUT'|'NONE';
 export type AuthError={code:string;message:string;recoverable:boolean;action:AuthErrorAction;retry_after_seconds?:number};
 
 export function decodeBootstrap(value:unknown):AuthBootstrap{
  const candidate=value as Partial<AuthBootstrap>|null,session=candidate?.session,registry=candidate?.registry;
- if(candidate?.schema_version!=='auth-bootstrap-v1'||!session||!registry||!/^[A-Za-z0-9_-]{12,128}$/.test(session.handle||'')||typeof session.login!=='string'||!Number.isSafeInteger(session.user_id)||!['read','write','admin'].includes(session.role)||typeof session.capabilities?.read!=='boolean'||typeof session.capabilities?.write!=='boolean'||typeof session.capabilities?.admin!=='boolean'||typeof session.verified_at!=='string'||!Number.isSafeInteger(registry.execution_repository?.id)||typeof registry.execution_repository?.full_name!=='string'||!Array.isArray(registry.projects))throw new Error('The authentication response is incompatible. Retry sign-in.');
+ if(candidate?.schema_version!=='auth-bootstrap-v1'||!session||!registry||!/^[A-Za-z0-9_-]{12,128}$/.test(session.handle||'')||typeof session.login!=='string'||!Number.isSafeInteger(session.user_id)||!['onboarding','read','write','admin'].includes(session.role)||typeof session.capabilities?.read!=='boolean'||typeof session.capabilities?.write!=='boolean'||typeof session.capabilities?.admin!=='boolean'||(session.capabilities.onboard!==undefined&&typeof session.capabilities.onboard!=='boolean')||typeof session.verified_at!=='string'||!Number.isSafeInteger(registry.execution_repository?.id)||typeof registry.execution_repository?.full_name!=='string'||!Array.isArray(registry.projects))throw new Error('The authentication response is incompatible. Retry sign-in.');
  return candidate as AuthBootstrap;
 }
 

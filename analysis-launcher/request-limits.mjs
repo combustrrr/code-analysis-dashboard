@@ -4,6 +4,7 @@
 export const DEFAULT_LIMITS = Object.freeze({
   launch: 2048,
   projectLaunch: 32 * 1024,
+  onboarding: 32 * 1024,
   applicationJson: 65536,
   stateWrite: 25 * 1024 * 1024,
   reportManifestJson: 16 * 1024 * 1024,

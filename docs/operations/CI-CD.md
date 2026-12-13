@@ -157,6 +157,15 @@ model has current reviewed pricing and the fixed endpoint host is allowlisted. R
 by disabling the channel/provider mode first; retain the Phase 2B Durable Object migration
 and cost ledger.
 
+Phase 3B onboarding spans a new SQLite Durable Object, Worker authorization/write
+boundary, generated `reusable-onboarding.yml`, and Pages UI. Deploy the Durable Object
+migration and Worker first, promote the immutable tooling revision second, approve the
+GitHub App Contents/Pull requests write permission update only for intended
+installations, and deploy the UI last. A stale or unpromoted tooling pin blocks preview;
+do not work around it with a branch name. Roll back UI/routes and revoke the two App
+write permissions before reverting application code; retain the Durable Object class
+while stored policies or receipts exist.
+
 ## Scheduled maintenance health
 
 `maintenance-health.yml` is an operational monitor rather than a deployment path. It
