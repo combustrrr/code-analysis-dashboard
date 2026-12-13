@@ -349,6 +349,23 @@ class PortfolioScannerAdapterTests(unittest.TestCase):
             self.assertEqual(request.call_count, 2)
             sleep.assert_called_once_with(0.5)
 
+    def test_kotlin_benchmark_reuses_verified_cache_without_per_run_jar_copies(self):
+        payload = b'pinned-kotlin-jar-fixture'
+        pin = ('fixture/group', 'fixture-cli', '1.2.3', hashlib.sha256(payload).hexdigest())
+        with tempfile.TemporaryDirectory() as directory, tempfile.TemporaryDirectory() as cache, \
+                patch.dict(release_scanners.KOTLIN_JARS, {'ext-ktlint': pin}), \
+                patch.dict('os.environ', {'SCANNER_BENCHMARK_KOTLIN_CACHE': cache}), \
+                patch.object(release_scanners, 'open_url', return_value=io.BytesIO(payload)) as request:
+            output = Path(directory)
+            first, version = release_scanners.install_kotlin_scanner(output, 'ext-ktlint')
+            second, repeated_version = release_scanners.install_kotlin_scanner(output, 'ext-ktlint')
+            self.assertEqual(first, second)
+            self.assertEqual(first.parent, Path(cache))
+            self.assertEqual(first.read_bytes(), payload)
+            self.assertEqual((version, repeated_version), ('1.2.3', '1.2.3'))
+            self.assertEqual(list(output.iterdir()), [])
+            self.assertEqual(request.call_count, 1)
+
     def test_npm_audit_uses_shrinkwrap_precedence_in_a_credentialless_workspace(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

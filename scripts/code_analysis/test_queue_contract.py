@@ -376,6 +376,18 @@ class QueueContractTests(unittest.TestCase):
         self.assertEqual(result["observed_workflow_definition_digest"],
                          claim["intent"]["workflow_definition"]["digest"])
 
+    def test_default_branch_configuration_revision_is_distinct_from_tooling_revision(self):
+        claim = self.intent()
+        configuration_revision = 'f' * 40
+        claim['workflow_provenance']['coordinator_head_sha'] = configuration_revision
+        observed = {'digest': claim['intent']['workflow_definition']['digest']}
+        with patch('scripts.code_analysis.queue_contract.runtime_status',
+                   return_value=('valid', '', observed)) as status:
+            result = workflow_definition_status(claim, Path('.'), configuration_revision)
+        self.assertEqual(result['status'], 'valid')
+        status.assert_called_once_with(
+            Path('.'), claim['intent']['workflow_definition'], configuration_revision)
+
     def test_missing_definition_provenance_is_explicitly_unavailable(self):
         claim = self.intent()
         claim.pop("workflow_provenance")

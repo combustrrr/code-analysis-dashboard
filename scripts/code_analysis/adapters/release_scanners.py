@@ -315,8 +315,13 @@ def install_kotlin_scanner(directory: Path, channel: str) -> tuple[Path, str]:
                 time.sleep(0.5 * (attempt + 1))
     if len(content) > limit or hashlib.sha256(content).hexdigest() != digest:
         raise ValueError('Kotlin scanner archive checksum or size validation failed')
-    if cache is not None and not cached:
-        cache.write_bytes(content)
+    if cache is not None:
+        if not cached:
+            cache.write_bytes(content)
+        # The benchmark cache outlives each isolated fixture execution. Use the
+        # already verified JAR in place instead of duplicating another 70-80 MB
+        # into every per-run output directory on space-constrained CI runners.
+        return cache, version
     jar = directory / filename
     jar.write_bytes(content)
     return jar, version

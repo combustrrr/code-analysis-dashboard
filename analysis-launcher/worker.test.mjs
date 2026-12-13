@@ -16,9 +16,9 @@ const claimRequest=(extra={})=>({coordinator_head_sha:'d'.repeat(40),workflow_pa
 const random=()=>Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
 const env={APPLICATION_MODE:'repositories',ANALYSIS_REPOSITORY:'combustrrr/code-analysis-dashboard',ANALYSIS_REPOSITORY_ID:'1360051890',DASHBOARD_ORIGIN:'https://combustrrr.github.io',DASHBOARD_BASE_PATH:'/code-analysis-dashboard/',GITHUB_CLIENT_ID:'client',GITHUB_CLIENT_SECRET:'secret',SESSION_KEY:Buffer.alloc(32,7).toString('base64url'),AUTH_EXCHANGES:binding(),WORKER_API_TOKEN:'worker-token',REPORT_ACCESS:'collaborators',DASHBOARD_ACCESS:'collaborators'};
 
-test('coordinator wake is pinned to the strict-v6 immutable tooling revision',()=>{
+test('coordinator wake uses trusted default-branch configuration with an immutable tooling pin',()=>{
  const request=coordinatorDispatchRequest('11111111-1111-4111-8111-111111111111','a'.repeat(40),'scan-slot','b'.repeat(40));
- assert.deepEqual(request,{ref:`tooling-approved/${'b'.repeat(40)}`,inputs:{request_id:'11111111-1111-4111-8111-111111111111',source_sha:'a'.repeat(40),scan_slot:'scan-slot'}});
+ assert.deepEqual(request,{ref:'main',inputs:{request_id:'11111111-1111-4111-8111-111111111111',source_sha:'a'.repeat(40),scan_slot:'scan-slot'}});
  assert.throws(()=>coordinatorDispatchRequest('11111111-1111-4111-8111-111111111111','a'.repeat(40),'scan-slot','main'),error=>error?.code==='tooling_revision_unavailable');
 });
 
