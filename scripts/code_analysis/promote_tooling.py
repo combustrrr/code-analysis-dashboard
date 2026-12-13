@@ -20,11 +20,11 @@ FILES=(PROJECTS_FILE,AUDIT_JSON,AUDIT_MD)
 PREFIX='tooling-rollout/'
 APPROVED_REF_PREFIX='tooling-approved/'
 
-def ensure_approved_ref(api,pin):
+def ensure_approved_ref(api,matching_refs,pin):
     """Create or verify the immutable lightweight tag used for workflow dispatch."""
     if not re.fullmatch('[a-f0-9]{40}',pin):raise ValueError('Immutable tooling required')
     name=APPROVED_REF_PREFIX+pin
-    matches=api('git/matching-refs/tags/'+name)
+    matches=matching_refs(name)
     exact=[row for row in matches if row.get('ref')=='refs/tags/'+name]
     if len(exact)>1 or exact and exact[0].get('object',{}).get('sha')!=pin:
         raise ValueError('Approved tooling ref does not match its immutable commit')
@@ -69,18 +69,19 @@ def main():
     args=parser.parse_args()
     repo=os.environ['GITHUB_REPOSITORY'];candidate=os.environ['GITHUB_SHA']
     api=lambda path,body=None,method=None:api_repo(repo,path,body,method)
+    matching_refs=lambda name:github.pages(f'repos/{repo}/git/matching-refs/tags/{name}')
     meta=github.api_object('repos/'+repo);branch=meta['default_branch']
     current=api('git/ref/heads/'+branch)['object']['sha']
     if args.ensure_approved_ref:
         configured=json.loads(base64.b64decode(github.api_object(
             f'repos/{repo}/contents/{PROJECTS_FILE}?ref={current}')['content']).decode('utf-8'))
-        name=ensure_approved_ref(api,configured['tooling_sha'])
+        name=ensure_approved_ref(api,matching_refs,configured['tooling_sha'])
         print('Verified approved tooling ref:',name)
         return
     if current!=candidate:
         print('Default branch advanced; next reconciliation will validate the new revision.');return
     files=contents(repo,current);configured=json.loads(files[FILES[0]]);old=configured['tooling_sha']
-    ensure_approved_ref(api,old)
+    ensure_approved_ref(api,matching_refs,old)
     workflow_definition=identity(Path.cwd(), current, ref=current)
     scanner_catalog=scanner_catalog_identity(Path.cwd(),ref=current)
     git = required_executable('git')
@@ -119,7 +120,7 @@ def main():
             print('Rollout is waiting for remaining branch-protection checks.');return
         result=api(f'pulls/{pr["number"]}/merge',{'sha':head,'merge_method':'squash'},'PUT')
         if not result.get('merged'):raise ValueError('Protected rollout merge was not accepted')
-        ensure_approved_ref(api,pin)
+        ensure_approved_ref(api,matching_refs,pin)
         print('Promoted validated tooling:',pin)
         return
     changed=replacement(files,current,workflow_definition,scanner_catalog)
