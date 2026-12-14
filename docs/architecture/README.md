@@ -9,6 +9,7 @@ behavior.
 | Scope | Document | Lifecycle | Role |
 |---|---|---|---|
 | Whole system | [System overview](SYSTEM_OVERVIEW.md) | Authoritative | Deployed architecture entry point |
+| Visual blueprint | [Architecture blueprint](ARCHITECTURE_BLUEPRINT.md) | Current | Converter-friendly architecture and end-to-end diagrams |
 | Workflow topology | [Workflow architecture](WORKFLOWS.md) | Current | Active workflows, authority, concurrency, and generation |
 | Repository structure | [Repository layout](repository-layout.md) | Current | Code ownership and dependency direction |
 | Data classification | [Data handling inventory](DATA_HANDLING_INVENTORY.md) | Current | Data, credentials, artifacts, and retention boundaries |

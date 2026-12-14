@@ -6,6 +6,9 @@ Last reviewed: 2026-12-07
 
 This document explains the stable structure of the Code Analysis Dashboard. It
 describes responsibilities and trust boundaries, not individual deployment events.
+For a maintained set of converter-friendly system, runtime, end-to-end, onboarding,
+evidence, AI, and delivery diagrams, see the
+[architecture blueprint](ARCHITECTURE_BLUEPRINT.md).
 For deployment acceptance and known limitations, see
 [Production readiness](../operations/PRODUCTION_READINESS.md). For the reasoning behind
 major choices, see the [architecture decisions](../decisions/README.md).
@@ -228,6 +231,7 @@ matches the recorded workflow-definition digest.
 
 ## Related documents
 
+- [Architecture blueprint](ARCHITECTURE_BLUEPRINT.md)
 - [Workflow architecture](WORKFLOWS.md)
 - [Data handling inventory](DATA_HANDLING_INVENTORY.md)
 - [AI evidence and egress](AI_EVIDENCE_AND_EGRESS.md)
