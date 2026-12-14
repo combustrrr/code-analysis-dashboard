@@ -30,7 +30,9 @@ class PortabilityTests(unittest.TestCase):
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.touch()
                 jobs, excluded, _ = selection(self.config(), root)
-                self.assertTrue((PORTABLE_JOBS | VENDOR_JOBS | {'owasp-iac-secrets'}) - {'coderabbit'} <= set(jobs))
+                expected = (PORTABLE_JOBS | VENDOR_JOBS | {'owasp-iac-secrets'}) - {
+                    'coderabbit', 'semgrep', 'checkov', 'owasp-js'}
+                self.assertTrue(expected <= set(jobs))
                 if any(name in files for name in ('Cargo.toml', 'package.json')):
                     self.assertIn('osv-scanner', jobs)
                 self.assertEqual(excluded['coderabbit-ai-advisory']['status'], 'NOT_APPLICABLE')
@@ -72,8 +74,8 @@ class PortabilityTests(unittest.TestCase):
             extensions = load(Path('config/code-analysis/service.json'))['scanner_extensions']
             config['scanner_extensions'] = extensions
             config['enabled_scanners'].append('ext-shellcheck')
-            jobs, excluded, _ = selection(config, Path(directory), ['semgrep'])
-            self.assertIn('semgrep', jobs)
+            jobs, excluded, _ = selection(config, Path(directory), ['gitleaks'])
+            self.assertIn('gitleaks', jobs)
             self.assertEqual(excluded['ext-shellcheck']['status'], 'NOT_APPLICABLE')
             self.assertIn('language:shell', excluded['ext-shellcheck']['reason'])
 

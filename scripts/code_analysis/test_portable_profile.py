@@ -16,7 +16,7 @@ def schemathesis_profile(*, install=True):
         'output': 'fuzzing-results.xml',
     }
     if install:
-        command['install'] = [['python', '-m', 'pip', 'install', 'schemathesis==3.39.16']]
+        command['install'] = [['python', '-m', 'pip', 'install', 'schemathesis==4.36.0']]
     return {'mode': 'portable', 'commands': {'schemathesis': command}}
 
 

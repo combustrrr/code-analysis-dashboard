@@ -57,7 +57,7 @@ def selection(config: dict, source: Path, requested_channels: list[str] | None =
     profile = config['profile']
     capabilities = discover_capabilities(source, profile)
     capability_names = set(capabilities['capabilities'])
-    from scripts.code_analysis.scanner_catalog import applicable, contract_by_channel
+    from scripts.code_analysis.scanner_catalog import applicable, contract_by_channel, security_quarantine_reason
     contracts = contract_by_channel()
     def present(relative: str) -> bool:
         path = (source / relative).resolve()
@@ -111,6 +111,12 @@ def selection(config: dict, source: Path, requested_channels: list[str] | None =
     for job, channels in GROUPS.items():
         governed = [contracts.get(channel) for channel in channels]
         if governed and all(contract is not None for contract in governed):
+            quarantined = [reason for contract in governed
+                           if contract is not None
+                           and (reason := security_quarantine_reason(contract))]
+            if quarantined:
+                absent[job] = 'Security quarantine (fail closed): ' + '; '.join(sorted(set(quarantined)))
+                continue
             missing = sorted({capability for contract in governed if contract is not None
                               and contract['layer'] == 'extension'
                               for capability in contract['capabilities'] if capability not in capability_names})

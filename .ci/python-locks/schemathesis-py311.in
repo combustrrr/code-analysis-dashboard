@@ -1,2 +1,2 @@
-schemathesis==3.39.16
+schemathesis==4.36.0
 httpx==0.29.0

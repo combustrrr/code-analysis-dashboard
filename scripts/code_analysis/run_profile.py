@@ -78,9 +78,10 @@ def main():
             else:
                 raise RuntimeError('API schema startup deadline exceeded')
             result = subprocess.run([required_executable('schemathesis'), 'run', str(root / 'schema.json'),
-                '--experimental=openapi-3.1', '--base-url', f'{parsed.scheme}://{parsed.netloc}',
-                '--checks', 'all', '--max-response-time', '5000', '--hypothesis-max-examples', '50',
-                '--junit-xml=' + str(root / 'fuzzing-results.xml')], cwd=cwd, env=env, timeout=300, check=False)
+                '--url', f'{parsed.scheme}://{parsed.netloc}', '--checks', 'all',
+                '--max-response-time', '5', '--max-examples', '50', '--report', 'junit',
+                '--report-junit-path=' + str(root / 'fuzzing-results.xml')], cwd=cwd, env=env,
+                timeout=300, check=False)
             ET.parse(root / 'fuzzing-results.xml')
             if result.returncode not in (0, 1):
                 raise RuntimeError('Schemathesis execution failed')

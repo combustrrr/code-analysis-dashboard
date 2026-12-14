@@ -41,6 +41,16 @@ an exact `composer.lock` capability. RuboCop is selected for `language:ruby`, wh
 bundler-audit additionally requires `Gemfile.lock`. cppcheck is selected for
 `language:c-cpp`.
 
+Three catalogued channels currently fail closed for upstream dependency security:
+Checkov 3.4.15 (`ecdsa` has no patched release and its resolved Soup Sieve line remains
+below high-severity fixes), Semgrep 1.189.0 (`mcp==1.29.0`, below 1.30.0), and njsscan
+1.0.2 (`semgrep==1.172.0`, retaining critical PyJWT and high MCP constraints). They stay
+visible as `NOT_AVAILABLE` with the catalogued reason, are excluded from onboarding and
+launch defaults, and cannot execute through canonical requests. Schemathesis 4.36.0 is
+not quarantined: its patched lock and version-4 CLI contract are active for applicable
+OpenAPI targets. Issue #291 tracks removal of each quarantine after a compatible upstream
+release; no forced transitive override is treated as a remediation.
+
 Wave A3 selects Agentic Radar for a proved agent-workflow surface; ansible-lint and
 cfn-nag for Ansible and CloudFormation artifacts; kubeaudit, kubent, and Kubescape for
 Kubernetes manifests; Terrascan for IaC; and ModelScan for recognized model files.

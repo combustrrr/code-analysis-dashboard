@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.code_analysis.generate_reusable_workflows import reusable_onboarding, reusable_source
+from scripts.code_analysis.generate_reusable_workflows import reusable_onboarding, reusable_source, reusable_vendor
 from scripts.code_analysis.native_feedback import publish, sarif
 from scripts.code_analysis.repository_service import report_publication
 from scripts.code_analysis.scan_identity import build as build_scan_identity
@@ -17,6 +17,12 @@ from scripts.code_analysis.test_projects import config
 
 
 class RepositoryExecutionTests(unittest.TestCase):
+    def test_reusable_vendor_workflow_matches_reviewed_generated_template(self):
+        self.assertEqual(
+            Path('.github/workflows/reusable-vendor.yml').read_text(encoding='utf-8'),
+            reusable_vendor(),
+        )
+
     def test_external_queue_reconciliation_is_isolated_to_claimed_project(self):
         from scripts.code_analysis.repository_service import reconciliation_scope
         projects = [{'id':'dashboard'}, {'id':'agentic-kibana'}]

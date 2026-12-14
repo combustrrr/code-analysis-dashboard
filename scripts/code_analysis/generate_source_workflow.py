@@ -12,6 +12,7 @@ from typing import Any, cast
 import yaml
 
 from scripts.code_analysis.dependency_locks import install_command
+from scripts.code_analysis.npm_locks import snyk_install_command
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKOUT = 'actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803'
@@ -109,6 +110,8 @@ def render_source_step(step: dict[str, Any], name: str) -> dict[str, Any] | None
                 'run': 'jq -e \'(.runs | type) == "array"\' gitleaks-results.sarif > /dev/null'}
     if name == 'snyk' and step.get('name') == 'Resolve Python dependency manifests for Snyk SCA':
         step['run'] = 'python -I .analysis-tooling/scripts/code_analysis/snyk_metadata.py --source "$GITHUB_WORKSPACE" --destination "$RUNNER_TEMP/snyk-metadata"'
+    if name == 'snyk' and step.get('name') == 'Install SHA-512 locked Snyk CLI':
+        step['run'] = snyk_install_command('$GITHUB_WORKSPACE/.analysis-tooling')
     if name == 'snyk' and step.get('name') == 'Scan open-source dependencies':
         step['run'] = 'set -o pipefail\npython -I .analysis-tooling/scripts/code_analysis/snyk_scan.py 2>&1 | tee snyk-open-source.log'
     text = yaml.safe_dump(step, sort_keys=False)

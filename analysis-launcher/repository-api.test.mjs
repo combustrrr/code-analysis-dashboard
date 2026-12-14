@@ -3,16 +3,16 @@ import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {repositoryApi,channelProgress,cachedChannelsForSnapshot,registryReportState} from './repository-api.mjs';
-import {CONFIGURED_TARGETS, EXECUTION_REPOSITORY, EXECUTION_REPOSITORY_ID, SUPPORTED_SCANNERS} from './target-registry.mjs';
+import {CONFIGURED_TARGETS, EXECUTION_REPOSITORY, EXECUTION_REPOSITORY_ID, SUPPORTED_SCANNERS, UNAVAILABLE_SCANNERS} from './target-registry.mjs';
 import {CHANNEL_STATUS_CONTRACT,isCompleteChannelStatus,isNotRunChannelStatus,isReportIncompleteChannelStatus,isReusableChannelStatus} from './status-contract.mjs';
 
 class Failure extends Error { constructor(status,message,code){super(message);this.status=status;this.code=code;} }
 const json=(value,status=200,headers={})=>new Response(JSON.stringify(value),{status,headers});
 const env={APPLICATION_MODE:'repositories',ANALYSIS_REPOSITORY:EXECUTION_REPOSITORY,ANALYSIS_REPOSITORY_ID:String(EXECUTION_REPOSITORY_ID),MAX_LAUNCH_BYTES:2048,MAX_PROJECT_LAUNCH_BYTES:32*1024};
 const workflowDefinition={schema_version:'workflow-definition-v1',sha:'d'.repeat(40),digest:'e'.repeat(64),workflows:{'.github/workflows/code-analysis-coordinator.yml':'f'.repeat(64),'.github/workflows/reusable-source.yml':'1'.repeat(64),'.github/workflows/reusable-source-full.yml':'2'.repeat(64),'.github/workflows/reusable-vendor.yml':'3'.repeat(64)}};
-const testCatalog={schema_version:'scanner-catalog-identity-v1',version:'2026.12.0',digest:'9'.repeat(64),channel_count:2,baseline_channels:['semgrep','snyk'],extension_channels:[]};
-const catalogFor=channels=>({...testCatalog,channel_count:channels.length,baseline_channels:channels.filter(channel=>['semgrep','snyk'].includes(channel)),extension_channels:channels.filter(channel=>!['semgrep','snyk'].includes(channel))});
-const config={schema_version:'analysis-projects-v1',execution_repository:{id:EXECUTION_REPOSITORY_ID,full_name:EXECUTION_REPOSITORY},tooling_sha:'a'.repeat(40),workflow_definition:workflowDefinition,scanner_catalog:testCatalog,projects:CONFIGURED_TARGETS.map(target=>({id:target.id,source_repository:{id:target.repository_id,full_name:target.repository,private:false},relationship:target.relationship,preferred_branch:target.branch,native_feedback_enabled:target.native_feedback,profile:{mode:'portable'},enabled_scanners:['semgrep','snyk'],deferred_channels:{},report_budget_bytes:900000000}))};
+const testCatalog={schema_version:'scanner-catalog-identity-v1',version:'2026.12.0',digest:'9'.repeat(64),channel_count:2,baseline_channels:['gitleaks','snyk'],extension_channels:[]};
+const catalogFor=channels=>({...testCatalog,channel_count:channels.length,baseline_channels:channels.filter(channel=>['gitleaks','snyk'].includes(channel)),extension_channels:channels.filter(channel=>!['gitleaks','snyk'].includes(channel))});
+const config={schema_version:'analysis-projects-v1',execution_repository:{id:EXECUTION_REPOSITORY_ID,full_name:EXECUTION_REPOSITORY},tooling_sha:'a'.repeat(40),workflow_definition:workflowDefinition,scanner_catalog:testCatalog,projects:CONFIGURED_TARGETS.map(target=>({id:target.id,source_repository:{id:target.repository_id,full_name:target.repository,private:false},relationship:target.relationship,preferred_branch:target.branch,native_feedback_enabled:target.native_feedback,profile:{mode:'portable'},enabled_scanners:['gitleaks','snyk'],deferred_channels:{},report_budget_bytes:900000000}))};
 const configBlob={content:Buffer.from(JSON.stringify(config)).toString('base64')};
 const host=(permissions={pull:true,push:true,admin:false})=>({id:EXECUTION_REPOSITORY_ID,full_name:EXECUTION_REPOSITORY,private:false,default_branch:'main',permissions});
 
@@ -184,8 +184,8 @@ test('reviewed agentic scanner profiles remain listable while portable profiles 
   assert.equal((await response.json()).projects.length,CONFIGURED_TARGETS.length);
   const readiness=await (await repositoryApi(get(`/api/project-readiness?project_id=${CONFIGURED_TARGETS[0].id}`),env,session,agenticHelpers)).json();
   assert.equal(readiness.profile_mode,'agentic-soc');
-  assert.equal(readiness.channels.find(channel=>channel.channel==='semgrep').mode,'configured');
-  assert.equal(readiness.channels.find(channel=>channel.channel==='semgrep').default_selected,true);
+  assert.equal(readiness.channels.find(channel=>channel.channel==='gitleaks').mode,'configured');
+  assert.equal(readiness.channels.find(channel=>channel.channel==='gitleaks').default_selected,true);
   assert.equal(readiness.summary.selectable,2);
 
   const invalidConfig={...config,projects:config.projects.map((project,index)=>index===0?{...project,profile:{mode:'portable',commands:{eslint:{cwd:'../outside',argv:['eslint','.']}}}}:project)};
@@ -201,7 +201,7 @@ test('read-only collaborators can inspect configured project readiness',async()=
   assert.equal(result.preferred_branch,'Testing');
   assert.equal(result.profile_mode,'portable');
   assert.equal(result.summary.selectable,2);
-  assert.ok(result.channels.some(channel=>channel.channel==='semgrep'&&channel.status==='profile_declared'&&channel.last_observed===null));
+  assert.ok(result.channels.some(channel=>channel.channel==='gitleaks'&&channel.status==='profile_declared'&&channel.last_observed===null));
   assert.ok(result.channels.every(channel=>channel.status!=='completed'));
 });
 
@@ -229,7 +229,7 @@ test('read-only collaborators can preview an exact branch revision and trusted c
   assert.equal(response.status,200);
   assert.equal(result.target_sha,'b'.repeat(40));
   assert.equal(result.selection.ref,'Testing');
-  assert.equal(result.channels.find(channel=>channel.id==='semgrep').default_selected,true);
+  assert.equal(result.channels.find(channel=>channel.id==='gitleaks').default_selected,true);
   assert.equal(result.channels.find(channel=>channel.id==='snyk').mode,'vendor');
   assert.equal(result.channels.find(channel=>channel.id==='snyk').default_selected,true);
   assert.equal(result.scanner_portfolio.proposal_count,158);
@@ -301,7 +301,7 @@ test('Configure analysis resolves branch pull request and commit selections for 
 
 test('analysis choices expose the same selectable scanner catalog across profiles',async()=>{
   const source=CONFIGURED_TARGETS[0];
-  const uniform=['semgrep','snyk','hadolint','shipping-image-cves','sbom-license-provenance'];
+  const uniform=['gitleaks','snyk','hadolint','shipping-image-cves','sbom-license-provenance'];
   const configured={...config,scanner_catalog:catalogFor(uniform),projects:config.projects.map(project=>({...project,
     enabled_scanners:uniform,deferred_channels:{}}))};
   const registryPath=`repos/${EXECUTION_REPOSITORY}/contents/.github/code-analysis/projects.json?ref=main`;
@@ -309,7 +309,7 @@ test('analysis choices expose the same selectable scanner catalog across profile
     [`repos/${source.repository}/branches/Testing`]:{commit:{sha:'b'.repeat(40)}}}});
   const result=await (await repositoryApi(post('/api/project-preview',{project_id:source.id,selection:{kind:'branch',ref:'Testing'}}),env,session,h)).json();
   assert.deepEqual(result.channels.map(channel=>channel.id).sort(),[...uniform].sort());
-  for(const id of ['semgrep','snyk']){
+  for(const id of ['gitleaks','snyk']){
     const choice=result.channels.find(channel=>channel.id===id);
     assert.equal(choice.selectable,true);
     assert.equal(choice.status,'READY');
@@ -385,14 +385,14 @@ test('confirmation rejects refs that move after the signed preview',async()=>{
   const h=helpers({overrides});
   const preview=await (await repositoryApi(post('/api/project-preview',{project_id:source.id,selection:{kind:'branch',ref:'Testing'}}),env,session,h)).json();
   overrides[`repos/${source.repository}/branches/Testing`]={commit:{sha:'c'.repeat(40)}};
-  await assert.rejects(()=>repositoryApi(post('/api/project-launch',{project_id:source.id,preview_token:preview.preview_token,requested_channels:['semgrep'],idempotency_key:'11111111-1111-4111-8111-111111111111'}),env,session,h),error=>error.status===409&&error.code==='stale_preview');
+  await assert.rejects(()=>repositoryApi(post('/api/project-launch',{project_id:source.id,preview_token:preview.preview_token,requested_channels:['gitleaks'],idempotency_key:'11111111-1111-4111-8111-111111111111'}),env,session,h),error=>error.status===409&&error.code==='stale_preview');
 });
 
 test('pull-only collaborator launch persists a pinned v6 profile and idempotent request identity',async()=>{
   const source=CONFIGURED_TARGETS[0];
   const h=helpers({permissions:{pull:true,push:false,admin:false},overrides:{[`repos/${source.repository}/pulls/7`]:{number:7,title:'Fix',draft:true,head:{ref:'topic',sha:'d'.repeat(40),repo:{id:999,full_name:'fork/repo'}},base:{ref:'Testing',sha:'e'.repeat(40),repo:{full_name:source.repository}}}}});
   const preview=await (await repositoryApi(post('/api/project-preview',{project_id:source.id,selection:{kind:'pr',ref:'7'}}),env,session,h)).json();
-  const input={project_id:source.id,preview_token:preview.preview_token,requested_channels:['semgrep'],idempotency_key:'22222222-2222-4222-8222-222222222222'};
+  const input={project_id:source.id,preview_token:preview.preview_token,requested_channels:['gitleaks'],idempotency_key:'22222222-2222-4222-8222-222222222222'};
   const response=await repositoryApi(post('/api/project-launch',input),env,session,h);
   const admitCall=h.queueCalls.find(call=>call.path==='/queue/admit');
   const envelope=admitCall.body.request;
@@ -412,7 +412,7 @@ test('pull-only collaborator launch persists a pinned v6 profile and idempotent 
     assert.equal(envelope.pr_context.head_repository,'fork/repo');
     assert.equal(envelope.resolved_selection.repository,'fork/repo');
     assert.equal(envelope.resolved_selection.repository_id,999);
-    assert.deepEqual(envelope.requested_channels,['semgrep']);
+    assert.deepEqual(envelope.requested_channels,['gitleaks']);
     assert.deepEqual(envelope.selection,preview.selection);
     assert.deepEqual(envelope.pr_context,preview.pr_context);
     assert.equal(envelope.project_id,source.id);
@@ -441,14 +441,20 @@ test('confirmed project launch admits the full applicable catalog and still reje
   }});
   const preview=await (await repositoryApi(post('/api/project-preview',{project_id:source.id,selection:{kind:'pr',ref:'410'}}),env,session,h)).json();
   const requested=preview.channels.filter(channel=>channel.selectable).map(channel=>channel.id);
-  assert.equal(requested.length,SUPPORTED_SCANNERS.length);
+  for(const channel of ['checkov','semgrep','owasp-js']){
+    const choice=preview.channels.find(row=>row.id===channel);
+    assert.equal(choice.status,'NOT_AVAILABLE');
+    assert.equal(choice.selectable,false);
+    assert.match(choice.reason,/Security quarantine \(fail closed\):/);
+  }
+  assert.equal(requested.length,SUPPORTED_SCANNERS.length-UNAVAILABLE_SCANNERS.size);
   assert.ok(requested.length>=95);
   const input={project_id:source.id,preview_token:preview.preview_token,requested_channels:requested,idempotency_key:'99999999-9999-4999-8999-999999999999'};
   assert.ok(new TextEncoder().encode(JSON.stringify(input)).byteLength>env.MAX_LAUNCH_BYTES);
   const response=await repositoryApi(post('/api/project-launch',input),env,session,h);
   assert.equal(response.status,202);
   const admitted=h.queueCalls.find(call=>call.path==='/queue/admit').body.request;
-  assert.deepEqual(admitted.requested_channels,[...SUPPORTED_SCANNERS].sort((left,right)=>left.localeCompare(right)));
+  assert.deepEqual(admitted.requested_channels,SUPPORTED_SCANNERS.filter(channel=>!UNAVAILABLE_SCANNERS.has(channel)).sort((left,right)=>left.localeCompare(right)));
   assert.equal(Object.hasOwn(admitted.repo_profile.capability_evidence,'target:pull-request'),false);
   assert.deepEqual(admitted.source_capabilities.evidence['target:pull-request'],['pull-request:410']);
   const validation=spawnSync('python',['-c',[
@@ -479,15 +485,15 @@ test('Fast Path allows a pull-only collaborator and admits every available chann
   assert.equal(result.lifecycle,'Preparing');
   assert.equal(intent.target_sha,'f'.repeat(40));
   assert.equal(intent.selection.ref,source.branch);
-  assert.deepEqual(intent.requested_channels,['semgrep','snyk']);
+  assert.deepEqual(intent.requested_channels,['gitleaks','snyk']);
   assert.ok(h.queueCalls.some(call=>call.path==='/queue/status'));
   assert.deepEqual(h.wakeCalls,[[key,'f'.repeat(40),intent.scan_identity.slot_key,intent.tooling_sha]]);
 });
 
 test('Fast Path repeats the current users last revision and restores every available scanner',async()=>{
   const source=CONFIGURED_TARGETS[1],key='44444444-4444-4444-8444-444444444445',sha='c'.repeat(40),base='d'.repeat(40);
-  const remembered={request_id:'33333333-3333-4333-8333-333333333333',status:'published',intent:{project_id:source.id,actor_id:73,selection:{kind:'pr',ref:'12'},requested_channels:['semgrep']}};
-  const allChannels=['semgrep','snyk','coderabbit-ai-advisory'];
+  const remembered={request_id:'33333333-3333-4333-8333-333333333333',status:'published',intent:{project_id:source.id,actor_id:73,selection:{kind:'pr',ref:'12'},requested_channels:['gitleaks']}};
+  const allChannels=['gitleaks','snyk','coderabbit-ai-advisory'];
   const allScannerConfig={...config,scanner_catalog:catalogFor(allChannels),projects:config.projects.map(project=>({...project,enabled_scanners:allChannels}))};
   const h=helpers({queueRecent:[remembered],overrides:{
     [`repos/${EXECUTION_REPOSITORY}/contents/.github/code-analysis/projects.json?ref=main`]:{content:Buffer.from(JSON.stringify(allScannerConfig)).toString('base64')},
@@ -498,8 +504,8 @@ test('Fast Path repeats the current users last revision and restores every avail
   assert.equal(response.status,202);
   assert.deepEqual(result.selection,{kind:'pr',ref:'12'});
   assert.equal(result.selection_source,'remembered');
-  assert.deepEqual(result.requested_channels,['coderabbit-ai-advisory','semgrep','snyk']);
-  assert.deepEqual(intent.requested_channels,['coderabbit-ai-advisory','semgrep','snyk']);
+  assert.deepEqual(result.requested_channels,['coderabbit-ai-advisory','gitleaks','snyk']);
+  assert.deepEqual(intent.requested_channels,['coderabbit-ai-advisory','gitleaks','snyk']);
   assert.equal(result.pr_context.number,12);
   assert.equal(intent.target_sha,sha);
   assert.equal(intent.actor_id,73);

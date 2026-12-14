@@ -1,7 +1,7 @@
 import {readBody,BodyLimitError,resolveLimit,DEFAULT_LIMITS} from './request-limits.mjs';
 import {analysisPlan} from './repo-profiler.mjs';
 import {SCANNER_PORTFOLIO} from './scanner-portfolio.mjs';
-import {BASELINE_SCANNERS,SCANNER_CAPABILITIES,SCANNER_GROUPS,SUPPORTED_SCANNERS,VENDOR_SCANNERS} from './target-registry.mjs';
+import {BASELINE_SCANNERS,SCANNER_CAPABILITIES,SCANNER_GROUPS,SUPPORTED_SCANNERS,UNAVAILABLE_SCANNERS,UNAVAILABLE_SCANNER_REASONS,VENDOR_SCANNERS} from './target-registry.mjs';
 import {approvedConfiguration,canManageInstallation,defaultOnboardingPolicy,installationFor,profileRepository,publicRepository,repositoryFor} from './onboarding-api.mjs';
 import {isManagedWorkflow,workflowPath} from './onboarding-workflow.mjs';
 import {admissionStoreKey,createAdmission,createTombstone,publicAdmission,revokeAdmission,sha256,validateTargetSelection,verifyAdmission} from './repository-admission.mjs';
@@ -44,11 +44,11 @@ function dynamicProject(configuration,repository){
 export function channelChoices(project,profile,policy,repository){
  const capabilities=new Set(profile.capabilities||[]),allowedPrivate=new Set(policy.private_repo_usage_tiers||[]);
  const rows=[...new Set(project.enabled_scanners)].map(channel=>{
-  const tool=toolFor(channel),required=SCANNER_CAPABILITIES[channel]||[],supported=SUPPORTED_SCANNERS.includes(channel),applicable=BASELINE_SCANNERS.has(channel)||required.every(value=>capabilities.has(value));
+  const tool=toolFor(channel),required=SCANNER_CAPABILITIES[channel]||[],supported=SUPPORTED_SCANNERS.includes(channel),available=!UNAVAILABLE_SCANNERS.has(channel),applicable=BASELINE_SCANNERS.has(channel)||required.every(value=>capabilities.has(value));
   const privateAllowed=!repository.private||!tool||allowedPrivate.has(tool.usage_tier),aiAllowed=policy.ai_default_enabled||!['agentic_ai','hybrid'].includes(tool?.engine_type),credentialless= !VENDOR_SCANNERS.has(channel);
-  const selectable=supported&&applicable&&privateAllowed&&aiAllowed&&credentialless;
-  const reason=!supported?'No registered adapter in this tooling revision.':!applicable?`Immutable source does not provide required capabilities: ${required.join(', ')}`:!privateAllowed?`Organization policy does not allow ${tool?.usage_tier||'this usage tier'} on private repositories.`:!aiAllowed?'Organization policy keeps AI scanners disabled by default.':!credentialless?'External-service channels are withheld from arbitrary-repository jobs so the admitted source handoff remains credentialless.':'';
-  return{id:channel,layer:BASELINE_SCANNERS.has(channel)?'baseline':'extension',required_capabilities:required,mode:VENDOR_SCANNERS.has(channel)?'vendor':'portable',group:(SCANNER_GROUPS.find(group=>group.includes(channel))||[channel]).join('+'),status:selectable?'READY':'NOT_APPLICABLE',reason,default_selected:selectable,selectable};
+  const selectable=supported&&available&&applicable&&privateAllowed&&aiAllowed&&credentialless;
+  const reason=!supported?'No registered adapter in this tooling revision.':!available?`Security quarantine (fail closed): ${UNAVAILABLE_SCANNER_REASONS[channel]}`:!applicable?`Immutable source does not provide required capabilities: ${required.join(', ')}`:!privateAllowed?`Organization policy does not allow ${tool?.usage_tier||'this usage tier'} on private repositories.`:!aiAllowed?'Organization policy keeps AI scanners disabled by default.':!credentialless?'External-service channels are withheld from arbitrary-repository jobs so the admitted source handoff remains credentialless.':'';
+  return{id:channel,layer:BASELINE_SCANNERS.has(channel)?'baseline':'extension',required_capabilities:required,mode:VENDOR_SCANNERS.has(channel)?'vendor':'portable',group:(SCANNER_GROUPS.find(group=>group.includes(channel))||[channel]).join('+'),status:!supported||!available?'NOT_AVAILABLE':selectable?'READY':'NOT_APPLICABLE',reason,default_selected:selectable,selectable};
  });
  for(const group of SCANNER_GROUPS){const members=rows.filter(row=>group.includes(row.id));if(members.some(row=>row.selectable)&&!members.every(row=>row.selectable))for(const row of members){row.selectable=false;row.default_selected=false;row.status='SETUP_REQUIRED';row.reason='Every channel in this shared producer lane must be selectable.';}}
  return rows;

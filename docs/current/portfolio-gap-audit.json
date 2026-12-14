@@ -1,6 +1,6 @@
 {
   "schema_version": "portfolio-gap-audit-v1",
-  "catalog_version": "2026.12.42",
+  "catalog_version": "2026.12.43",
   "generated_from": {
     "issue": "https://github.com/combustrrr/code-analysis-dashboard/issues/127",
     "chat_export_sha256": "1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede",

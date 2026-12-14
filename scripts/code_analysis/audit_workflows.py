@@ -10,6 +10,7 @@ from typing import Any
 import yaml
 
 from scripts.code_analysis.dependency_locks import validate_all_locks
+from scripts.code_analysis.npm_locks import validate_snyk_lock
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -68,7 +69,24 @@ def _walk_steps(document: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
 
 def missing_tooling_paths(text: str) -> list[str]:
     paths = re.findall(r'(?:\.analysis-tooling|analysis-tooling)/([A-Za-z0-9_./-]+)', text)
-    return sorted({path for path in paths if not (ROOT / path).exists()})
+    missing = set()
+    for path in paths:
+        if (ROOT / path).exists():
+            continue
+        if '/node_modules/' in path:
+            prefix = path.split('/node_modules/', 1)[0]
+            if (ROOT / prefix / 'package-lock.json').is_file():
+                continue
+        missing.add(path)
+    return sorted(missing)
+
+
+def validate_npm_locks() -> list[str]:
+    try:
+        validate_snyk_lock()
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        return [f"Snyk npm lock validation failed: {exc}"]
+    return []
 
 
 def audit_service_layout() -> list[str]:
@@ -280,6 +298,7 @@ def audit() -> list[str]:
         *audit_runtime_isolation(),
         *audit_supply_chain_workflows(),
         *validate_all_locks(),
+        *validate_npm_locks(),
     ]
     for path in sorted(WORKFLOWS.glob("*.y*ml")):
         relative = path.relative_to(ROOT).as_posix()

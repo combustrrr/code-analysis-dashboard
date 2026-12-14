@@ -1,6 +1,6 @@
 # Supply-chain and dependency baseline
 
-Status: assessed 2026-12-02; review due 2027-03-01.
+Status: assessed 2026-12-14; review due 2027-03-14.
 
 ## Dependency policy
 
@@ -21,6 +21,13 @@ An exception is valid only when the JSON register supplies a unique ID, exact GH
 dependency, accountable owner, rationale, bounded scope, and ISO expiry date. Exceptions
 may last at most 90 days. CI rejects expired, overlong, malformed, or action-config-divergent
 entries. Renewal is a new review; it is never automatic.
+
+Scanner runtimes follow the same threshold. Python producers install complete
+SHA-256 `--require-hashes` locks, while the Snyk CLI installs a SHA-512 npm lock with
+`npm ci --ignore-scripts`. When the newest compatible upstream release still retains a
+critical or high advisory, the channel is catalogued as a fail-closed security quarantine
+and is not selectable. A quarantine is explicit unavailable evidence, not an exception,
+waiver, successful scan, or reason to force an unsupported transitive version.
 
 ## OpenSSF Scorecard
 

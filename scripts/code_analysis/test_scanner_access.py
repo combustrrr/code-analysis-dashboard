@@ -148,12 +148,24 @@ class ScannerAccessTests(unittest.TestCase):
         self.assertNotIn('${{ secrets.', yaml.safe_dump(snapshot))
         package = next(step for step in snapshot['steps'] if step.get('name') == 'Package source without checkout metadata')
         self.assertIn('--exclude=.git', package['run'])
+        tooling_checkout = next(step for step in snapshot['steps']
+                                if step.get('name') == 'Checkout immutable Snyk runtime lock')
+        self.assertEqual(tooling_checkout['with']['ref'], '${{ inputs.tooling_sha }}')
+        self.assertEqual(tooling_checkout['with']['sparse-checkout'], '.ci/npm-locks/snyk-cli')
+        self.assertFalse(tooling_checkout['with']['persist-credentials'])
         for job_name in ('snyk', 'sonar'):
             job = workflow['jobs'][job_name]
             self.assertEqual(job['needs'], 'source-snapshot')
             self.assertEqual(job['permissions']['contents'], 'none')
             self.assertFalse(any(step.get('uses', '').startswith('actions/checkout@') and step.get('with', {}).get('path') == '.source' for step in job['steps']))
             self.assertTrue(any(step.get('uses', '').startswith('actions/download-artifact@') for step in job['steps']))
+        self.assertFalse(any(step.get('uses', '').startswith('actions/checkout@')
+                             for step in workflow['jobs']['snyk']['steps']))
+        snyk_install = next(step for step in workflow['jobs']['snyk']['steps']
+                            if step.get('name') == 'Install SHA-512 locked Snyk CLI')
+        self.assertIn('npm ci --ignore-scripts', snyk_install['run'])
+        self.assertNotIn('npm install --global', yaml.safe_dump(workflow['jobs']['snyk']))
+        self.assertEqual(yaml.safe_dump(workflow['jobs']['snyk']).count('/node_modules/.bin/snyk'), 2)
         sonar_finalizer = workflow['jobs']['sonar-finalize']
         self.assertEqual(sonar_finalizer['needs'], 'sonar')
         self.assertEqual(sonar_finalizer['permissions']['contents'], 'none')
@@ -198,6 +210,16 @@ class ScannerAccessTests(unittest.TestCase):
                 permissions = job.get('permissions', {})
                 self.assertNotIn('checks', permissions)
                 self.assertNotEqual(permissions.get('security-events'), 'write')
+
+    def test_scanner_compatibility_runs_the_patched_schemathesis_canary(self):
+        workflow = yaml.safe_load(Path('.github/workflows/14-scanner-compatibility.yml').read_text())
+        steps = workflow['jobs']['compatibility']['steps']
+        step = next(row for row in steps
+                    if row.get('name') == 'Exercise patched Schemathesis runtime against the Worker canary')
+        self.assertIn('--require-hashes --only-binary=:all:', step['run'])
+        self.assertIn('.ci/python-locks/schemathesis-py311.txt', step['run'])
+        self.assertIn('SCHEMATHESIS_EXECUTABLE=', step['run'])
+        self.assertIn('dashboard_schemathesis_campaign.mjs', step['run'])
 
 
 if __name__ == '__main__':
