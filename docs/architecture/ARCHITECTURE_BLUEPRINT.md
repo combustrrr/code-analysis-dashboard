@@ -31,6 +31,21 @@ similar tools. Convert one block at a time to preserve readable layout.
 | 7. Governed AI | DLP, BYOK, budgets, validation, and advisories |
 | 8. Delivery | Merge gates, deployment, promotion, and rollback |
 
+## Rendered PNG exports
+
+The [combined architecture overview](diagrams/architecture-blueprint-overview.png)
+contains all eight diagrams in a two-column canvas. Individual high-resolution
+exports are also available:
+
+- [System context](diagrams/01-system-context.png)
+- [Runtime components](diagrams/02-runtime-components.png)
+- [End-to-end analysis](diagrams/03-end-to-end-analysis.png)
+- [Onboarding lifecycle](diagrams/04-onboarding-lifecycle.png)
+- [Scanner routing](diagrams/05-scanner-routing.png)
+- [Identity and publication](diagrams/06-identity-publication.png)
+- [Governed AI](diagrams/07-governed-ai.png)
+- [Delivery and promotion](diagrams/08-delivery-promotion.png)
+
 ## 1. System context and trust zones
 
 ```mermaid
