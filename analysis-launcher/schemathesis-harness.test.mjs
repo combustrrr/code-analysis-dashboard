@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { request as httpRequest } from 'node:http';
 
 import {
   openApiDocument,
@@ -20,6 +21,15 @@ test('Schemathesis harness exercises the real public Worker handler', async t =>
   assert.equal(payload.mode, 'repositories');
   assert.equal(payload.execution_repository.full_name, 'combustrrr/code-analysis-dashboard');
   assert.equal(response.headers.get('X-Frame-Options'), 'DENY');
+  const traceStatus = await new Promise((resolve, reject) => {
+    const request = httpRequest(`${baseUrl}/api/public/config`, { method: 'TRACE' }, trace => {
+      trace.resume();
+      trace.on('end', () => resolve(trace.statusCode));
+    });
+    request.on('error', reject);
+    request.end();
+  });
+  assert.equal(traceStatus, 405);
   const configSchema = schema.paths['/api/public/config'].get.responses[200]
     .content['application/json'].schema;
   for (const key of ['require_report_login', 'admission_paused']) {

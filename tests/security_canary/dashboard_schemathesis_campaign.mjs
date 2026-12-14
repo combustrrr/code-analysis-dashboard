@@ -97,6 +97,11 @@ export async function startServer(port = PORT) {
         outgoing.end(JSON.stringify(openApiDocument(baseUrl)));
         return;
       }
+      if (url.pathname === '/api/public/config' && incoming.method !== 'GET') {
+        outgoing.writeHead(405, { Allow: 'GET', 'Content-Type': 'application/json' });
+        outgoing.end('{"error":"method_not_allowed"}');
+        return;
+      }
       const requestBody = ['GET', 'HEAD'].includes(incoming.method || 'GET')
         ? undefined
         : await body(incoming);
