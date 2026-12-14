@@ -31,6 +31,11 @@ similar tools. Convert one block at a time to preserve readable layout.
 | 7. Governed AI | DLP, BYOK, budgets, validation, and advisories |
 | 8. Delivery | Merge gates, deployment, promotion, and rollback |
 
+Numbered labels show the normal reading order within each diagram. Labels with
+the same number and an `A`, `B`, or later suffix are parallel or alternative
+branches. `X` identifies a fail-closed path, while `Fallback` and `Boundary`
+identify non-primary behavior that is intentionally outside the numbered path.
+
 ## Rendered PNG exports
 
 The [combined architecture overview](diagrams/architecture-blueprint-overview.png)
@@ -50,31 +55,31 @@ exports are also available:
 
 ```mermaid
 flowchart LR
-  user["Developer, reviewer, or auditor"]
-  admin["Repository or organization admin"]
+  user["1A. Developer, reviewer, or auditor"]
+  admin["1B. Repository or organization admin"]
 
   subgraph product["Code Analysis Dashboard"]
-    ui["GitHub Pages application"]
-    worker["Cloudflare Worker API"]
-    reports["Authenticated reports and coverage"]
+    ui["2. GitHub Pages application"]
+    worker["3. Cloudflare Worker API"]
+    reports["7. Authenticated reports and coverage"]
   end
 
   subgraph github["GitHub platform"]
-    oauth["OAuth and GitHub App APIs"]
-    actions["GitHub Actions coordinator"]
-    source["Authorized source repositories"]
-    setuppr["Dedicated setup pull request"]
+    oauth["4A. OAuth and GitHub App APIs"]
+    actions["4B. GitHub Actions coordinator"]
+    source["5A. Authorized source repositories"]
+    setuppr["5B. Dedicated setup pull request"]
   end
 
   subgraph cloudflare["Cloudflare state and storage"]
-    durable["Durable Object control plane"]
-    r2["R2 evidence storage"]
-    secrets["Worker secrets and BYOK root key"]
+    durable["4C. Durable Object control plane"]
+    r2["6. R2 evidence storage"]
+    secrets["4D. Worker secrets and BYOK root key"]
   end
 
   subgraph external["Optional external providers"]
-    vendors["Vendor scanners"]
-    llm["Reviewed LLM provider"]
+    vendors["5C. Vendor scanners"]
+    llm["5D. Reviewed LLM provider"]
   end
 
   user -->|"HTTPS"| ui
@@ -110,37 +115,37 @@ Boundary summary:
 
 ```mermaid
 flowchart TB
-  browser["Browser application"]
+  browser["1. Browser application"]
 
   subgraph edge["Cloudflare runtime"]
-    router["Worker router and security headers"]
-    authapi["OAuth, session, and authorization API"]
-    repoapi["Repository and report API"]
-    onboardapi["Onboarding and admission API"]
-    aigateway["AI governance broker"]
+    router["2. Worker router and security headers"]
+    authapi["3A. OAuth, session, and authorization API"]
+    repoapi["3B. Repository and report API"]
+    onboardapi["3C. Onboarding and admission API"]
+    aigateway["3D. AI governance broker"]
 
-    authdo[("Auth exchange and session DO")]
-    queuedo[("Analysis queue DO")]
-    onboarddo[("Onboarding and admission DO")]
-    aido[("AI vault and budget DO")]
-    r2store[("R2 reports and temporary evidence")]
-    kvstore[("KV service state")]
+    authdo[("4A. Auth exchange and session DO")]
+    queuedo[("4B. Analysis queue DO")]
+    onboarddo[("4C. Onboarding and admission DO")]
+    aido[("4D. AI vault and budget DO")]
+    r2store[("8. R2 reports and temporary evidence")]
+    kvstore[("4E. KV service state")]
   end
 
   subgraph platform["GitHub control plane"]
-    registry["Trusted projects.json registry"]
-    githubapi["OAuth and GitHub App APIs"]
-    coordinator["Protected coordinator workflow"]
-    sourceflow["Generated reusable source workflow"]
-    vendorflow["Generated reusable vendor workflow"]
-    publisher["Trusted publisher"]
+    registry["5A. Trusted projects.json registry"]
+    githubapi["5B. OAuth and GitHub App APIs"]
+    coordinator["5C. Protected coordinator workflow"]
+    sourceflow["5D. Generated reusable source workflow"]
+    vendorflow["5E. Generated reusable vendor workflow"]
+    publisher["7. Trusted publisher"]
   end
 
   subgraph execution["Isolated execution lanes"]
-    profiler["Deterministic repo profiler"]
-    scanners["Independent deterministic scanners"]
-    governedai["Governed AI reviewer"]
-    vendorjobs["Optional vendor scanners"]
+    profiler["6A. Deterministic repo profiler"]
+    scanners["6B. Independent deterministic scanners"]
+    governedai["6C. Governed AI reviewer"]
+    vendorjobs["6D. Optional vendor scanners"]
   end
 
   browser --> router
@@ -197,39 +202,39 @@ sequenceDiagram
   participant Publish as Publisher
   participant R2 as R2 storage
 
-  User->>UI: Select repository and target
-  UI->>Worker: Preview branch, PR, or commit
-  Worker->>GitHub: Verify access and resolve exact SHA
-  GitHub-->>Worker: Server-derived repository and revision
-  Worker->>Worker: Build canonical scan identity and digests
-  Worker->>Queue: Admit strict analysis-request-v6
-  Queue-->>Worker: Accepted generation and idempotent request ID
-  Worker-->>UI: HTTP 202 Preparing
-  Worker->>Coord: Best-effort wake after durable admission
-  Coord->>Queue: Claim fenced channel leases
-  Coord->>Profile: Inspect immutable source tree
-  Profile-->>Coord: repo_profile.json and analysis_plan.json
+  User->>UI: 1. Select repository and target
+  UI->>Worker: 2. Preview branch, PR, or commit
+  Worker->>GitHub: 3. Verify access and resolve exact SHA
+  GitHub-->>Worker: 4. Return server-derived repository and revision
+  Worker->>Worker: 5. Build canonical scan identity and digests
+  Worker->>Queue: 6. Admit strict analysis-request-v6
+  Queue-->>Worker: 7. Accept generation and idempotent request ID
+  Worker-->>UI: 8. Return HTTP 202 Preparing
+  Worker->>Coord: 9. Best-effort wake after durable admission
+  Coord->>Queue: 10. Claim fenced channel leases
+  Coord->>Profile: 11. Inspect immutable source tree
+  Profile-->>Coord: 12. Return repo_profile.json and analysis_plan.json
 
   par Credentialless source lanes
-    Coord->>Scan: Run applicable deterministic scanners
-    Scan-->>Coord: Native evidence and explicit status
+    Coord->>Scan: 13A. Run applicable deterministic scanners
+    Scan-->>Coord: 14A. Return native evidence and explicit status
   and Credential-isolated lanes
-    Coord->>Vendor: Run selected vendor or governed AI scanner
-    Vendor-->>Coord: Sanitized evidence and explicit status
+    Coord->>Vendor: 13B. Run selected vendor or governed AI scanner
+    Vendor-->>Coord: 14B. Return sanitized evidence and explicit status
   end
 
-  Coord->>Queue: Verify newest request and publication fence
-  Coord->>Publish: Assemble selected channel evidence
-  Publish->>Publish: Validate identity, schema, bounds, and provenance
-  Publish->>R2: Upload immutable assets
-  Publish->>R2: Atomically write manifest and scan index
-  Publish->>Queue: Complete fenced request
+  Coord->>Queue: 15. Verify newest request and publication fence
+  Coord->>Publish: 16. Assemble selected channel evidence
+  Publish->>Publish: 17. Validate identity, schema, bounds, and provenance
+  Publish->>R2: 18. Upload immutable assets
+  Publish->>R2: 19. Atomically write manifest and scan index
+  Publish->>Queue: 20. Complete fenced request
 
   loop Until terminal
-    UI->>Worker: Poll activity and exact scan key
-    Worker->>Queue: Read request and channel state
-    Worker->>R2: Read exact manifest when published
-    Worker-->>UI: Preparing, Analyzing, Ready, or Needs attention
+    UI->>Worker: 21. Poll activity and exact scan key
+    Worker->>Queue: 22. Read request and channel state
+    Worker->>R2: 23. Read exact manifest when published
+    Worker-->>UI: 24. Return terminal or in-progress status
   end
 ```
 
@@ -241,22 +246,22 @@ explicit and cannot erase healthy sibling evidence or the previous valid report.
 
 ```mermaid
 flowchart TB
-  install["Owner installs GitHub App"]
-  discover["Worker discovers installation repositories"]
-  authorize["Live repository admin authorization"]
-  profile["Credentialless repository profile"]
-  policy["Organization onboarding defaults"]
-  preview["Exact managed workflow diff preview"]
-  setup["Create or reuse dedicated setup PR"]
-  merge["Owner reviews and merges setup PR"]
-  admit["Issue repository-admission-v1"]
-  target["Select default branch, named branch, PR, or commit"]
-  verify["Verify ref and SHA with one-repository App token"]
-  request["Create strict analysis-request-v6"]
-  scan["Credentialless scan and fenced publication"]
-  revoke["Revoke or uninstall repository"]
-  tombstone["Cancel requests, revoke BYOK, purge state, retain tombstone"]
-  rejected["Fail closed with explicit reason"]
+  install["1. Owner installs GitHub App"]
+  discover["2. Worker discovers installation repositories"]
+  authorize["3. Live repository admin authorization"]
+  profile["4A. Credentialless repository profile"]
+  policy["4B. Organization onboarding defaults"]
+  preview["5. Exact managed workflow diff preview"]
+  setup["6. Create or reuse dedicated setup PR"]
+  merge["7. Owner reviews and merges setup PR"]
+  admit["8. Issue repository-admission-v1"]
+  target["9. Select default branch, named branch, PR, or commit"]
+  verify["10. Verify ref and SHA with one-repository App token"]
+  request["11. Create strict analysis-request-v6"]
+  scan["12. Credentialless scan and fenced publication"]
+  revoke["13. Revoke or uninstall repository"]
+  tombstone["14. Cancel requests, revoke BYOK, purge state, retain tombstone"]
+  rejected["X. Fail closed with explicit reason"]
 
   install --> discover
   discover --> authorize
@@ -291,22 +296,22 @@ before durable admission.
 
 ```mermaid
 flowchart LR
-  tree["Immutable repository tree"]
-  profiler["repo_profiler"]
-  profile["repo_profile.json"]
-  catalog["proposal-tool-catalog.json"]
-  policy["Org policy, BYOK state, and security quarantine"]
-  router["Deterministic applicability router"]
+  tree["1A. Immutable repository tree"]
+  profiler["2. repo_profiler"]
+  profile["3A. repo_profile.json"]
+  catalog["1B. proposal-tool-catalog.json"]
+  policy["1C. Org policy, BYOK state, and security quarantine"]
+  router["3B. Deterministic applicability router"]
 
-  active["Active and Running"]
-  unlock["Ready to Unlock"]
-  skip["Not Applicable"]
-  roadmap["Platform Roadmap"]
+  active["4A. Active and Running"]
+  unlock["4B. Ready to Unlock"]
+  skip["4C. Not Applicable"]
+  roadmap["4D. Platform Roadmap"]
 
-  selection["User selection or Fast analysis"]
-  plan["analysis_plan.json"]
-  parallel["Independent scanner jobs"]
-  outcome["Per-channel terminal status"]
+  selection["5. User selection or Fast analysis"]
+  plan["6. analysis_plan.json"]
+  parallel["7. Independent scanner jobs"]
+  outcome["8. Per-channel terminal status"]
 
   tree --> profiler
   profiler --> profile
@@ -335,24 +340,24 @@ by server-side admission and workflow applicability.
 
 ```mermaid
 flowchart TB
-  tuple["repo_id, branch_name, pr_number, head_sha"]
-  revisions["tooling SHA, workflow identity, profile identity"]
-  digests["Request, profile, plan, and admission digests"]
-  identity["scan-identity-v1 and analysis-request-v6"]
-  lease["Generation and lease-token fence"]
+  tuple["1A. repo_id, branch_name, pr_number, head_sha"]
+  revisions["1B. tooling SHA, workflow identity, profile identity"]
+  digests["1C. Request, profile, plan, and admission digests"]
+  identity["2. scan-identity-v1 and analysis-request-v6"]
+  lease["3A. Generation and lease-token fence"]
 
-  native["Native scanner artifacts"]
-  statuses["Explicit channel statuses"]
-  normalize["Sanitize, normalize, and deduplicate"]
-  provenance["Run ID, attempt, source, tooling, profile, attribution"]
-  assemble["Canonical report assembly"]
+  native["3B. Native scanner artifacts"]
+  statuses["3C. Explicit channel statuses"]
+  normalize["4. Sanitize, normalize, and deduplicate"]
+  provenance["3D. Run ID, attempt, source, tooling, profile, attribution"]
+  assemble["5. Canonical report assembly"]
 
-  assets[("Immutable R2 assets")]
-  manifest[("Exact scan manifest")]
-  index[("Repository scan selector index")]
-  selector["Branch and PR selector"]
-  report["Distinct exact-revision report"]
-  previous["Previous valid report"]
+  assets[("6. Immutable R2 assets")]
+  manifest[("7. Exact scan manifest")]
+  index[("8. Repository scan selector index")]
+  selector["9. Branch and PR selector"]
+  report["10. Distinct exact-revision report"]
+  previous["Fallback. Previous valid report"]
 
   tuple --> identity
   revisions --> identity
@@ -365,9 +370,9 @@ flowchart TB
   provenance --> assemble
   lease -->|"Newest accepted revision only"| assemble
 
-  assemble -->|"1. Upload"| assets
-  assets -->|"2. Commit exact references"| manifest
-  manifest -->|"3. Update selectable target"| index
+  assemble -->|"Upload"| assets
+  assets -->|"Commit exact references"| manifest
+  manifest -->|"Update selectable target"| index
   index --> selector
   selector --> report
 
@@ -383,23 +388,23 @@ independently addressable.
 
 ```mermaid
 flowchart LR
-  deterministic["Canonical deterministic evidence"]
-  context["Bounded agent-context-v1"]
-  dlp["Schema allowlist and deterministic DLP"]
-  reserve["Atomic token and USD reservation"]
-  vault[("Per-tenant, per-repo, per-scanner BYOK slot")]
-  broker["Worker provider broker"]
-  provider["Reviewed external LLM provider"]
-  response["Untrusted model response"]
-  validate["ai-finding-v1 validation"]
-  retry["One bounded retry"]
-  quarantine["Value-free quarantine evidence"]
-  fingerprint["Stable SHA-256 advisory fingerprint"]
-  settle["Settle or release reservation"]
-  ledger[("Secret-free cost ledger")]
-  advisory["AI_ADVISORY report lane"]
-  denied["Blocked, redacted, or budget-denied status"]
-  sourcejob["Source-executing scanner job"]
+  deterministic["1. Canonical deterministic evidence"]
+  context["2. Bounded agent-context-v1"]
+  dlp["3. Schema allowlist and deterministic DLP"]
+  reserve["4. Atomic token and USD reservation"]
+  vault[("5A. Per-tenant, per-repo, per-scanner BYOK slot")]
+  broker["5B. Worker provider broker"]
+  provider["6. Reviewed external LLM provider"]
+  response["7. Untrusted model response"]
+  validate["8. ai-finding-v1 validation"]
+  retry["8R. One bounded retry"]
+  quarantine["9B. Value-free quarantine evidence"]
+  fingerprint["9A. Stable SHA-256 advisory fingerprint"]
+  settle["10A. Settle or release reservation"]
+  ledger[("11A. Secret-free cost ledger")]
+  advisory["10B. AI_ADVISORY report lane"]
+  denied["X. Blocked, redacted, or budget-denied status"]
+  sourcejob["Boundary. Source-executing scanner job"]
 
   deterministic --> context
   context --> dlp
@@ -431,27 +436,27 @@ cost ledger and retained status evidence.
 
 ```mermaid
 flowchart TB
-  issue["Issue, scope, risk, reuse review, rollback"]
-  branch["Focused branch from current main"]
-  pr["Pull request with exact-head evidence"]
+  issue["1. Issue, scope, risk, reuse review, rollback"]
+  branch["2. Focused branch from current main"]
+  pr["3. Pull request with exact-head evidence"]
 
   subgraph gates["Mandatory deterministic gates"]
-    ci["Service, launcher, UI, and Pyright"]
-    security["Workflow, security, catalog, and dependency audits"]
-    browser["Playwright, accessibility, and Lighthouse"]
-    sonar["Sonar with no new issues or hotspots"]
-    compatibility["Scanner compatibility and fixtures"]
+    ci["4A. Service, launcher, UI, and Pyright"]
+    security["4B. Workflow, security, catalog, and dependency audits"]
+    browser["4C. Playwright, accessibility, and Lighthouse"]
+    sonar["4D. Sonar with no new issues or hotspots"]
+    compatibility["4E. Scanner compatibility and fixtures"]
   end
 
-  aireview["Pluggable AI review gate"]
-  merge["Merge reviewed exact head"]
-  deploy["Scoped Pages or Worker deployment"]
-  live["Live frontend and backend verification"]
-  adopt["Validate immutable scanner tooling"]
-  promotion["Protected tooling promotion PR"]
-  tag["Approved tooling tag and projects.json pin"]
-  operate["Production scans use promoted tooling"]
-  rollback["Disable affected lane or revert to known-good revision"]
+  aireview["5. Pluggable AI review gate"]
+  merge["6. Merge reviewed exact head"]
+  deploy["7A. Scoped Pages or Worker deployment"]
+  live["8A. Live frontend and backend verification"]
+  adopt["7B. Validate immutable scanner tooling"]
+  promotion["8B. Protected tooling promotion PR"]
+  tag["9. Approved tooling tag and projects.json pin"]
+  operate["10. Production scans use promoted tooling"]
+  rollback["X. Disable affected lane or revert to known-good revision"]
 
   issue --> branch
   branch --> pr
