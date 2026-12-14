@@ -97,6 +97,11 @@ export async function startServer(port = PORT) {
         outgoing.end(JSON.stringify(openApiDocument(baseUrl)));
         return;
       }
+      if (url.pathname === '/api/public/config' && incoming.method !== 'GET') {
+        outgoing.writeHead(405, { Allow: 'GET', 'Content-Type': 'application/json' });
+        outgoing.end('{"error":"method_not_allowed"}');
+        return;
+      }
       const requestBody = ['GET', 'HEAD'].includes(incoming.method || 'GET')
         ? undefined
         : await body(incoming);
@@ -127,16 +132,17 @@ async function campaign() {
     const scanner = spawn(scannerExecutable, [
       'run',
       `http://${HOST}:${PORT}/openapi.json`,
-      '--experimental=openapi-3.1',
-      '--base-url',
+      '--url',
       `http://${HOST}:${PORT}`,
       '--checks',
       'all',
       '--max-response-time',
-      '5000',
-      '--hypothesis-max-examples',
+      '5',
+      '--max-examples',
       '50',
-      '--junit-xml=fuzzing-results.xml',
+      '--report',
+      'junit',
+      '--report-junit-path=fuzzing-results.xml',
     ], { stdio: 'inherit' });
     const [code] = await once(scanner, 'exit');
     process.exitCode = typeof code === 'number' ? code : 2;

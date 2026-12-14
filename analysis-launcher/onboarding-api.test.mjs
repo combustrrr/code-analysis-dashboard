@@ -69,9 +69,9 @@ test('private repository profiling requires explicit consent before token mintin
   assert.equal(f.tokens.length,0);
 });
 
-test('preview returns the exact pinned workflow and a bounded read-only diff',async()=>{
+test('preview returns the exact pinned workflow and excludes security-quarantined defaults',async()=>{
   const f=fixture(),response=await onboardingApi(post('/api/onboarding/preview',{installation_id:9,repository_id:77}),env,session,f.helpers),payload=await response.json();
-  assert.equal(response.status,200);assert.equal(payload.repository.id,77);assert.equal(payload.base_sha,branchSha);assert.ok(payload.workflow.content.includes(`reusable-onboarding.yml@${approvedSha}`));assert.match(payload.workflow.content,/permissions:\n  contents: read/);assert.match(payload.workflow.diff,/^--- \/dev\/null\n\+\+\+ b\/\.github\/workflows\/code-analysis-dashboard\.yml/m);assert.equal(payload.policy.ai_default_enabled,false);assert.ok(payload.selected_channels.length>0);assert.deepEqual(f.tokens[0].permissions,{contents:'read',metadata:'read'});
+  assert.equal(response.status,200);assert.equal(payload.repository.id,77);assert.equal(payload.base_sha,branchSha);assert.ok(payload.workflow.content.includes(`reusable-onboarding.yml@${approvedSha}`));assert.match(payload.workflow.content,/permissions:\n  contents: read/);assert.match(payload.workflow.diff,/^--- \/dev\/null\n\+\+\+ b\/\.github\/workflows\/code-analysis-dashboard\.yml/m);assert.equal(payload.policy.ai_default_enabled,false);assert.ok(payload.selected_channels.length>0);assert.ok(['checkov','semgrep','owasp-js'].every(channel=>!payload.selected_channels.includes(channel)));assert.deepEqual(f.tokens[0].permissions,{contents:'read',metadata:'read'});
 });
 
 test('setup creates only a dedicated branch, managed workflow commit, and pull request',async()=>{

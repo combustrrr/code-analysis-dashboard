@@ -1,7 +1,7 @@
 import {readBody,BodyLimitError,resolveLimit,DEFAULT_LIMITS} from './request-limits.mjs';
 import {analysisPlan,manifestEntries,repoProfile} from './repo-profiler.mjs';
 import {SCANNER_PORTFOLIO} from './scanner-portfolio.mjs';
-import {BASELINE_SCANNERS,SCANNER_CAPABILITIES,SUPPORTED_SCANNERS,VENDOR_SCANNERS,validateTargetRegistry} from './target-registry.mjs';
+import {BASELINE_SCANNERS,SCANNER_CAPABILITIES,SUPPORTED_SCANNERS,UNAVAILABLE_SCANNERS,VENDOR_SCANNERS,validateTargetRegistry} from './target-registry.mjs';
 import {isManagedWorkflow,setupBranch,unifiedWorkflowDiff,workflowDocument,workflowPath} from './onboarding-workflow.mjs';
 
 const SHA=/^[a-f0-9]{40}$/i,DIGEST=/^[a-f0-9]{64}$/i;
@@ -33,17 +33,18 @@ export async function approvedConfiguration(env,github,serviceToken,Failure){
 export async function approvedToolingSha(env,github,serviceToken,Failure){return(await approvedConfiguration(env,github,serviceToken,Failure)).tooling_sha.toLowerCase();}
 
 export function defaultOnboardingPolicy(installation){
-  return{schema_version:'organization-onboarding-policy-v1',installation_id:installation.id,account:{id:installation.account.id,login:installation.account.login,type:installation.account.type},revision:0,default_enabled_channels:[...BASELINE_SCANNERS].filter(channel=>SUPPORTED_SCANNERS.includes(channel)).sort(lexical),private_repo_usage_tiers:['free_oss','copyleft'],ai_default_enabled:false,updated_at:null,updated_by:null};
+  return{schema_version:'organization-onboarding-policy-v1',installation_id:installation.id,account:{id:installation.account.id,login:installation.account.login,type:installation.account.type},revision:0,default_enabled_channels:[...BASELINE_SCANNERS].filter(channel=>SUPPORTED_SCANNERS.includes(channel)&&!UNAVAILABLE_SCANNERS.has(channel)).sort(lexical),private_repo_usage_tiers:['free_oss','copyleft'],ai_default_enabled:false,updated_at:null,updated_by:null};
 }
 
 function validatePolicyInput(value,installation){
-  if(!permittedKeys(value,POLICY_FIELDS)||value.installation_id!==installation.id||!Array.isArray(value.default_enabled_channels)||!value.default_enabled_channels.length||value.default_enabled_channels.length>SUPPORTED_SCANNERS.length||new Set(value.default_enabled_channels).size!==value.default_enabled_channels.length||value.default_enabled_channels.some(channel=>!SUPPORTED_SCANNERS.includes(channel))||!Array.isArray(value.private_repo_usage_tiers)||!value.private_repo_usage_tiers.length||new Set(value.private_repo_usage_tiers).size!==value.private_repo_usage_tiers.length||value.private_repo_usage_tiers.some(tier=>!USAGE_TIERS.has(tier))||typeof value.ai_default_enabled!=='boolean')return null;
+  if(!permittedKeys(value,POLICY_FIELDS)||value.installation_id!==installation.id||!Array.isArray(value.default_enabled_channels)||!value.default_enabled_channels.length||value.default_enabled_channels.length>SUPPORTED_SCANNERS.length||new Set(value.default_enabled_channels).size!==value.default_enabled_channels.length||value.default_enabled_channels.some(channel=>!SUPPORTED_SCANNERS.includes(channel)||UNAVAILABLE_SCANNERS.has(channel))||!Array.isArray(value.private_repo_usage_tiers)||!value.private_repo_usage_tiers.length||new Set(value.private_repo_usage_tiers).size!==value.private_repo_usage_tiers.length||value.private_repo_usage_tiers.some(tier=>!USAGE_TIERS.has(tier))||typeof value.ai_default_enabled!=='boolean')return null;
   return{...defaultOnboardingPolicy(installation),default_enabled_channels:[...value.default_enabled_channels].sort(lexical),private_repo_usage_tiers:[...value.private_repo_usage_tiers].sort(lexical),ai_default_enabled:value.ai_default_enabled};
 }
 
 export function setupChannels(policy,profile,isPrivate){
   const capabilities=new Set(profile.capabilities||[]),allowedTiers=new Set(policy.private_repo_usage_tiers),selected=[];
   for(const channel of policy.default_enabled_channels){
+    if(UNAVAILABLE_SCANNERS.has(channel))continue;
     const required=SCANNER_CAPABILITIES[channel]||[],tool=toolForChannel(channel);
     if(!BASELINE_SCANNERS.has(channel)&&required.some(capability=>!capabilities.has(capability)))continue;
     if(!policy.ai_default_enabled&&(VENDOR_SCANNERS.has(channel)||['agentic_ai','hybrid'].includes(tool?.engine_type)))continue;
@@ -152,11 +153,11 @@ export async function onboardingApi(request,env,session,helpers){
     if(!installation)throw new Failure(403,'This GitHub App installation is not available to the signed-in user.','installation_not_authorized');
     if(request.method==='POST'&&!(await canManageInstallation(github,session.token,session,installation)))throw new Failure(403,'Organization or account administration access is required to change onboarding defaults.','organization_admin_required');
     const stored=await onboardingStore(`installation:${installation.id}`,'/policy/get',{}),current=(await stored.json()).policy||defaultOnboardingPolicy(installation);
-    if(request.method==='GET')return json({policy:current,available_default_channels:[...BASELINE_SCANNERS].filter(channel=>SUPPORTED_SCANNERS.includes(channel)).sort(lexical)});
+    if(request.method==='GET')return json({policy:current,available_default_channels:[...BASELINE_SCANNERS].filter(channel=>SUPPORTED_SCANNERS.includes(channel)&&!UNAVAILABLE_SCANNERS.has(channel)).sort(lexical)});
     const next=validatePolicyInput(input,installation);if(!next)throw new Failure(400,'The organization onboarding policy is invalid.','invalid_policy');
     next.revision=Number(current.revision||0)+1;next.updated_at=new Date().toISOString();next.updated_by={id:session.user_id,login:session.login};
     const saved=await onboardingStore(`installation:${installation.id}`,'/policy/set',{policy:next});if(!saved.ok)throw new Failure(503,'Onboarding policy storage is unavailable.','onboarding_store_unavailable');
-    return json({policy:(await saved.json()).policy,available_default_channels:[...BASELINE_SCANNERS].filter(channel=>SUPPORTED_SCANNERS.includes(channel)).sort(lexical)},201);
+    return json({policy:(await saved.json()).policy,available_default_channels:[...BASELINE_SCANNERS].filter(channel=>SUPPORTED_SCANNERS.includes(channel)&&!UNAVAILABLE_SCANNERS.has(channel)).sort(lexical)},201);
   }
 
   if(request.method==='POST'&&url.pathname==='/api/onboarding/preview'){

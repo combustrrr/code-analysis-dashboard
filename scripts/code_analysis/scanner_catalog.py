@@ -19,6 +19,7 @@ REQUIRED_CONTRACT_FIELDS = {
     "native_format", "sarif", "overlap", "expected_value",
 }
 REQUIRED_PROFILE_FIELDS = {"execution", "network", "credentials", "cost", "reproducibility"}
+QUARANTINE_FIELDS = {"state", "reason", "upstream_version", "blocked_advisories", "tracking_issue"}
 
 
 def _read(root: Path, path: str, ref: str | None) -> bytes:
@@ -102,6 +103,19 @@ def _resolve(descriptor: dict[str, Any], contract: object,
             or not isinstance(overlap, list) or not all(isinstance(value, str) for value in overlap)
             or type(contract.get("sarif")) is not bool):
         raise ValueError("scanner capability or evidence contract is invalid")
+    quarantine = contract.get("security_quarantine")
+    if quarantine is not None:
+        if (not isinstance(quarantine, dict) or set(quarantine) != QUARANTINE_FIELDS
+                or quarantine.get("state") != "fail_closed"
+                or not isinstance(quarantine.get("reason"), str) or not quarantine["reason"].strip()
+                or not isinstance(quarantine.get("upstream_version"), str)
+                or not isinstance(quarantine.get("blocked_advisories"), list)
+                or not quarantine["blocked_advisories"]
+                or not all(isinstance(value, str) and value.startswith("GHSA-")
+                           for value in quarantine["blocked_advisories"])
+                or type(quarantine.get("tracking_issue")) is not int
+                or quarantine["tracking_issue"] <= 0):
+            raise ValueError("scanner security quarantine contract is invalid")
     return {**descriptor, "contract": {**profile, **contract}}
 
 
@@ -143,4 +157,12 @@ def contract_by_channel(root: Path = ROOT, *, ref: str | None = None) -> dict[st
 
 def applicable(contract: dict[str, Any], capabilities: set[str]) -> bool:
     """Baseline always runs; extensions require every declared capability."""
-    return contract["layer"] == "baseline" or set(contract["capabilities"]) <= capabilities
+    return (security_quarantine_reason(contract) is None
+            and (contract["layer"] == "baseline" or set(contract["capabilities"]) <= capabilities))
+
+
+def security_quarantine_reason(contract: dict[str, Any]) -> str | None:
+    quarantine = contract.get("security_quarantine")
+    if isinstance(quarantine, dict) and quarantine.get("state") == "fail_closed":
+        return str(quarantine["reason"])
+    return None

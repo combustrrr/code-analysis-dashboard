@@ -1,0 +1,9 @@
+{
+  "name": "code-analysis-snyk-cli-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hash-locked Snyk CLI runtime for generated scanner workflows.",
+  "dependencies": {
+    "snyk": "1.1309.1"
+  }
+}

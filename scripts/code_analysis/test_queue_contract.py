@@ -58,10 +58,10 @@ class QueueContractTests(unittest.TestCase):
             inventory, sort_keys=True, separators=(',', ':'), ensure_ascii=False
         ).encode()).hexdigest()
         plan = analysis_plan([{
-            'id': 'semgrep', 'layer': 'baseline', 'status': 'READY',
+            'id': 'gitleaks', 'layer': 'baseline', 'status': 'READY',
             'selected': True, 'required_capabilities': ['repository'],
-            'reason': None, 'producer_lane': 'semgrep', 'evidence_source': 'DETERMINISTIC',
-        }], profile_identity, ['semgrep'], profile_identity['digest'], catalog['digest'])
+            'reason': None, 'producer_lane': 'gitleaks', 'evidence_source': 'DETERMINISTIC',
+        }], profile_identity, ['gitleaks'], profile_identity['digest'], catalog['digest'])
         scan_identity = build_scan_identity(1278177697, 'Testing', 0, 'a' * 40)
         intent = {
             "schema_version": "analysis-request-v6", "request_id": request_id,
@@ -76,7 +76,7 @@ class QueueContractTests(unittest.TestCase):
             "scanner_catalog": catalog, "repo_profile": profile_identity,
             "analysis_plan": plan, "source_capabilities": capabilities,
             "scan_identity": scan_identity,
-            "requested_channels": ["semgrep"],
+            "requested_channels": ["gitleaks"],
         }
         intent['analysis_key'] = {
             'project_id': intent['project_id'],
@@ -150,7 +150,7 @@ class QueueContractTests(unittest.TestCase):
         self.assertNotIn("queue_intent", row)
         self.assertNotIn("repo_profile", row)
         self.assertNotIn("analysis_plan", row)
-        self.assertEqual(row["execution_channels"], ["semgrep"])
+        self.assertEqual(row["execution_channels"], ["gitleaks"])
         self.assertEqual(row["sonar_organization"], "combustrrr")
         self.assertEqual(row["sonar_project_key"], "combustrrr_Agentic-Kibana-ci-v3")
         self.assertEqual(row["sonar_analysis_mode"], "ci_exact_revision")

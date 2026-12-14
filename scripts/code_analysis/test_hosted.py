@@ -314,6 +314,24 @@ class ReportTests(unittest.TestCase):
         process.return_value.terminate.assert_called_once()
         self.assertEqual(h.load(self.root / 'schemathesis-status.json')['status'], 'OPERATIONAL_FAILURE')
 
+    def test_api_profile_uses_schemathesis_four_cli_contract(self):
+        from scripts.code_analysis import run_profile
+        (self.root / 'backend').mkdir()
+        with patch('sys.argv', ['profile', 'api-fuzz', '--source', str(self.root)]), \
+                patch.object(run_profile.subprocess, 'Popen') as process, \
+                patch.object(run_profile.urllib.request, 'urlopen', return_value=io.BytesIO(b'{}')), \
+                patch.object(run_profile, 'required_executable', return_value='/usr/bin/schemathesis'), \
+                patch.object(run_profile.subprocess, 'run', return_value=SimpleNamespace(returncode=0)) as execute, \
+                patch.object(run_profile.ET, 'parse'):
+            process.return_value.poll.return_value = None
+            run_profile.main()
+        command = execute.call_args.args[0]
+        self.assertIn('--url', command)
+        self.assertIn('--max-examples', command)
+        self.assertIn('--report-junit-path=' + str(self.root / 'fuzzing-results.xml'), command)
+        self.assertNotIn('--base-url', command)
+        self.assertNotIn('--hypothesis-max-examples', command)
+
     def test_manual_refresh_preserves_collection_and_queues_only_selected_target(self):
         first = {**self.identity, 'status': 'collected', 'scan_run_id': 123, 'request_id': 'old'}
         other = h.target('owner/repo', 'other', 'b' * 40)
@@ -355,11 +373,11 @@ class ReportTests(unittest.TestCase):
     def test_request_scope_marks_unselected_channels_without_failure(self):
         from scripts.code_analysis.applicability import apply, selection
         config=h.load(Path('config/code-analysis/service.json'))
-        jobs,excluded,_=selection(config,self.root,['semgrep'])
-        self.assertIn('semgrep',jobs)
-        self.assertNotIn('gitleaks',jobs)
-        self.assertEqual(excluded['gitleaks']['status'],'NOT_SELECTED')
-        snapshot={'publication_gate':{'satisfied':True},'analysis_channels':[{'channel':'gitleaks','status':'FAILED','observation_count':0}]}
+        jobs,excluded,_=selection(config,self.root,['gitleaks'])
+        self.assertIn('gitleaks',jobs)
+        self.assertNotIn('trivy',jobs)
+        self.assertEqual(excluded['trivy']['status'],'NOT_SELECTED')
+        snapshot={'publication_gate':{'satisfied':True},'analysis_channels':[{'channel':'trivy','status':'FAILED','observation_count':0}]}
         apply(snapshot,excluded)
         self.assertEqual(snapshot['analysis_channels'][0]['status'],'NOT_SELECTED')
         self.assertEqual(snapshot['analysis_channels'][0]['reason'],'Not selected for this request')

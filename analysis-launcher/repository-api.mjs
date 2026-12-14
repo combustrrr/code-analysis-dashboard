@@ -5,7 +5,7 @@ import {analysisPlan,manifestEntries,repoProfile} from './repo-profiler.mjs';
 import {SCANNER_PORTFOLIO,portfolioTool} from './scanner-portfolio.mjs';
 import {MODEL_PRICING_TABLE,resolveModelPricing} from './model-pricing.mjs';
 import {budgetLimits,reviewedProviderUrl} from './ai-governance.mjs';
-import {BASELINE_SCANNERS,CONFIGURED_TARGETS, EXECUTION_REPOSITORY, EXECUTION_REPOSITORY_ID, SUPPORTED_SCANNERS, VENDOR_SCANNERS, UNAVAILABLE_SCANNERS, SCANNER_CAPABILITIES, SCANNER_GROUPS, validateTargetRegistry} from './target-registry.mjs';
+import {BASELINE_SCANNERS,CONFIGURED_TARGETS, EXECUTION_REPOSITORY, EXECUTION_REPOSITORY_ID, SUPPORTED_SCANNERS, VENDOR_SCANNERS, UNAVAILABLE_SCANNERS, UNAVAILABLE_SCANNER_REASONS, SCANNER_CAPABILITIES, SCANNER_GROUPS, validateTargetRegistry} from './target-registry.mjs';
 import {isCompleteChannelStatus,isNotRunChannelStatus,isReportIncompleteChannelStatus,isReusableChannelStatus} from './status-contract.mjs';
 
 const CONFIG = '.github/code-analysis/projects.json';
@@ -77,7 +77,7 @@ function scannerChoices(project, capabilities=null) {
     const group=SCANNER_GROUPS.find(values=>values.includes(channel));
     const required=SCANNER_CAPABILITIES[channel]||[],capabilitySet=new Set(capabilities?.capabilities||[]),applicable=!capabilities||BASELINE_SCANNERS.has(channel)||required.every(value=>capabilitySet.has(value));
     const status=!supported||UNAVAILABLE_SCANNERS.has(channel)?'NOT_AVAILABLE':!applicable?'NOT_APPLICABLE':'READY';
-    const unavailableReason=UNAVAILABLE_SCANNERS.has(channel)?'This lane requires a cross-repository credential and is withheld from source scanner jobs.':!supported?'No registered adapter in this tooling revision.':!applicable?`Immutable source does not provide required capabilities: ${required.join(', ')}`:channel==='coderabbit-ai-advisory'?'Available only when analyzing an open pull request.':'';
+    const unavailableReason=UNAVAILABLE_SCANNERS.has(channel)?`Security quarantine (fail closed): ${UNAVAILABLE_SCANNER_REASONS[channel]}`:!supported?'No registered adapter in this tooling revision.':!applicable?`Immutable source does not provide required capabilities: ${required.join(', ')}`:channel==='coderabbit-ai-advisory'?'Available only when analyzing an open pull request.':'';
     // Fast analysis removes revision/scanner setup; it does not reduce coverage.
     // CodeRabbit remains contextual because it requires an open pull request.
     const approvedDefault = channel !== 'coderabbit-ai-advisory';

@@ -13,7 +13,7 @@ from pathlib import Path
 from scripts.code_analysis.network_access import open_url
 from scripts.code_analysis.capabilities import identity as capability_identity
 from scripts.code_analysis.scan_identity import build as build_scan_identity
-from scripts.code_analysis.scanner_catalog import applicable, contract_by_channel
+from scripts.code_analysis.scanner_catalog import applicable, contract_by_channel, security_quarantine_reason
 from scripts.code_analysis.repo_profiler import (
     MAX_MANIFESTS, MAX_MANIFEST_BYTES, analysis_plan, from_tree,
     identity as repo_profile_identity, rules as repo_profile_rules,
@@ -91,10 +91,14 @@ def preferred_intents(document: dict, execution_sha: str) -> list[dict]:
         for channel in project['enabled_scanners']:
             contract = contracts[channel]
             is_applicable = applicable(contract, capability_names) and channel not in PR_ONLY_CHANNELS
+            quarantine_reason = security_quarantine_reason(contract)
             channel_rows.append({'id': channel, 'layer': contract['layer'],
                                  'status': 'READY' if is_applicable else 'NOT_APPLICABLE',
                                  'required_capabilities': contract['capabilities'],
-                                 'reason': None if is_applicable else 'Immutable source does not provide the required capability or target context.',
+                                 'reason': (None if is_applicable else
+                                            'Security quarantine (fail closed): ' + quarantine_reason
+                                            if quarantine_reason else
+                                            'Immutable source does not provide the required capability or target context.'),
                                  'producer_lane': channel,
                                  'evidence_source': ('AI_ADVISORY' if channel == 'coderabbit-ai-advisory'
                                                      else contract.get('evidence_source', 'DETERMINISTIC'))})

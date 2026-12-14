@@ -41,6 +41,10 @@ Workflow-owned Python installs resolve through the purpose-specific SHA-256 lock
 `.ci/python-locks/` and must use pip hash enforcement. Generate preferred-branch
 admission with `python -m scripts.code_analysis.generate_operational_workflows`; generate
 Python locks with the reviewed command documented in the scanner-maintenance runbook.
+The Snyk runtime is separately generated from
+`config/code-analysis/workflow-templates/reusable-vendor.yml` and installs the exact
+`.ci/npm-locks/snyk-cli/package-lock.json` graph through integrity-verifying `npm ci`.
+Do not restore a global Snyk install or hand-edit the generated vendor workflow.
 
 `reusable-vendor.yml` owns the governed AI reviewer job. It receives the Worker internal
 token but no raw provider key and performs no source checkout; source reusable workflows

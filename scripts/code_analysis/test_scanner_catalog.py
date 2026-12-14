@@ -9,9 +9,11 @@ from scripts.code_analysis import scanner_benchmark
 from scripts.code_analysis.capabilities import detect, detect_paths
 from scripts.code_analysis.scanner_benchmark import canonical
 from scripts.code_analysis.scanner_catalog import (
+    applicable,
     contract_by_channel,
     effective,
     identity,
+    security_quarantine_reason,
 )
 
 
@@ -102,7 +104,7 @@ class ScannerCatalogTests(unittest.TestCase):
                 self.assertTrue(contract['expected_value'])
 
     def test_launcher_registry_has_exact_catalog_and_contract_parity(self):
-        script = "import('./analysis-launcher/target-registry.mjs').then(m=>console.log(JSON.stringify({channels:m.SUPPORTED_SCANNERS,baseline:[...m.BASELINE_SCANNERS],capabilities:m.SCANNER_CAPABILITIES})))"
+        script = "import('./analysis-launcher/target-registry.mjs').then(m=>console.log(JSON.stringify({channels:m.SUPPORTED_SCANNERS,baseline:[...m.BASELINE_SCANNERS],capabilities:m.SCANNER_CAPABILITIES,unavailable:[...m.UNAVAILABLE_SCANNERS],reasons:m.UNAVAILABLE_SCANNER_REASONS})))"
         launcher = json.loads(subprocess.check_output(['node', '-e', script], text=True))
         contracts = contract_by_channel()
         self.assertEqual(set(launcher['channels']), set(contracts))
@@ -111,6 +113,23 @@ class ScannerCatalogTests(unittest.TestCase):
         expected = {channel: row['capabilities'] for channel, row in contracts.items()
                     if row['layer'] == 'extension'}
         self.assertEqual(launcher['capabilities'], expected)
+        quarantined = {channel: security_quarantine_reason(contract)
+                       for channel, contract in contracts.items()
+                       if security_quarantine_reason(contract)}
+        self.assertEqual(set(launcher['unavailable']), set(quarantined))
+        self.assertEqual(launcher['reasons'], quarantined)
+
+    def test_security_quarantined_scanners_fail_closed_even_when_capable(self):
+        contracts = contract_by_channel()
+        expected = {'checkov', 'semgrep', 'owasp-js'}
+        observed = {channel for channel, contract in contracts.items()
+                    if security_quarantine_reason(contract)}
+        self.assertEqual(observed, expected)
+        for channel in expected:
+            with self.subTest(channel=channel):
+                self.assertFalse(applicable(contracts[channel], {'repository', 'language:javascript-typescript'}))
+                self.assertIn('security_quarantine', contracts[channel])
+                self.assertEqual(contracts[channel]['security_quarantine']['tracking_issue'], 291)
 
     def test_capabilities_depend_on_source_not_repository_name(self):
         with tempfile.TemporaryDirectory() as left, tempfile.TemporaryDirectory() as right:

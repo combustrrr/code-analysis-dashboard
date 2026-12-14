@@ -38,6 +38,17 @@ jobs:
           python -m scripts.code_analysis.audit_workflows
       - name: Exercise native scanner output compatibility
         run: python -m scripts.code_analysis.scanner_smoke
+      - name: Exercise patched Schemathesis runtime against the Worker canary
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/schemathesis-runtime"
+          "$RUNNER_TEMP/schemathesis-runtime/bin/python" -m pip install --require-hashes --only-binary=:all: \
+            --disable-pip-version-check --no-input \
+            --requirement .ci/python-locks/schemathesis-py311.txt
+          SCHEMATHESIS_EXECUTABLE="$RUNNER_TEMP/schemathesis-runtime/bin/schemathesis" \
+            node tests/security_canary/dashboard_schemathesis_campaign.mjs
+          test -s fuzzing-results.xml
       - name: Measure scanner portfolio engines on seeded and held-out corpora
         run: python -m scripts.code_analysis.scanner_benchmark --install --output scanner-evaluation.json
       - name: Retain scanner evaluation evidence

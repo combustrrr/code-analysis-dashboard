@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from scripts.code_analysis.operator_queue import preferred_intents
 from scripts.code_analysis.capabilities import detect_paths
-from scripts.code_analysis.scanner_catalog import applicable, contract_by_channel, identity as scanner_catalog_identity
+from scripts.code_analysis.scanner_catalog import applicable, contract_by_channel, identity as scanner_catalog_identity, security_quarantine_reason
 from scripts.code_analysis.executable_surface import WORKFLOW_PATHS
 
 
@@ -21,7 +21,7 @@ class OperatorQueueTests(unittest.TestCase):
             'scanner_catalog': scanner_catalog_identity(Path('.')),
             'projects': [{'id': '7', 'source_repository': {'id': 9, 'full_name': 'owner/source'},
                           'preferred_branch': 'main', 'profile': {'mode': 'portable'},
-                          'enabled_scanners': ['semgrep', 'ext-shellcheck'], 'deferred_channels': {}}],
+                          'enabled_scanners': ['gitleaks', 'ext-shellcheck'], 'deferred_channels': {}}],
         }
 
         def selected(tree_path):
@@ -35,8 +35,8 @@ class OperatorQueueTests(unittest.TestCase):
                     'scripts.code_analysis.operator_queue.github', side_effect=github):
                 return preferred_intents(document, 'c' * 40)[0]['requested_channels']
 
-        self.assertEqual(selected('src/app.py'), ['semgrep'])
-        self.assertEqual(selected('scripts/check.sh'), ['ext-shellcheck', 'semgrep'])
+        self.assertEqual(selected('src/app.py'), ['gitleaks'])
+        self.assertEqual(selected('scripts/check.sh'), ['ext-shellcheck', 'gitleaks'])
 
     def test_operator_and_launcher_share_capability_inventory_semantics(self):
         paths = ['.github/workflows/ci.yml', 'backend/app.py', 'frontend/package.json',
@@ -71,7 +71,7 @@ class OperatorQueueTests(unittest.TestCase):
                 "source_repository": {"id": 9, "full_name": "owner/source"},
                 "preferred_branch": "main",
                 "profile": {"mode": "portable"},
-                "enabled_scanners": ["semgrep", "snyk", "sonarqube-cloud", "coderabbit-ai-advisory"],
+                "enabled_scanners": ["gitleaks", "snyk", "sonarqube-cloud", "coderabbit-ai-advisory"],
                 "deferred_channels": {},
             }],
         }
@@ -87,7 +87,7 @@ class OperatorQueueTests(unittest.TestCase):
                 "scripts.code_analysis.operator_queue.github", side_effect=github):
             intent = preferred_intents(document, "c" * 40)[0]
 
-        self.assertEqual(intent["requested_channels"], ["semgrep", "snyk", "sonarqube-cloud"])
+        self.assertEqual(intent["requested_channels"], ["gitleaks", "snyk", "sonarqube-cloud"])
         self.assertNotIn("coderabbit-ai-advisory", intent["requested_channels"])
         self.assertEqual(intent['source_capabilities']['capabilities'], ['language:any-codeql', 'language:python', 'repository'])
         self.assertEqual(intent['analysis_key']['source_capability_digest'], intent['source_capabilities']['digest'])
@@ -127,7 +127,9 @@ class OperatorQueueTests(unittest.TestCase):
                         if channel != 'coderabbit-ai-advisory'
                         and applicable(contracts[channel], capabilities)}
             self.assertEqual(set(intent['requested_channels']), expected)
-            self.assertTrue(set(document['scanner_catalog']['baseline_channels']) <= expected)
+            active_baseline = {channel for channel in document['scanner_catalog']['baseline_channels']
+                               if not security_quarantine_reason(contracts[channel])}
+            self.assertTrue(active_baseline <= expected)
             self.assertEqual(intent['schema_version'], 'analysis-request-v6')
             self.assertEqual(intent['repo_profile']['schema_version'], 'repo-profile-identity-v1')
             self.assertEqual(intent['analysis_plan']['schema_version'], 'analysis-plan-v1')

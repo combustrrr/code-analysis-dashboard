@@ -34,7 +34,7 @@ jobs:
 
         pip install -r backend/requirements-dev.txt
 
-        pip install "schemathesis==3.39.16" "httpx==0.29.0"
+        pip install "schemathesis==4.36.0" "httpx==0.29.0"
 
         '
     - name: Start FastAPI Backend in Background
@@ -50,9 +50,7 @@ jobs:
     - name: Run API Fuzzing (Schemathesis)
       id: schemathesis
       run: "cd backend\n# Keep this optional breadth pass bounded; deterministic state fuzzing is\n# handled separately below\
-        \ and full replay archives are prohibitively large.\nset +e\ntimeout 300 schemathesis run schema.json \\\n  --experimental=openapi-3.1\
-        \ \\\n  --base-url http://localhost:8000 \\\n  --checks all \\\n  --max-response-time 5000 \\\n  --hypothesis-max-examples\
-        \ 50 \\\n  --junit-xml=../fuzzing-results.xml\nscan_exit=$?\nset -e\n# Exit 1 represents reproducible API findings.\
+        \ and full replay archives are prohibitively large.\nset +e\ntimeout 300 schemathesis run schema.json \\\n  --url http://localhost:8000 \\\n  --checks all \\\n  --max-response-time 5 \\\n+  --max-examples 50 \\\n  --report junit \\\n  --report-junit-path=../fuzzing-results.xml\nscan_exit=$?\nset -e\n# Exit 1 represents reproducible API findings.\
         \ Timeout or execution/config\n# failures are operational failures and must not be presented as findings.\n# A real\
         \ scan always finalizes a non-empty JUnit document.\nif [[ ! -s ../fuzzing-results.xml ]]; then\n  echo \"Schemathesis\
         \ did not produce a valid JUnit report (exit $scan_exit).\" >&2\n  exit 2\nfi\n[[ \"$scan_exit\" -le 1 ]] || exit\

@@ -76,6 +76,22 @@ hash, or registered lock fails closed; do not fall back to an unhashed install.
 The uv compiler itself is excluded from automatic dependency updates because an updater
 cannot safely replace the executable currently generating its own candidate lock. Review
 and update its direct pin and regenerated locks together in a focused maintenance change.
+The Snyk CLI is the corresponding npm exception: its reviewed source is
+`.ci/npm-locks/snyk-cli/package.json`, and `package-lock.json` must retain SHA-512
+integrity for every downloaded package (bundled children are covered by the parent Snyk
+tarball integrity). Generated source and vendor workflows install it only with
+`npm ci --ignore-scripts`; global npm installs and an unpinned `npx` fallback are
+prohibited. Validate the lock with `python -m unittest
+scripts.code_analysis.test_dependency_locks` and execute `snyk --version` from the
+installed lock directory before promotion.
+
+If the newest upstream scanner release still requires a critical or high vulnerable
+dependency, do not force a transitive override. Add a `security_quarantine` contract to
+the governed channel catalog with its exact upstream version, GHSA identifiers, tracking
+issue, and operator-facing reason. Canonical selection, onboarding defaults, fast launch,
+and manual producer entry points must all fail closed while retaining the channel as
+visible `NOT_AVAILABLE` evidence. Clear the quarantine only in a focused change that
+regenerates the lock, passes native compatibility, and removes every recorded blocker.
 An adapter crash, timeout, missing result, malformed result, or wrong revision is
 reported for that channel. Healthy sibling evidence remains publishable. A rerun
 cannot borrow the adapter'"'"'s old output. Vendor checks unavailable through a plan
@@ -96,7 +112,7 @@ ignores unstable releases, and waits three days after a release. Failed checks l
 and current reports in place. A failure to check for updates is an Actions failure,
 not evidence that the scanners are current.
 
-Coverage includes scanner Actions, `.ci` Python requirements, authoritative workflow
+Coverage includes scanner Actions, `.ci` Python requirements and npm runtime locks, authoritative workflow
 templates, inline pinned Python scanner packages, service-owned JavaScript tools,
 Snyk CLI, Gitleaks images, and Scorecard and TruffleHog releases. Scorecard and
 TruffleHog updates fetch their official release checksum and retain verification at
