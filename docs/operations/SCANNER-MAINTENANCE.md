@@ -65,6 +65,16 @@ The shipping-image, signed-container, and SLSA descriptor files are data-only al
 they must retain immutable digests or checkout-contained paths and must never introduce a
 shell command, mutable tag, cluster credential, or provider credential.
 
+Detekt and ktlint use exact fat-JAR versions and SHA-256 identities. Acquisition tries
+the two fixed Maven Central endpoints with bounded retries, then the matching immutable
+official GitHub release asset. The ktlint release launcher is accepted only after its
+full asset hash passes, its fixed shell preamble is removed, and the embedded JAR still
+matches the Maven JAR hash. Detekt's official release JAR has its own checked-in hash.
+No candidate is cached or executed until its size and applicable hash pass; exhaustion
+of every pinned source remains an operational failure for that scanner. Updating a
+version, endpoint, preamble size, or either distribution hash requires native execution,
+fallback/tamper fixtures, the full scanner corpus, and protected tooling promotion.
+
 Workflow-owned Python environments use purpose-specific input and resolved lock files in
 `.ci/python-locks/`. Every resolved dependency must carry a SHA-256 distribution hash,
 and generated workflows install with both `--require-hashes` and
