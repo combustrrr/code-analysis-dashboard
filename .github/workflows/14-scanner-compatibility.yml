@@ -30,6 +30,13 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.11'
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: analysis-launcher/package-lock.json
+      - name: Install launcher dependencies from the reviewed lockfile
+        run: npm ci --ignore-scripts --prefix analysis-launcher
       - name: Install candidate scanner dependencies without publication credentials
         run: 'python -m pip install --disable-pip-version-check --no-input --require-hashes --only-binary=:all: --requirement ".ci/python-locks/ci-py311.txt"'
       - name: Validate generated workflows and channel contracts
