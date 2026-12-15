@@ -2,7 +2,7 @@
 
 Status: **Authoritative for the deployed architecture**
 
-Last reviewed: 2026-12-07
+Last reviewed: 2026-12-15
 
 This document explains the stable structure of the Code Analysis Dashboard. It
 describes responsibilities and trust boundaries, not individual deployment events.
@@ -38,6 +38,7 @@ flowchart LR
   cloudflare[Cloudflare Worker, state, and storage]
   sources[Configured source repositories]
   vendors[Optional scanner vendors]
+  customerci[Customer-controlled CI]
 
   developer -->|uses and previews setup| dashboard
   operator -->|operates| dashboard
@@ -45,6 +46,7 @@ flowchart LR
   dashboard -->|sessions, queue state, reports| cloudflare
   github -->|read-only exact-SHA checkout; reviewed setup PR| sources
   github -->|isolated snapshot| vendors
+  customerci -->|strict identity-bound SARIF evidence| github
 ```
 
 ## Containers
@@ -89,6 +91,7 @@ sequenceDiagram
   par Independent scanner lanes
     GH->>Jobs: Configured or portable source scanners
     GH->>Jobs: Isolated vendor scanners
+    GH->>Jobs: Validate optional customer-CI SARIF evidence
   end
   Jobs-->>GH: Bounded artifacts and explicit channel status
   GH->>DO: Check newest accepted revision and publication fence
@@ -108,6 +111,7 @@ sequenceDiagram
 | Worker onboarding write | One repository token; one dedicated setup ref, one managed workflow path, and one pull request after live admin reauthorization | Direct default-branch writes, arbitrary paths/refs, workflow overwrite, scanner execution, or client-supplied repository claims |
 | Source scanner job | Read exact source SHA and approved tooling | Vendor credentials, publication credentials, source writes |
 | Vendor job | Read credentialless source snapshot and its own vendor secret | Repository checkout credentials, publication credentials |
+| External SARIF intake | Read bounded SARIF plus exact v6 envelope from customer-controlled CI | Vendor credentials, arbitrary commands, absolute/traversal paths, mixed repository or revision evidence |
 | Publisher | Read producer artifacts and write validated report objects | Execute source-controlled commands |
 | Public report API | Return authorized, bounded, sanitized evidence | Detected secret values or session material |
 | Future AI provider adapter | Receive only serialized `agent-context-v1` after deterministic DLP; return only `ai-finding-v1` | Raw repository context, secret-bearing files, unknown fields, unvalidated output, or deterministic finding authority |

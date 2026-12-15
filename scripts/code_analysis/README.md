@@ -17,6 +17,14 @@ in `config/code-analysis/service-layout.json`:
 `workflow_annotations.py` performs bounded, read-only collection for the exact
 validated producer run and attempt, sanitizes provider output, and reconciles
 annotations without double-counting authoritative scanner artifacts.
+
+`external_sarif.py` accepts only the strict bounded SARIF 2.1.0 profile and an
+`analysis-request-v6`-bound evidence envelope. It rejects unsafe paths, mixed revisions,
+digest/size mismatches, unsupported fields, and partial external packages. Accepted
+rows retain `EXTERNAL_SARIF` provenance and are never re-exported as platform findings.
+`vendor_connectors.py` validates data-only connector declarations, immutable runtime
+pins, repo-profile applicability, reviewed HTTPS egress, and connector-specific Phase 2B
+vault slots; it exposes no arbitrary command surface.
 - **verification** enforces workflow policy, canaries, scale, and regressions.
 
 New code must respect dependency direction:

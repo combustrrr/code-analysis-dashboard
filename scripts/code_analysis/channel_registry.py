@@ -9,7 +9,7 @@ TOOL_CATALOG = ROOT / 'config/code-analysis/proposal-tool-catalog.json'
 SERVICE_CONFIG = ROOT / 'config/code-analysis/service.json'
 
 CLASSES = {'code', 'security', 'dependencies', 'infrastructure', 'reliability'}
-EVIDENCE_SOURCES = {'DETERMINISTIC', 'AI_ADVISORY'}
+EVIDENCE_SOURCES = {'DETERMINISTIC', 'AI_ADVISORY', 'EXTERNAL_SARIF'}
 MODES = {'source', 'vendor'}
 
 

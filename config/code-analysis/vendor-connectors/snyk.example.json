@@ -1,0 +1,28 @@
+{
+  "schema_version": "vendor-connector-v1",
+  "connector_id": "snyk-managed-sarif",
+  "display_name": "Snyk managed SARIF",
+  "usage_tier": "commercial_or_byok",
+  "applicability": {
+    "all_capabilities": ["artifact:dependency-manifest"],
+    "any_capabilities": ["language:javascript-typescript", "language:python"],
+    "excluded_capabilities": []
+  },
+  "runtime": {
+    "kind": "container",
+    "image": "registry.example.invalid/vendor-cli@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "egress": {
+    "hosts": ["api.snyk.io"]
+  },
+  "output": {
+    "parser": "sarif",
+    "sarif_version": "2.1.0",
+    "max_bytes": 10485760
+  },
+  "credential": {
+    "vault_slot": "snyk-managed-sarif",
+    "browser_exportable": false,
+    "source_job_access": false
+  }
+}

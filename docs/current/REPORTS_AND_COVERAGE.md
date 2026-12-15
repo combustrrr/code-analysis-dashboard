@@ -42,6 +42,14 @@ fingerprinting. Issue detail labels them as AI advice. Coverage shows secret-fre
 execution/token/cost state. Invalid responses are quarantined without raw values and
 never appear as findings. Existing CodeRabbit review evidence remains a separate
 exact-head `AI_ADVISORY` channel.
+
+Customer-controlled CI can also contribute the repository's bounded SARIF 2.1.0 profile.
+Accepted findings are labeled **External SARIF** in Issues and retain upstream driver
+name/version plus producer repository, workflow, run, and attempt. Coverage presents an
+independent `EXTERNAL_SARIF` channel. This evidence passed schema, path, size, digest, and
+strict v6 identity checks, but it was not executed by the platform and is never presented
+as platform deterministic or AI evidence. Invalid external packages retain zero external
+findings and an explicit `INVALID_EVIDENCE` channel state.
 ## Current workspace contract
 
 The project analyst loading sequence, `project-overview-v1`, and sanitized collaborator audit ZIP are documented in [PROJECT_ANALYST_WORKSPACE.md](PROJECT_ANALYST_WORKSPACE.md). Audit ZIPs are prebuilt during publication and remain in private R2; the Worker never assembles them on demand or exposes a browser-supplied object key.

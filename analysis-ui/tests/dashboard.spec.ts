@@ -137,6 +137,29 @@ test.describe('production shell',()=>{
   await expect(page.getByRole('link',{name:'Open trusted run'})).toBeFocused();
  });
 
+ test('external SARIF findings and coverage retain customer-CI provenance',async({page})=>{
+  const id='external-sarif-v1:'+'e'.repeat(64);
+  const finding={id,severity:'HIGH',category:'SECURITY',message:'Validate the request before use.',file:'src/app.py',line:7,scanners:['Vendor Scanner'],rules:['VENDOR-1'],observation_count:1,scanner_family_count:1,page:0,provenance:'external_sarif'};
+  const index={schema_version:'dashboard-index-v1',checked_at:'2026-12-15T00:00:00Z',preferred_branch:'main',analysis_repository:'combustrrr/code-analysis-dashboard',source_repository:'owner/repo',targets:[{id:'current',label:'main',repository:'owner/repo',source_repository:'owner/repo',head_sha:'a'.repeat(40),kind:'branch',branch:'main',checked_at:'2026-12-15T00:00:00Z',status:'current',report:'reports/external'}]};
+  const channel={channel:'ext-external-sarif',name:'External SARIF',class:'security',status:'COMPLETED',evidence_source:'EXTERNAL_SARIF',external_tools:[{name:'Vendor Scanner',version:'4.2.1'}],findings:1,observation_count:1,reason:'Strict identity-bound SARIF 2.1.0 evidence was validated from customer-controlled CI.',workflow:'customer-controlled-ci'};
+  const overview={schema_version:'project-overview-v1',analyzed_sha:'a'.repeat(40),generated_at:'2026-12-15T00:00:00Z',findings:{total:1,observations:1,critical:0,high:1,located:1},coverage:{completed:1,total:1,publication_gate_satisfied:true,incomplete_channels:[]},distributions:{severity:[{label:'HIGH',count:1}],category:[{label:'SECURITY',count:1}],scanner:[{label:'Vendor Scanner',count:1}],rule:[{label:'VENDOR-1',count:1}],directory:[{label:'src',count:1}],scanner_overlap:[{label:'1 scanner',count:1}]},priority_findings:[finding],investigation_clusters:[]};
+  await page.route('**/*',route=>{const url=decodeURIComponent(route.request().url());if(url.includes('data/index.json'))return route.fulfill({json:index});if(url.includes('project-overview.json'))return route.fulfill({json:overview});if(url.includes('findings-catalog.json'))return route.fulfill({json:{schema_version:'findings-catalog-v1',total:1,page_size:500,pages:1}});if(url.includes('findings-pages/0.json'))return route.fulfill({json:[finding]});if(url.includes('finding-locators/e.json'))return route.fulfill({json:[{id,detail_page:0}]});if(url.includes('details/0.json'))return route.fulfill({json:[{...finding,origins:[{scanner_family:'Vendor Scanner',rule:'VENDOR-1',file:'src/app.py',start_line:7,raw_artifact:'vendor.sarif.json',observation_id:'obs-v1:fixture',tool_version:'4.2.1',evidence_source:'EXTERNAL_SARIF'}],source:null,source_start:null,source_url:null,external_sarif:{engine_type:'external_sarif',tools:[['Vendor Scanner','4.2.1']],producer_runs:[['owner/repo','vendor-scan.yml',987,2]]}}]});if(url.includes('coverage.json'))return route.fulfill({json:{schema_version:'project-coverage-v1',analyzed_sha:'a'.repeat(40),generated_at:'2026-12-15T00:00:00Z',status:'current',finding_count:1,observation_count:1,severities:{HIGH:1},publication_gate:{satisfied:true},channels:[channel]}});return route.continue();});
+  await page.goto(PROJECT+'/issues');
+  await expect(page.getByText(finding.message,{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:finding.message}).click();
+  await expect(page.getByText('External SARIF',{exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Customer-controlled external SARIF'})).toBeVisible();
+  await expect(page.getByText(/Vendor Scanner 4\.2\.1/)).toBeVisible();
+  await expect(page.getByText(/run 987 attempt 2/)).toBeVisible();
+  await expectAxeClean(page);
+  await page.goto(PROJECT+'/coverage');
+  await expect(page.getByRole('heading',{name:'Analysis channels'})).toBeVisible();
+  await expect(page.getByText('Customer-CI tools: Vendor Scanner 4.2.1')).toBeVisible();
+  await expect(page.getByText('External SARIF',{exact:true})).toHaveCount(2);
+  await expect(page.getByText('External SARIF',{exact:true}).first()).toBeVisible();
+  await expectAxeClean(page);
+ });
+
  test('project status and issue content remain in intrinsic document flow',async({page})=>{
   await page.goto(PROJECT+'/issues');
   await expect(page.getByRole('heading',{name:'Findings to investigate'})).toBeVisible();

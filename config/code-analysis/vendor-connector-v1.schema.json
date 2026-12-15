@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://code-analysis-dashboard.example/vendor-connector-v1.schema.json",
+  "title": "Declarative managed vendor connector",
+  "type": "object",
+  "required": ["schema_version", "connector_id", "display_name", "usage_tier", "applicability", "runtime", "egress", "output", "credential"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": "vendor-connector-v1"},
+    "connector_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"},
+    "display_name": {"type": "string", "minLength": 1, "maxLength": 128},
+    "usage_tier": {"const": "commercial_or_byok"},
+    "applicability": {
+      "type": "object",
+      "required": ["all_capabilities", "any_capabilities", "excluded_capabilities"],
+      "additionalProperties": false,
+      "properties": {
+        "all_capabilities": {"$ref": "#/$defs/capabilities"},
+        "any_capabilities": {"$ref": "#/$defs/capabilities"},
+        "excluded_capabilities": {"$ref": "#/$defs/capabilities"}
+      }
+    },
+    "runtime": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "image"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {"const": "container"},
+            "image": {"type": "string", "pattern": "^[A-Za-z0-9._/-]+@sha256:[0-9a-f]{64}$"}
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "package", "version", "download_url", "sha256"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {"const": "cli"},
+            "package": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$"},
+            "version": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"},
+            "download_url": {"type": "string", "format": "uri", "maxLength": 2048},
+            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          }
+        }
+      ]
+    },
+    "egress": {
+      "type": "object",
+      "required": ["hosts"],
+      "additionalProperties": false,
+      "properties": {
+        "hosts": {"type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$"}}
+      }
+    },
+    "output": {
+      "type": "object",
+      "required": ["parser", "sarif_version", "max_bytes"],
+      "additionalProperties": false,
+      "properties": {
+        "parser": {"const": "sarif"},
+        "sarif_version": {"const": "2.1.0"},
+        "max_bytes": {"type": "integer", "minimum": 1, "maximum": 10485760}
+      }
+    },
+    "credential": {
+      "type": "object",
+      "required": ["vault_slot", "browser_exportable", "source_job_access"],
+      "additionalProperties": false,
+      "properties": {
+        "vault_slot": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"},
+        "browser_exportable": {"const": false},
+        "source_job_access": {"const": false}
+      }
+    }
+  },
+  "$defs": {
+    "capabilities": {
+      "type": "array",
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[a-z][a-z0-9-]*:[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$"}
+    }
+  }
+}

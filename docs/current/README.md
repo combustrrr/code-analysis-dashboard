@@ -13,6 +13,7 @@ Authoritative current-state material for the deployed service.
 | Analyst workspace, routes, and evidence loading | [Project analyst workspace](PROJECT_ANALYST_WORKSPACE.md) | Current |
 | Settings and compatibility routes | [Project settings](PROJECT_SETTINGS.md) | Current |
 | Reports and coverage surfaces | [Reports and coverage](REPORTS_AND_COVERAGE.md) | Current UI contract |
+| External SARIF and vendor connectors | [Architecture contract](../architecture/EXTERNAL_SARIF_AND_VENDOR_CONNECTORS.md) | Current evidence-intake foundation |
 | Scanner selection and coverage | [Scanner coverage](SCANNER_COVERAGE.md) | Current |
 | Workflow annotation evidence | [Workflow annotations](WORKFLOW_ANNOTATIONS.md) | Current contract |
 | Governed AI advisory pilot | [Governed AI reviewer](GOVERNED_AI_REVIEWER.md) | Current; external provider disabled by default |

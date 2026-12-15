@@ -126,6 +126,10 @@ credentials, and repository-provided scanner plugins are rejected.
 - Vendor credentials are confined to `reusable-vendor.yml`.
 - Publication credentials are confined to the coordinator's trusted publication job.
 - No workflow writes findings, commits, comments, checks, or SARIF to analyzed sources.
+- Customer-controlled vendor CI may supply only a bounded SARIF 2.1.0 artifact and
+  `external-sarif-envelope-v1` bound to the exact admitted request, scan identity,
+  canonical run, artifact digest, and producer run. Vendor credentials remain outside
+  platform source jobs and publication jobs.
 - Ordinary branch-push CI and scanner compatibility remain credentialless. SonarQube
   Cloud automatic analysis is the sole repository Sonar analysis method; the manual
   governance workflow changes only project policy and runs behind the protected

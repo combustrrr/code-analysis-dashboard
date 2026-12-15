@@ -47,6 +47,14 @@ manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surface
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
 
+The optional External SARIF channel is evidence-driven rather than auto-selected. It is
+absent when customer CI supplied no identity-bound envelope, so it cannot make ordinary
+reports incomplete. When present, Coverage lists the exact driver versions and separates
+customer execution from platform scanners. Declarative managed connectors must use the
+strict `vendor-connector-v1` contract: exact repo-profile capabilities, immutable runtime
+pin, reviewed HTTPS egress host, SARIF output, `commercial_or_byok`, and one connector-
+specific non-exportable vault slot. Connector documents contain no shell or command field.
+
 The candidate tooling catalog contains 129 governed channels. Credential Digger and Whispers add
 universal, redacted secret-pattern coverage. Staticcheck, gosec, and govulncheck are
 selected only when `repo_profile.json` proves `language:go`; Clippy and cargo-audit are

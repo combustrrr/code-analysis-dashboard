@@ -25,7 +25,12 @@ def assemble(artifacts: Path, output: Path, identity: dict, producer_repository:
     service_config = load(config_root / 'service.json') if (config_root / 'service.json').exists() else {}
     manifest, catalog = contracts(service_config, manifest, catalog)
     extra_findings, extra_statuses = ingest(service_config, artifacts, identity, run_id)
+    from scripts.code_analysis.external_sarif import ingest as ingest_external_sarif
+    external_findings, external_statuses, manifest, catalog = ingest_external_sarif(
+        artifacts, identity, run_id, manifest, catalog)
     raw.extend(extra_findings)
+    raw.extend(external_findings)
+    extra_statuses.update(external_statuses)
     repository, sha = identity['source_repository'], identity['head_sha']
     contract = evidence_contract.build(manifest, artifacts, repository, sha, [run_id])
     status = channel_status.build(manifest, artifacts, raw, contract, repository, sha)

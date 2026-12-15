@@ -51,7 +51,8 @@
       "type": "string",
       "enum": [
         "DETERMINISTIC",
-        "AI_ADVISORY"
+        "AI_ADVISORY",
+        "EXTERNAL_SARIF"
       ],
       "description": "Evidence lane for provenance tracking"
     },

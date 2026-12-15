@@ -82,6 +82,21 @@ the [system overview](architecture/SYSTEM_OVERVIEW.md), with acceptance evidence
    explicit authorization. Setup PR creation is that repository-specific proposal
    boundary; merge and analysis admission remain separate owner/reviewer decisions.
 
+## Phase 4B deployment and rollback
+
+Deploy the canonical report reader before accepting identity-bound
+`external-sarif-envelope-v1` artifacts. Customer CI retains every vendor credential and
+uploads only the bounded SARIF artifact plus its exact v6 identity envelope; no source-
+executing platform job receives a vendor credential. Enable a declarative connector only
+after its immutable runtime, reviewed egress host, exact applicability, and isolated BYOK
+slot pass the connector audit.
+
+Rollback by disabling the external SARIF admission channel and removing active connector
+documents while retaining the reader fields for already-published reports. Existing
+external findings remain explicitly labeled `external_sarif`; they must never be
+reclassified or re-exported as platform deterministic findings. No storage migration or
+credential copy is required for rollback.
+
 ## Phase 3B deployment and rollback
 
 Deploy the `OnboardingStore` migration and Worker reader/routes before the Pages UI.
