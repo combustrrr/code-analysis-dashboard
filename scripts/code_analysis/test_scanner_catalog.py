@@ -193,7 +193,7 @@ class ScannerCatalogTests(unittest.TestCase):
         self.assertEqual(len(names), len(set(names)))
         self.assertNotIn('queued', {row['state'] for row in portfolio})
         allowed = {'active', 'activation-planned', 'capability-gated',
-                   'setup-required', 'discovery-source'}
+                   'setup-required', 'discovery-source', 'safety-excluded'}
         self.assertLessEqual({row['state'] for row in portfolio}, allowed)
         active_channels = {row.get('channel') for row in portfolio if row['state'] == 'active'}
         self.assertTrue({'ext-flake8-bugbear', 'ext-dlint', 'ext-dodgy',

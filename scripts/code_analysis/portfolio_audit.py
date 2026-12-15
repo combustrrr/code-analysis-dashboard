@@ -8,6 +8,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from scripts.code_analysis.governed_ai_candidates import validate as validate_ai_candidates
+
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "config/code-analysis/proposal-tool-catalog.json"
 PROJECTS = ROOT / ".github/code-analysis/projects.json"
@@ -305,6 +307,10 @@ def build(
     projects_document: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any], str]:
     catalog = json.loads((root / CATALOG.relative_to(ROOT)).read_text(encoding="utf-8"))
+    candidate_assessments = json.loads(
+        (root / "config/code-analysis/governed-ai-candidate-assessments.json").read_text(encoding="utf-8")
+    )
+    validate_ai_candidates(candidate_assessments, catalog)
     service = json.loads((root / "config/code-analysis/service.json").read_text(encoding="utf-8"))
     projects = projects_document
     if projects is None:

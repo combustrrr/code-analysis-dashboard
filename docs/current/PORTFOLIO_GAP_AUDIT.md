@@ -1,6 +1,6 @@
 # Portfolio Gap Audit
 
-Catalog version: `2026.12.43`
+Catalog version: `2026.12.44`
 
 This audit covers the 158 tools in the extended proposal portfolio. Deployed built-in and extension
 aliases remain in `tool-attributions.json`, but are excluded from these proposal counts.

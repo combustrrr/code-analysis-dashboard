@@ -1,6 +1,6 @@
 {
   "schema_version": "portfolio-gap-audit-v1",
-  "catalog_version": "2026.12.43",
+  "catalog_version": "2026.12.44",
   "generated_from": {
     "issue": "https://github.com/combustrrr/code-analysis-dashboard/issues/127",
     "chat_export_sha256": "1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede",
@@ -58,7 +58,7 @@
       "kind": "ai_agent",
       "channel": null,
       "implementation_status": "Pending",
-      "operational_state": "SETUP_REQUIRED",
+      "operational_state": "SAFETY_EXCLUDED",
       "engine_type": "agentic_ai",
       "setup_mode": "auth_or_byok_required",
       "target_domain": "architecture_review",
@@ -74,7 +74,7 @@
       ],
       "repository_evidence": [],
       "gaps": [
-        "Use read-only diff/review mode, BYOK isolation, and exact prompt/model evidence."
+        "Safety review at 5dc9490bb35f found no immutable no-tool/no-shell mode or credentialless Phase 2C broker route; keep excluded until both are proven."
       ]
     },
     {
@@ -183,7 +183,7 @@
       "kind": "ai_agent",
       "channel": null,
       "implementation_status": "Pending",
-      "operational_state": "SETUP_REQUIRED",
+      "operational_state": "SAFETY_EXCLUDED",
       "engine_type": "agentic_ai",
       "setup_mode": "auth_or_byok_required",
       "target_domain": "architecture_review",
@@ -199,7 +199,7 @@
       ],
       "repository_evidence": [],
       "gaps": [
-        "Verify supported headless mode and isolate provider credentials."
+        "Safety review at 5522c6f44ca0 found no immutable no-tool/no-shell mode or credentialless Phase 2C broker route; keep excluded until both are proven."
       ]
     },
     {
@@ -285,7 +285,7 @@
       "kind": "ai_agent",
       "channel": null,
       "implementation_status": "Pending",
-      "operational_state": "SETUP_REQUIRED",
+      "operational_state": "SAFETY_EXCLUDED",
       "engine_type": "agentic_ai",
       "setup_mode": "auth_or_byok_required",
       "target_domain": "architecture_review",
@@ -301,7 +301,7 @@
       ],
       "repository_evidence": [],
       "gaps": [
-        "Define headless read-only review mode, BYOK controls, model identity, and bounded token cost."
+        "Safety review at a637190d501a found no immutable no-tool/no-shell mode or credentialless Phase 2C broker route; keep excluded until both are proven."
       ]
     },
     {
@@ -797,7 +797,7 @@
       "kind": "ai_orchestrator",
       "channel": null,
       "implementation_status": "Pending",
-      "operational_state": "SETUP_REQUIRED",
+      "operational_state": "SAFETY_EXCLUDED",
       "engine_type": "agentic_ai",
       "setup_mode": "auth_or_byok_required",
       "target_domain": "architecture_review",
@@ -807,15 +807,15 @@
       ],
       "usage_tier": "commercial_or_byok",
       "license_spdx": "Apache-2.0",
-      "upstream_url": "https://github.com/block/goose",
-      "attribution_notice": "Upstream: Goose (https://github.com/block/goose). License or terms: Apache-2.0.",
+      "upstream_url": "https://github.com/aaif-goose/goose",
+      "attribution_notice": "Upstream: Goose (https://github.com/aaif-goose/goose). License or terms: Apache-2.0.",
       "source_refs": [
         "issue-127-full-portfolio",
         "chat-export:1b9d39147cdab5c94fbb8e3d214997b82d21576049a90e2edcf69dbf1d6ebede"
       ],
       "repository_evidence": [],
       "gaps": [
-        "Benchmark a headless recipe with BYOK isolation, fixed model identity, and read-only finding access."
+        "Safety review at ef0e0d7a768a found no immutable no-tool/no-shell mode or credentialless Phase 2C broker route; keep excluded until both are proven."
       ]
     },
     {

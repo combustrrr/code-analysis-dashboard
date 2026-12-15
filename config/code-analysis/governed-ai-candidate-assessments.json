@@ -1,0 +1,121 @@
+{
+  "schema_version": "governed-ai-candidate-assessment-v1",
+  "reviewed_at": "2026-12-15",
+  "policy": {
+    "production_external_provider_default": "disabled",
+    "required_controls": [
+      "headless_non_interactive",
+      "read_only_source",
+      "no_tool_or_shell_execution",
+      "credentialless_worker_broker_route",
+      "pre_egress_dlp",
+      "isolated_scanner_vault_slot",
+      "atomic_budget_reservation_and_settlement",
+      "ai_finding_v1_validation_and_quarantine"
+    ],
+    "failed_decision": "fail_closed_excluded"
+  },
+  "candidates": [
+    {
+      "scanner_id": "aider",
+      "upstream_repository": "Aider-AI/aider",
+      "reviewed_revision": "5dc9490bb35f9729ef2c95d00a19ccd30c26339c",
+      "revision_url": "https://github.com/Aider-AI/aider/commit/5dc9490bb35f9729ef2c95d00a19ccd30c26339c",
+      "evidence_urls": [
+        "https://aider.chat/docs/config/options.html",
+        "https://aider.chat/docs/usage/modes.html"
+      ],
+      "controls": {
+        "headless_non_interactive": true,
+        "read_only_source": true,
+        "no_tool_or_shell_execution": false,
+        "credentialless_worker_broker_route": false,
+        "pre_egress_dlp": false,
+        "isolated_scanner_vault_slot": false,
+        "atomic_budget_reservation_and_settlement": false,
+        "ai_finding_v1_validation_and_quarantine": false
+      },
+      "decision": "fail_closed_excluded",
+      "blockers": [
+        "Ask mode and read-only files are documented, but the CLI also exposes repository configuration, environment loading, web, git, lint, test, and shell-command surfaces; a platform-enforced empty tool boundary was not proven.",
+        "The CLI has no reviewed credentialless route through the Phase 2C Worker broker, so live use would require exposing a provider key outside the per-scanner vault boundary."
+      ]
+    },
+    {
+      "scanner_id": "continue-cli",
+      "upstream_repository": "continuedev/continue",
+      "reviewed_revision": "5522c6f44ca0ac3528b37244818fbfa39b5af470",
+      "revision_url": "https://github.com/continuedev/continue/commit/5522c6f44ca0ac3528b37244818fbfa39b5af470",
+      "evidence_urls": [
+        "https://docs.continue.dev/cli/headless-mode",
+        "https://docs.continue.dev/cli/quickstart",
+        "https://docs.continue.dev/cli/tool-permissions"
+      ],
+      "controls": {
+        "headless_non_interactive": true,
+        "read_only_source": true,
+        "no_tool_or_shell_execution": false,
+        "credentialless_worker_broker_route": false,
+        "pre_egress_dlp": false,
+        "isolated_scanner_vault_slot": false,
+        "atomic_budget_reservation_and_settlement": false,
+        "ai_finding_v1_validation_and_quarantine": false
+      },
+      "decision": "fail_closed_excluded",
+      "blockers": [
+        "Headless and readonly modes are documented, but readonly mode still permits read-oriented tools and configured assistants or MCP servers; an immutable deny-all tool and shell boundary was not proven.",
+        "The CLI has no reviewed credentialless route through the Phase 2C Worker broker, so its API key cannot remain confined to the isolated per-scanner vault slot."
+      ]
+    },
+    {
+      "scanner_id": "gemini-cli",
+      "upstream_repository": "google-gemini/gemini-cli",
+      "reviewed_revision": "a637190d501a37d2d25982944c2454512a9c1fee",
+      "revision_url": "https://github.com/google-gemini/gemini-cli/commit/a637190d501a37d2d25982944c2454512a9c1fee",
+      "evidence_urls": [
+        "https://geminicli.com/docs/get-started/configuration/",
+        "https://geminicli.com/docs/reference/configuration/",
+        "https://geminicli.com/docs/reference/tools/"
+      ],
+      "controls": {
+        "headless_non_interactive": true,
+        "read_only_source": false,
+        "no_tool_or_shell_execution": false,
+        "credentialless_worker_broker_route": false,
+        "pre_egress_dlp": false,
+        "isolated_scanner_vault_slot": false,
+        "atomic_budget_reservation_and_settlement": false,
+        "ai_finding_v1_validation_and_quarantine": false
+      },
+      "decision": "fail_closed_excluded",
+      "blockers": [
+        "Non-interactive execution and tool include/exclude settings exist, but the CLI is a repository-aware agent with file, shell, extension, discovery, and policy surfaces; a future-proof empty tool boundary was not proven.",
+        "The CLI has no reviewed credentialless route through the Phase 2C Worker broker, so candidate-specific DLP, vault, budget, and settlement controls are not yet end-to-end."
+      ]
+    },
+    {
+      "scanner_id": "goose",
+      "upstream_repository": "aaif-goose/goose",
+      "reviewed_revision": "ef0e0d7a768a1a512b50c13789f18ca899310421",
+      "revision_url": "https://github.com/aaif-goose/goose/commit/ef0e0d7a768a1a512b50c13789f18ca899310421",
+      "evidence_urls": [
+        "https://github.com/aaif-goose/goose/blob/main/documentation/docs/getting-started/using-extensions.md"
+      ],
+      "controls": {
+        "headless_non_interactive": true,
+        "read_only_source": false,
+        "no_tool_or_shell_execution": false,
+        "credentialless_worker_broker_route": false,
+        "pre_egress_dlp": false,
+        "isolated_scanner_vault_slot": false,
+        "atomic_budget_reservation_and_settlement": false,
+        "ai_finding_v1_validation_and_quarantine": false
+      },
+      "decision": "fail_closed_excluded",
+      "blockers": [
+        "Headless recipes are available, but enabled extensions and MCP tools are configuration-dependent; a clean-room, immutable no-tool and no-shell mode was not proven.",
+        "The CLI has no reviewed credentialless route through the Phase 2C Worker broker, and external-provider execution therefore remains disabled."
+      ]
+    }
+  ]
+}

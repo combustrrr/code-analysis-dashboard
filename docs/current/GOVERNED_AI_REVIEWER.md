@@ -8,6 +8,11 @@ Issues: [#130](https://github.com/combustrrr/code-analysis-dashboard/issues/130)
 `ext-governed-ai-reviewer` is one read-only advisory channel. It proves the complete
 Phase 2A/2B enforcement path without treating model output as deterministic evidence.
 
+It is also the only currently executable governed-AI channel. The Wave B1 review of
+Aider, Continue CLI, Gemini CLI, and Goose found no safe credentialless integration
+that also proves an immutable no-tool/no-shell boundary. Those four remain fail-closed
+portfolio entries; see [the candidate review](WAVE_B1_GOVERNED_AI_CANDIDATE_REVIEW.md).
+
 ## Execution order
 
 1. The isolated vendor adapter builds at most 64 KiB of exact `agent-context-v1` context
