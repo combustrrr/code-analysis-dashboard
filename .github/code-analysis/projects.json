@@ -5,11 +5,11 @@
     "full_name": "combustrrr/code-analysis-dashboard",
     "private": false
   },
-  "tooling_sha": "2066aea75834c2cb98e0c6af630a80acf7b07176",
+  "tooling_sha": "5ef26f502f19f73298e29fadd9f9789a50d026ac",
   "workflow_definition": {
     "schema_version": "workflow-definition-v1",
-    "sha": "2066aea75834c2cb98e0c6af630a80acf7b07176",
-    "digest": "6d9d6502ab1765203b0aebbef932228e9b9897233681abfe0457c6c55ccae854",
+    "sha": "5ef26f502f19f73298e29fadd9f9789a50d026ac",
+    "digest": "816b19e27b18c74752ca1244c0aaf9fbf77bbc3a8e725c3d0b9dd40ca6b52ca8",
     "workflows": {
       ".github/workflows/code-analysis-coordinator.yml": "073f8416969fdba711f75baf3af109ee6de19affd04367ae9dfebbe3c3cc9f7d",
       ".github/workflows/reusable-source.yml": "fdaa539e18d445063630bca6b7fc347866f7ff63a4493e63278be9a19487fe5a",
@@ -521,8 +521,8 @@
   ],
   "scanner_catalog": {
     "schema_version": "scanner-catalog-identity-v1",
-    "version": "2026.12.43",
-    "digest": "7fc0547236ee1d1c2b9f4ae8d7b91edd4713e52dbb8270c2d1c0d2bb07b9ad3d",
+    "version": "2026.12.44",
+    "digest": "db7a60b7fd801206cda99ca11a5d3f0004e4df1ae8e536fe81c0c452901182a1",
     "channel_count": 129,
     "baseline_channels": [
       "checkov",
