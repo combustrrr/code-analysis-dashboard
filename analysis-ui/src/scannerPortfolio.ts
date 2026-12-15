@@ -101,6 +101,15 @@ export type InventoryChannel = {
   reason?: string;
   executed_tool_ids?: string[];
 };
+export type ScannerPolicyDecision = {
+  scanner_id: string;
+  channel: string;
+  decision: string;
+  reason: string;
+  org_locked: boolean;
+  expires_at: string | null;
+  options?: Record<string, unknown> | null;
+};
 export type ClassifiedTool = PortfolioTool & {
   bucket: ScannerBucket;
   applicable: boolean;
@@ -292,6 +301,7 @@ export function classifyPortfolio(
   profile: RepoProfile,
   channels: InventoryChannel[] = [],
   governance: Record<string, GovernanceStatus | undefined> = {},
+  policyDecisions: ScannerPolicyDecision[] = [],
 ): ClassifiedTool[] {
   if (
     portfolio?.schema_version !== "scanner-portfolio-v1" ||
@@ -303,10 +313,17 @@ export function classifyPortfolio(
       const match = applicability(tool, profile),
         configured = channelConfigured(tool, channels),
         completeEvidence = channelHasCompleteEvidence(tool, channels),
-        governed = governance[tool.tool_id];
+        governed = governance[tool.tool_id],
+        policy = policyDecisions.find((row) => row.scanner_id === tool.tool_id);
       let bucket: ScannerBucket,
         reason = match.reason;
-      if (tool.state !== "active") {
+      if (
+        policy?.decision === "repo_disabled" ||
+        policy?.decision === "guardrail_quarantined"
+      ) {
+        bucket = "not_applicable";
+        reason = policy.reason;
+      } else if (tool.state !== "active") {
         bucket = "roadmap";
         reason =
           tool.activation_requirements ||

@@ -214,6 +214,10 @@ class ScannerAccessTests(unittest.TestCase):
     def test_scanner_compatibility_runs_the_patched_schemathesis_canary(self):
         workflow = yaml.safe_load(Path('.github/workflows/14-scanner-compatibility.yml').read_text())
         steps = workflow['jobs']['compatibility']['steps']
+        launcher_install = next(row for row in steps
+                                if row.get('name') == 'Install launcher dependencies from the reviewed lockfile')
+        self.assertEqual(launcher_install['run'],
+                         'npm ci --ignore-scripts --prefix analysis-launcher')
         step = next(row for row in steps
                     if row.get('name') == 'Exercise patched Schemathesis runtime against the Worker canary')
         self.assertIn('--require-hashes --only-binary=:all:', step['run'])

@@ -29,6 +29,8 @@ class WorkspaceDocumentTests(unittest.TestCase):
             'publication_gate': {'satisfied': True},
             'repo_profile': {'schema_version': 'repo-profile-identity-v1',
                              'digest': 'a' * 64, 'capabilities': ['repository']},
+            'analysis_plan': {'schema_version': 'analysis-plan-v1', 'digest': 'b' * 64,
+                              'policy': {'schema_version': 'scanner-policy-resolution-v1'}},
         }
         documents = cast(dict[str, Any], build_workspace_documents(report, findings))
         self.assertEqual(documents['coverage.json']['schema_version'], 'project-coverage-v1')
@@ -37,6 +39,8 @@ class WorkspaceDocumentTests(unittest.TestCase):
                          ['eslint-plugin-security'])
         self.assertEqual(documents['coverage.json']['channels'][1]['ai_execution']['execution_status'], 'succeeded')
         self.assertEqual(documents['coverage.json']['repo_profile']['digest'], 'a' * 64)
+        self.assertEqual(documents['coverage.json']['analysis_plan']['policy']['schema_version'],
+                         'scanner-policy-resolution-v1')
         self.assertEqual(documents['coverage.json']['scanner_portfolio']['proposal_count'], 158)
         self.assertEqual(documents['coverage.json']['scanner_portfolio']['platform_count'], 1)
         self.assertEqual(documents['findings-catalog.json']['pages'], 2)

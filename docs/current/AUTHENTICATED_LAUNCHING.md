@@ -32,7 +32,7 @@ the final confirmation boundary. The Worker
 checks collaborator access and transactionally persists a strict immutable `analysis-request-v6` envelope in the SQLite-backed Durable Object with source
 and fork identities, original/resolved selection, pinned SHA, optional PR context,
 requested channels, tooling/profile digests, a deterministic `repo-profile-identity-v1`,
-an `analysis-plan-v1`, actor, and idempotency key. A 202 means
+an `analysis-plan-v1` containing the resolved three-layer scanner policy, actor, and idempotency key. A 202 means
 accepted/preparing, never scanner completion. Retries with the same idempotency key return
 the existing durable request.
 

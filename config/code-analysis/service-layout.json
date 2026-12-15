@@ -9,6 +9,7 @@
       "config/code-analysis/maintenance-policy.json",
       "config/code-analysis/ai-finding-v1.schema.json",
       "config/code-analysis/agent-context-v1.schema.json",
+      "config/code-analysis/repo-policy-v1.schema.json",
       "config/code-analysis/service.json",
       "config/code-analysis/threat-guidance.json"
     ],
@@ -65,6 +66,7 @@
       ".github/workflows/11-source-analysis.yml",
       "analysis-launcher/worker.mjs",
       "analysis-launcher/scanner-portfolio.mjs",
+      "analysis-launcher/scanner-policy.mjs",
       "analysis-launcher/wrangler.jsonc",
       "scripts/deployment/register_github_app.py"
     ],

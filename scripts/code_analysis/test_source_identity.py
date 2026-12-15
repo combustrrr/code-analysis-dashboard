@@ -1,10 +1,14 @@
+import hashlib
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from scripts.code_analysis.source_identity import (
     download_artifact_with_retry,
     execution_jobs_with_terminal_conclusions,
     producer_artifacts_with_consistency_wait,
+    verify_repository_policy_source,
 )
 
 
@@ -67,6 +71,29 @@ class ExecutionJobConsistencyTests(unittest.TestCase):
                 download_artifact_with_retry('owner/repo', 42)
         gh.assert_called_once()
         sleep.assert_not_called()
+
+
+class RepositoryPolicyIdentityTests(unittest.TestCase):
+    def test_valid_policy_bytes_match_the_immutable_digest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            content = b'schema_version: repo-policy-v1\n'
+            (root / '.code-analysis.yml').write_bytes(content)
+            verify_repository_policy_source(root, {
+                'state': 'valid', 'digest': hashlib.sha256(content).hexdigest(),
+            })
+
+    def test_policy_drift_and_unplanned_policy_fail_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / '.code-analysis.yml').write_text(
+                'schema_version: repo-policy-v1\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'differs'):
+                verify_repository_policy_source(root, {
+                    'state': 'valid', 'digest': '0' * 64,
+                })
+            with self.assertRaisesRegex(ValueError, 'appeared'):
+                verify_repository_policy_source(root, {'state': 'absent', 'digest': None})
 
 
 if __name__ == '__main__':

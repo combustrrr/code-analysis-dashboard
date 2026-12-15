@@ -2,6 +2,7 @@ import {readBody, BodyLimitError, resolveLimit, DEFAULT_LIMITS} from './request-
 import {canonicalReportTarget, publicReports} from './reports.mjs';
 import {validatePortableProfile} from './profile-policy.mjs';
 import {analysisPlan,manifestEntries,repoProfile} from './repo-profiler.mjs';
+import {REPO_POLICY_PATH,resolveScannerPolicy,validateRequestedPolicyChannels} from './scanner-policy.mjs';
 import {SCANNER_PORTFOLIO,portfolioTool} from './scanner-portfolio.mjs';
 import {MODEL_PRICING_TABLE,resolveModelPricing} from './model-pricing.mjs';
 import {budgetLimits,reviewedProviderUrl} from './ai-governance.mjs';
@@ -57,6 +58,10 @@ async function digest(value) {
   const bytes = new TextEncoder().encode(stable(value));
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
+async function rawDigest(value) {
+  const bytes = new TextEncoder().encode(value);
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
 export async function buildScanIdentity(repoId, branchName, prNumber, headSha) {
   const pr=prNumber??0;
   if(!Number.isSafeInteger(repoId)||repoId<=0||typeof branchName!=='string'||!branchName||branchName.length>255||/[\u0000-\u001f\u007f]/.test(branchName)||!Number.isSafeInteger(pr)||pr<0||!SHA.test(headSha||''))throw new TypeError('Invalid scan identity');
@@ -77,11 +82,12 @@ function scannerChoices(project, capabilities=null) {
     const group=SCANNER_GROUPS.find(values=>values.includes(channel));
     const required=SCANNER_CAPABILITIES[channel]||[],capabilitySet=new Set(capabilities?.capabilities||[]),applicable=!capabilities||BASELINE_SCANNERS.has(channel)||required.every(value=>capabilitySet.has(value));
     const status=!supported||UNAVAILABLE_SCANNERS.has(channel)?'NOT_AVAILABLE':!applicable?'NOT_APPLICABLE':'READY';
+    const blocker=UNAVAILABLE_SCANNERS.has(channel)?'quarantine':!supported?'unsupported':!applicable?'capability':null;
     const unavailableReason=UNAVAILABLE_SCANNERS.has(channel)?`Security quarantine (fail closed): ${UNAVAILABLE_SCANNER_REASONS[channel]}`:!supported?'No registered adapter in this tooling revision.':!applicable?`Immutable source does not provide required capabilities: ${required.join(', ')}`:channel==='coderabbit-ai-advisory'?'Available only when analyzing an open pull request.':'';
     // Fast analysis removes revision/scanner setup; it does not reduce coverage.
     // CodeRabbit remains contextual because it requires an open pull request.
     const approvedDefault = channel !== 'coderabbit-ai-advisory';
-    return {id:channel,layer:BASELINE_SCANNERS.has(channel)?'baseline':'extension',required_capabilities:required,mode,group:group?.join('+')||channel,status,reason:unavailableReason,default_selected:status==='READY'&&approvedDefault,selectable:status==='READY'};
+    return {id:channel,layer:BASELINE_SCANNERS.has(channel)?'baseline':'extension',required_capabilities:required,mode,group:group?.join('+')||channel,status,reason:unavailableReason,blocker,default_selected:status==='READY'&&approvedDefault,selectable:status==='READY'};
   });
   for(const group of SCANNER_GROUPS){
     const members=choices.filter(value=>group.includes(value.id));
@@ -301,11 +307,14 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     const sourceCapabilities={schema_version:'source-capability-identity-v1',inventory_schema_version:capabilityEvidence.schema_version,digest:await digest(capabilityEvidence),capabilities:capabilityEvidence.capabilities,evidence:capabilityEvidence.evidence,file_count:capabilityEvidence.file_count};
     const profile = {enabled_scanners:[...project.enabled_scanners].sort(),deferred_channels:project.deferred_channels || {},native_feedback_enabled:false,profile:project.profile || {}};
     const profileDigest = await digest(profile);
-    const channels = scannerChoices(project,capabilityEvidence).map(channel=>{
+    const detectedChannels = scannerChoices(project,capabilityEvidence).map(channel=>{
       if(channel.id==='coderabbit-ai-advisory'&&selection.kind!=='pr')return {...channel,status:'NOT_APPLICABLE',reason:'CodeRabbit review evidence requires an open pull request.',default_selected:false,selectable:false};
       return channel;
     });
-    const planBase={...analysisPlan(channels,repoProfileIdentity),repo_profile_digest:repoProfileIdentity.digest,scanner_catalog_digest:configuration.scanner_catalog.digest};
+    let policyResolution;try{policyResolution=await resolveScannerPolicy({text:manifestText[REPO_POLICY_PATH],present:blobs.some(row=>row.path===REPO_POLICY_PATH),channels:detectedChannels,portfolio:SCANNER_PORTFOLIO,mandatory_channels:project.mandatory_scanners||[],groups:SCANNER_GROUPS,organization:{revision:0,private_repo_usage_tiers:['free_oss','copyleft','public_oss_only','commercial_or_byok'],ai_default_enabled:true},repository_private:false,sha256:rawDigest});}
+    catch(error){throw new Failure(409,String(error.message||error),'invalid_repository_policy');}
+    const channels=policyResolution.channels;
+    const planBase={...analysisPlan(channels,repoProfileIdentity),policy:policyResolution.policy,repo_profile_digest:repoProfileIdentity.digest,scanner_catalog_digest:configuration.scanner_catalog.digest};
     const plan={...planBase,digest:await digest(planBase)};
     const branchName=prContext?.head_branch||(selection.kind==='branch'?selection.ref:'@detached');
     const scanIdentity=await buildScanIdentity(prContext?.head_repository_id||source.id,branchName,prContext?.number||0,targetSha);
@@ -423,7 +432,8 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     if(!requestedChannels.length)throw new Failure(409,'The trusted project has no usable default scanner channel.','default_channels_unavailable');
     if(SCANNER_GROUPS.some(group=>group.some(channel=>requestedChannels.includes(channel))&&!group.every(channel=>requestedChannels.includes(channel))))throw new Failure(409,'The trusted default scanner policy contains an incomplete shared lane.','default_channels_unavailable');
     const targetSha=current.target_sha;
-    const fastPlanBase={...analysisPlan(current.channels,current.repo_profile,requestedChannels),repo_profile_digest:current.repo_profile.digest,scanner_catalog_digest:current.scanner_catalog.digest};
+    validateRequestedPolicyChannels(current.channels,requestedChannels);
+    const fastPlanBase={...analysisPlan(current.channels,current.repo_profile,requestedChannels),policy:current.analysis_plan.policy,repo_profile_digest:current.repo_profile.digest,scanner_catalog_digest:current.scanner_catalog.digest};
     const fastPlan={...fastPlanBase,digest:await digest(fastPlanBase)};
     const intent={schema_version:'analysis-request-v6',request_id:requestId,execution_repository_id:repository.id,project_id:project.id,source_repository:source.full_name,source_repository_id:source.id,selection:current.selection,selection_source:selectionSource,resolved_selection:{repository:source.full_name,repository_id:source.id,kind:'commit',ref:targetSha},source_sha:targetSha,target_sha:targetSha,pr_context:current.pr_context,scan_identity:current.scan_identity,requested_channels:[...requestedChannels].sort((left,right)=>left.localeCompare(right)),tooling_sha:current.tooling_sha,workflow_definition:current.workflow_definition,scanner_catalog:current.scanner_catalog,repo_profile:current.repo_profile,analysis_plan:fastPlan,source_capabilities:current.source_capabilities,profile_digest:current.profile_digest,profile_mode:project.profile.mode,analysis_key:{project_id:String(project.id),source_repository_id:source.id,target_sha:targetSha,scan_identity_key:current.scan_identity.key,tooling_sha:current.tooling_sha,workflow_definition_digest:current.workflow_definition.digest,scanner_catalog_digest:current.scanner_catalog.digest,repo_profile_digest:current.repo_profile.digest,analysis_plan_digest:fastPlan.digest,source_capability_digest:current.source_capabilities.digest,profile_digest:current.profile_digest},actor_id:actor.id,idempotency_key:idempotencyKey.toLowerCase(),run_again:false,preview_id:crypto.randomUUID(),created_at:new Date().toISOString()};
     const admittedBody=await admit(intent);
@@ -604,6 +614,7 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     const current = await revisionSnapshot(configuration, project, source, preview.selection);
     const channelChoices=current.channels;
     if (input.requested_channels.some(channel=>!channelChoices.some(value=>value.id===channel&&value.selectable))) throw new Failure(400,'A selected scanner channel is not available in the shared service catalog for this revision.','invalid_channels');
+    try{validateRequestedPolicyChannels(channelChoices,input.requested_channels);}catch(error){throw new Failure(400,error.message,'org_guardrail_required');}
     if (current.target_sha !== preview.target_sha.toLowerCase() || current.profile_digest !== preview.profile_digest || current.tooling_sha !== preview.tooling_sha || current.workflow_definition.sha!==preview.workflow_definition.sha || current.workflow_definition.digest!==preview.workflow_definition.digest || current.scanner_catalog.digest!==preview.scanner_catalog_digest || current.repo_profile.digest!==preview.repo_profile_digest || current.analysis_plan.digest!==preview.analysis_plan_digest || current.source_capabilities.digest!==preview.source_capability_digest || stable(current.pr_context) !== stable(preview.pr_context || null)) throw new Failure(409,'The selected ref, workflow definition, scanner catalog, repository profile, analysis plan, or PR context changed after preview. Refresh it before confirming.','stale_preview');
     if (input.requested_channels.includes('coderabbit-ai-advisory')&&!current.pr_context) throw new Failure(400,'CodeRabbit review evidence requires an open pull request.','invalid_channels');
     if (signedPreview.exp <= Date.now()) throw new Failure(409,'The revision preview expired. Refresh it before confirming.','preview_expired');
@@ -613,7 +624,7 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     const selection = current.selection;
     const checkoutRepository=current.pr_context?.head_repository||source.full_name;
     const checkoutRepositoryId=current.pr_context?.head_repository_id||source.id;
-    const selectedPlanBase={...analysisPlan(channelChoices,current.repo_profile,input.requested_channels),repo_profile_digest:current.repo_profile.digest,scanner_catalog_digest:current.scanner_catalog.digest};
+    const selectedPlanBase={...analysisPlan(channelChoices,current.repo_profile,input.requested_channels),policy:current.analysis_plan.policy,repo_profile_digest:current.repo_profile.digest,scanner_catalog_digest:current.scanner_catalog.digest};
     const selectedPlan={...selectedPlanBase,digest:await digest(selectedPlanBase)};
     const intent = {schema_version:'analysis-request-v6',request_id:requestId,execution_repository_id:repository.id,project_id:project.id,source_repository:source.full_name,source_repository_id:source.id,selection,resolved_selection:{repository:checkoutRepository,repository_id:checkoutRepositoryId,kind:'commit',ref:targetSha},source_sha:targetSha,target_sha:targetSha,pr_context:current.pr_context,scan_identity:current.scan_identity,requested_channels:[...input.requested_channels].sort((left,right)=>left.localeCompare(right)),tooling_sha:current.tooling_sha,workflow_definition:current.workflow_definition,scanner_catalog:current.scanner_catalog,repo_profile:current.repo_profile,analysis_plan:selectedPlan,source_capabilities:current.source_capabilities,profile_digest:current.profile_digest,profile_mode:project.profile.mode,analysis_key:{project_id:String(project.id),source_repository_id:source.id,target_sha:targetSha,scan_identity_key:current.scan_identity.key,tooling_sha:current.tooling_sha,workflow_definition_digest:current.workflow_definition.digest,scanner_catalog_digest:current.scanner_catalog.digest,repo_profile_digest:current.repo_profile.digest,analysis_plan_digest:selectedPlan.digest,source_capability_digest:current.source_capabilities.digest,profile_digest:current.profile_digest},actor_id:actor.id,idempotency_key:input.idempotency_key.toLowerCase(),run_again:input.run_again===true,preview_id:preview.preview_id,created_at:new Date().toISOString()};
     const admittedBody=await admit(intent);

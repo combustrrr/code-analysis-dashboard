@@ -37,6 +37,14 @@ test('manifest fetch selection is bounded and excludes generated dependency tree
   assert.deepEqual(manifestEntries(entries).map(row=>row.path),['deploy/app.yaml','package.json']);
 });
 
+test('repository policy remains inside the bounded manifest batch',()=>{
+  const entries=Array.from({length:80},(_,index)=>({type:'blob',path:`manifests/${String(index).padStart(3,'0')}.yaml`,size:20}));
+  entries.push({type:'blob',path:'.code-analysis.yml',size:100});
+  const selected=manifestEntries(entries).map(row=>row.path);
+  assert.equal(selected.length,64);
+  assert.equal(selected[0],'.code-analysis.yml');
+});
+
 test('repository profile rejects unsafe paths',()=>{
   assert.throws(()=>repoProfile([{type:'blob',path:'../secret.py',size:1}]),/unsafe path/);
 });

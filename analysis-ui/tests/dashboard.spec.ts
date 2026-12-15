@@ -219,6 +219,10 @@ test.describe('production shell',()=>{
   await expect(page.getByText('Atheris',{exact:true})).toBeVisible();
   await expect(page.getByText('Schemathesis',{exact:true})).toBeVisible();
   await expect(page.getByText('Coverage does not guarantee that the code is secure')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Repository overrides and organization guardrails'})).toBeVisible();
+  await expect(page.getByLabel('Scanner policy overrides')).toContainText('.code-analysis.yml was evaluated on 2026-12-15');
+  await expect(page.getByText('Org locked',{exact:true}).first()).toBeVisible();
+  await expectAxeClean(page);
  });
 
  test('coverage inventory exposes four exclusive buckets with URL-backed filters and responsive layout',async({page})=>{

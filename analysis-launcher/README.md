@@ -29,6 +29,15 @@ targets; current collaborator `pull` access is required to launch; `admin` is re
 Target profiles are managed in the versioned central registry. A setup PR does not admit
 an installed repository as an executable target.
 
+Before previewing an admitted revision, the Worker reads an optional root
+`.code-analysis.yml`, validates the strict `repo-policy-v1` contract, and resolves it
+between immutable repository profiling and non-overridable organization guardrails.
+The result and raw source digest are part of the immutable analysis-plan digest. Unknown
+fields, unsafe paths, arbitrary flags, stale previews, missing locked scanners, and
+attempts to bypass quarantine or usage-tier rules fail closed. Raw policy text is not
+returned as a report contract; sanitized decisions, reasons, expiries, and reviewed
+options are.
+
 ## Operational guards
 
 - **Per-endpoint request body limits** fail closed (`request-limits.mjs`):

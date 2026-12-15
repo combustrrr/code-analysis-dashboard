@@ -2,7 +2,7 @@
 
 Status: **Current visualization companion**
 
-Last reviewed: 2026-12-14
+Last reviewed: 2026-12-15
 
 Owner: repository maintainers
 
@@ -50,6 +50,10 @@ exports are also available:
 - [Identity and publication](diagrams/06-identity-publication.png)
 - [Governed AI](diagrams/07-governed-ai.png)
 - [Delivery and promotion](diagrams/08-delivery-promotion.png)
+
+Regenerate the numbered exports and combined overview from the eight Mermaid blocks with
+`powershell -File scripts/docs/render-architecture-blueprint.ps1`, then inspect every
+changed image for clipped labels, unreadable crossings, and correct numbered flow.
 
 ## 1. System context and trust zones
 
@@ -206,7 +210,10 @@ sequenceDiagram
   UI->>Worker: 2. Preview branch, PR, or commit
   Worker->>GitHub: 3. Verify access and resolve exact SHA
   GitHub-->>Worker: 4. Return server-derived repository and revision
-  Worker->>Worker: 5. Build canonical scan identity and digests
+  Worker->>Worker: 5A. Build deterministic repo profile
+  Worker->>Worker: 5B. Apply strict repository overrides
+  Worker->>Worker: 5C. Enforce organization guardrails
+  Worker->>Worker: 5D. Build canonical scan identity and digests
   Worker->>Queue: 6. Admit strict analysis-request-v6
   Queue-->>Worker: 7. Accept generation and idempotent request ID
   Worker-->>UI: 8. Return HTTP 202 Preparing
@@ -297,32 +304,38 @@ before durable admission.
 ```mermaid
 flowchart LR
   tree["1A. Immutable repository tree"]
-  profiler["2. repo_profiler"]
-  profile["3A. repo_profile.json"]
   catalog["1B. proposal-tool-catalog.json"]
-  policy["1C. Org policy, BYOK state, and security quarantine"]
-  router["3B. Deterministic applicability router"]
+  repopolicy["1C. Optional .code-analysis.yml"]
+  orgpolicy["1D. Org policy and platform quarantine"]
+  profiler["2. repo_profiler"]
+  profile["3. repo_profile.json"]
+  autodetect["4A. Layer 1: deterministic applicability"]
+  overrides["4B. Layer 2: strict repository overrides"]
+  guardrails["4C. Layer 3: non-overridable guardrails"]
 
-  active["4A. Active and Running"]
-  unlock["4B. Ready to Unlock"]
-  skip["4C. Not Applicable"]
-  roadmap["4D. Platform Roadmap"]
+  active["5A. Active and Running"]
+  unlock["5B. Ready to Unlock"]
+  skip["5C. Not Applicable"]
+  roadmap["5D. Platform Roadmap"]
 
-  selection["5. User selection or Fast analysis"]
-  plan["6. analysis_plan.json"]
-  parallel["7. Independent scanner jobs"]
-  outcome["8. Per-channel terminal status"]
+  selection["6. User selection or Fast analysis"]
+  plan["7. Digested analysis_plan.json"]
+  parallel["8. Independent scanner jobs"]
+  outcome["9. Per-channel terminal status and policy evidence"]
 
   tree --> profiler
   profiler --> profile
-  profile --> router
-  catalog --> router
-  policy --> router
+  profile --> autodetect
+  catalog --> autodetect
+  autodetect --> overrides
+  repopolicy -->|"Reason, expiry, safe options"| overrides
+  overrides --> guardrails
+  orgpolicy -->|"Mandatory baseline, usage tier, quarantine"| guardrails
 
-  router -->|"Applicable and zero config"| active
-  router -->|"Applicable but key or repo config required"| unlock
-  router -->|"Capability absent or fail-closed quarantine"| skip
-  router -->|"Cataloged but not executable"| roadmap
+  guardrails -->|"Applicable and zero config"| active
+  guardrails -->|"Applicable but key or repo config required"| unlock
+  guardrails -->|"Capability absent, suppressed, or quarantined"| skip
+  guardrails -->|"Cataloged but not executable"| roadmap
 
   active --> selection
   unlock -->|"After guided setup passes"| selection
@@ -331,10 +344,12 @@ flowchart LR
   parallel --> outcome
 ```
 
-The router has no hardcoded scanner wave list. It combines catalog metadata,
-deterministic profile capabilities, setup mode, organization policy, key
-readiness, and security quarantine. The UI reason must be the same reason used
-by server-side admission and workflow applicability.
+The router has no hardcoded scanner wave list. Repository policy can document a
+temporary suppression or non-standard layout, but it cannot bypass an organization
+lock, private-repository usage-tier rule, credential boundary, or security quarantine.
+Expired suppressions fail open. The raw policy digest, evaluation date, and sanitized
+decision set are bound into `analysis_plan.json`; the UI reason is the same reason used
+by server-side admission and published report metadata.
 
 ## 6. Canonical identity and evidence publication
 
@@ -496,7 +511,7 @@ Update this page in the same pull request when any of these change:
 - a runtime component, deployment unit, trust boundary, or credential scope;
 - `analysis-request-v6`, identity, admission, queue, or publication semantics;
 - repository onboarding, target selection, revocation, or deletion behavior;
-- scanner applicability, the four-bucket model, or security quarantine behavior;
+- scanner applicability, policy precedence, the four-bucket model, or security quarantine behavior;
 - AI DLP, validation, BYOK, pricing, budget, or provider-broker boundaries; or
 - CI gates, deployment order, rollback, or protected tooling promotion.
 
@@ -506,8 +521,12 @@ For converter stability:
 2. Keep labels short and put detail in prose below the diagram.
 3. Prefer one directional flow and avoid crossing arrows where possible.
 4. Do not add `click`, `classDef`, themes, raw HTML, icons, or image URLs.
-5. Validate each block and update the **Last reviewed** date before merge.
-6. Link to contracts rather than copying volatile limits or run IDs.
+5. Validate each block, inspect the rendered output, and regenerate every maintained
+   PNG/SVG export affected by the Mermaid change.
+6. Keep principal nodes and flows numbered so prose and review comments can identify
+   the same end-to-end step.
+7. Update the **Last reviewed** date before merge.
+8. Link to contracts rather than copying volatile limits or run IDs.
 
 ## Authoritative sources
 

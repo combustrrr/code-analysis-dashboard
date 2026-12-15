@@ -264,6 +264,41 @@ class QueueContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'analysis plan digest'):
             scanner_target(claim)
 
+    def test_resolved_policy_requires_locked_scanners_and_is_digest_bound(self):
+        claim = self.intent()
+        intent = claim['intent']
+        plan = intent['analysis_plan']
+        plan['policy'] = {
+            'schema_version': 'scanner-policy-resolution-v1',
+            'evaluation_date': '2026-12-15',
+            'source': {'path': '.code-analysis.yml', 'state': 'valid',
+                       'digest': 'd' * 64, 'schema_version': 'repo-policy-v1'},
+            'repository_private': False,
+            'organization': {'revision': 1, 'mandatory_channels': ['gitleaks'],
+                             'private_repo_usage_tiers': ['free_oss'],
+                             'ai_default_enabled': False},
+            'overrides': {'schema_version': 'repo-policy-v1', 'disabled_scanners': [],
+                          'enabled_scanners': [], 'scanner_options': {}},
+            'decisions': [{'scanner_id': 'gitleaks', 'channel': 'gitleaks',
+                           'decision': 'org_locked', 'reason': 'Mandatory baseline.',
+                           'org_locked': True, 'expires_at': None, 'options': None}],
+        }
+        plan['digest'] = hashlib.sha256(json.dumps(
+            {key: value for key, value in plan.items() if key != 'digest'},
+            sort_keys=True, separators=(',', ':'), ensure_ascii=False,
+        ).encode()).hexdigest()
+        intent['analysis_key']['analysis_plan_digest'] = plan['digest']
+        scanner_target(claim)
+        intent['requested_channels'] = []
+        plan['phase_2a']['lanes'][0]['selected'] = False
+        plan['digest'] = hashlib.sha256(json.dumps(
+            {key: value for key, value in plan.items() if key != 'digest'},
+            sort_keys=True, separators=(',', ':'), ensure_ascii=False,
+        ).encode()).hexdigest()
+        intent['analysis_key']['analysis_plan_digest'] = plan['digest']
+        with self.assertRaisesRegex(ValueError, 'organization-locked'):
+            scanner_target(claim)
+
     def test_queue_intent_handoff_is_deterministic_bounded_and_digest_checked(self):
         intent = self.intent()['intent']
         first = encode_queue_intent(intent)
