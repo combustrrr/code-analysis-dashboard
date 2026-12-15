@@ -91,8 +91,9 @@ def build_analysis_channels(catalog: dict, artifacts: Path | None,
             "scanner_version": native.get("scanner_version") or (gate or {}).get("scanner_version"),
             "test_exit_code": native.get("test_exit_code"),
             "coverage_exit_code": native.get("coverage_exit_code"),
-            "executed_tool_ids": native.get("executed_tool_ids", []),
+            "executed_tool_ids": native.get("executed_tool_ids") or (gate or {}).get("executed_tool_ids", []),
             "ai_execution": (gate or {}).get("ai_execution"),
+            "external_tools": (gate or {}).get("external_tools", []),
         })
     return rows
 

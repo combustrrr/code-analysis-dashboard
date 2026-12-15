@@ -300,6 +300,14 @@ def audit() -> list[str]:
         *validate_all_locks(),
         *validate_npm_locks(),
     ]
+    try:
+        from scripts.code_analysis.vendor_connectors import CONNECTORS, _load, validate, validate_directory
+
+        validate_directory()
+        for example in sorted(CONNECTORS.glob("*.example.json")):
+            validate(_load(example))
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        errors.append(f"vendor connector policy validation failed: {exc}")
     for path in sorted(WORKFLOWS.glob("*.y*ml")):
         relative = path.relative_to(ROOT).as_posix()
         try:

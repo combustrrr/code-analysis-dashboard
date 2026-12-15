@@ -8,6 +8,12 @@ uses Semantic Versioning.
 
 ### Added
 
+- Added an identity-bound, size-bounded SARIF 2.1.0 evidence channel for findings
+  produced in customer-controlled CI, with stable fingerprints and explicit external
+  tool/version provenance in canonical reports and Coverage.
+- Added a strict declarative vendor-connector contract requiring immutable runtime pins,
+  exact repository-profile applicability, reviewed egress hosts, connector-specific
+  non-exportable BYOK slots, and SARIF-only output.
 - Added server-derived GitHub App organization/account discovery, installation-level
   onboarding defaults, immutable repository profiling, exact managed-workflow diff
   preview, and idempotent one-click Setup PR creation on a dedicated branch.
@@ -31,6 +37,9 @@ uses Semantic Versioning.
 
 ### Security
 
+- External SARIF ingestion rejects malformed schemas, mixed scan identities, path
+  traversal, oversized or digest-mismatched artifacts, while connector validation rejects
+  command fields, mutable runtimes, cross-scanner vault slots, and unreviewed egress.
 - Upgraded the dashboard lint toolchain so every resolved `minimatch` is patched, moved
   preferred-branch dispatch permission to its one privileged job, added a direct private
   vulnerability-reporting link, and enforced SHA-256 hash locks for workflow Python

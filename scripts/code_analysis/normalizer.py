@@ -333,7 +333,8 @@ class Finding:
         else:
             message = re.sub(r"\s+", " ", self.message.strip())
             anchor = f"fallback:{self.source_tool}:{self.rule_id}:{message}"
-        lane = ":AI_ADVISORY" if self.evidence_source == "AI_ADVISORY" else ""
+        lane = (":AI_ADVISORY" if self.evidence_source == "AI_ADVISORY"
+                else ":EXTERNAL_SARIF" if self.evidence_source == "EXTERNAL_SARIF" else "")
         return f"{canonicalize_file(self.file)}:{self.start_line}:{concept}:{anchor}{lane}"
 
 
@@ -973,8 +974,8 @@ class SarifExporter:
         rules: dict[str, dict] = {}
 
         for f in findings:
-            if f.is_duplicate:
-                continue  # only export canonical findings
+            if f.is_duplicate or f.evidence_source != "DETERMINISTIC":
+                continue  # only platform-executed deterministic canonical findings are re-exported
 
             rule_id = f"{f.source_tool}/{f.rule_id}"
             if rule_id not in rules:
@@ -1066,7 +1067,7 @@ class SonarExternalIssuesExporter:
 
     def export(self, findings: list[Finding], output_path: Path) -> None:
         eligible = [f for f in findings if not f.is_duplicate
-                    and f.evidence_source != "AI_ADVISORY"
+                    and f.evidence_source == "DETERMINISTIC"
                     and f.source_tool != "SonarQube Cloud" and f.file and f.start_line > 0]
         rules: dict[str, dict[str, Any]] = {}
         issues: list[dict[str, Any]] = []

@@ -26,6 +26,12 @@ configuration; source repositories remain read-only.
 New scanner channels appear in Issues, Scanners, overview counts and provenance
 through the existing report contract. No frontend scanner-specific component is needed.
 
+For customer-run commercial or internal tools, prefer the current
+[External SARIF contract](EXTERNAL_SARIF_AND_VENDOR_CONNECTORS.md) instead of adding a
+source adapter. It keeps vendor credentials outside platform jobs and accepts only the
+strict identity-bound SARIF evidence package. The adapter instructions below remain for
+platform-owned, reviewed execution lanes.
+
 The connected dashboard profile also runs two credentialless runtime UI channels at
 the selected immutable revision. `ext-axe-accessibility` executes the reviewed
 Playwright/axe WCAG 2.1 AA browser gate. `ext-lighthouse-ui` executes the reviewed

@@ -1,0 +1,6 @@
+{
+  "schema_version": "vendor-egress-allowlist-v1",
+  "hosts": [
+    "api.snyk.io"
+  ]
+}

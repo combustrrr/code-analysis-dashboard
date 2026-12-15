@@ -140,7 +140,7 @@ def build(snapshot: dict, identity: dict, output: Path, *, producer_repository: 
             if oid not in observations:
                 raise ValueError("finding references missing observation")
             o = observations[oid]
-            origins.append({k: o.get(k) for k in ("scanner_family", "rule", "file", "start_line", "raw_artifact", "observation_id")})
+            origins.append({k: o.get(k) for k in ("scanner_family", "rule", "file", "start_line", "raw_artifact", "observation_id", "tool_version", "evidence_source")})
         secret = any(secret_observation(observations[oid]) for oid in finding['observation_ids'])
         name = finding.get("file", "")
         line = finding.get("start_line", 0)
@@ -154,9 +154,24 @@ def build(snapshot: dict, identity: dict, output: Path, *, producer_repository: 
                "page": len(details) // 100}
         if finding.get("evidence_source") == "AI_ADVISORY":
             row["provenance"] = "ai_agent"
+        elif finding.get("evidence_source") == "EXTERNAL_SARIF":
+            row["provenance"] = "external_sarif"
         detail = {**row, "origins": origins, "source": None, "source_start": None, "source_url": None}
         if row.get("provenance") == "ai_agent" and isinstance(finding.get("ai_advisory"), dict):
             detail["ai_advisory"] = finding["ai_advisory"]
+        if row.get("provenance") == "external_sarif":
+            external = [observations[oid].get("external_sarif") for oid in finding["observation_ids"]
+                        if isinstance(observations[oid].get("external_sarif"), dict)]
+            detail["external_sarif"] = {
+                "engine_type": "external_sarif",
+                "tools": sorted({(row.get("tool_name", ""), row.get("tool_version", ""))
+                                 for row in external}),
+                "producer_runs": sorted({(row.get("producer_repository", ""),
+                                            row.get("producer_workflow", ""),
+                                            row.get("producer_run_id", 0),
+                                            row.get("producer_run_attempt", 0))
+                                           for row in external}),
+            }
         if safe_file(name):
             detail["source_url"] = f"https://github.com/{identity['source_repository']}/blob/{identity['head_sha']}/{quote(name, safe='/')}" + (f"#L{line}" if line else "")
             if source and name not in secret_files:

@@ -84,6 +84,7 @@ flowchart LR
   subgraph external["Optional external providers"]
     vendors["5C. Vendor scanners"]
     llm["5D. Reviewed LLM provider"]
+    customerci["5E. Customer-controlled CI"]
   end
 
   user -->|"HTTPS"| ui
@@ -98,6 +99,7 @@ flowchart LR
   setuppr -->|"Managed workflow only"| source
   actions -->|"Sanitized bounded snapshot"| vendors
   actions -->|"DLP-approved context through broker"| llm
+  customerci -->|"Bounded identity-bound SARIF 2.1.0"| actions
   secrets -->|"Server-side custody only"| worker
   r2 --> reports
   reports --> ui
@@ -111,6 +113,9 @@ Boundary summary:
   or publication credentials.
 - Vendor jobs receive a bounded credentialless snapshot and only their own
   credential.
+- Customer-controlled CI keeps vendor credentials and execution outside the
+  platform. Only strict SARIF plus exact v6 identity and producer provenance
+  crosses into the publication boundary.
 - The onboarding token is restricted to one server-derived repository, one setup
   branch, one managed workflow path, and one pull request. It cannot write the
   default branch.
@@ -154,6 +159,7 @@ flowchart TB
     scanners["8B. Independent deterministic scanners"]
     governedai["8C. Governed AI reviewer"]
     vendorjobs["8D. Optional vendor scanners"]
+    externalintake["8E. External SARIF intake validator"]
   end
 
   shell --> chunk
@@ -186,11 +192,13 @@ flowchart TB
   sourceflow --> scanners
   vendorflow --> governedai
   vendorflow --> vendorjobs
+  vendorflow --> externalintake
   profiler -->|"repo_profile.json and analysis_plan.json"| scanners
 
   scanners -->|"Bounded artifacts and status"| publisher
   governedai -->|"AI advisory evidence"| publisher
   vendorjobs -->|"Vendor evidence"| publisher
+  externalintake -->|"EXTERNAL_SARIF evidence"| publisher
   publisher -->|"Validated manifest and selector index"| r2store
   publisher -->|"Fenced completion"| queuedo
 ```
@@ -216,6 +224,7 @@ sequenceDiagram
   participant Profile as Repo profiler
   participant Scan as Scanner lanes
   participant Vendor as Isolated vendor lanes
+  participant External as Customer CI SARIF intake
   participant Publish as Publisher
   participant R2 as R2 storage
 
@@ -241,6 +250,9 @@ sequenceDiagram
   and Credential-isolated lanes
     Coord->>Vendor: 13B. Run selected vendor or governed AI scanner
     Vendor-->>Coord: 14B. Return sanitized evidence and explicit status
+  and Customer-controlled external lane
+    External->>Coord: 13C. Supply bounded SARIF plus exact v6 envelope
+    Coord->>External: 14C. Validate digest, paths, driver, and producer identity
   end
 
   Coord->>Queue: 15. Verify newest request and publication fence
@@ -334,6 +346,7 @@ flowchart LR
   selection["6. User selection or Fast analysis"]
   plan["7. Digested analysis_plan.json"]
   parallel["8. Independent scanner jobs"]
+  connectors["8B. Declarative connector contracts"]
   outcome["9. Per-channel terminal status and policy evidence"]
 
   tree --> profiler
@@ -354,6 +367,8 @@ flowchart LR
   unlock -->|"After guided setup passes"| selection
   selection --> plan
   plan --> parallel
+  unlock -->|"Reviewed BYOK and allowlisted egress only"| connectors
+  connectors --> parallel
   parallel --> outcome
 ```
 
@@ -375,6 +390,7 @@ flowchart TB
   lease["3A. Generation and lease-token fence"]
 
   native["3B. Native scanner artifacts"]
+  external["3E. Customer-CI SARIF and v6 envelope"]
   statuses["3C. Explicit channel statuses"]
   normalize["4. Sanitize, normalize, and deduplicate"]
   provenance["3D. Run ID, attempt, source, tooling, profile, attribution"]
@@ -394,6 +410,7 @@ flowchart TB
   identity --> lease
 
   native --> normalize
+  external -->|"Strict schema, size, digest, and relative paths"| normalize
   statuses --> normalize
   normalize --> assemble
   provenance --> assemble

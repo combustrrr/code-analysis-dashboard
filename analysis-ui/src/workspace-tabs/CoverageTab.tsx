@@ -26,6 +26,8 @@ type Channel = {
   class: string;
   status: string;
   evidence_state?: string;
+  evidence_source?: string;
+  external_tools?: { name: string; version: string }[];
   findings: number | null;
   reason: string;
   workflow: string;
@@ -196,6 +198,12 @@ function ChannelEvidence({ channels }: { channels: Channel[] }) {
                       <dt>Class</dt>
                       <dd>{channel.class}</dd>
                     </div>
+                    {channel.evidence_source === "EXTERNAL_SARIF" && (
+                      <div>
+                        <dt>Engine</dt>
+                        <dd><Tag color="cyan">External SARIF</Tag></dd>
+                      </div>
+                    )}
                     <div>
                       <dt>Findings</dt>
                       <dd>
@@ -216,6 +224,11 @@ function ChannelEvidence({ channels }: { channels: Channel[] }) {
                       </div>
                     )}
                   </dl>
+                  {channel.external_tools?.length ? (
+                    <p className="external-sarif-tools">
+                      Customer-CI tools: {channel.external_tools.map((tool) => `${tool.name} ${tool.version}`).join(", ")}
+                    </p>
+                  ) : null}
                   <details>
                     <summary>Workflow and evidence limits</summary>
                     <p>

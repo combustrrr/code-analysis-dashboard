@@ -86,8 +86,9 @@ def stable_id(repository: str, finding: dict[str, Any]) -> str:
         normalized_anchor(finding),
         correlation_anchor(finding),
     )
-    if finding.get("evidence_source") == "AI_ADVISORY":
-        fields = (*fields, "AI_ADVISORY")
+    evidence_lane = finding.get("evidence_source")
+    if evidence_lane in {"AI_ADVISORY", "EXTERNAL_SARIF"}:
+        fields = (*fields, evidence_lane)
     digest = hashlib.sha256("\0".join(canonical_text(item) for item in fields).encode("utf-8")).hexdigest()
     return f"{IDENTITY_VERSION}:{digest}"
 
@@ -147,7 +148,8 @@ def canonicalize(raw_findings: list[dict[str, Any]], repository: str, run: dict[
 
     groups: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for raw in raw_findings:
-        lane = "AI_ADVISORY" if raw.get("evidence_source") == "AI_ADVISORY" else "DETERMINISTIC"
+        evidence_source = raw.get("evidence_source")
+        lane = evidence_source if evidence_source in {"AI_ADVISORY", "EXTERNAL_SARIF"} else "DETERMINISTIC"
         groups[(lane, compatibility_fingerprint(raw))].append(raw)
 
     findings: list[dict[str, Any]] = []
@@ -160,8 +162,10 @@ def canonicalize(raw_findings: list[dict[str, Any]], repository: str, run: dict[
             json.dumps(row, sort_keys=True, ensure_ascii=False)))
         primary = members[0]
         native_ai_id = str(primary.get("native_result_id") or "")
-        sid = (native_ai_id if lane == "AI_ADVISORY"
-               and re.fullmatch(r"ai-finding-v1:[0-9a-f]{64}", native_ai_id)
+        native_pattern = (r"ai-finding-v1:[0-9a-f]{64}" if lane == "AI_ADVISORY"
+                          else r"external-sarif-v1:[0-9a-f]{64}" if lane == "EXTERNAL_SARIF"
+                          else "")
+        sid = (native_ai_id if native_pattern and re.fullmatch(native_pattern, native_ai_id)
                else stable_id(repository, primary))
         member_observations: list[dict[str, Any]] = []
         for member in members:
@@ -185,6 +189,8 @@ def canonicalize(raw_findings: list[dict[str, Any]], repository: str, run: dict[
                 "native_url": str(member.get("native_url") or ""),
                 "evidence_source": str(member.get("evidence_source") or "DETERMINISTIC"),
             }
+            if member.get("evidence_source") == "EXTERNAL_SARIF":
+                observation["external_sarif"] = dict(member.get("external_sarif") or {})
             base_observation_id = observation_id(sid, run, observation)
             occurrence = observation_occurrences[base_observation_id]
             observation_occurrences[base_observation_id] += 1
