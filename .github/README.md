@@ -33,6 +33,17 @@ trusted adapter, then regenerate; never hand-edit generated scanner jobs.
 - `pages.yml`: static UI build and publication.
 - `worker-deploy.yml`: validated Cloudflare Worker deployment.
 
+## Claude Code review
+
+`workflows/claude-review.yml` runs the official Claude Code Action on pull-request
+updates and responds to `@claude` comments from repository members. The action and
+checkout references are pinned to reviewed commits. Configure the value of the
+repository Actions secret `CLAUDE_CODE_OAUTH_TOKEN` through GitHub settings; never commit or
+print the value. Claude receives only review-scoped GitHub permissions and this one
+model-inference credential. Its findings are advisory and do not replace deterministic
+checks or maintainer approval. See [ADR-0015](../docs/decisions/0015-claude-code-action-reviewer.md)
+and [issue #490](https://github.com/combustrrr/code-analysis-dashboard/issues/490).
+
 Generated workflows must be regenerated from the Python generator. Workflow changes
 must preserve source isolation, credential separation, exact provenance, and branch
 protection.
