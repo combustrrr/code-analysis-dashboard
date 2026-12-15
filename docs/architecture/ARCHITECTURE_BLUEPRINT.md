@@ -119,39 +119,47 @@ Boundary summary:
 
 ```mermaid
 flowchart TB
-  browser["1. Browser application"]
+  shell["1. Pages shell detects workspace or session"]
+  chunk["2A. Preload authenticated application chunk"]
+  bootstrap["2B. Start authenticated bootstrap in parallel"]
+  browser["3. Hydrated browser application"]
 
   subgraph edge["Cloudflare runtime"]
-    router["2. Worker router and security headers"]
-    authapi["3A. OAuth, session, and authorization API"]
-    repoapi["3B. Repository and report API"]
-    onboardapi["3C. Onboarding and admission API"]
-    aigateway["3D. AI governance broker"]
+    router["4. Worker router and security headers"]
+    authapi["5A. OAuth, session, and authorization API"]
+    repoapi["5B. Batched repository and report API"]
+    onboardapi["5C. Onboarding and admission API"]
+    aigateway["5D. AI governance broker"]
+    authcache["5E. Session-bound 60-second authorization and 15-second register cache"]
 
-    authdo[("4A. Auth exchange and session DO")]
-    queuedo[("4B. Analysis queue DO")]
-    onboarddo[("4C. Onboarding and admission DO")]
-    aido[("4D. AI vault and budget DO")]
-    r2store[("8. R2 reports and temporary evidence")]
-    kvstore[("4E. KV service state")]
+    authdo[("6A. Auth exchange and session DO")]
+    queuedo[("6B. Analysis queue DO")]
+    onboarddo[("6C. Onboarding and admission DO")]
+    aido[("6D. AI vault and budget DO")]
+    r2store[("10. R2 reports and temporary evidence")]
+    kvstore[("6E. KV service state")]
   end
 
   subgraph platform["GitHub control plane"]
-    registry["5A. Trusted projects.json registry"]
-    githubapi["5B. OAuth and GitHub App APIs"]
-    coordinator["5C. Protected coordinator workflow"]
-    sourceflow["5D. Generated reusable source workflow"]
-    vendorflow["5E. Generated reusable vendor workflow"]
-    publisher["7. Trusted publisher"]
+    registry["7A. Trusted projects.json registry"]
+    githubapi["7B. OAuth and GitHub App APIs"]
+    coordinator["7C. Protected coordinator workflow"]
+    sourceflow["7D. Generated reusable source workflow"]
+    vendorflow["7E. Generated reusable vendor workflow"]
+    publisher["9. Trusted publisher"]
   end
 
   subgraph execution["Isolated execution lanes"]
-    profiler["6A. Deterministic repo profiler"]
-    scanners["6B. Independent deterministic scanners"]
-    governedai["6C. Governed AI reviewer"]
-    vendorjobs["6D. Optional vendor scanners"]
+    profiler["8A. Deterministic repo profiler"]
+    scanners["8B. Independent deterministic scanners"]
+    governedai["8C. Governed AI reviewer"]
+    vendorjobs["8D. Optional vendor scanners"]
   end
 
+  shell --> chunk
+  shell --> bootstrap
+  chunk --> browser
+  bootstrap --> browser
   browser --> router
   router --> authapi
   router --> repoapi
@@ -159,6 +167,8 @@ flowchart TB
   router --> aigateway
 
   authapi --> authdo
+  authapi --> authcache
+  repoapi --> authcache
   repoapi --> queuedo
   repoapi --> r2store
   onboardapi --> onboarddo
@@ -185,10 +195,13 @@ flowchart TB
   publisher -->|"Fenced completion"| queuedo
 ```
 
-The Worker is the control plane. GitHub Actions is the execution plane. R2 is
-the report and evidence plane. Durable Objects serialize only the identities and
-operations that require consistency; independent repository revisions and
-scanner lanes remain parallel.
+The Pages shell starts the authenticated application import and bootstrap request in
+parallel. The Worker is the control plane. GitHub Actions is the execution plane. R2 is
+the report and evidence plane. Read-only authorization may reuse only the identity-bound
+60-second session verification; the project register is reusable for at most 15 seconds
+and is cleared on logout. Expiry or a confirmed revocation returns to a live GitHub check
+and fails closed. Durable Objects serialize only the identities and operations that
+require consistency; independent repository revisions and scanner lanes remain parallel.
 
 ## 3. End-to-end analysis request
 
@@ -370,8 +383,9 @@ flowchart TB
   assets[("6. Immutable R2 assets")]
   manifest[("7. Exact scan manifest")]
   index[("8. Repository scan selector index")]
-  selector["9. Branch and PR selector"]
-  report["10. Distinct exact-revision report"]
+  batch["9. One bounded report-bootstrap read"]
+  selector["10. Branch and PR selector"]
+  report["11. Distinct exact-revision report"]
   previous["Fallback. Previous valid report"]
 
   tuple --> identity
@@ -388,7 +402,10 @@ flowchart TB
   assemble -->|"Upload"| assets
   assets -->|"Commit exact references"| manifest
   manifest -->|"Update selectable target"| index
-  index --> selector
+  assets --> batch
+  manifest --> batch
+  index --> batch
+  batch --> selector
   selector --> report
 
   previous -. "Retained when new publication fails" .-> report
@@ -397,7 +414,11 @@ flowchart TB
 Publication is complete only when the immutable assets, exact scan manifest, and
 selector index agree. Missing or corrupt evidence is unavailable, never silently
 converted into zero findings. Branch and pull-request reports remain
-independently addressable.
+independently addressable. The first report open fetches the index, selected manifest,
+and one allowlisted, size-bounded initial evidence shard through a single endpoint. Both
+the Worker and browser verify the manifest identity, byte count, and SHA-256 digest; a
+large shard is omitted from the batch and remains available through the normal exact
+asset route.
 
 ## 7. Governed AI reviewer and BYOK boundary
 

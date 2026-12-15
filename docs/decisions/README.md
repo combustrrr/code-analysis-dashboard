@@ -18,6 +18,7 @@ current structure.
 | [ADR-0010](0010-server-scoped-setup-pr-onboarding.md) | Accepted | Derive GitHub App scope server-side and create setup pull requests only on dedicated branches |
 | [ADR-0011](0011-arbitrary-repository-admission-and-lifecycle.md) | Accepted | Admit arbitrary installed repositories with server-derived targeting and revocable lifecycle state |
 | [ADR-0012](0012-three-layer-scanner-policy.md) | Accepted | Resolve profile detection, repository overrides, and non-overridable organization guardrails into one immutable plan |
+| [ADR-0013](0013-parallel-auth-bootstrap-and-batched-report-read.md) | Accepted | Parallelize authenticated boot and batch the first integrity-checked report read |
 
 Use [ADR-0000](0000-template.md) as the template for new decisions. Follow the process
 in [documentation governance](../governance/DOCUMENTATION.md).

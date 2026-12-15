@@ -3,8 +3,10 @@ import {parseAppRoute} from './appRoutes';
 // Read current repository-owned reports without bundling data into the UI build.
 type ManifestAsset={sha256:string;bytes:number};
 type ManifestTarget={id:string;collected_run:number;documents?:Record<string,string>;assets:Record<string,ManifestAsset>;[key:string]:unknown};
-type RepositoryManifest={targets:ManifestTarget[];current_overlay?:ManifestTarget;metrics?:unknown;[key:string]:unknown};
+type RepositoryManifest={schema_version?:string;scan_identity?:{key?:string};targets:ManifestTarget[];current_overlay?:ManifestTarget;metrics?:unknown;[key:string]:unknown};
 type ScanIndex={schema_version:'analysis-scan-index-v1';preferred_scan_key?:string;available_scans:Array<{scan_key:string;[key:string]:unknown}>;[key:string]:unknown};
+type InitialAsset={document:string;target_id:string;overlay:false;name:string;sha256:string;bytes:number;body_base64:string};
+type ReportBootstrap={schema_version:'report-bootstrap-v1';index:ScanIndex;selected_scan_key:string|null;manifest:RepositoryManifest|null;initial_asset:InitialAsset|null};
 const manifests = new Map<string, {at:number; value:RepositoryManifest}>();
 const manifestRequests = new Map<string, Promise<RepositoryManifest>>();
 const indexes = new Map<string,{at:number;value:ScanIndex}>();
@@ -28,7 +30,7 @@ export async function reportFetch(path:string,init:RequestInit={}) {
  }
  return response;
 }
-function selection() {const route=parseAppRoute();return 'projectId' in route&&route.kind!=='settings'?{repository:import.meta.env.VITE_DEFAULT_EXECUTION_REPOSITORY||'combustrrr/code-analysis-dashboard',project:route.projectId,target:route.kind==='project'?route.target||null:null}:{repository:null,project:null,target:null};}
+function selection() {const route=parseAppRoute();return 'projectId' in route&&route.kind!=='settings'?{repository:import.meta.env.VITE_DEFAULT_EXECUTION_REPOSITORY||'combustrrr/code-analysis-dashboard',project:route.projectId,target:route.kind==='project'?route.target||null:null,view:route.kind==='project'?route.view:null}:{repository:null,project:null,target:null,view:null};}
 export function hasRepositorySelection() {const s=selection();return !!(applicationEndpoint&&s.repository&&s.project);}
 async function response(path:string,signal?:AbortSignal) {
  const r=await reportFetch(path,{signal});if(!r.ok){let payload:{error?:string;code?:string}={};try{payload=await r.json();}catch{}const error=new Error(payload.error||'Report unavailable.') as Error & {status?:number;code?:string};error.status=r.status;error.code=payload.code;throw error;}return r;
@@ -39,16 +41,39 @@ export async function repositoryJson<T>(path:string,signal?:AbortSignal):Promise
    if(fixtureBuild)return (await response(path,signal)).json() as Promise<T>;
    throw new Error('Live report endpoint is not configured.');
   }
-   const {repository,project}=selection();
+   const selectedRoute=selection(),{repository,project}=selectedRoute;
   const base=`${applicationEndpoint}/api/public/`;
    const projectQuery=new URLSearchParams({repository:repository!,project_id:project!});
    const indexKey=projectQuery.toString();let indexEntry=indexes.get(indexKey);
    if(!indexEntry||Date.now()-indexEntry.at>MANIFEST_CACHE_MS){
     signal?.throwIfAborted();let request=indexRequests.get(indexKey);const started=cacheGeneration;
-    if(!request){request=(async()=>await (await response(base+'scans?'+projectQuery)).json() as ScanIndex)();indexRequests.set(indexKey,request);request.finally(()=>{if(indexRequests.get(indexKey)===request)indexRequests.delete(indexKey);}).catch(()=>{});}
+    if(!request){request=(async()=>{
+      const bootstrapQuery=new URLSearchParams(projectQuery),routed=/^[a-f0-9]{64}$/.test(selectedRoute.target||'')?selectedRoute.target!:null,initialDocument=selectedRoute.view==='coverage'?'coverage.json':['overview','issues','report'].includes(selectedRoute.view||'')?'project-overview.json':null;
+      if(routed)bootstrapQuery.set('scan_key',routed);if(initialDocument)bootstrapQuery.set('initial_document',initialDocument);
+      const bundle=await (await response(base+'report-bootstrap?'+bootstrapQuery,signal)).json() as ReportBootstrap;
+      if(bundle.schema_version!=='report-bootstrap-v1'||bundle.index?.schema_version!=='analysis-scan-index-v1'||!Array.isArray(bundle.index.available_scans))throw new Error('Report bootstrap is incompatible.');
+      if(bundle.selected_scan_key!==null&&!/^[a-f0-9]{64}$/.test(bundle.selected_scan_key))throw new Error('Report bootstrap identity is invalid.');
+      if(bundle.selected_scan_key&&!bundle.index.available_scans.some(value=>value.scan_key===bundle.selected_scan_key))throw new Error('Report bootstrap identity is not present in the scan index.');
+      if(routed&&bundle.selected_scan_key!==routed)throw new Error('Report bootstrap selected a different scan identity.');
+      if(bundle.selected_scan_key&&(bundle.manifest?.schema_version!=='analysis-report-v1'||bundle.manifest.scan_identity?.key!==bundle.selected_scan_key||!Array.isArray(bundle.manifest.targets)))throw new Error('Report bootstrap manifest identity is invalid.');
+      if(!bundle.selected_scan_key&&(bundle.manifest!==null||bundle.initial_asset!==null))throw new Error('Report bootstrap returned evidence without a scan identity.');
+      if(bundle.initial_asset&&!bundle.manifest)throw new Error('Report bootstrap returned initial evidence without a manifest.');
+      if(bundle.manifest&&bundle.selected_scan_key&&started===cacheGeneration){
+        const manifestQuery=new URLSearchParams(projectQuery);manifestQuery.set('scan_key',bundle.selected_scan_key);const manifestKey=manifestQuery.toString();
+        manifests.set(manifestKey,{at:Date.now(),value:bundle.manifest});if(manifests.size>10)manifests.delete(manifests.keys().next().value!);
+        const initial=bundle.initial_asset,target=initial&&bundle.manifest.targets.find(value=>value.id===initial.target_id),metadata=initial&&target?.assets?.[initial.name];
+        if(initial){
+          if(!target||target.documents?.[initial.document]!==initial.name||!metadata||metadata.sha256!==initial.sha256||metadata.bytes!==initial.bytes)throw new Error('Initial report evidence identity is invalid.');
+          const binary=atob(initial.body_base64),bytes=Uint8Array.from(binary,value=>value.charCodeAt(0)),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),value=>value.toString(16).padStart(2,'0')).join('');
+          if(bytes.byteLength!==initial.bytes||hash!==initial.sha256)throw new Error('Initial report evidence failed its integrity check.');
+          const assetKey=manifestKey+'/'+initial.name;shards.set(assetKey,Promise.resolve(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json() as Record<string,unknown>));
+        }
+      }
+      return bundle.index;
+    })();indexRequests.set(indexKey,request);request.finally(()=>{if(indexRequests.get(indexKey)===request)indexRequests.delete(indexKey);}).catch(()=>{});}
     const value=await request;signal?.throwIfAborted();if(value.schema_version!=='analysis-scan-index-v1'||!Array.isArray(value.available_scans))throw new Error('Scan index is incompatible.');indexEntry={at:Date.now(),value};if(started===cacheGeneration)indexes.set(indexKey,indexEntry);
    }
-   const routedScanKey=/^[a-f0-9]{64}$/.test(selection().target||'')?selection().target!:null;
+   const routedScanKey=/^[a-f0-9]{64}$/.test(selectedRoute.target||'')?selectedRoute.target!:null;
    const selectedScanKey=routedScanKey||indexEntry.value.preferred_scan_key||null;
    if(!selectedScanKey){if(path==='data/index.json')return {...indexEntry.value,launch_endpoint:applicationEndpoint,publishing_repository:repository,repository_assets:true,targets:[]} as T;throw new Error('No scan report is published for this project.');}
    const query=new URLSearchParams(projectQuery);query.set('scan_key',selectedScanKey);

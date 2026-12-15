@@ -135,18 +135,34 @@ transaction and sealed Worker OAuth state expire after ten minutes.
 `POST /api/auth/redeem` returns the versioned `auth-bootstrap-v1` identity,
 capabilities, and trusted project registry in one response. The opaque application
 handle is retained in `sessionStorage`; `GET /api/bootstrap` restores the same tab after
-a refresh. A new tab has no handle and must sign in. Return hashes are parsed through
+a refresh. On a workspace route or when that handle exists, the static Pages shell starts
+the authenticated React chunk and `GET /api/bootstrap` in parallel; the authentication
+hook consumes the same in-memory bootstrap promise instead of issuing a duplicate request.
+A new tab has no handle and must sign in. Return hashes are parsed through
 the application's route contract and project IDs are checked against the trusted
 registry before restoration. `/api/session`, `/api/projects`, `/api/logout`, and the
 legacy redeem fields remain available during the bounded cached-asset compatibility
 window.
 
 Read-only requests may reuse a successful collaborator verification for 60 seconds.
-Bootstrap, periodic access polling, analysis launch, configuration changes, and every
-other mutation verify GitHub live. GitHub rate limits, ambiguous 403 responses, timeouts,
+Bootstrap and private report reads honor that identity- and execution-repository-bound
+freshness window. The Worker may reuse the verified project register for at most 15
+seconds, keyed to the opaque session and authorization timestamp, to avoid repeating the
+GitHub, queue, branch-head, and report fan-out during initial navigation. Logout clears
+the register cache. Periodic `/api/session` access polling, analysis launch,
+configuration changes, expired authorization, and every other mutation verify GitHub
+live. GitHub rate limits, ambiguous 403 responses, timeouts,
 and 5xx responses retain the session for retry; a confirmed collaborator 404 or identity
 change revokes it. `POST /api/auth/logout` deletes the durable session before attempting
 GitHub token revocation.
+
+The first report open uses `report-bootstrap-v1` to retrieve the canonical scan index,
+selected strict-v6 manifest, and one allowlisted initial evidence shard in one request.
+The optional shard is capped at a 4 MiB hard maximum and omitted when larger. It is accepted
+only when its target/document membership, compressed byte count, and SHA-256 digest
+match the manifest; the browser repeats the byte and digest verification before
+decompression. Later assets retain the exact scan-qualified endpoint and integrity
+checks. Batch validation failure does not fall back to a legacy report path.
 
 Repository mode normally requires current execution-host collaborator access for
 project-registry and launch APIs. A signed-in user who is not an execution-host
