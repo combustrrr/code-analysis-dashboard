@@ -17,6 +17,7 @@ Authoritative current-state material for the deployed service.
 | Scanner selection and coverage | [Scanner coverage](SCANNER_COVERAGE.md) | Current |
 | Workflow annotation evidence | [Workflow annotations](WORKFLOW_ANNOTATIONS.md) | Current contract |
 | Governed AI advisory pilot | [Governed AI reviewer](GOVERNED_AI_REVIEWER.md) | Current; external provider disabled by default |
+| Wave B1 AI CLI safety review | [Governed AI candidate review](WAVE_B1_GOVERNED_AI_CANDIDATE_REVIEW.md) | Aider, Continue CLI, Gemini CLI, and Goose fail-closed excluded pending a no-tool broker route |
 | Channel completion semantics | [Channel status contract](CHANNEL_STATUS_CONTRACT.md) | Authoritative |
 | Threat reports | [Threat reports](THREAT_REPORTS.md) | Current |
 | Community health | [Community health configuration](COMMUNITY_HEALTH.md) | Current |

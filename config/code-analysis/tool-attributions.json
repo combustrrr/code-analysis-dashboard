@@ -1,6 +1,6 @@
 {
   "schema_version": "tool-attributions-v1",
-  "catalog_version": "2026.12.43",
+  "catalog_version": "2026.12.44",
   "tools": [
     {
       "tool_id": "aider",
@@ -287,8 +287,8 @@
       "channel": null,
       "usage_tier": "commercial_or_byok",
       "license_spdx": "Apache-2.0",
-      "upstream_url": "https://github.com/block/goose",
-      "attribution_notice": "Upstream: Goose (https://github.com/block/goose). License or terms: Apache-2.0."
+      "upstream_url": "https://github.com/aaif-goose/goose",
+      "attribution_notice": "Upstream: Goose (https://github.com/aaif-goose/goose). License or terms: Apache-2.0."
     },
     {
       "tool_id": "langgraph",
