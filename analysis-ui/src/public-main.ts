@@ -10,12 +10,18 @@ import './landing-refinement.css';
 import './landing-stripe-inspired.css';
 import {landingShell} from './landing-shell';
 import {beginGitHubSignIn,readSessionHandle} from './authClient';
+import {preloadAuthenticatedBootstrap,validBootstrapEndpoint} from './authBootstrap';
 
 const callback = new URLSearchParams(location.hash.slice(1));
-const needsApplication = location.hash.startsWith('#/') || callback.has('analysis_auth') || callback.has('analysis_auth_error') || Boolean(readSessionHandle());
+const sessionHandle=readSessionHandle();
+const needsApplication = location.hash.startsWith('#/') || callback.has('analysis_auth') || callback.has('analysis_auth_error') || Boolean(sessionHandle);
 
 if (needsApplication) {
-  void import('./main');
+  performance.mark('analysis-auth-app-import-start');
+  const application=import('./main');
+  const endpoint=validBootstrapEndpoint(import.meta.env.VITE_LAUNCH_ENDPOINT);
+  if(endpoint&&sessionHandle){performance.mark('analysis-auth-bootstrap-start');void preloadAuthenticatedBootstrap(endpoint,sessionHandle)?.catch(()=>{});}
+  void application;
 } else {
   const root = document.getElementById('root');
   if (!root) throw new Error('Application root is missing.');

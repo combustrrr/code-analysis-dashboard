@@ -50,6 +50,20 @@ test('branch and pull-request scan manifests remain independently addressable',a
  try{for(const key of [scanKey,otherScanKey]){const response=await publicReports(new Request(reportUrl('owner/isolated',key)),{ANALYSIS_REPORTS:reports});assert.equal(response.status,200);assert.equal((await response.json()).scan_identity.key,key);}}finally{globalThis.fetch=original;}
 });
 
+test('report bootstrap batches the canonical index, manifest, and bounded initial evidence',async()=>{
+ const original=globalThis.fetch;globalThis.fetch=githubFor('owner/batched');
+ const bytes=new Uint8Array([31,139,8,0,1,2,3]),name='analysis-'+'c'.repeat(64)+'.json.gz',target={id:'current:1',documents:{'project-overview.json':name},assets:{[name]:{bytes:bytes.byteLength,sha256:createHash('sha256').update(bytes).digest('hex')}}};
+ const index={schema_version:'analysis-scan-index-v1',project_id:'1',analysis_repository:'owner/batched',preferred_scan_key:scanKey,available_scans:[{scan_key:scanKey,repo_id:mainIdentity.repo_id,branch_name:mainIdentity.branch_name,pr_number:mainIdentity.pr_number,head_sha:mainIdentity.head_sha}]};
+ const document=manifest('owner/batched',mainIdentity,{current_target_id:target.id,targets:[target]});
+ const reports={get:async key=>key===reportIndexStorageKey('owner/batched','1')?{json:async()=>index}:key===reportStorageKey('owner/batched',scanKey)?{json:async()=>document}:key===reportStorageKey('owner/batched',scanKey,name)?{body:bytes}:null};
+ try{
+  const response=await publicReports(new Request('https://worker.example/api/public/report-bootstrap?repository=owner/batched&project_id=1&initial_document=project-overview.json'),{ANALYSIS_REPORTS:reports});
+  assert.equal(response.status,200,await response.clone().text());const payload=await response.json();assert.equal(payload.schema_version,'report-bootstrap-v1');assert.equal(payload.selected_scan_key,scanKey);assert.equal(payload.manifest.scan_identity.key,scanKey);assert.equal(payload.initial_asset.name,name);assert.equal(payload.initial_asset.body_base64,Buffer.from(bytes).toString('base64'));
+  const capped=await publicReports(new Request('https://worker.example/api/public/report-bootstrap?repository=owner/batched&project_id=1&initial_document=project-overview.json'),{ANALYSIS_REPORTS:reports,REPORT_BOOTSTRAP_ASSET_BYTES:'1'});assert.equal(capped.status,200);assert.equal((await capped.json()).initial_asset,null);
+  assert.equal((await publicReports(new Request('https://worker.example/api/public/report-bootstrap?repository=owner/batched&project_id=1&initial_document=../../secret'),{ANALYSIS_REPORTS:reports})).status,400);
+ }finally{globalThis.fetch=original;}
+});
+
 test('report identity mismatch fails closed without trying another path',async()=>{
  const original=globalThis.fetch;globalThis.fetch=githubFor('owner/mismatch');let reads=0;
  const reports={get:async key=>{reads++;return key===reportStorageKey('owner/mismatch',scanKey)?{json:async()=>manifest('owner/mismatch',otherIdentity)}:null;}};

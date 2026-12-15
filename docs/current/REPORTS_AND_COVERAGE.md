@@ -46,6 +46,14 @@ exact-head `AI_ADVISORY` channel.
 
 The project analyst loading sequence, `project-overview-v1`, and sanitized collaborator audit ZIP are documented in [PROJECT_ANALYST_WORKSPACE.md](PROJECT_ANALYST_WORKSPACE.md). Audit ZIPs are prebuilt during publication and remain in private R2; the Worker never assembles them on demand or exposes a browser-supplied object key.
 
+Opening a report begins with one `report-bootstrap-v1` request rather than serial scan
+index, manifest, and first-asset requests. The response binds the canonical scan index to
+the selected exact manifest and may include one allowlisted compressed overview or
+coverage shard up to the 4 MiB hard maximum. Both Worker and browser validate the
+target/document membership, byte count, and SHA-256 digest. Larger evidence is omitted
+from the batch and read later through its exact scan-qualified asset route; invalid
+schema, identity, or integrity fails closed without a legacy-path fallback.
+
 A completed strict `analysis-request-v6` publication is successful only after both
 the immutable `analysis-scans/<scan_key>/manifest` and the project scan index are
 written. The index is the authoritative selector inventory for branch and pull-request

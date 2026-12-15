@@ -9,8 +9,11 @@ configured-project, report, or launch access.
 
 DASHBOARD_ACCESS is set to collaborators. The Worker identifies the signed-in
 GitHub user and uses its repository-scoped App installation token to check exact
-collaborator membership on every protected request. Missing App access or GitHub
-API failures deny access. The repository owner qualifies through the same check.
+collaborator membership before establishing the bounded read authorization described
+below. Mutations and explicit session checks verify live; protected read requests may
+reuse only the same identity- and execution-repository-bound verification for at most
+60 seconds. Missing App access or GitHub API failures after that window deny access. The
+repository owner qualifies through the same check.
 Responses use private, no-store caching. Installation on another organization or
 account requires that owner's approval and exposes only the repositories selected in
 GitHub's installation settings.
@@ -78,9 +81,14 @@ indefinitely. The opaque session handle is retained for this retry unless the Wo
 authoritatively returns a sign-out action.
 
 Successful collaborator and capability verification is cached in that session record
-for at most 60 seconds for protected reads. Bootstrap, periodic access checks, and every
+for at most 60 seconds for protected reads, including bootstrap and private report reads.
+The Worker may retain a project-register snapshot for at most 15 seconds, scoped by the
+opaque handle, verified execution-repository ID, and authorization timestamp; logout
+clears it. The browser starts its authenticated chunk and bootstrap request in parallel
+but stores no bootstrap response outside memory. Periodic `/api/session` checks and every
 mutation verify GitHub live. A confirmed collaborator `404` or identity mismatch deletes
-the session. Rate limits, GitHub permission ambiguity, timeouts, and provider failures
+the session and prevents a cached register from being served. Rate limits, GitHub
+permission ambiguity, timeouts, and provider failures
 fail closed after the cache expires but retain the handle for a bounded retry; they are
 not translated into access revocation.
 

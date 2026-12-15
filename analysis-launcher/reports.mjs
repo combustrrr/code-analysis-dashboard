@@ -5,8 +5,11 @@ import {EXECUTION_REPOSITORY, EXECUTION_REPOSITORY_ID, validateTargetRegistry} f
 const apiCache=new Map();
 const projectConfigCache=new Map();
 const GITHUB_METADATA_CACHE_MS=5*60*1000;
+const MAX_REPORT_BOOTSTRAP_ASSET_BYTES=4*1024*1024;
 const HEX64=/^[a-f0-9]{64}$/;
 const sha256=async value=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(value))))].map(byte=>byte.toString(16).padStart(2,'0')).join('');
+const sha256Bytes=async value=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',value))].map(byte=>byte.toString(16).padStart(2,'0')).join('');
+const base64Bytes=value=>{let encoded='';for(let offset=0;offset<value.length;offset+=0x8000)encoded+=String.fromCharCode(...value.subarray(offset,offset+0x8000));return btoa(encoded);};
 async function validScanIdentity(value,key){
  if(!value||value.schema_version!=='scan-identity-v1'||!Number.isSafeInteger(value.repo_id)||value.repo_id<=0||typeof value.branch_name!=='string'||!value.branch_name||value.branch_name.length>255||/[\u0000-\u001f\u007f]/.test(value.branch_name)||!Number.isSafeInteger(value.pr_number)||value.pr_number<0||!/^[a-f0-9]{40}$/.test(value.head_sha||'')||value.key!==key||!HEX64.test(value.slot_key||''))return false;
  const components=[value.repo_id,value.branch_name,value.pr_number,value.head_sha];return await sha256(components)===value.key&&await sha256(components.slice(0,3))===value.slot_key;
@@ -54,12 +57,39 @@ export function canonicalReportTarget(manifest) {
 }
 export async function publicReports(request,env,{authorizeProject}={}) {
   const url = new URL(request.url);
-  if (request.method !== 'GET' || !['/api/public/scans','/api/public/manifest','/api/public/asset','/api/public/threat-report'].includes(url.pathname)) return null;
+  if (request.method !== 'GET' || !['/api/public/scans','/api/public/manifest','/api/public/asset','/api/public/threat-report','/api/public/report-bootstrap'].includes(url.pathname)) return null;
   const repository = url.searchParams.get('repository');
   const project = url.searchParams.get('project_id');
   const requestedScanKey=url.searchParams.get('scan_key');
   if (!REPO.test(repository || '') || (env.APPLICATION_MODE === 'repositories' && (repository.toLowerCase() !== EXECUTION_REPOSITORY.toLowerCase() || env.ANALYSIS_REPOSITORY?.toLowerCase() !== EXECUTION_REPOSITORY.toLowerCase() || Number(env.ANALYSIS_REPOSITORY_ID) !== EXECUTION_REPOSITORY_ID)) || !/^[1-9][0-9]*$/.test(project || '')) return Response.json({error:'Invalid repository or project.'},{status:400});
-  if(url.pathname.endsWith('/scans')?requestedScanKey!==null:!/^[a-f0-9]{64}$/.test(requestedScanKey||''))return Response.json({error:'A canonical scan identity is required.'},{status:400});
+  if(url.pathname.endsWith('/scans')?requestedScanKey!==null:url.pathname.endsWith('/report-bootstrap')?requestedScanKey!==null&&!HEX64.test(requestedScanKey):!HEX64.test(requestedScanKey||''))return Response.json({error:'A canonical scan identity is required.'},{status:400});
+  if(url.pathname.endsWith('/report-bootstrap')){
+    const document=url.searchParams.get('initial_document');
+    if(document!==null&&!['project-overview.json','coverage.json','findings-catalog.json','report.json'].includes(document))return Response.json({error:'Invalid initial report document.'},{status:400});
+    let admission,admissionChecked=false;
+    const authorizeOnce=authorizeProject?async value=>{if(!admissionChecked){admission=await authorizeProject(value);admissionChecked=true;}return admission;}:undefined;
+    const options={authorizeProject:authorizeOnce};
+    const nested=pathname=>{const nestedUrl=new URL(url);nestedUrl.pathname=pathname;nestedUrl.searchParams.delete('initial_document');return new Request(nestedUrl);};
+    const scansUrl=nested('/api/public/scans');
+    const scansResponse=await publicReports(scansUrl,env,options);if(!scansResponse?.ok)return scansResponse;
+    const index=await scansResponse.json(),selected=requestedScanKey||index.preferred_scan_key||null;
+    if(!selected)return Response.json({schema_version:'report-bootstrap-v1',index,selected_scan_key:null,manifest:null,initial_asset:null},{headers:{'Cache-Control':'public, max-age=300'}});
+    if(!index.available_scans?.some(row=>row.scan_key===selected))return Response.json({error:'Selected scan is not present in the canonical index.',code:'scan_index_identity'},{status:404});
+    const manifestUrl=nested('/api/public/manifest');const manifestTarget=new URL(manifestUrl.url);manifestTarget.searchParams.set('scan_key',selected);
+    const manifestResponse=await publicReports(new Request(manifestTarget),env,options);if(!manifestResponse?.ok)return manifestResponse;
+    const manifest=await manifestResponse.json();let initial_asset=null;
+    if(document){
+      const target=canonicalReportTarget(manifest),name=target?.documents?.[document],metadata=name&&target?.assets?.[name],limit=Math.min(resolveLimit(env.REPORT_BOOTSTRAP_ASSET_BYTES,MAX_REPORT_BOOTSTRAP_ASSET_BYTES),MAX_REPORT_BOOTSTRAP_ASSET_BYTES);
+      if(target&&/^analysis-[a-f0-9]{64}\.json\.gz$/.test(name||'')&&metadata&&Number(metadata.bytes)<=limit){
+        const assetUrl=nested('/api/public/asset'),assetTarget=new URL(assetUrl.url);assetTarget.searchParams.set('scan_key',selected);assetTarget.searchParams.set('asset',name);
+        const assetResponse=await publicReports(new Request(assetTarget),env,options);if(!assetResponse?.ok)return assetResponse;
+        const bytes=new Uint8Array(await assetResponse.arrayBuffer()),hash=await sha256Bytes(bytes);
+        if(bytes.byteLength!==Number(metadata.bytes)||hash!==metadata.sha256)return Response.json({error:'Initial report evidence failed its integrity check.',code:'report_asset_integrity'},{status:502});
+        initial_asset={document,target_id:target.id,overlay:false,name,sha256:metadata.sha256,bytes:metadata.bytes,body_base64:base64Bytes(bytes)};
+      }
+    }
+    return Response.json({schema_version:'report-bootstrap-v1',index,selected_scan_key:selected,manifest,initial_asset},{headers:{'Cache-Control':'public, max-age=300'}});
+  }
   const headers = {Accept:'application/vnd.github+json','User-Agent':'code-analysis-reports'};
   async function mintToken() {
   try { return await reportToken(env, repository); }

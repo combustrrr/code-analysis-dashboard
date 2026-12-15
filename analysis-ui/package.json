@@ -10,6 +10,7 @@
     "build:fixtures": "node scripts/generate-test-fixtures.mjs && tsc --noEmit && vite build --mode fixtures",
     "test": "playwright test",
     "test:access": "node scripts/run-access-tests.mjs",
+    "test:performance": "node scripts/run-performance-tests.mjs",
     "test:unit": "vitest run --dir src",
     "check:landing-budgets": "node scripts/check-landing-budgets.mjs",
     "check:eslint-security-rules": "node scripts/check-eslint-security-rules.mjs",

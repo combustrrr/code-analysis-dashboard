@@ -19,6 +19,10 @@ const bytes = value => Uint8Array.from(atob(value.replaceAll('-', '+').replaceAl
 const random = () => b64(crypto.getRandomValues(new Uint8Array(32)));
 const digest = async value => b64(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(value))));
 const authorizationChecks=new Map();
+const projectRegisters=new Map();
+export const PROJECT_REGISTER_CACHE_MS=15_000;
+const projectRegisterKey=(session,row)=>`${session.handle}:${row.authorization?.repository_id||0}:${row.authorization?.verified_at||0}`;
+function clearProjectRegisters(handle){for(const key of projectRegisters.keys())if(key.startsWith(handle+':'))projectRegisters.delete(key);}
 export async function seal(value, secret) {
   const key = await crypto.subtle.importKey('raw', bytes(secret), 'AES-GCM', false, ['encrypt']);
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -186,8 +190,10 @@ async function authorizeSessionUncached(env,session,row){
 }
 async function authorizeSession(env,session,row){const key=session.handle;if(authorizationChecks.has(key))return authorizationChecks.get(key);const task=authorizeSessionUncached(env,session,row).finally(()=>authorizationChecks.delete(key));authorizationChecks.set(key,task);return task;}
 async function bootstrapSession(env,session,row){
- const authorized=await authorizeSession(env,session,row),helpers=helpersFor(env);let registry;
- if(authorized.authorization.capabilities.read){const registryResponse=await applicationApi(new Request('https://worker/api/projects',{headers:{Authorization:`Bearer ${session.handle}`}}),env,{...session,capabilities:authorized.authorization.capabilities},helpers);if(!registryResponse?.ok)throw new Failure(registryResponse?.status||503,'Configured projects could not be loaded.','target_registry_unavailable');registry=await registryResponse.json();}
+ const repositoryId=Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID),authorized=authorizationFresh(row,repositoryId)?row:await authorizeSession(env,session,row),helpers=helpersFor(env);let registry;
+ const cacheKey=projectRegisterKey(session,authorized),cached=projectRegisters.get(cacheKey);
+ if(cached&&cached.until>Date.now())registry=cached.value;
+ else if(authorized.authorization.capabilities.read){const registryResponse=await applicationApi(new Request('https://worker/api/projects',{headers:{Authorization:`Bearer ${session.handle}`}}),env,{...session,capabilities:authorized.authorization.capabilities},helpers);if(!registryResponse?.ok)throw new Failure(registryResponse?.status||503,'Configured projects could not be loaded.','target_registry_unavailable');registry=await registryResponse.json();projectRegisters.set(cacheKey,{value:registry,until:Date.now()+PROJECT_REGISTER_CACHE_MS});if(projectRegisters.size>64)projectRegisters.delete(projectRegisters.keys().next().value);}
  else registry={schema_version:'project-register-v1',checked_at:new Date().toISOString(),refresh_after_seconds:90,summary:{projects:0,preparing:0,analyzing:0,needs_attention:0},execution_repository:{id:Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID),full_name:env.ANALYSIS_REPOSITORY},can_launch:false,can_configure:false,capabilities:{launch:false,configure:false},projects:[]};
  return bootstrapDocument(session.handle,authorized,{id:Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID),full_name:env.ANALYSIS_REPOSITORY},registry);
 }
@@ -431,6 +437,7 @@ async function route(request, env, executionContext) {
   if(request.method==='POST'&&['/api/logout','/api/auth/logout'].includes(url.pathname)){
     const current=await controlRequest(env,'control-plane','/session/get',{handle});
     await controlRequest(env,'control-plane','/session/delete',{handle});
+    clearProjectRegisters(handle);
     if(current.ok){try{const stored=await current.json(),grant=await unseal(stored.grant,env.SESSION_KEY,'grant');await fetch('https://api.github.com/applications/'+env.GITHUB_CLIENT_ID+'/token',{method:'DELETE',headers:{Authorization:'Basic '+btoa(`${env.GITHUB_CLIENT_ID}:${env.GITHUB_CLIENT_SECRET}`),'Content-Type':'application/json'},body:JSON.stringify({access_token:grant.token})});}catch{}}
     return json({ok:true});
   }
@@ -440,8 +447,8 @@ async function route(request, env, executionContext) {
   const session={token:grant.token,user_id:sessionRow.user_id,login:sessionRow.login,handle,capabilities:sessionRow.authorization?.capabilities||{read:true,write:false,admin:false}};
   if(request.method==='GET'&&url.pathname==='/api/bootstrap')return json(await bootstrapSession(env,session,sessionRow),200,{'Cache-Control':'no-store'});
   if(request.method==='GET'&&url.pathname==='/api/report-export'){
-    await authorizeSession(env,session,sessionRow);
-    if(!session.capabilities.read)throw new Failure(403,'Report access is not available for this session.','report_read_required');
+    const authorized=authorizationFresh(sessionRow,Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID))?sessionRow:await authorizeSession(env,session,sessionRow);
+    if(!authorized.authorization.capabilities.read)throw new Failure(403,'Report access is not available for this session.','report_read_required');
     const identityUrl=new URL('/api/project-identity',url);identityUrl.search=new URLSearchParams({project_id:url.searchParams.get('project_id')||''});
     const identity=await applicationApi(new Request(identityUrl,{headers:{Authorization:request.headers.get('Authorization')||''}}),env,session,helpersFor(env));
     if(!identity?.ok)return identity||json({error:'Configured project is unavailable.',code:'project_unavailable'},404);
@@ -450,15 +457,16 @@ async function route(request, env, executionContext) {
     if(!limited.ok)throw new Failure(503,'Audit download limits are temporarily unavailable.','audit_export_unavailable');
     return auditReportExport(request,env);
   }
+  let authorizedSessionRow=sessionRow;
   if (restricted(env) || url.pathname === '/api/session' || (reportPath(url.pathname) && privateReports(env))) {
-    const live=request.method!=='GET'||url.pathname==='/api/session',authorized=live||!authorizationFresh(sessionRow,Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID))?await authorizeSession(env,session,sessionRow):sessionRow;
-    if (request.method === 'GET' && url.pathname === '/api/session') {const value=authorized.authorization;return json({login:value.login,user_id:value.user_id,role:value.role,capabilities:value.capabilities,verified_at:new Date(value.verified_at).toISOString()});}
+    const live=request.method!=='GET'||url.pathname==='/api/session';authorizedSessionRow=live||!authorizationFresh(sessionRow,Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID))?await authorizeSession(env,session,sessionRow):sessionRow;
+    if (request.method === 'GET' && url.pathname === '/api/session') {const value=authorizedSessionRow.authorization;return json({login:value.login,user_id:value.user_id,role:value.role,capabilities:value.capabilities,verified_at:new Date(value.verified_at).toISOString()});}
   }
   const helpers = helpersFor(env);
   let authorizeProject;
   if (reportPath(url.pathname)) {
       const installationId=Number(url.searchParams.get('installation_id')),dynamic=Number.isSafeInteger(installationId)&&installationId>0;
-      if(!dynamic)await access(env, session.token, 'pull');
+      if(!dynamic){if(!authorizedSessionRow.authorization?.capabilities?.read)throw new Failure(403,'Report access is not available for this session.','report_read_required');}
       else authorizeProject=async({project})=>{
         const repositoryId=Number(project);if(!Number.isSafeInteger(repositoryId)||repositoryId<=0)return null;
         const resolved=await repositoryFor(github,session.token,installationId,repositoryId);if(!resolved)return null;
@@ -466,11 +474,15 @@ async function route(request, env, executionContext) {
         return await verifyAdmission(admission,{active:true})&&admission.repository===resolved.repository.full_name?admission:null;
       };
       if (!dynamic&&privateReports(env) && url.searchParams.has('project_id')) {
-        const identityUrl = new URL('/api/project-identity', url);
-        identityUrl.search = new URLSearchParams({project_id:url.searchParams.get('project_id')});
-        const identity = await applicationApi(new Request(identityUrl, {headers:{Authorization:request.headers.get('Authorization') || ''}}), env, session, helpers);
-        if (!identity) throw new Failure(404, 'Configured project is unavailable.', 'project_unavailable');
-        if (!identity.ok) return identity;
+        const projectId=url.searchParams.get('project_id'),cached=projectRegisters.get(projectRegisterKey(session,authorizedSessionRow));
+        const cachedIdentity=cached&&cached.until>Date.now()&&cached.value?.projects?.some(project=>String(project.id)===projectId);
+        if(!cachedIdentity){
+          const identityUrl = new URL('/api/project-identity', url);
+          identityUrl.search = new URLSearchParams({project_id:projectId||''});
+          const identity = await applicationApi(new Request(identityUrl, {headers:{Authorization:request.headers.get('Authorization') || ''}}), env, session, helpers);
+          if (!identity) throw new Failure(404, 'Configured project is unavailable.', 'project_unavailable');
+          if (!identity.ok) return identity;
+        }
       }
   }
     const report = await protectedReportResponse(request,env,{authorizeProject});
