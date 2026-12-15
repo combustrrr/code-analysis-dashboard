@@ -20,6 +20,7 @@ current structure.
 | [ADR-0012](0012-three-layer-scanner-policy.md) | Accepted | Resolve profile detection, repository overrides, and non-overridable organization guardrails into one immutable plan |
 | [ADR-0013](0013-parallel-auth-bootstrap-and-batched-report-read.md) | Accepted | Parallelize authenticated boot and batch the first integrity-checked report read |
 | [ADR-0014](0014-external-sarif-and-declarative-connectors.md) | Accepted | Accept strict identity-bound external SARIF and data-only vendor connector contracts |
+| [ADR-0015](0015-claude-code-action-reviewer.md) | Accepted | Use the official Claude Code Action for advisory pull-request review |
 
 Use [ADR-0000](0000-template.md) as the template for new decisions. Follow the process
 in [documentation governance](../governance/DOCUMENTATION.md).

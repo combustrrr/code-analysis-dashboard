@@ -29,7 +29,7 @@ The intended value-store boundaries are:
 
 | Store | Examples | Boundary |
 |---|---|---|
-| GitHub repository secrets | Scanner tokens, R2 workflow credentials, `SCANNER_UPDATE_TOKEN`, coordinator `WORKER_API_TOKEN` | Trusted workflow consumers only |
+| GitHub repository secrets | Scanner tokens, R2 workflow credentials, `SCANNER_UPDATE_TOKEN`, coordinator `WORKER_API_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN` | Trusted workflow consumers only; Claude is limited to the isolated review job |
 | GitHub `production` Environment secrets | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Protected Worker deployment only |
 | Cloudflare Worker secrets | OAuth/App secrets, `SESSION_KEY`, `BYOK_VAULT_KEK`, Worker `WORKER_API_TOKEN` | Worker runtime only; each cryptographic purpose remains separate |
 | GitHub repository variables | `AI_REVIEWER_MODEL_ID` | Reviewed non-secret model selection for the isolated vendor workflow; never a credential |
@@ -149,6 +149,13 @@ canonical-scope duplicate enforcement are tracked in
   Commit statuses read/write; metadata, checks, Administration, and **Dependabot alerts:
   read** access. Grant it only for this repository.
 
+`CLAUDE_CODE_OAUTH_TOKEN` is optional until Claude review is enabled. Store it only as a
+GitHub repository Actions secret and rotate it
+every 90 days or after suspected exposure. The Claude workflow receives this key only
+for model inference and receives review-scoped GitHub permissions so it can post its
+advisory comments. It must not receive deployment, publication, scanner, or Worker
+credentials, and the key must never appear in logs, prompts, comments, or artifacts.
+
 ## Bring-your-own-key AI reviewers
 
 The runtime vault serves the governed AI pilot and future AI scanners. A trusted internal
@@ -235,6 +242,7 @@ atomically, pass Phase 2A DLP, and settle or release the same reservation.
 | GITHUB_CLIENT_SECRET | 180 days or on compromise suspicion | Operator/provider procedure or incident |
 | R2_ACCESS_KEY / R2_SECRET_KEY | 90 days | Operator/provider procedure |
 | SNYK_TOKEN / SONAR_TOKEN / SONAR_API_TOKEN | Per provider policy | Provider notification |
+| CLAUDE_CODE_OAUTH_TOKEN | 90 days or on compromise suspicion | Claude Code token rotation and GitHub repository secret update |
 | SCANNER_UPDATE_TOKEN | 180 days or on personnel change | Operator/provider procedure or offboarding |
 | WORKER_API_TOKEN | 180 days | Operator invokes the transition script; unattended scheduling is not implemented |
 
