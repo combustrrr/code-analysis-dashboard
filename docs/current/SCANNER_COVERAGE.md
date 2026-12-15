@@ -1,7 +1,7 @@
 # Scanner coverage contract
 
 Fast analysis selects every scanner that is enabled, supported by the trusted
-project profile, and applicable to the selected target. Context-specific lanes
+project profile, allowed by the resolved scanner policy, and applicable to the selected target. Context-specific lanes
 remain explicit: CodeRabbit requires an open pull request, while repository
 secret-protection posture requires a separately provisioned read-only security
 credential and is never granted to a source-executing job.
@@ -17,6 +17,22 @@ the complete selectable channel set at launch time, so an older request that use
 fewer scanners cannot suppress a scanner that is now ready. Configure analysis
 also starts with every available scanner selected, but permits an explicit narrower
 selection after the user reviews the channel list.
+
+## Three-layer scanner policy
+
+Every launcher preview resolves scanner state in a fixed order: immutable
+`repo_profile.json` applicability, optional root `.code-analysis.yml` overrides, then
+non-overridable organization/platform guardrails. Repository disables require an audit
+reason and can carry an ISO date. Once that date is past, the suppression fails open and
+the scanner returns to its profile-detected state. Repository force-enables are for
+non-standard layouts; they cannot activate a scanner held by security quarantine,
+private-repository `usage_tier`, AI policy, or credential-boundary controls.
+
+Organization-mandatory channels appear with an **Org locked** badge and cannot be
+deselected in the launcher or omitted from the server request. Coverage reports retain
+the policy source digest, evaluation date, decision, reason, expiry, and reviewed options
+inside `analysis-plan-v1`. Supported options are data-only `paths`, `exclude_paths`, and
+`severity_threshold`; commands and arbitrary flags are rejected.
 
 The Configure analysis catalog is the union of enabled and explicitly deferred project
 channels. Deferred, unavailable, setup-required, and contextually not-applicable entries

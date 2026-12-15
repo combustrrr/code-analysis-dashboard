@@ -34,6 +34,7 @@ def build_workspace_documents(report: dict, findings: list[dict]) -> dict[str, o
             )} for row in report.get('channels', []) if isinstance(row, dict)],
             'publication_gate': report.get('publication_gate', {}),
             'repo_profile': report.get('repo_profile'),
+            'analysis_plan': report.get('analysis_plan'),
             'scanner_portfolio': scanner_portfolio(),
         },
         'findings-catalog.json': {

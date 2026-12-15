@@ -9,6 +9,7 @@ publication, and generated workflow inputs.
 | Current required channels | `required-channels.json` |
 | Scanner catalog | `proposal-tool-catalog.json` |
 | Repository recognition rules | `repo-profile-rules.json` |
+| Strict repository scanner policy | `repo-policy-v1.schema.json` and `repo-policy-v1.example.yml` |
 | Scanner and agent attribution catalog | `tool-attributions.json` |
 | Strict AI finding output | `ai-finding-v1.schema.json` |
 | Strict pre-egress agent context | `agent-context-v1.schema.json` |
@@ -21,6 +22,16 @@ publication, and generated workflow inputs.
 
 Change configuration together with its consumers and tests. Do not store credentials
 or detected secret values in this directory.
+
+The optional root `.code-analysis.yml` uses `repo-policy-v1`. Scanner disables require
+a bounded audit reason and may expire; an expired suppression fails open to the
+profile-detected state. Force-enables can restore a catalog scanner for a non-standard
+layout but cannot bypass security quarantine, private-repository usage-tier policy,
+credential isolation, or organization-locked baselines. `scanner_options` accepts only
+reviewed path/exclusion patterns and severity thresholds. It never accepts commands,
+shell flags, environment variables, or executable hooks. The resolved policy, source
+digest, evaluation date, decisions, and options are retained inside the immutable
+`analysis-plan-v1` report metadata.
 
 `ai-finding-v1` is the only accepted contract for future provider-generated findings.
 `agent-context-v1` is an exact allowlist, not a generic prompt envelope. Both contracts

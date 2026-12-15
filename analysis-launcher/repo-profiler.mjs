@@ -18,7 +18,7 @@ const evidence=(paths)=>[...new Set(paths)].sort(compare).slice(0,MAX_EVIDENCE);
 
 export function manifestEntries(entries){
   const names=new Set(Object.values(REPO_PROFILE_RULES.package_managers).flat());
-  return entries.filter(row=>row.type==='blob'&&safePath(row.path)&&!excluded(row.path)&&(names.has(basename(row.path))||/\.(?:json|ya?ml)$/i.test(row.path))&&Number(row.size||0)<=MAX_MANIFEST_BYTES).sort((a,b)=>compare(a.path,b.path)).slice(0,MAX_MANIFESTS);
+  return entries.filter(row=>row.type==='blob'&&safePath(row.path)&&!excluded(row.path)&&(names.has(basename(row.path))||/\.(?:json|ya?ml)$/i.test(row.path))&&Number(row.size||0)<=MAX_MANIFEST_BYTES).sort((a,b)=>(a.path==='.code-analysis.yml'?-1:0)-(b.path==='.code-analysis.yml'?-1:0)||compare(a.path,b.path)).slice(0,MAX_MANIFESTS);
 }
 
 function infrastructure(paths,texts){

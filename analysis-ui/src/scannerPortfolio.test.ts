@@ -30,6 +30,17 @@ describe('scanner portfolio classifier',()=>{
   expect(complete).toMatchObject({bucket:'active'});
  });
 
+ it('routes policy-disabled scanners to not applicable with the audited reason',()=>{
+  const rows=classifyPortfolio(portfolio,profile,[{id:'universal',selectable:true}],{},[{
+   scanner_id:'universal',channel:'universal',decision:'repo_disabled',
+   reason:'Temporarily suppressed for migration',org_locked:false,
+   expires_at:'2027-01-31',options:null,
+  }]);
+  expect(rows.find(row=>row.tool_id==='universal')).toMatchObject({
+   bucket:'not_applicable',reason:'Temporarily suppressed for migration',
+  });
+ });
+
  it('requires per-tool proof when multiple scanners share one completed channel',()=>{
   const shared:ScannerPortfolio['tools']=[
    {...base,tool_id:'plugin-a',tool:'Plugin A',engine_type:'deterministic',setup_mode:'zero_config_direct',target_domain:'security_sast',project_scope:'language_specific',project_scope_targets:['TypeScript'],capabilities:['language:typescript'],channel:'eslint',state:'active',execution_evidence_id:'plugin-a'},

@@ -1,5 +1,6 @@
 """Validate dispatch identity; assemble only artifacts from this workflow attempt."""
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -16,6 +17,21 @@ from scripts.code_analysis.scanner_catalog import (
     applicable,
     contract_by_channel,
 )
+
+
+def verify_repository_policy_source(source_root: Path, policy_source: dict | None) -> None:
+    """Bind the resolved scanner policy to the exact checked-out policy bytes."""
+    if not policy_source:
+        return
+    policy_path = source_root / '.code-analysis.yml'
+    if policy_source.get('state') == 'absent' and policy_path.exists():
+        raise ValueError('Repository scanner policy appeared after immutable planning')
+    if policy_source.get('state') == 'valid':
+        if not policy_path.is_file():
+            raise ValueError('Immutable repository scanner policy is missing from checkout')
+        observed = hashlib.sha256(policy_path.read_bytes()).hexdigest()
+        if observed != policy_source.get('digest'):
+            raise ValueError('Checkout repository scanner policy differs from immutable planning')
 from scripts.code_analysis.scanner_catalog import (
     identity as scanner_catalog_identity,
 )
@@ -196,6 +212,8 @@ def main():
             Path('.source'), runtime_config['profile'], admitted_profile.get('source')))
         if runtime_profile != admitted_profile:
             raise ValueError('Checkout repository profile differs from the immutable pre-scan profile')
+        policy_source = ((intent.get('analysis_plan') or {}).get('policy') or {}).get('source')
+        verify_repository_policy_source(Path('.source'), policy_source)
     if runtime_capabilities is not None:
         restore_target_capabilities(row, intent, runtime_capabilities)
     if a.validate_only:

@@ -26,6 +26,8 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
+      - name: Install locked launcher dependencies
+        run: npm ci --ignore-scripts --prefix analysis-launcher
       - name: Verify authenticated application contracts
         run: node --test analysis-launcher/worker.test.mjs analysis-launcher/application.test.mjs analysis-launcher/github-app.test.mjs analysis-launcher/reports.test.mjs
       - name: Build application without report assets

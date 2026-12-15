@@ -180,6 +180,46 @@ def scanner_target(claim: dict) -> dict:
         raise ValueError("requested scanner channels must be canonical")
     if not set(intent["requested_channels"]) <= set(catalog["baseline_channels"] + catalog["extension_channels"]):
         raise ValueError("requested scanner is outside the immutable catalog")
+    policy = analysis_plan.get("policy")
+    if policy is not None:
+        source = policy.get("source") if isinstance(policy, dict) else None
+        organization = policy.get("organization") if isinstance(policy, dict) else None
+        decisions = policy.get("decisions") if isinstance(policy, dict) else None
+        unsafe_option = re.compile(r"[;&|$`<>()[\]{}!\\\x00-\x1f\x7f]")
+        def valid_options(value: object) -> bool:
+            if value is None:
+                return True
+            if not isinstance(value, dict) or not set(value) <= {"paths", "exclude_paths", "severity_threshold"}:
+                return False
+            for key in ("paths", "exclude_paths"):
+                paths = value.get(key)
+                if paths is not None and (not isinstance(paths, list) or len(paths) > 100
+                        or paths != sorted(set(paths))
+                        or any(not isinstance(path, str) or not path or len(path) > 512
+                               or path.startswith("/") or ".." in path.split("/")
+                               or unsafe_option.search(path) for path in paths)):
+                    return False
+            return value.get("severity_threshold") in {None, "info", "low", "medium", "high", "critical"}
+        if (policy.get("schema_version") != "scanner-policy-resolution-v1"
+                or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", str(policy.get("evaluation_date", "")))
+                or not isinstance(source, dict) or source.get("path") != ".code-analysis.yml"
+                or source.get("state") not in {"absent", "valid"}
+                or source.get("state") == "valid" and not re.fullmatch(r"[a-f0-9]{64}", str(source.get("digest", "")))
+                or source.get("state") == "absent" and source.get("digest") is not None
+                or not isinstance(organization, dict)
+                or not isinstance(organization.get("mandatory_channels"), list)
+                or organization["mandatory_channels"] != sorted(set(organization["mandatory_channels"]))
+                or not isinstance(decisions, list)
+                or len(decisions) != len(lanes)
+                or sorted(row.get("channel") for row in decisions) != sorted(row["id"] for row in lanes)
+                or any(not isinstance(row, dict) or not isinstance(row.get("reason"), str)
+                       or type(row.get("org_locked")) is not bool
+                       or not valid_options(row.get("options")) for row in decisions)):
+            raise ValueError("resolved scanner policy is invalid")
+        locked = {row["channel"] for row in decisions if row["org_locked"]
+                  and next((lane for lane in lanes if lane["id"] == row["channel"]), {}).get("status") == "READY"}
+        if not locked <= set(selected):
+            raise ValueError("organization-locked scanner is not selected")
     admission = intent.get('admission')
     if admission is not None:
         from scripts.code_analysis.repository_admission import validate_admission

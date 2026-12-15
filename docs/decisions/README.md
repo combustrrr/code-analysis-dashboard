@@ -16,6 +16,8 @@ current structure.
 | [ADR-0008](0008-isolated-byok-vault-and-budget-control.md) | Accepted | Isolate BYOK custody and reserve billable AI capacity before dispatch |
 | [ADR-0009](0009-governed-ai-provider-broker.md) | Accepted | Broker governed provider calls inside the Worker and publish advisory-only evidence |
 | [ADR-0010](0010-server-scoped-setup-pr-onboarding.md) | Accepted | Derive GitHub App scope server-side and create setup pull requests only on dedicated branches |
+| [ADR-0011](0011-arbitrary-repository-admission-and-lifecycle.md) | Accepted | Admit arbitrary installed repositories with server-derived targeting and revocable lifecycle state |
+| [ADR-0012](0012-three-layer-scanner-policy.md) | Accepted | Resolve profile detection, repository overrides, and non-overridable organization guardrails into one immutable plan |
 
 Use [ADR-0000](0000-template.md) as the template for new decisions. Follow the process
 in [documentation governance](../governance/DOCUMENTATION.md).

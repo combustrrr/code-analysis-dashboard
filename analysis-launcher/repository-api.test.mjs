@@ -264,6 +264,32 @@ test('repository profiling reads 64 manifests in two bounded GraphQL subrequests
   assert.equal(h.calls.some(call=>call.path.includes('/git/blobs/')),false);
 });
 
+test('repository policy is digest-bound and changes channel routing before preview',async()=>{
+  const source=CONFIGURED_TARGETS[0],sha='b'.repeat(40);
+  const text='schema_version: repo-policy-v1\ndisabled_scanners:\n  - scanner_id: gitleaks\n    reason: Temporary duplicate migration evidence\n    expires_at: 2027-01-31\n';
+  const bytes=new TextEncoder().encode(text),blobSha='c'.repeat(40);
+  const h=helpers({permissions:{pull:true,push:false,admin:false},overrides:{
+    [`repos/${source.repository}/branches/Testing`]:{commit:{sha}},
+    [`repos/${source.repository}/git/trees/${sha}?recursive=1`]:{truncated:false,tree:[{type:'blob',path:'.code-analysis.yml',sha:blobSha,size:bytes.byteLength}]},
+  },graphql:()=>({repository:{blob0:{oid:blobSha,byteSize:bytes.byteLength,isBinary:false,isTruncated:false,text}}})});
+  const response=await repositoryApi(post('/api/project-preview',{project_id:source.id,selection:{kind:'branch',ref:'Testing'}}),env,session,h),result=await response.json();
+  assert.equal(response.status,200);
+  assert.equal(result.channels.find(channel=>channel.id==='gitleaks').status,'POLICY_DISABLED');
+  assert.equal(result.channels.find(channel=>channel.id==='gitleaks').selectable,false);
+  assert.equal(result.analysis_plan.policy.source.state,'valid');
+  assert.equal(result.analysis_plan.policy.source.digest,await crypto.subtle.digest('SHA-256',bytes).then(value=>Buffer.from(value).toString('hex')));
+  assert.equal(result.analysis_plan.policy.decisions.find(row=>row.channel==='gitleaks').expires_at,'2027-01-31');
+});
+
+test('unsafe repository policy fails closed before a preview is issued',async()=>{
+  const source=CONFIGURED_TARGETS[0],sha='b'.repeat(40),text='schema_version: repo-policy-v1\nscanner_options:\n  gitleaks:\n    paths: ["src; curl evil"]\n',blobSha='c'.repeat(40),size=new TextEncoder().encode(text).byteLength;
+  const h=helpers({overrides:{
+    [`repos/${source.repository}/branches/Testing`]:{commit:{sha}},
+    [`repos/${source.repository}/git/trees/${sha}?recursive=1`]:{truncated:false,tree:[{type:'blob',path:'.code-analysis.yml',sha:blobSha,size}]},
+  },graphql:()=>({repository:{blob0:{oid:blobSha,byteSize:size,isBinary:false,isTruncated:false,text}}})});
+  await assert.rejects(()=>repositoryApi(post('/api/project-preview',{project_id:source.id,selection:{kind:'branch',ref:'Testing'}}),env,session,h),error=>error.status===409&&error.code==='invalid_repository_policy');
+});
+
 test('repository secret-protection posture is a selectable isolated vendor lane',async()=>{
   const source=CONFIGURED_TARGETS[0];
   const enabled=[...config.projects[0].enabled_scanners,'github-secret-protection-posture'];

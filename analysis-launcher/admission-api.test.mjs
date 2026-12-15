@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {resolveTarget} from './admission-api.mjs';
+import {channelChoices,resolveTarget} from './admission-api.mjs';
 
 class Failure extends Error{constructor(status,message,code){super(message);this.status=status;this.code=code;}}
 const repository={id:42,full_name:'Acme/outside-registry',default_branch:'main'};
@@ -30,4 +30,14 @@ test('outside-registry target canary rejects fork PRs and commit lookalikes',asy
  await assert.rejects(resolveTarget(repository,{kind:'pr',ref:'8'},'token',fork,Failure),error=>error.code==='pull_request_not_admitted');
  const moved=async()=>({sha:sha('f')});
  await assert.rejects(resolveTarget(repository,{kind:'commit',ref:sha('c')},'token',moved,Failure),error=>error.code==='revision_unavailable');
+});
+
+test('private repository usage tiers remain an organization guardrail',()=>{
+ const project={enabled_scanners:['ext-governed-ai-reviewer'],profile:{mode:'code-analysis-dashboard'}};
+ const profile={capabilities:['repository']};
+ const policy={private_repo_usage_tiers:['free_oss','copyleft'],ai_default_enabled:true,default_enabled_channels:[],mandatory_scanner_channels:[]};
+ const [choice]=channelChoices(project,profile,policy,{private:true});
+ assert.equal(choice.selectable,false);
+ assert.equal(choice.blocker,'usage_tier');
+ assert.match(choice.reason,/does not allow commercial_or_byok/i);
 });

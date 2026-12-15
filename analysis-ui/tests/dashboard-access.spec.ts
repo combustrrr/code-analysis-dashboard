@@ -7,7 +7,7 @@ test('organization onboarding previews the exact workflow and creates only a set
  test.skip(!process.env.TEST_DASHBOARD_ACCESS,'Requires access-test build');
  const headers={'Access-Control-Allow-Origin':'http://127.0.0.1:4178','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'GET, POST, OPTIONS'};
  const repository={id:77,full_name:'example/secure-service',private:true,archived:false,disabled:false,default_branch:'main',permissions:{pull:true,push:true,admin:true}};
- const policy={schema_version:'organization-onboarding-policy-v1',installation_id:9,revision:2,default_enabled_channels:['ext-semgrep'],private_repo_usage_tiers:['free_oss','copyleft'],ai_default_enabled:false,updated_at:'2026-12-13T00:00:00Z'};
+ const policy={schema_version:'organization-onboarding-policy-v1',installation_id:9,revision:2,default_enabled_channels:['ext-semgrep'],mandatory_scanner_channels:['ext-semgrep'],private_repo_usage_tiers:['free_oss','copyleft'],ai_default_enabled:false,updated_at:'2026-12-13T00:00:00Z'};
  let setupRequests=0;
  await context.route('https://launcher.example/**',async route=>{
   const url=new URL(route.request().url());
@@ -34,6 +34,8 @@ test('organization onboarding previews the exact workflow and creates only a set
  await expect(page.getByRole('heading',{name:'Projects'})).toBeVisible();
  await page.getByRole('button',{name:'Onboard repository'}).click();
  await expect(page.getByRole('dialog',{name:'Onboard a GitHub repository'})).toBeVisible();
+ await expect(page.getByText('Mandatory organization guardrails')).toBeVisible();
+ await expect(page.getByText(/1 baseline channels \/ 1 mandatory/)).toBeVisible();
  await page.getByRole('combobox',{name:'Repository'}).fill('example/secure-service / private');
  await expect(page.getByRole('button',{name:'Generate exact diff preview'})).toBeDisabled();
  await page.getByRole('checkbox',{name:/I authorize bounded server-side metadata/}).check();

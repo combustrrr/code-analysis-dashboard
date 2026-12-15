@@ -42,6 +42,9 @@ It returns at most ten App installations and 300 repositories per installation a
 truncation explicitly. Organization defaults may be changed only by the personal
 installation owner or an active organization administrator. AI is disabled by default;
 private-repository scanner selection honors the stored `usage_tier` allowlist.
+`mandatory_scanner_channels` is distinct from the default-enabled list: only baseline
+channels in that explicit organization guardrail list are non-overridable by repository
+policy or dashboard selection.
 
 Preview and setup accept numeric installation/repository IDs only. The Worker re-resolves
 the repository name, default branch, base SHA, current admin permission, repository

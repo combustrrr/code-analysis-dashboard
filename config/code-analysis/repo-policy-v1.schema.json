@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/combustrrr/code-analysis-dashboard/blob/main/config/code-analysis/repo-policy-v1.schema.json",
+  "title": "Code Analysis repository scanner policy v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version"],
+  "properties": {
+    "schema_version": { "const": "repo-policy-v1" },
+    "disabled_scanners": {
+      "type": "array",
+      "maxItems": 158,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["scanner_id", "reason"],
+        "properties": {
+          "scanner_id": { "$ref": "#/$defs/scannerId" },
+          "reason": { "type": "string", "minLength": 8, "maxLength": 500 },
+          "expires_at": { "type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+        }
+      }
+    },
+    "enabled_scanners": {
+      "type": "array",
+      "maxItems": 158,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/scannerId" }
+    },
+    "scanner_options": {
+      "type": "object",
+      "maxProperties": 158,
+      "propertyNames": { "$ref": "#/$defs/scannerId" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "paths": { "$ref": "#/$defs/pathList" },
+          "exclude_paths": { "$ref": "#/$defs/pathList" },
+          "severity_threshold": { "enum": ["info", "low", "medium", "high", "critical"] }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "scannerId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]{0,127}$" },
+    "pathList": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1, "maxLength": 512, "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[A-Za-z0-9._/*?-]+$" }
+    }
+  }
+}

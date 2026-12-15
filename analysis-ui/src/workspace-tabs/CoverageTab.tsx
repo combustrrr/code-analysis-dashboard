@@ -50,6 +50,21 @@ type Report = {
   channels: Channel[];
   repo_profile?: RepoProfile;
   scanner_portfolio?: ScannerPortfolio;
+  analysis_plan?: {
+    policy?: {
+      evaluation_date: string;
+      source: { path: string; state: string; digest: string | null };
+      decisions: {
+        scanner_id: string;
+        channel: string;
+        decision: string;
+        reason: string;
+        org_locked: boolean;
+        expires_at: string | null;
+        options: Record<string, unknown> | null;
+      }[];
+    };
+  };
 };
 export type CoverageFilters = {
   domain?: string;
@@ -263,6 +278,8 @@ export default function CoverageTab({
             report.scanner_portfolio,
             report.repo_profile,
             report.channels,
+            {},
+            report.analysis_plan?.policy?.decisions || [],
           )
         : [],
     [report],
@@ -338,6 +355,7 @@ export default function CoverageTab({
             report.repo_profile,
             report.channels,
             governance,
+            report.analysis_plan?.policy?.decisions || [],
           )
         : [],
     [report, governance],
@@ -443,6 +461,54 @@ export default function CoverageTab({
         title="Scope & disclaimer"
         description="Coverage does not guarantee that the code is secure, compliant, or defect-free. Advisory findings are non-authoritative. Not-applicable and roadmap entries remain visible for audit; a scanner is active only with complete execution evidence."
       />
+      {report.analysis_plan?.policy && (
+        <section
+          className="policy-override-summary"
+          aria-label="Scanner policy overrides"
+        >
+          <span className="eyebrow">POLICY RESOLUTION</span>
+          <h3>Repository overrides and organization guardrails</h3>
+          <p>
+            {report.analysis_plan.policy.source.state === "valid"
+              ? `.code-analysis.yml was evaluated on ${report.analysis_plan.policy.evaluation_date}.`
+              : `No .code-analysis.yml was present on ${report.analysis_plan.policy.evaluation_date}.`}
+          </p>
+          <div className="scanner-tool-tags">
+            <Tag>
+              {
+                report.analysis_plan.policy.decisions.filter(
+                  (row) => row.decision === "repo_disabled",
+                ).length
+              }{" "}
+              disabled
+            </Tag>
+            <Tag>
+              {
+                report.analysis_plan.policy.decisions.filter(
+                  (row) => row.decision === "repo_force_enabled",
+                ).length
+              }{" "}
+              force-enabled
+            </Tag>
+            <Tag color="gold">
+              {
+                report.analysis_plan.policy.decisions.filter(
+                  (row) => row.org_locked,
+                ).length
+              }{" "}
+              org locked
+            </Tag>
+            <Tag>
+              {
+                report.analysis_plan.policy.decisions.filter(
+                  (row) => row.decision === "suppression_expired",
+                ).length
+              }{" "}
+              expired
+            </Tag>
+          </div>
+        </section>
+      )}
       <div
         className="scanner-inventory-filters"
         aria-label="Scanner inventory filters"
@@ -507,7 +573,10 @@ export default function CoverageTab({
                         report.channels.find(
                           (row) => row.channel === tool.channel,
                         ),
-                      gov = governance[tool.tool_id];
+                      gov = governance[tool.tool_id],
+                      policy = report.analysis_plan?.policy?.decisions.find(
+                        (row) => row.scanner_id === tool.tool_id,
+                      );
                     return (
                       <article
                         className="coverage-card scanner-tool-card"
@@ -532,8 +601,24 @@ export default function CoverageTab({
                           <Tag>{tool.domain_group}</Tag>
                           <Tag>{engineLabel(tool.engine_type)}</Tag>
                           <Tag>{tool.setup_mode.replaceAll("_", " ")}</Tag>
+                          {policy?.org_locked && (
+                            <Tag color="gold">Org locked</Tag>
+                          )}
+                          {policy && policy.decision !== "auto_detected" && (
+                            <Tag color="purple">
+                              {policy.decision.replaceAll("_", " ")}
+                            </Tag>
+                          )}
                         </div>
                         <p>{tool.reason}</p>
+                        {policy && policy.decision !== "auto_detected" && (
+                          <p className="scanner-policy-reason">
+                            <strong>Policy:</strong> {policy.reason}
+                            {policy.expires_at && (
+                              <> Expires {policy.expires_at}.</>
+                            )}
+                          </p>
+                        )}
                         <dl>
                           <div>
                             <dt>Scope</dt>

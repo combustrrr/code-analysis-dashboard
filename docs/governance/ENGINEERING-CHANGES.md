@@ -2,7 +2,7 @@
 
 Status: **Authoritative**
 
-Last reviewed: 2026-12-10
+Last reviewed: 2026-12-15
 
 Owner: repository maintainers
 
@@ -165,6 +165,21 @@ several pages.
 | Operational prerequisite, command, alert, recovery, or rollback | The matching `docs/operations/` runbook, including expected result and failure handling |
 | Deferred or proposed work | `docs/roadmap/` only; do not describe it as deployed behavior |
 | Deprecated documentation | Follow `docs/governance/DOCUMENTATION.md`: mark it, link its replacement, and remove unsafe present-tense instructions |
+
+Architecture-impacting changes must also maintain the repository's visual blueprint:
+
+- keep editable Mermaid source as the authoritative diagram definition and use syntax that
+  renders with the repository's pinned Mermaid toolchain and common Mermaid-to-Excalidraw
+  converters;
+- number the principal nodes and flows (`1`, `2`, `3`, ...) so the end-to-end sequence can
+  be followed in prose, reviews, and exported figures;
+- regenerate and commit every maintained PNG/SVG figure derived from changed Mermaid source,
+  and verify that the generated figures are legible rather than treating successful rendering
+  alone as visual approval;
+- update captions, links, trust-boundary labels, failure paths, and accompanying accessible
+  text whenever the architecture changes; and
+- state explicitly in the pull request when no architecture figure is affected. Stale figures
+  or exported images without their editable Mermaid source are not acceptable documentation.
 
 No documentation update is acceptable only when the pull request states why no contract,
 operator procedure, decision, support promise, or user behavior changed.

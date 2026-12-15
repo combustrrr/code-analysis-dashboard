@@ -133,6 +133,9 @@ is operator-triggered; unattended rotation is future work tracked in issue #202.
 - Admission is durable before the coordinator is woken.
 - Different projects and revisions may analyze concurrently.
 - Scanner lanes for one request run concurrently after identity validation.
+- Scanner routing resolves immutable profile detection, strict repository overrides, and
+  non-overridable organization guardrails in that order. The source policy digest and
+  sanitized decision set are part of the analysis-plan digest and published report.
 - Every admission pins both the scanner implementation (`tooling_sha`) and a separate
   workflow-definition identity. The latter contains an approved revision, an aggregate
   digest of every governed executable surface, and exact hashes for the coordinator and
@@ -215,6 +218,7 @@ matches the recorded workflow-definition digest.
 | Repository application API | `analysis-launcher/repository-api.mjs` |
 | Organization discovery and setup PR API | `analysis-launcher/onboarding-api.mjs`, `onboarding-workflow.mjs`, and `onboarding-store.mjs` |
 | Arbitrary repository admission, target resolution, and lifecycle | `analysis-launcher/admission-api.mjs`, `repository-admission.mjs`, and `scripts/code_analysis/repository_admission.py` |
+| Three-layer scanner policy | `analysis-launcher/scanner-policy.mjs`, `config/code-analysis/repo-policy-v1.schema.json`, and `scripts/code_analysis/source_identity.py` |
 | Durable sessions and analysis ledger | `analysis-launcher/auth-exchange.mjs` |
 | Per-scanner BYOK vault and AI budgets | `analysis-launcher/ai-governance.mjs` and `model-pricing.mjs` |
 | Report reading and validation | `analysis-launcher/reports.mjs` |

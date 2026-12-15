@@ -9,7 +9,7 @@ const SHA=/^[a-f0-9]{40}$/i,DIGEST=/^[a-f0-9]{64}$/i;
 // request plus at most 10 * (three repository pages + one membership check).
 const PROFILE_BLOB_BATCH_SIZE=32,MAX_INSTALLATIONS=10,MAX_REPOSITORY_PAGES=3,MAX_REPOSITORIES=MAX_REPOSITORY_PAGES*100;
 const USAGE_TIERS=new Set(['free_oss','copyleft','public_oss_only','commercial_or_byok']);
-const POLICY_FIELDS=new Set(['installation_id','default_enabled_channels','private_repo_usage_tiers','ai_default_enabled']);
+const POLICY_FIELDS=new Set(['installation_id','default_enabled_channels','mandatory_scanner_channels','private_repo_usage_tiers','ai_default_enabled']);
 const PREVIEW_FIELDS=new Set(['installation_id','repository_id','private_repository_consent']);
 const SETUP_FIELDS=new Set(['installation_id','repository_id','preview_token']);
 const lexical=(left,right)=>String(left).localeCompare(String(right),'en');
@@ -33,12 +33,20 @@ export async function approvedConfiguration(env,github,serviceToken,Failure){
 export async function approvedToolingSha(env,github,serviceToken,Failure){return(await approvedConfiguration(env,github,serviceToken,Failure)).tooling_sha.toLowerCase();}
 
 export function defaultOnboardingPolicy(installation){
-  return{schema_version:'organization-onboarding-policy-v1',installation_id:installation.id,account:{id:installation.account.id,login:installation.account.login,type:installation.account.type},revision:0,default_enabled_channels:[...BASELINE_SCANNERS].filter(channel=>SUPPORTED_SCANNERS.includes(channel)&&!UNAVAILABLE_SCANNERS.has(channel)).sort(lexical),private_repo_usage_tiers:['free_oss','copyleft'],ai_default_enabled:false,updated_at:null,updated_by:null};
+  const baseline=[...BASELINE_SCANNERS].filter(channel=>SUPPORTED_SCANNERS.includes(channel)&&!UNAVAILABLE_SCANNERS.has(channel)).sort(lexical);
+  return{schema_version:'organization-onboarding-policy-v1',installation_id:installation.id,account:{id:installation.account.id,login:installation.account.login,type:installation.account.type},revision:0,default_enabled_channels:baseline,mandatory_scanner_channels:baseline.filter(channel=>!VENDOR_SCANNERS.has(channel)),private_repo_usage_tiers:['free_oss','copyleft'],ai_default_enabled:false,updated_at:null,updated_by:null};
 }
 
-function validatePolicyInput(value,installation){
-  if(!permittedKeys(value,POLICY_FIELDS)||value.installation_id!==installation.id||!Array.isArray(value.default_enabled_channels)||!value.default_enabled_channels.length||value.default_enabled_channels.length>SUPPORTED_SCANNERS.length||new Set(value.default_enabled_channels).size!==value.default_enabled_channels.length||value.default_enabled_channels.some(channel=>!SUPPORTED_SCANNERS.includes(channel)||UNAVAILABLE_SCANNERS.has(channel))||!Array.isArray(value.private_repo_usage_tiers)||!value.private_repo_usage_tiers.length||new Set(value.private_repo_usage_tiers).size!==value.private_repo_usage_tiers.length||value.private_repo_usage_tiers.some(tier=>!USAGE_TIERS.has(tier))||typeof value.ai_default_enabled!=='boolean')return null;
-  return{...defaultOnboardingPolicy(installation),default_enabled_channels:[...value.default_enabled_channels].sort(lexical),private_repo_usage_tiers:[...value.private_repo_usage_tiers].sort(lexical),ai_default_enabled:value.ai_default_enabled};
+export function validatePolicyInput(value,installation){
+  const mandatory=value?.mandatory_scanner_channels;
+  if(!permittedKeys(value,POLICY_FIELDS)||value.installation_id!==installation.id||!Array.isArray(value.default_enabled_channels)||!value.default_enabled_channels.length||value.default_enabled_channels.length>SUPPORTED_SCANNERS.length||new Set(value.default_enabled_channels).size!==value.default_enabled_channels.length||value.default_enabled_channels.some(channel=>!SUPPORTED_SCANNERS.includes(channel)||UNAVAILABLE_SCANNERS.has(channel))||!Array.isArray(mandatory)||mandatory.length>BASELINE_SCANNERS.size||new Set(mandatory).size!==mandatory.length||mandatory.some(channel=>!BASELINE_SCANNERS.has(channel)||UNAVAILABLE_SCANNERS.has(channel)||!value.default_enabled_channels.includes(channel))||!Array.isArray(value.private_repo_usage_tiers)||!value.private_repo_usage_tiers.length||new Set(value.private_repo_usage_tiers).size!==value.private_repo_usage_tiers.length||value.private_repo_usage_tiers.some(tier=>!USAGE_TIERS.has(tier))||typeof value.ai_default_enabled!=='boolean')return null;
+  return{...defaultOnboardingPolicy(installation),default_enabled_channels:[...value.default_enabled_channels].sort(lexical),mandatory_scanner_channels:[...mandatory].sort(lexical),private_repo_usage_tiers:[...value.private_repo_usage_tiers].sort(lexical),ai_default_enabled:value.ai_default_enabled};
+}
+
+function storedPolicy(value,installation){
+  const fallback=defaultOnboardingPolicy(installation);
+  if(!value||value.schema_version!=='organization-onboarding-policy-v1'||value.installation_id!==installation.id)return fallback;
+  return{...fallback,...value,mandatory_scanner_channels:Array.isArray(value.mandatory_scanner_channels)?[...value.mandatory_scanner_channels].sort(lexical):[]};
 }
 
 export function setupChannels(policy,profile,isPrivate){
@@ -127,7 +135,7 @@ export async function profileRepository(repository,token,github,githubGraphql,Fa
     }
   }
   const document=repoProfile(blobs,{profile,manifest_text:manifestText,source:{repository_id:repository.id,full_name:repository.full_name,sha:headSha.toLowerCase()}});
-  return{head_sha:headSha.toLowerCase(),document,identity:{schema_version:'repo-profile-identity-v1',profile_schema_version:document.schema_version,digest:await digest(document),...Object.fromEntries(Object.entries(document).filter(([key])=>key!=='schema_version'))}};
+  return{head_sha:headSha.toLowerCase(),document,manifest_text:manifestText,blob_paths:blobs.map(row=>row.path),identity:{schema_version:'repo-profile-identity-v1',profile_schema_version:document.schema_version,digest:await digest(document),...Object.fromEntries(Object.entries(document).filter(([key])=>key!=='schema_version'))}};
 }
 
 export function publicRepository(repository){return{id:repository.id,full_name:repository.full_name,private:repository.private===true,archived:repository.archived===true,disabled:repository.disabled===true,default_branch:repository.default_branch,permissions:{pull:repository.permissions?.pull===true,push:repository.permissions?.push===true,admin:repository.permissions?.admin===true}};}
@@ -152,7 +160,7 @@ export async function onboardingApi(request,env,session,helpers){
     const installation=await installationFor(github,session.token,Number(input?.installation_id));
     if(!installation)throw new Failure(403,'This GitHub App installation is not available to the signed-in user.','installation_not_authorized');
     if(request.method==='POST'&&!(await canManageInstallation(github,session.token,session,installation)))throw new Failure(403,'Organization or account administration access is required to change onboarding defaults.','organization_admin_required');
-    const stored=await onboardingStore(`installation:${installation.id}`,'/policy/get',{}),current=(await stored.json()).policy||defaultOnboardingPolicy(installation);
+    const stored=await onboardingStore(`installation:${installation.id}`,'/policy/get',{}),current=storedPolicy((await stored.json()).policy,installation);
     if(request.method==='GET')return json({policy:current,available_default_channels:[...BASELINE_SCANNERS].filter(channel=>SUPPORTED_SCANNERS.includes(channel)&&!UNAVAILABLE_SCANNERS.has(channel)).sort(lexical)});
     const next=validatePolicyInput(input,installation);if(!next)throw new Failure(400,'The organization onboarding policy is invalid.','invalid_policy');
     next.revision=Number(current.revision||0)+1;next.updated_at=new Date().toISOString();next.updated_by={id:session.user_id,login:session.login};
@@ -168,7 +176,7 @@ export async function onboardingApi(request,env,session,helpers){
     const {installation,repository}=resolved;if(repository.archived||repository.disabled||!repository.default_branch)throw new Failure(409,'Archived, disabled, or branchless repositories cannot be onboarded.','repository_not_onboardable');
     if(repository.private===true&&input.private_repository_consent!==true)throw new Failure(400,'Explicit private-repository profiling consent is required.','private_repository_consent_required');
     const readToken=await installationToken(env,installation.id,repository.id,{contents:'read',metadata:'read'}),profile=await profileRepository(repository,readToken,github,githubGraphql,Failure);
-    const stored=await onboardingStore(`installation:${installation.id}`,'/policy/get',{}),policy=(await stored.json()).policy||defaultOnboardingPolicy(installation),channels=setupChannels(policy,profile.identity,repository.private===true);
+    const stored=await onboardingStore(`installation:${installation.id}`,'/policy/get',{}),policy=storedPolicy((await stored.json()).policy,installation),channels=setupChannels(policy,profile.identity,repository.private===true);
     if(!channels.length)throw new Failure(409,'Organization defaults leave no applicable scanner channel for this repository.','onboarding_policy_empty');
     const toolingSha=await approvedToolingSha(env,github,serviceToken,Failure);
     const content=workflowDocument({repositoryId:repository.id,toolingSha,profileDigest:profile.identity.digest,channels,defaultBranch:repository.default_branch}),path=workflowPath();
@@ -187,7 +195,7 @@ export async function onboardingApi(request,env,session,helpers){
     const resolved=await repositoryFor(github,session.token,preview.installation_id,preview.repository_id,{admin:true});if(!resolved)throw new Failure(403,'Repository administration through this GitHub App installation is required.','repository_admin_required');
     const {installation,repository}=resolved;if(repository.full_name!==preview.repository||repository.default_branch!==preview.default_branch||repository.private===true&&preview.private_repository_consent!==true||repository.private===false&&preview.repository_private===true)throw new Failure(409,'Repository identity, visibility, consent, or default branch changed after preview.','stale_preview');
     const readToken=await installationToken(env,installation.id,repository.id,{contents:'read',metadata:'read'}),profile=await profileRepository(repository,readToken,github,githubGraphql,Failure);
-    const storedPolicy=await onboardingStore(`installation:${installation.id}`,'/policy/get',{}),policy=(await storedPolicy.json()).policy||defaultOnboardingPolicy(installation),channels=setupChannels(policy,profile.identity,repository.private===true),toolingSha=await approvedToolingSha(env,github,serviceToken,Failure);
+    const storedPolicyResponse=await onboardingStore(`installation:${installation.id}`,'/policy/get',{}),policy=storedPolicy((await storedPolicyResponse.json()).policy,installation),channels=setupChannels(policy,profile.identity,repository.private===true),toolingSha=await approvedToolingSha(env,github,serviceToken,Failure);
     const content=workflowDocument({repositoryId:repository.id,toolingSha,profileDigest:profile.identity.digest,channels,defaultBranch:repository.default_branch}),contentDigest=await digest(content),path=workflowPath();
     if(profile.head_sha!==preview.base_sha||profile.identity.digest!==preview.profile_digest||Number(policy.revision||0)!==preview.policy_revision||toolingSha!==preview.tooling_sha||contentDigest!==preview.workflow_digest)throw new Failure(409,'Repository, policy, profile, or tooling changed after preview. Refresh it before creating a pull request.','stale_preview');
     const current=await readGithubJson(githubRequest,`repos/${repository.full_name}/contents/${path}?ref=${encodeURIComponent(repository.default_branch)}`,readToken,Failure,{missing:true}),currentText=current?decodeContent(current.content):'';
