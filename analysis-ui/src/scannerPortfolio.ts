@@ -313,6 +313,11 @@ export function classifyPortfolio(
       const match = applicability(tool, profile),
         configured = channelConfigured(tool, channels),
         completeEvidence = channelHasCompleteEvidence(tool, channels),
+        executionChannel = tool.channel
+          ? channels.find(
+              (row) => (row.id || row.channel) === tool.channel,
+            )
+          : undefined,
         governed = governance[tool.tool_id],
         policy = policyDecisions.find((row) => row.scanner_id === tool.tool_id);
       let bucket: ScannerBucket,
@@ -330,10 +335,14 @@ export function classifyPortfolio(
           "The platform adapter is not yet implemented.";
       } else if (!match.applicable) bucket = "not_applicable";
       else if (tool.setup_mode === "zero_config_direct") {
-        bucket = completeEvidence ? "active" : "ready";
+        bucket = "active";
         reason = completeEvidence
           ? "This report contains complete execution evidence for the applicable zero-config scanner."
-          : "This applicable zero-config scanner has no complete execution evidence in this report; run or retry analysis.";
+          : !executionChannel
+            ? "This applicable zero-config scanner is enabled automatically, but this report contains no execution-channel evidence for it."
+            : isCompleteChannelStatus(executionChannel.status)
+              ? "The shared channel completed, but this report contains no exact per-tool execution proof for this enabled scanner."
+              : `This applicable zero-config scanner is enabled automatically, but its latest channel status (${executionChannel.status || "unknown"}) needs attention or a retry.`;
       }
       else if (tool.setup_mode === "auth_or_byok_required") {
         const controlsReady =

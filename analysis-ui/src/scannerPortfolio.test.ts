@@ -21,12 +21,13 @@ describe('scanner portfolio classifier',()=>{
   expect(rows.find(row=>row.tool_id==='universal')).toMatchObject({usage_tier:'free_oss',license_spdx:'MIT',upstream_url:'https://example.test',attribution_notice:'fixture'});
  });
 
- it('requires complete exact-channel evidence before calling zero-config scanners active',()=>{
+ it('keeps applicable zero-config scanners active while exposing incomplete execution evidence',()=>{
   const missing=classifyPortfolio(portfolio,profile,[]).find(row=>row.tool_id==='universal');
   const failed=classifyPortfolio(portfolio,profile,[{id:'universal',status:'FAILED',selectable:true}]).find(row=>row.tool_id==='universal');
   const complete=classifyPortfolio(portfolio,profile,[{id:'universal',status:'COMPLETED'}]).find(row=>row.tool_id==='universal');
-  expect(missing).toMatchObject({bucket:'ready'});
-  expect(failed).toMatchObject({bucket:'ready'});
+  expect(missing).toMatchObject({bucket:'active'});
+  expect(failed).toMatchObject({bucket:'active'});
+  expect(failed?.reason).toContain('needs attention');
   expect(complete).toMatchObject({bucket:'active'});
  });
 
@@ -41,14 +42,15 @@ describe('scanner portfolio classifier',()=>{
   });
  });
 
- it('requires per-tool proof when multiple scanners share one completed channel',()=>{
+ it('requires per-tool proof in the execution reason when scanners share a completed channel',()=>{
   const shared:ScannerPortfolio['tools']=[
    {...base,tool_id:'plugin-a',tool:'Plugin A',engine_type:'deterministic',setup_mode:'zero_config_direct',target_domain:'security_sast',project_scope:'language_specific',project_scope_targets:['TypeScript'],capabilities:['language:typescript'],channel:'eslint',state:'active',execution_evidence_id:'plugin-a'},
    {...base,tool_id:'plugin-b',tool:'Plugin B',engine_type:'deterministic',setup_mode:'zero_config_direct',target_domain:'security_sast',project_scope:'language_specific',project_scope_targets:['TypeScript'],capabilities:['language:typescript'],channel:'eslint',state:'active',execution_evidence_id:'plugin-b'},
   ];
   const rows=classifyPortfolio({...portfolio,proposal_count:2,platform_count:0,tools:shared},profile,[{id:'eslint',status:'COMPLETED',executed_tool_ids:['plugin-a']}]);
   expect(rows.find(row=>row.tool_id==='plugin-a')?.bucket).toBe('active');
-  expect(rows.find(row=>row.tool_id==='plugin-b')).toMatchObject({bucket:'ready'});
+  expect(rows.find(row=>row.tool_id==='plugin-b')).toMatchObject({bucket:'active'});
+  expect(rows.find(row=>row.tool_id==='plugin-b')?.reason).toContain('no exact per-tool execution proof');
  });
 
  it('activates configured and governed tools only after reviewed readiness evidence',()=>{

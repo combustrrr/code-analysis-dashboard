@@ -115,6 +115,93 @@ test.describe('production shell',()=>{
   await expect(page.getByRole('heading',{name:'Why this was reported'})).toBeVisible();
  });
 
+ test('complete catalog loading is bounded and retries only missing pages',async({page})=>{
+  const requests=new Map<number,number>();let active=0,peak=0,failPageFive=true;
+  await page.route('**/data/reports/retained/findings-catalog.json',route=>route.fulfill({json:{schema_version:'findings-catalog-v1',total:13,page_size:1,pages:13}}));
+  await page.route('**/data/reports/retained/findings-pages/*.json',async route=>{
+   const match=route.request().url().match(/findings-pages\/(\d+)\.json/),pageNumber=Number(match?.[1]??-1);
+   requests.set(pageNumber,(requests.get(pageNumber)||0)+1);active+=1;peak=Math.max(peak,active);
+   if(pageNumber===5&&failPageFive){failPageFive=false;active-=1;await route.fulfill({status:503,contentType:'application/json',body:'{"error":"temporary"}'});return;}
+   await new Promise(resolve=>setTimeout(resolve,20));active-=1;
+   await route.fulfill({json:[{id:`bounded-page-${pageNumber}`,severity:'LOW',category:'QUALITY',message:`Finding page ${pageNumber}`,file:`src/page-${pageNumber}.ts`,line:1,scanners:['Fixture scanner'],rules:['fixture-rule'],observation_count:1,scanner_family_count:1,page:pageNumber}]});
+  });
+  await page.goto(PROJECT+'/issues');
+  await page.getByRole('button',{name:'Load complete catalog'}).click();
+  await expect(page.getByRole('button',{name:'Retry remaining pages'})).toBeVisible();
+  expect(peak).toBeLessThanOrEqual(4);
+  const retainedPages=[...requests.keys()].filter(pageNumber=>pageNumber!==5);
+  expect(retainedPages.length).toBeGreaterThan(0);
+  for(const pageNumber of retainedPages)expect(requests.get(pageNumber)).toBe(1);
+  await page.getByRole('button',{name:'Retry remaining pages'}).click();
+  await expect(page.getByLabel('Search issues')).toBeVisible();
+  expect(requests.get(5)).toBe(2);
+  for(const pageNumber of retainedPages)expect(requests.get(pageNumber)).toBe(1);
+  expect(peak).toBeLessThanOrEqual(4);
+ });
+
+ test('initial findings catalog failure stays explicit and retryable',async({page})=>{
+  let failCatalog=true;
+  await page.route('**/data/reports/retained/findings-catalog.json',async route=>{
+   if(failCatalog){failCatalog=false;await route.fulfill({status:503,contentType:'application/json',body:'{"error":"temporary"}'});return;}
+   await route.fulfill({json:{schema_version:'findings-catalog-v1',total:1,page_size:500,pages:1}});
+  });
+  await page.goto(PROJECT+'/issues');
+  await expect(page.getByText('The findings catalog is temporarily unavailable')).toBeVisible();
+  await page.getByRole('button',{name:'Retry catalog'}).click();
+  await expect(page.getByLabel('Search issues')).toBeVisible();
+ });
+
+ test('page-zero retry survives a tab round trip without publishing a partial catalog',async({page})=>{
+  let failPageZero=true,firstFailureDelivered=false,signalPageZero!:()=>void,releasePageZero!:()=>void,signalRetryPageZero!:()=>void,releaseRetryPageOne!:()=>void,releaseRetryRemainder!:()=>void;const requests=new Map<number,number>(),pageZeroStarted=new Promise<void>(resolve=>{signalPageZero=resolve;}),pageZeroReleased=new Promise<void>(resolve=>{releasePageZero=resolve;}),retryPageZeroStarted=new Promise<void>(resolve=>{signalRetryPageZero=resolve;}),retryPageOneReleased=new Promise<void>(resolve=>{releaseRetryPageOne=resolve;}),retryRemainderReleased=new Promise<void>(resolve=>{releaseRetryRemainder=resolve;});
+  await page.route('**/data/reports/retained/findings-catalog.json',route=>route.fulfill({json:{schema_version:'findings-catalog-v1',total:3,page_size:1,pages:3}}));
+  await page.route('**/data/reports/retained/findings-pages/*.json',async route=>{
+   const pageNumber=Number(route.request().url().match(/findings-pages\/(\d+)\.json/)?.[1]??-1);requests.set(pageNumber,(requests.get(pageNumber)||0)+1);
+   if(pageNumber===0&&failPageZero){failPageZero=false;signalPageZero();await pageZeroReleased;firstFailureDelivered=true;await route.fulfill({status:503,contentType:'application/json',body:'{"error":"temporary"}'});return;}
+   if(firstFailureDelivered){if(pageNumber===0)signalRetryPageZero();await (pageNumber===1?retryPageOneReleased:retryRemainderReleased);}
+   await route.fulfill({json:[{id:`round-trip-${pageNumber}`,severity:'LOW',category:'QUALITY',message:`Round trip page ${pageNumber}`,file:`src/round-${pageNumber}.ts`,line:1,scanners:['Fixture scanner'],rules:['fixture-rule'],observation_count:1,scanner_family_count:1,page:pageNumber}]});
+  });
+  const navigation=page.goto(PROJECT+'/issues');
+  await pageZeroStarted;
+  await expect(page.getByText('Loading the first page of immutable findings…')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Load complete catalog'})).toHaveCount(0);
+  releasePageZero();await navigation;
+  await expect(page.getByRole('button',{name:'Retry remaining pages'})).toBeVisible();
+  await page.getByRole('button',{name:'Retry remaining pages'}).click();
+  await retryPageZeroStarted;
+  releaseRetryPageOne();
+  await expect(page.getByText(/remaining 2 bounded pages/)).toBeVisible();
+  await expect(page.getByText('No findings match these filters.')).toHaveCount(0);
+  await expect(page.getByText('Loading the first page of immutable findings…')).toBeVisible();
+  await page.getByRole('tab',{name:'Overview'}).click();
+  await page.getByRole('tab',{name:/Issues/}).click();
+  await expect(page.getByText('Loading the first page of immutable findings…')).toBeVisible();
+  releaseRetryRemainder();
+  await expect(page.getByLabel('Search issues')).toBeVisible();
+  for(const pageNumber of [0,1,2])await expect(page.getByText(`Round trip page ${pageNumber}`)).toBeVisible();
+  expect(requests.get(0)).toBe(2);expect(requests.get(1)).toBe(1);expect(requests.get(2)).toBe(1);
+ });
+
+ test('switching reports on Issues loads the selected report instead of reusing prior catalog state',async({page})=>{
+  const shaA='a'.repeat(40),shaB='b'.repeat(40);
+  const finding=(label:string)=>({id:`report-${label}`,severity:'LOW',category:'QUALITY',message:`Report ${label} finding`,file:`src/${label}.ts`,line:1,scanners:['Fixture scanner'],rules:['fixture-rule'],observation_count:1,scanner_family_count:1,page:0});
+  await page.route('**/*',route=>{const url=decodeURIComponent(route.request().url()),isB=url.includes('/reports/b/');
+   if(url.includes('data/index.json'))return route.fulfill({json:{schema_version:'dashboard-index-v1',checked_at:'2026-01-01T00:00:00Z',preferred_branch:'main',analysis_repository:'combustrrr/code-analysis-dashboard',source_repository:'combustrrr/Agentic-Kibana',targets:[
+    {id:'a',label:'main',repository:'combustrrr/Agentic-Kibana',source_repository:'combustrrr/Agentic-Kibana',head_sha:shaA,kind:'branch',branch:'main',checked_at:'2026-01-01T00:00:00Z',status:'current',report:'reports/a'},
+    {id:'b',label:'feature/state',repository:'combustrrr/Agentic-Kibana',source_repository:'combustrrr/Agentic-Kibana',head_sha:shaB,kind:'branch',branch:'feature/state',checked_at:'2026-01-01T00:00:00Z',status:'partial',report:'reports/b'},
+   ]}});
+   if(url.includes('project-overview.json')){const row=finding(isB?'B':'A');return route.fulfill({json:{schema_version:'project-overview-v1',analyzed_sha:isB?shaB:shaA,generated_at:'2026-01-01T00:00:00Z',findings:{total:1,observations:1,critical:0,high:0,located:1},coverage:{completed:1,total:1,publication_gate_satisfied:true,incomplete_channels:[]},distributions:{severity:[{label:'LOW',count:1}],category:[{label:'QUALITY',count:1}],scanner:[{label:'Fixture scanner',count:1}],rule:[{label:'fixture-rule',count:1}],directory:[{label:'src',count:1}],scanner_overlap:[{label:'1 scanner',count:1}]},priority_findings:[row],investigation_clusters:[]}});}
+   if(url.includes('findings-catalog.json'))return route.fulfill({json:{schema_version:'findings-catalog-v1',total:1,page_size:500,pages:1}});
+   if(url.includes('findings-pages/0.json'))return route.fulfill({json:[finding(isB?'B':'A')]});
+   return route.continue();
+  });
+  await page.goto(PROJECT+'/issues');
+  await expect(page.getByText('Report A finding')).toBeVisible();
+  await page.getByLabel('Target revision').fill('feature/state');
+  await expect(page).toHaveURL(/target=b/);
+  await expect(page.getByText('Report B finding')).toBeVisible();
+  await expect(page.getByText('Report A finding')).toHaveCount(0);
+ });
+
  test('workflow annotations filter safely and expose exact run provenance',async({page})=>{
   const annotation={id:'workflow-annotation:1',severity:'MEDIUM',category:'WORKFLOW_UPDATE',message:'Node.js 20 actions are deprecated <script>alert(1)</script>',file:'src/example.ts',line:12,scanners:['Workflow annotations'],rules:['deprecated-runtime'],observation_count:1,scanner_family_count:1,page:0,annotation:{source:'check-run',level:'warning',workflow:'.github/workflows/ci.yml',run_id:123,run_attempt:2,job:'build',step:null,check_run_id:456,policy:'actionable',policy_provenance:{rule_id:'annotation-level-policy-v1',basis:'annotation_level'},kind:'workflow_update',contributes_to_needs_attention:true,run_url:'https://github.com/combustrrr/code-analysis-dashboard/actions/runs/123/attempts/2',check_url:'https://github.com/combustrrr/code-analysis-dashboard/runs/456',file_url:'https://github.com/combustrrr/Agentic-Kibana/blob/'+'a'.repeat(40)+'/src/example.ts#L12',correlation:{status:'unmatched',finding_id:null,scanner:null}}};
   await page.route('**/*',route=>{const url=decodeURIComponent(route.request().url());if(url.includes('data/index.json'))return route.fulfill({json:{schema_version:'dashboard-index-v1',checked_at:'2026-01-01T00:00:00Z',preferred_branch:'main',analysis_repository:'combustrrr/code-analysis-dashboard',source_repository:'combustrrr/Agentic-Kibana',targets:[{id:'current',label:'main',repository:'combustrrr/Agentic-Kibana',source_repository:'combustrrr/Agentic-Kibana',head_sha:'a'.repeat(40),kind:'branch',branch:'main',checked_at:'2026-01-01T00:00:00Z',status:'current',report:'reports/fixture'}]}});if(url.includes('project-overview.json'))return route.fulfill({json:{schema_version:'project-overview-v1',analyzed_sha:'a'.repeat(40),generated_at:'2026-01-01T00:00:00Z',findings:{total:1,observations:1,critical:0,high:0,located:1},coverage:{completed:1,total:1,publication_gate_satisfied:true,incomplete_channels:[]},distributions:{severity:[{label:'MEDIUM',count:1}],category:[{label:'WORKFLOW_UPDATE',count:1}],scanner:[{label:'Workflow annotations',count:1}],rule:[{label:'deprecated-runtime',count:1}],directory:[{label:'src',count:1}],scanner_overlap:[{label:'1 scanner',count:1}]},priority_findings:[annotation],investigation_clusters:[]}});if(url.includes('findings-catalog.json'))return route.fulfill({json:{schema_version:'findings-catalog-v1',total:1,page_size:500,pages:1}});if(url.includes('findings-pages/0.json'))return route.fulfill({json:[annotation]});if(url.includes('finding-locators/1.json'))return route.fulfill({json:[{id:annotation.id,detail_page:0}]});if(url.includes('details/0.json'))return route.fulfill({json:[{...annotation,origins:[{scanner_family:'Workflow annotations',rule:'deprecated-runtime',file:'src/example.ts',start_line:12,raw_artifact:'workflow-annotations.json',observation_id:annotation.id}],source:null,source_start:null,source_url:null}]});return route.continue();});
@@ -154,6 +241,8 @@ test.describe('production shell',()=>{
   await expectAxeClean(page);
   await page.goto(PROJECT+'/coverage');
   await expect(page.getByRole('heading',{name:'Analysis channels'})).toBeVisible();
+  await expect(page.locator('.channel-evidence-inventory .coverage-card')).toHaveCount(0);
+  await page.getByRole('button',{name:/Completed \(1\)/}).click();
   await expect(page.getByText('Customer-CI tools: Vendor Scanner 4.2.1')).toBeVisible();
   await expect(page.getByText('External SARIF',{exact:true})).toHaveCount(2);
   await expect(page.getByText('External SARIF',{exact:true}).first()).toBeVisible();
@@ -237,8 +326,11 @@ test.describe('production shell',()=>{
 
  test('coverage keeps scanner outcomes separate from downloadable reports',async({page})=>{
   await page.goto(PROJECT+'/coverage');
+  await expect(page.getByRole('heading',{level:1,name:/Code Analysis workspace/})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Enterprise scanner inventory'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Analysis channels'})).toBeVisible();
+  await expect(page.locator('.channel-evidence-inventory .coverage-card')).toHaveCount(0);
+  await page.getByRole('button',{name:/Unavailable \(2\)/}).click();
   await expect(page.getByText('Atheris',{exact:true})).toBeVisible();
   await expect(page.getByText('Schemathesis',{exact:true})).toBeVisible();
   await expect(page.getByText('Coverage does not guarantee that the code is secure')).toBeVisible();
@@ -252,13 +344,16 @@ test.describe('production shell',()=>{
   await page.goto(PROJECT+'/coverage');
   const buckets=page.locator('.scanner-bucket');
   await expect(buckets).toHaveCount(4);
-  await expect(buckets.nth(0)).toContainText('Active & Running');
+  await expect(buckets.nth(0)).toContainText('Active & Enabled');
   await expect(buckets.nth(1)).toContainText('Ready to Unlock');
   await expect(buckets.nth(2)).toContainText('Not Applicable');
   await expect(buckets.nth(3)).toContainText('Platform Roadmap');
   expect(await buckets.evaluateAll(rows=>rows.map(row=>(row as HTMLDetailsElement).open))).toEqual([true,true,false,false]);
   const toolIds=await page.locator('.scanner-tool-card code').allTextContents();
   expect(new Set(toolIds).size).toBe(toolIds.length);
+  expect(toolIds.length).toBeLessThanOrEqual(24);
+  await expect(page.locator('.scanner-bucket-not_applicable .scanner-tool-card')).toHaveCount(0);
+  await expect(page.locator('.scanner-bucket-roadmap .scanner-tool-card')).toHaveCount(0);
   const roadmapSummary=buckets.nth(3).locator('summary');
   await roadmapSummary.focus();
   await page.keyboard.press('Enter');
@@ -291,7 +386,14 @@ test.describe('production shell',()=>{
   await page.route('**/*',route=>{const url=decodeURIComponent(route.request().url());if(url.includes('data/index.json'))return route.fulfill({json:{schema_version:'dashboard-index-v1',checked_at:'2026-01-01T00:00:00Z',preferred_branch:'main',analysis_repository:'combustrrr/code-analysis-dashboard',source_repository:'combustrrr/Agentic-Kibana',targets:[{id:'current',label:'main',repository:'combustrrr/Agentic-Kibana',source_repository:'combustrrr/Agentic-Kibana',head_sha:'a'.repeat(40),kind:'branch',branch:'main',checked_at:'2026-01-01T00:00:00Z',status:'partial',report:'reports/states'}]}});if(url.includes('coverage.json'))return route.fulfill({json:{schema_version:'project-coverage-v1',analyzed_sha:'a'.repeat(40),generated_at:'2026-01-01T00:00:00Z',status:'partial',finding_count:0,observation_count:0,severities:{},publication_gate:{satisfied:false},channels:states.map(([state,label,status])=>({channel:`workflow-annotations-${state}`,name:`Workflow annotations: ${label}`,class:'reliability',status,evidence_state:state,findings:state==='measured_zero'?0:null,observation_count:0,reason:`${label} evidence`,workflow:'ci.yml'}))}});return route.continue();});
   await page.goto(PROJECT+'/coverage');
   await expect(page.getByRole('heading',{name:'Analysis channels'})).toBeVisible();
-  for(const [,label] of states)await expect(page.locator('.evidence-state',{hasText:label})).toHaveCount(1);
+  for(const [group,labels] of [
+   ['Completed',['Complete','Measured zero']],
+   ['Needs attention',['Partial read','Truncated']],
+   ['Unavailable',['Permission denied','Rate limited','Unavailable','Invalid evidence','Operational failure','Unknown']],
+  ] as const){
+   await page.getByRole('button',{name:new RegExp(`^${group} \\(`)}).click();
+   for(const label of labels)await expect(page.locator('.evidence-state',{hasText:label})).toHaveCount(1);
+  }
  });
 
  test('reports provides a direct issues PDF export without duplicating issue content',async({page})=>{
@@ -348,7 +450,9 @@ test.describe('production shell',()=>{
   await page.setViewportSize({width:1366,height:768});
   await page.goto(PROJECT+'/issues');
   const loadAll=page.getByRole('button',{name:'Load complete catalog'});
-  if(await loadAll.isVisible())await loadAll.click();
+  await expect(loadAll).toBeVisible();
+  await loadAll.click();
+  await expect(page.getByLabel('Search issues')).toBeVisible();
   const issue=page.locator('.issue-link').nth(10);
   await issue.scrollIntoViewIfNeeded();
   const label=(await issue.textContent())?.trim();
@@ -375,6 +479,7 @@ test.describe('production shell',()=>{
   await expect.poll(()=>detail.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
   expect(await page.evaluate(()=>window.scrollY)).toBe(pageScrollBefore);
   await detail.getByRole('button',{name:'Back to findings'}).click();
+  await expect(page.getByRole('button',{name:'Load complete catalog'})).toHaveCount(0);
   const restored=page.locator('.issue-link').filter({hasText:label!}).first();
   await expect(restored).toBeFocused();
   const restoredPosition=await restored.evaluate(element=>({top:element.getBoundingClientRect().top,bottom:element.getBoundingClientRect().bottom,viewport:innerHeight}));

@@ -154,7 +154,7 @@ export function ProjectRunTracker({ auth, request, onDismiss, onOpenReport, onPh
       {progress.length>0&&<div className="analysis-progress-summary"><strong>{finished} of {progress.length} checks complete</strong>{activeChannels.length>0&&<span>Analysis is in progress.</span>}</div>}
       {!terminal&&progress.length===0&&<div className="analysis-progress-summary"><strong>Scanner jobs are starting</strong><span>Channel progress will appear after the workflow reports its first result.</span></div>}
       <p>{primaryIssue || previousReportNote}</p>
-      {!terminal&&<p className="analysis-time-note">{hasPreviousReport?'You can keep reviewing the published report or leave this page.':'You can leave this page while analysis continues.'} {autoOpenOnPublished?'The verified result will open here after publication.':'This view will not change until you choose the new revision.'}</p>}
+      {!terminal&&<p className="analysis-time-note">{hasPreviousReport?'You can keep reviewing the published report or leave this page.':'You can leave this page while analysis continues.'} {autoOpenOnPublished?'The verified result will open here after publication.':'The displayed report remains unchanged until you open the verified result.'}</p>}
       {error && <p>The analysis is still running. Refresh in a moment; this does not start another analysis.</p>}
       <div className="run-tracker-actions">
         {publishedTargetId && <Button size="small" type="primary" onClick={() => onOpenReport(publishedTargetId)}>Open report</Button>}

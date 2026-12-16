@@ -724,9 +724,14 @@ test('authorized user follows one repository project from selection through publ
   await page.getByRole('tab',{name:'Coverage'}).click();
   await expect(page.getByRole('heading',{name:'Enterprise scanner inventory'})).toBeVisible();
   await page.getByRole('button',{name:'Manage isolated key'}).click();
+  await expect(page.locator('#root')).toHaveAttribute('inert','');
+  await expect(page.locator('#root')).toHaveAttribute('aria-hidden','true');
+  await expect.poll(()=>page.evaluate(()=>Boolean(document.activeElement?.closest('[role="dialog"]')))).toBe(true);
   const keyInput=page.getByLabel('Provider key');
   await expect(keyInput).toHaveAttribute('type','password');
-  await keyInput.fill(aiSecret);
+  await keyInput.focus();
+  await page.keyboard.type(aiSecret);
+  await expect(keyInput).toBeFocused();
   await page.getByRole('button',{name:'Set key'}).click();
   await expect(page.getByText('The scanner key was stored in its isolated slot.')).toBeVisible();
   await expect(page.getByRole('dialog').getByText('****************cret',{exact:true})).toBeVisible();
@@ -736,6 +741,8 @@ test('authorized user follows one repository project from selection through publ
   expect(aiMutationCount).toBe(1);
   await page.getByRole('dialog').getByRole('button',{name:'Close'}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('#root')).not.toHaveAttribute('inert','');
+  await expect(page.locator('#root')).not.toHaveAttribute('aria-hidden','true');
   await expect(page.getByRole('button',{name:'Manage isolated key'})).toBeVisible();
   await page.getByRole('button',{name:'Manage isolated key'}).click();
   await expect(page.getByRole('button',{name:'Rotate key'})).toBeVisible();

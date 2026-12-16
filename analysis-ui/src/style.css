@@ -36,3 +36,4 @@
 /* Source location is a primary investigation axis, so keep it readable. */
 .filters .location-filter{min-width:240px;max-width:360px}
 @media(max-width:700px){.filters .location-filter{min-width:0;max-width:none;flex:1 1 100%}}
+[data-theme=light] .chart-heading>strong{color:#006f80}

@@ -9,7 +9,7 @@ The visual hierarchy uses a compact management-dashboard grid without changing e
 - `#/projects/:projectId` opens Overview.
 - `/issues`, `/coverage`, and `/report` are the four evidence destinations with Overview.
 - `#/projects/:projectId/progress?request=<requestId>` is contextual and is not a fifth tab.
-- Starting analysis from a published report leaves the current route and filters intact and shows a sticky progress banner.
+- Starting analysis from a published report leaves the current route and filters intact and shows a sticky progress banner. The banner names both the exact target being analyzed and the separately displayed published target/SHA so an in-flight PR can never make an older `main` report look current.
 - The dedicated progress route opens a newly verified target after publication. Other routes present an explicit switch action so an analyst is not interrupted during review.
 - Opaque target, request, and issue identifiers are bounded and reject controls, traversal segments, slashes, backslashes, null bytes, and encoded traversal. SHA fields are validated separately by the publication boundary.
 
@@ -19,9 +19,9 @@ Publication uses an immutable `analysis-report-v1` manifest and content-addresse
 
 1. The project shell loads only the manifest.
 2. Overview loads the required `project-overview.json` and derives its shell metrics from that compact document. Missing or incompatible documents fail closed.
-3. Issues loads the required `findings-catalog.json` and the first immutable 500-row `findings-pages/<page>.json` document. The analyst explicitly loads the remaining pages before report-wide search and filters become available, preventing an incomplete filter result from being presented as complete.
+3. Issues loads the required `findings-catalog.json` and the first immutable 500-row `findings-pages/<page>.json` document. The analyst explicitly loads the remaining pages before report-wide search and filters become available. Remaining pages use at most four concurrent requests, publish progress incrementally, preserve already verified pages after a failure or cancellation, and offer retry for only the missing pages. This prevents both an incomplete result from being presented as complete and an unbounded request fan-out.
 4. Issue detail loads its existing 100-finding detail page and then its separate source document when available.
-5. Coverage loads the required compact `coverage.json` channel projection. Reports uses the overview metadata and loads export code only after navigation.
+5. Coverage loads the required compact `coverage.json` channel projection. Active and Ready catalog buckets initially mount at most 12 cards each; collapsed buckets mount no cards. Execution evidence begins as outcome counts and mounts only the selected group, also capped at 12 until explicitly expanded. Reports uses the overview metadata and loads export code only after navigation.
 
 `project-overview.json`, `coverage.json`, `findings-catalog.json`, every findings page, every locator bucket, `report.json`, and `findings.json` have independent content-addressed gzip delivery boundaries. Deep-linked findings use one of 16 `finding-locators/<hex>.json` buckets to resolve the existing detail shard without downloading the complete catalog. Existing manifests remain valid, but they retain their original packing until the project is republished.
 
@@ -32,6 +32,8 @@ PDF generation runs in a dedicated module Web Worker. The worker and jsPDF are a
 Issues mounts 50 table rows per page on larger screens and 20 evidence cards per page below 700px. Mobile cards replace compressed table columns, while the four workspace destinations use a two-by-two navigation control. Opening a mobile finding uses a full-viewport evidence sheet with an independently scrolling body and contained source-code overflow. Source excerpts are React text children, never HTML. GitHub links continue through the trusted URL helper and open with opener isolation.
 
 The Issues surface follows a read-only evidence-IDE model. The report list is a bounded issue queue with compact filters and scanner-support indicators. Opening a finding hides the queue controls and gives the inspector the full canvas. Source context uses an editor-like frame only to clarify immutable path and line provenance; it remains inert React text, exposes no editing or execution controls, and never introduces syntax parsing or HTML injection.
+
+All modal setup surfaces render outside the application root, mark the background root inert and hidden from assistive technology, contain keyboard focus, restore focus to the opener, and restore the document state on close. Initial finding hydration uses a loading state rather than a false empty-result message.
 
 ## Sanitized audit bundle
 
