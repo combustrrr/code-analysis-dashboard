@@ -870,6 +870,13 @@ def selected_target_rows(rows, selected, external_queue):
     return rows, False
 
 
+def request_requires_refresh(selection, project_id, selected_project_id, request_id,
+                             last_request_id, external_queue):
+    """Every fenced queue attempt rebinds publication, including recovery of one request."""
+    return bool(selection and str(selected_project_id) == str(project_id)
+                and (external_queue or request_id != last_request_id))
+
+
 def reconcile_repository(repository, project_id='', selection='', request_id=''):
     _repo, document, execution_sha = load_projects(repository)
     queued_asset = None
@@ -965,7 +972,9 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
         state.update(project_id=project['id'], source_repository=source['full_name'],
                      analysis_repository=repository, relationship=project['relationship'],
                      preferred_branch=project['preferred_branch'], admission=admission)
-        if selection and str(project['id']) == str(project_id) and request_id != old.get('last_request_id'):
+        if request_requires_refresh(
+                selection, project_id, project['id'], request_id,
+                old.get('last_request_id'), external_queue):
             if selected is None:
                 raise ValueError('selected target was not resolved')
             github.request_refresh(state, selected['id'])

@@ -101,6 +101,18 @@ class RepositoryExecutionTests(unittest.TestCase):
         self.assertTrue(retained)
         self.assertEqual(rows, [sibling, pinned])
 
+    def test_external_queue_recovery_rebinds_the_same_saved_request(self):
+        from scripts.code_analysis.repository_service import request_requires_refresh
+        self.assertTrue(request_requires_refresh(
+            'selection', 'dashboard', 'dashboard', 'request-1', 'request-1', True
+        ))
+        self.assertFalse(request_requires_refresh(
+            'selection', 'dashboard', 'dashboard', 'request-1', 'request-1', False
+        ))
+        self.assertFalse(request_requires_refresh(
+            'selection', 'dashboard', 'other', 'request-1', 'request-1', True
+        ))
+
     def test_maintenance_keeps_current_inventory_row_for_existing_target(self):
         from scripts.code_analysis.repository_service import selected_target_rows
         current = {'id':'branch-main','kind':'branch','branch':'main','head_sha':'b'*40}
