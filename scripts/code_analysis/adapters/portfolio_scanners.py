@@ -1394,9 +1394,17 @@ def secretlint(executable: list[str], source: Path, native: Path) -> list[dict]:
         for row in file_result.get('messages') or []:
             public = {key: row.get(key) for key in ('ruleId', 'message', 'severity', 'line', 'column')}
             messages.append(public)
-            severity = {2: 'HIGH', 1: 'MEDIUM'}.get(row.get('severity'), 'UNKNOWN')
+            native_severity = row.get('severity')
+            severity = {2: 'HIGH', 1: 'MEDIUM', 'error': 'HIGH', 'warning': 'MEDIUM'}.get(
+                native_severity)
+            if severity is None:
+                raise ValueError('Secretlint reported an unsupported native severity')
+            native_line = row.get('line')
+            start_line = native_line if isinstance(native_line, int) and not isinstance(native_line, bool) \
+                and native_line > 0 else 1
             findings.append(finding(row.get('ruleId') or 'secretlint', row.get('message'), severity,
-                                    safe, row.get('line'), native_id=f"{row.get('line')}:{row.get('column')}:{row.get('ruleId')}"))
+                                    safe, start_line,
+                                    native_id=f"{row.get('line')}:{row.get('column')}:{row.get('ruleId')}"))
         sanitized.append({'file': safe, 'messages': messages})
     native.write_text(json.dumps(sanitized, sort_keys=True), encoding='utf-8')
     return findings

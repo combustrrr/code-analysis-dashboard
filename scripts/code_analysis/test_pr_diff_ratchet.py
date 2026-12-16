@@ -56,6 +56,21 @@ class PrDiffRatchetTests(unittest.TestCase):
         self.assertEqual(document["summary"]["net_new"], 1)
         self.assertEqual(sarif["runs"][0]["results"][0]["locations"][0]["physicalLocation"]["artifactLocation"]["uri"], "src/real.py")
 
+    def test_unknown_canonical_severity_is_classified_as_non_blocking_note(self):
+        document, sarif = build_ratchet(
+            current_findings=[finding("1", severity="UNKNOWN", line=0)], baseline_findings=[],
+            identity=identity(), baseline_scan_key="e" * 64, mode="enforcing")
+        self.assertEqual(document["summary"]["net_new"], 1)
+        self.assertEqual(document["summary"]["blocking"], 0)
+        self.assertEqual(document["classifications"]["net_new"][0]["severity"], "UNKNOWN")
+        self.assertEqual(sarif["runs"][0]["results"][0]["level"], "note")
+        self.assertEqual(exit_code(document), 0)
+
+    def test_unknown_is_not_an_allowed_enforcement_threshold(self):
+        with self.assertRaisesRegex(RatchetEvidenceError, "mode or severity threshold"):
+            build_ratchet(current_findings=[], baseline_findings=[], identity=identity(),
+                          baseline_scan_key="e" * 64, severity_threshold="unknown")
+
     def test_rejects_path_traversal_and_duplicate_fingerprints(self):
         with self.assertRaises(RatchetEvidenceError):
             build_ratchet(current_findings=[finding("1", path="../secret")], baseline_findings=[],

@@ -37,6 +37,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     poutine_workflows,
     pylint,
     pytype,
+    secretlint,
     stage_python_sources,
     tach_config,
     tach_diagnostics,
@@ -47,6 +48,50 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_secretlint_normalizes_text_severity_and_missing_location(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            native = source / 'native.json'
+
+            def run(command, **_kwargs):
+                report = Path(next(value.split('=', 1)[1] for value in command
+                                   if value.startswith('--output=')))
+                report.write_text(json.dumps([{
+                    'filePath': str(source / 'example.txt'),
+                    'messages': [{'ruleId': '@secretlint/test', 'message': 'value withheld',
+                                  'severity': 'error', 'line': None, 'column': None}],
+                }]), encoding='utf-8')
+                return subprocess.CompletedProcess(command, 0, '', '')
+
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       side_effect=run):
+                finding_row, = secretlint(['secretlint'], source, native)
+
+            self.assertEqual(finding_row['severity'], 'HIGH')
+            self.assertEqual(finding_row['start_line'], 1)
+            retained = json.loads(native.read_text(encoding='utf-8'))
+            self.assertEqual(retained[0]['messages'][0]['severity'], 'error')
+            self.assertEqual(finding_row['message'], 'value withheld')
+
+    def test_secretlint_rejects_unreviewed_native_severity(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            native = source / 'native.json'
+
+            def run(command, **_kwargs):
+                report = Path(next(value.split('=', 1)[1] for value in command
+                                   if value.startswith('--output=')))
+                report.write_text(json.dumps([{
+                    'filePath': str(source / 'example.txt'),
+                    'messages': [{'ruleId': '@secretlint/test', 'message': 'value withheld',
+                                  'severity': 'fatal', 'line': 1, 'column': 1}],
+                }]), encoding='utf-8')
+                return subprocess.CompletedProcess(command, 0, '', '')
+
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       side_effect=run), self.assertRaisesRegex(ValueError, 'unsupported native severity'):
+                secretlint(['secretlint'], source, native)
+
     def test_gitlint_uses_a_valid_virtual_commit_message_location(self):
         revision = subprocess.CompletedProcess(['git'], 0, 'subject\n', '')
         diagnostic = subprocess.CompletedProcess(['gitlint'], 1, '1: B1\n', '')

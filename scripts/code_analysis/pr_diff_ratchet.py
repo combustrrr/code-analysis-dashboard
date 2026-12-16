@@ -8,7 +8,8 @@ from collections import Counter
 from typing import Any
 
 
-SEVERITY_ORDER = {"INFO": 0, "LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
+SEVERITY_ORDER = {"UNKNOWN": -1, "INFO": 0, "LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
+THRESHOLD_SEVERITIES = {"INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL"}
 MODES = {"advisory", "enforcing"}
 SHA = re.compile(r"^[0-9a-f]{40}$")
 DIGEST = re.compile(r"^[0-9a-f]{64}$")
@@ -88,7 +89,7 @@ def _validate_identity(identity: dict[str, Any]) -> dict[str, Any]:
 
 def _sarif_result(row: dict[str, Any]) -> dict[str, Any]:
     level = {"CRITICAL": "error", "HIGH": "error", "MEDIUM": "warning",
-             "LOW": "note", "INFO": "note"}[row["severity"]]
+             "LOW": "note", "INFO": "note", "UNKNOWN": "note"}[row["severity"]]
     rule = str(row.get("rule_id") or row.get("concept") or "canonical-finding")[:256]
     message = str(row.get("message") or row.get("title") or "Net-new code analysis finding")[:2000]
     physical = {"artifactLocation": {"uri": row["file"]}}
@@ -110,7 +111,7 @@ def build_ratchet(*, current_findings: object, baseline_findings: object | None,
                   baseline_scan_key: str | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
     """Classify canonical findings and return the bounded ratchet document plus SARIF."""
     identity = _validate_identity(identity)
-    if mode not in MODES or severity_threshold.upper() not in SEVERITY_ORDER:
+    if mode not in MODES or severity_threshold.upper() not in THRESHOLD_SEVERITIES:
         raise RatchetEvidenceError("ratchet mode or severity threshold is invalid")
     exclusions = sorted(set(exclude_paths or []))
     if (len(exclusions) > 100 or any(not isinstance(item, str) or len(item) > 512
