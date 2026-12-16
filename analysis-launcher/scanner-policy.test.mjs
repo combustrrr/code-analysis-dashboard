@@ -36,6 +36,7 @@ test('dashboard root policy enables only advisory PR ratcheting',async()=>{
   assert.equal(policy.pr_diff_ratchet.enabled,true);
   assert.equal(policy.pr_diff_ratchet.mode,'advisory');
   assert.equal(policy.pr_diff_ratchet.severity_threshold,'high');
+  assert.ok(policy.pr_diff_ratchet.exclude_paths.includes('tests/scanner_benchmark/seeded/**'));
   assert.ok(policy.pr_diff_ratchet.exclude_paths.includes('tests/scanner_fixtures/**'));
 });
 

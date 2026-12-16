@@ -13,6 +13,7 @@ from scripts.code_analysis.executable_surface import identity
 from scripts.code_analysis.queue_contract import (
     MAX_COORDINATOR_TARGET_BYTES,
     MAX_QUEUE_INTENT_BYTES,
+    QueueContractValidationError,
     decode_queue_intent,
     encode_queue_intent,
     main,
@@ -261,7 +262,8 @@ class QueueContractTests(unittest.TestCase):
         self.assertEqual(decoded['analysis_plan']['digest'], intent['analysis_plan']['digest'])
 
         claim['intent']['analysis_plan']['phase_2a']['lanes'][0]['selected'] = False
-        with self.assertRaisesRegex(ValueError, 'analysis plan digest'):
+        with self.assertRaisesRegex(QueueContractValidationError,
+                                    'digest_mismatch:intent.analysis_plan.digest'):
             scanner_target(claim)
 
     def test_resolved_policy_requires_locked_scanners_and_is_digest_bound(self):
@@ -299,7 +301,8 @@ class QueueContractTests(unittest.TestCase):
             sort_keys=True, separators=(',', ':'), ensure_ascii=False,
         ).encode()).hexdigest()
         intent['analysis_key']['analysis_plan_digest'] = plan['digest']
-        with self.assertRaisesRegex(ValueError, 'organization-locked'):
+        with self.assertRaisesRegex(QueueContractValidationError,
+                                    'guardrail_violation:intent.requested_channels'):
             scanner_target(claim)
 
     def test_queue_intent_handoff_is_deterministic_bounded_and_digest_checked(self):
@@ -368,6 +371,78 @@ class QueueContractTests(unittest.TestCase):
         self.assertEqual(fields['provenance_status'], 'invalid')
         self.assertEqual(fields['target'], '{}')
 
+    def test_oversized_intent_is_terminally_rejected_before_target_encoding(self):
+        claim = self.intent()
+        claim['lease_token'] = '22222222-2222-4222-8222-222222222222'
+        claim['intent']['opaque_test_padding'] = 'x' * (MAX_QUEUE_INTENT_BYTES + 1)
+        with tempfile.TemporaryDirectory() as temporary:
+            claim_path = Path(temporary) / 'claim.json'
+            claim_path.write_text(json.dumps(claim), encoding='utf-8')
+            output = Path(temporary) / 'github-output'
+            with patch.object(sys, 'argv', ['queue_contract', str(claim_path)]), patch.dict(
+                os.environ, GITHUB_OUTPUT=str(output)
+            ), patch('builtins.print') as printed:
+                main()
+            fields = dict(line.split('=', 1) for line in output.read_text(encoding='utf-8').splitlines())
+        self.assertEqual(fields['validation_code'], 'handoff_too_large')
+        self.assertEqual(fields['validation_field'], 'intent')
+        self.assertEqual(fields['target'], '{}')
+        self.assertNotIn('opaque_test_padding', str(printed.call_args_list))
+
+    def test_non_string_claimed_channel_is_a_safe_terminal_rejection(self):
+        claim = self.intent()
+        claim['lease_token'] = '22222222-2222-4222-8222-222222222222'
+        claim['claimed_channels'] = [{}]
+        with tempfile.TemporaryDirectory() as temporary:
+            claim_path = Path(temporary) / 'claim.json'
+            claim_path.write_text(json.dumps(claim), encoding='utf-8')
+            output = Path(temporary) / 'github-output'
+            with patch.object(sys, 'argv', ['queue_contract', str(claim_path)]), patch.dict(
+                os.environ, GITHUB_OUTPUT=str(output)
+            ), patch('builtins.print'):
+                main()
+            fields = dict(line.split('=', 1) for line in output.read_text(encoding='utf-8').splitlines())
+        self.assertEqual(fields['validation_code'], 'noncanonical_field')
+        self.assertEqual(fields['validation_field'], 'claimed_channels')
+
+    def test_unexpected_validator_error_is_terminal_and_never_echoed(self):
+        for error_type in (AttributeError, ValueError):
+            with self.subTest(error=error_type.__name__):
+                claim = self.intent()
+                claim['lease_token'] = '22222222-2222-4222-8222-222222222222'
+                secret = 'ghp_unexpected_error_must_stay_private'
+                with tempfile.TemporaryDirectory() as temporary:
+                    claim_path = Path(temporary) / 'claim.json'
+                    claim_path.write_text(json.dumps(claim), encoding='utf-8')
+                    output = Path(temporary) / 'github-output'
+                    with patch.object(sys, 'argv', ['queue_contract', str(claim_path)]), patch.dict(
+                        os.environ, GITHUB_OUTPUT=str(output)
+                    ), patch('scripts.code_analysis.queue_contract.scanner_target',
+                             side_effect=error_type(secret)), patch('builtins.print') as printed:
+                        main()
+                    fields = dict(line.split('=', 1) for line in output.read_text(encoding='utf-8').splitlines())
+                self.assertEqual(fields['validation_code'], 'internal_validation_error')
+                self.assertEqual(fields['validation_field'], 'request')
+                self.assertNotIn(secret, str(printed.call_args_list))
+
+    def test_nested_queue_documents_reject_wrong_types_with_exact_fields(self):
+        cases = (
+            ('workflow_definition', lambda intent: intent.update(workflow_definition=None),
+             'invalid_document:intent.workflow_definition'),
+            ('resolved_selection', lambda intent: intent.update(resolved_selection='main'),
+             'invalid_document:intent.resolved_selection'),
+            ('selection', lambda intent: intent.update(selection='main'),
+             'invalid_document:intent.selection'),
+            ('pr_context', lambda intent: intent.update(pr_context='not-an-object'),
+             'invalid_document:intent.pr_context'),
+        )
+        for label, mutate, expected in cases:
+            with self.subTest(field=label):
+                claim = self.intent()
+                mutate(claim['intent'])
+                with self.assertRaisesRegex(QueueContractValidationError, expected):
+                    scanner_target(claim)
+
     def test_incomplete_claim_retains_valid_lease_only_for_terminal_completion(self):
         claim = self.intent()
         claim['lease_token'] = '22222222-2222-4222-8222-222222222222'
@@ -378,12 +453,35 @@ class QueueContractTests(unittest.TestCase):
             output = Path(temporary) / 'github-output'
             with patch.object(sys, 'argv', ['queue_contract', str(claim_path)]), patch.dict(
                 os.environ, GITHUB_OUTPUT=str(output)
-            ), patch('builtins.print'):
+            ), patch('builtins.print') as printed:
                 main()
             fields = dict(line.split('=', 1) for line in output.read_text(encoding='utf-8').splitlines())
         self.assertEqual(fields, {'request_id': claim['request_id'], 'generation': str(claim['generation']),
                                   'lease_token': claim['lease_token'], 'provenance_valid': 'false',
-                                  'provenance_status': 'invalid', 'target': '{}'})
+                                  'provenance_status': 'invalid',
+                                  'validation_code': 'missing_required_field',
+                                  'validation_field': 'intent.source_capabilities', 'target': '{}'})
+        printed.assert_called_once_with(
+            '::error title=Queue contract rejected::code=missing_required_field,'
+            'field=intent.source_capabilities')
+
+    def test_validation_diagnostic_never_echoes_rejected_catalog_content(self):
+        claim = self.intent()
+        claim['lease_token'] = '22222222-2222-4222-8222-222222222222'
+        secret = 'ghp_never_print_this_value'
+        claim['intent']['scanner_catalog'] = {'secret': secret}
+        with tempfile.TemporaryDirectory() as temporary:
+            claim_path = Path(temporary) / 'claim.json'
+            claim_path.write_text(json.dumps(claim), encoding='utf-8')
+            output = Path(temporary) / 'github-output'
+            with patch.object(sys, 'argv', ['queue_contract', str(claim_path)]), patch.dict(
+                os.environ, GITHUB_OUTPUT=str(output)
+            ), patch('builtins.print') as printed:
+                main()
+            fields = dict(line.split('=', 1) for line in output.read_text(encoding='utf-8').splitlines())
+        self.assertEqual(fields['validation_code'], 'invalid_document')
+        self.assertEqual(fields['validation_field'], 'intent.scanner_catalog')
+        self.assertNotIn(secret, '\n'.join(str(call) for call in printed.call_args_list))
 
     def test_non_v6_or_incomplete_identity_is_rejected(self):
         for mutation in (
@@ -462,7 +560,7 @@ class QueueContractTests(unittest.TestCase):
                                source_repository_id=1267340546)
         claim["intent"]["resolved_selection"].update(
             repository="ARYDESTROYER/Kavach-AgenticSOC", repository_id=1267340546)
-        with self.assertRaisesRegex(ValueError, "identity is not trusted"):
+        with self.assertRaisesRegex(QueueContractValidationError, "untrusted_identity:intent"):
             scanner_target(claim)
 
     def test_unpinned_or_identity_changed_claim_fails_closed(self):

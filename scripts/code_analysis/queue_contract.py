@@ -10,6 +10,7 @@ import os
 import re
 import zlib
 from pathlib import Path
+from typing import NoReturn
 
 from scripts.code_analysis.executable_surface import runtime_status
 from scripts.code_analysis.hosted import target
@@ -33,6 +34,30 @@ MAX_QUEUE_INTENT_BYTES = 512 * 1024
 MAX_COMPRESSED_QUEUE_INTENT_BYTES = 128 * 1024
 MAX_BASE64_QUEUE_INTENT_CHARS = ((MAX_COMPRESSED_QUEUE_INTENT_BYTES + 2) // 3) * 4
 MAX_COORDINATOR_TARGET_BYTES = 64 * 1024
+
+
+class QueueContractValidationError(ValueError):
+    """A non-secret, allowlisted queue-contract rejection."""
+
+    def __init__(self, code: str, field: str):
+        self.code = code
+        self.field = field
+        super().__init__(f"{code}:{field}")
+
+
+def reject(code: str, field: str) -> NoReturn:
+    raise QueueContractValidationError(code, field)
+
+
+def validate_claimed_channels(value: object, requested: list[str]) -> list[str]:
+    """Return a canonical attempt subset without inspecting or logging payload values."""
+    if (not isinstance(value, list) or not value
+            or not all(isinstance(channel, str) and channel for channel in value)
+            or value != sorted(set(value))):
+        reject("noncanonical_field", "claimed_channels")
+    if not set(value) <= set(requested):
+        reject("identity_mismatch", "claimed_channels")
+    return value
 
 
 def encode_queue_intent(intent: dict) -> dict:
@@ -101,13 +126,21 @@ def decode_queue_intent(value: object) -> dict:
 def scanner_target(claim: dict) -> dict:
     intent = claim.get("intent")
     if not isinstance(intent, dict) or intent.get("schema_version") != "analysis-request-v6":
-        raise ValueError("invalid queue envelope")
+        reject("schema_mismatch", "intent.schema_version")
     required = ("request_id", "project_id", "source_repository", "source_repository_id",
                 "source_sha", "tooling_sha", "profile_digest", "profile_mode",
                 "source_capabilities")
-    if any(not intent.get(key) for key in required):
-        raise ValueError("incomplete queue envelope")
-    catalog = validate_scanner_catalog(intent.get("scanner_catalog"))
+    missing = next((key for key in required if not intent.get(key)), None)
+    if missing:
+        reject("missing_required_field", f"intent.{missing}")
+    if not isinstance(intent.get("workflow_definition"), dict):
+        reject("invalid_document", "intent.workflow_definition")
+    try:
+        catalog = validate_scanner_catalog(intent.get("scanner_catalog"))
+    except (KeyError, TypeError, ValueError) as error:
+        raise QueueContractValidationError(
+            "invalid_document", "intent.scanner_catalog"
+        ) from error
     capabilities = intent["source_capabilities"]
     if (not isinstance(capabilities, dict)
             or capabilities.get("schema_version") != "source-capability-identity-v1"
@@ -123,7 +156,7 @@ def scanner_target(claim: dict) -> dict:
             or any(not isinstance(paths, list) or paths != sorted(set(paths)) or len(paths) > 100
                    or not all(isinstance(path, str) and path for path in paths)
                    for paths in capabilities["evidence"].values())):
-        raise ValueError("source capability identity is invalid")
+        reject("invalid_identity", "intent.source_capabilities")
     inventory = {"schema_version": capabilities["inventory_schema_version"],
                  "capabilities": capabilities["capabilities"],
                  "evidence": capabilities["evidence"], "file_count": capabilities["file_count"]}
@@ -134,7 +167,7 @@ def scanner_target(claim: dict) -> dict:
         for ascii_only in (False, True)
     }
     if capabilities["digest"] not in observed_digests:
-        raise ValueError("source capability digest is invalid")
+        reject("digest_mismatch", "intent.source_capabilities.digest")
     repo_profile = intent.get("repo_profile")
     analysis_plan = intent.get("analysis_plan")
     if (not isinstance(repo_profile, dict)
@@ -149,43 +182,49 @@ def scanner_target(claim: dict) -> dict:
             or not isinstance(repo_profile.get("capability_evidence"), dict)
             or any(capabilities["evidence"].get(name) != paths
                    for name, paths in repo_profile["capability_evidence"].items())):
-        raise ValueError("repository profile identity is invalid")
+        reject("invalid_identity", "intent.repo_profile")
     profile_document = {"schema_version": repo_profile["profile_schema_version"],
                         **{key: value for key, value in repo_profile.items()
                            if key not in {"schema_version", "profile_schema_version", "digest"}}}
     if hashlib.sha256(json.dumps(profile_document, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest() != repo_profile["digest"]:
-        raise ValueError("repository profile digest is invalid")
+        reject("digest_mismatch", "intent.repo_profile.digest")
     if (not isinstance(analysis_plan, dict)
             or analysis_plan.get("schema_version") != "analysis-plan-v1"
             or not re.fullmatch(r"[a-f0-9]{64}", str(analysis_plan.get("digest", "")))
             or analysis_plan.get("repo_profile_digest") != repo_profile["digest"]):
-        raise ValueError("analysis plan identity is invalid")
+        reject("invalid_identity", "intent.analysis_plan")
     plan_document = {key: value for key, value in analysis_plan.items() if key != "digest"}
     if hashlib.sha256(json.dumps(plan_document, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest() != analysis_plan["digest"]:
-        raise ValueError("analysis plan digest is invalid")
+        reject("digest_mismatch", "intent.analysis_plan.digest")
     phase_2a, phase_2b = analysis_plan.get("phase_2a"), analysis_plan.get("phase_2b")
     if (not isinstance(phase_2a, dict) or not isinstance(phase_2b, dict)
             or not isinstance(phase_2a.get("lanes"), list)
             or not isinstance(phase_2b.get("lanes"), list)):
-        raise ValueError("analysis plan lanes are invalid")
+        reject("invalid_field", "intent.analysis_plan.lanes")
     lanes = [*phase_2a["lanes"], *phase_2b["lanes"]]
     if (any(not isinstance(row, dict) or not isinstance(row.get("id"), str)
             or type(row.get("selected")) is not bool for row in lanes)
             or len({row["id"] for row in lanes}) != len(lanes)):
-        raise ValueError("analysis plan lanes are invalid")
+        reject("invalid_field", "intent.analysis_plan.lanes")
+    if (not isinstance(intent.get("requested_channels"), list)
+            or not all(isinstance(channel, str) and channel
+                       for channel in intent["requested_channels"])):
+        reject("invalid_field", "intent.requested_channels")
     selected = sorted(row["id"] for row in lanes if row["selected"])
     if selected != intent["requested_channels"]:
-        raise ValueError("analysis plan selection differs from requested channels")
+        reject("identity_mismatch", "intent.requested_channels")
     if sorted(intent["requested_channels"]) != intent["requested_channels"]:
-        raise ValueError("requested scanner channels must be canonical")
+        reject("noncanonical_field", "intent.requested_channels")
     if not set(intent["requested_channels"]) <= set(catalog["baseline_channels"] + catalog["extension_channels"]):
-        raise ValueError("requested scanner is outside the immutable catalog")
+        reject("catalog_mismatch", "intent.requested_channels")
     policy = analysis_plan.get("policy")
     if policy is not None:
-        source = policy.get("source") if isinstance(policy, dict) else None
-        organization = policy.get("organization") if isinstance(policy, dict) else None
-        decisions = policy.get("decisions") if isinstance(policy, dict) else None
-        overrides = policy.get("overrides") if isinstance(policy, dict) else None
+        if not isinstance(policy, dict):
+            reject("invalid_document", "intent.analysis_plan.policy")
+        source = policy.get("source")
+        organization = policy.get("organization")
+        decisions = policy.get("decisions")
+        overrides = policy.get("overrides")
         unsafe_option = re.compile(r"[;&|$`<>()[\]{}!\\\x00-\x1f\x7f]")
         def valid_options(value: object) -> bool:
             if value is None:
@@ -225,24 +264,30 @@ def scanner_target(claim: dict) -> dict:
                 or not isinstance(organization.get("mandatory_channels"), list)
                 or organization["mandatory_channels"] != sorted(set(organization["mandatory_channels"]))
                 or not isinstance(decisions, list)
+                or any(not isinstance(row, dict) for row in decisions)
                 or not valid_ratchet
                 or len(decisions) != len(lanes)
                 or sorted(row.get("channel") for row in decisions) != sorted(row["id"] for row in lanes)
-                or any(not isinstance(row, dict) or not isinstance(row.get("reason"), str)
+                or any(not isinstance(row.get("reason"), str)
                        or type(row.get("org_locked")) is not bool
                        or not valid_options(row.get("options")) for row in decisions)):
-            raise ValueError("resolved scanner policy is invalid")
+            reject("invalid_document", "intent.analysis_plan.policy")
         locked = {row["channel"] for row in decisions if row["org_locked"]
                   and next((lane for lane in lanes if lane["id"] == row["channel"]), {}).get("status") == "READY"}
         if not locked <= set(selected):
-            raise ValueError("organization-locked scanner is not selected")
+            reject("guardrail_violation", "intent.requested_channels")
     admission = intent.get('admission')
     if admission is not None:
         from scripts.code_analysis.repository_admission import validate_admission
-        admission = validate_admission(admission)
+        try:
+            admission = validate_admission(admission)
+        except (KeyError, TypeError, ValueError) as error:
+            raise QueueContractValidationError(
+                "invalid_document", "intent.admission"
+            ) from error
         expected = (admission['repository'], admission['repository_id'])
         if str(intent['project_id']) != str(admission['repository_id']):
-            raise ValueError('admitted project identity differs from repository identity')
+            reject("identity_mismatch", "intent.admission.repository_id")
     else:
         expected = PROJECTS.get(str(intent["project_id"]))
     if (intent.get("execution_repository_id") != EXECUTION_REPOSITORY_ID
@@ -255,22 +300,37 @@ def scanner_target(claim: dict) -> dict:
             or intent["profile_mode"] not in {"portable", "code-analysis-dashboard", "agentic-soc"}
             or not isinstance(intent.get("requested_channels"), list)
             or not intent["requested_channels"]):
-        raise ValueError("queue envelope identity is not trusted")
+        reject("untrusted_identity", "intent")
+    claimed_channels = validate_claimed_channels(
+        claim.get("claimed_channels", intent["requested_channels"]),
+        intent["requested_channels"],
+    )
     resolved = intent.get("resolved_selection") or {}
     selection = intent.get("selection") or {}
     context = intent.get("pr_context") or {}
+    if not isinstance(resolved, dict):
+        reject("invalid_document", "intent.resolved_selection")
+    if not isinstance(selection, dict):
+        reject("invalid_document", "intent.selection")
+    if not isinstance(context, dict):
+        reject("invalid_document", "intent.pr_context")
     if resolved.get("kind") != "commit" or resolved.get("ref") != intent["source_sha"] or intent.get("target_sha") != intent["source_sha"]:
-        raise ValueError("queue envelope is not pinned to a commit")
+        reject("identity_mismatch", "intent.resolved_selection")
     if resolved.get("repository_id") != (context.get("head_repository_id") or intent["source_repository_id"]):
-        raise ValueError("resolved repository identity mismatch")
+        reject("identity_mismatch", "intent.resolved_selection.repository_id")
     kind = selection.get("kind")
     branch = context.get("head_branch") or selection.get("ref") or intent["target_sha"]
     expected_repo_id = context.get("head_repository_id") or intent["source_repository_id"]
     expected_pr = context.get("number") if kind == "pr" else 0
     expected_identity = build_scan_identity(expected_repo_id, branch, expected_pr, intent["source_sha"])
-    scan_identity = validate_scan_identity(intent.get("scan_identity"))
+    try:
+        scan_identity = validate_scan_identity(intent.get("scan_identity"))
+    except (KeyError, TypeError, ValueError) as error:
+        raise QueueContractValidationError(
+            "invalid_identity", "intent.scan_identity"
+        ) from error
     if scan_identity != expected_identity:
-        raise ValueError("scan identity does not match the selected revision")
+        reject("identity_mismatch", "intent.scan_identity")
     analysis_key = intent.get("analysis_key")
     expected_digests = {
         "project_id": str(intent["project_id"]),
@@ -288,7 +348,7 @@ def scanner_target(claim: dict) -> dict:
     if admission is not None:
         expected_digests['admission_digest'] = admission['digest']
     if not isinstance(analysis_key, dict) or any(analysis_key.get(key) != value for key, value in expected_digests.items()):
-        raise ValueError("analysis request digests do not match their canonical documents")
+        reject("digest_mismatch", "intent.analysis_key")
     row = target(intent["source_repository"], branch, intent["source_sha"],
                  pr=context.get("number") if kind == "pr" else None,
                  source_repository=resolved.get("repository"),
@@ -298,16 +358,22 @@ def scanner_target(claim: dict) -> dict:
     workflow_provenance = claim.get("workflow_provenance")
     queue_intent = {**intent, "scan_identity": scan_identity,
                     "workflow_provenance": workflow_provenance}
+    try:
+        queue_intent_envelope = encode_queue_intent(queue_intent)
+    except ValueError as error:
+        raise QueueContractValidationError(
+            "handoff_too_large", "intent"
+        ) from error
     row.update(project_id=intent["project_id"], tooling_sha=intent["tooling_sha"],
                scan_identity=scan_identity, scan_key=scan_identity["key"],
                pr_context=context if kind == "pr" else None,
                profile_digest=intent["profile_digest"], profile_mode=intent["profile_mode"],
                requested_channels=intent.get("requested_channels", []),
-               execution_channels=intent.get("requested_channels", []),
-               dispatch_id=expected_dispatch_id(intent["request_id"], intent.get("requested_channels", [])),
+               execution_channels=claimed_channels,
+               dispatch_id=expected_dispatch_id(intent["request_id"], claimed_channels),
                workflow_provenance=workflow_provenance,
                admission=admission,
-               queue_intent_envelope=encode_queue_intent(queue_intent))
+               queue_intent_envelope=queue_intent_envelope)
     if str(intent['project_id']) in SONAR_PROJECTS:
         sonar_organization, sonar_project_key = SONAR_PROJECTS[str(intent["project_id"])]
     else:
@@ -369,14 +435,25 @@ def main() -> None:
         lease_outputs = {"request_id": request_id, "generation": generation, "lease_token": lease_token}
     try:
         row = scanner_target(claim)
-    except (KeyError, TypeError, ValueError):
+    except QueueContractValidationError as error:
         if not output:
             raise
         # Let the normal fenced completion step terminate this invalid request.
         # No scanner job receives a target from the rejected envelope.
         write_outputs(output, {**lease_outputs, "provenance_valid": "false",
-                              "provenance_status": "invalid", "target": "{}"})
-        print("::warning::The claimed request is missing valid immutable analysis input.")
+                              "provenance_status": "invalid",
+                              "validation_code": error.code,
+                              "validation_field": error.field, "target": "{}"})
+        print(f"::error title=Queue contract rejected::code={error.code},field={error.field}")
+        return
+    except (AttributeError, KeyError, TypeError, ValueError):
+        if not output:
+            raise
+        write_outputs(output, {**lease_outputs, "provenance_valid": "false",
+                              "provenance_status": "invalid",
+                              "validation_code": "internal_validation_error",
+                              "validation_field": "request", "target": "{}"})
+        print("::error title=Queue contract rejected::code=internal_validation_error,field=request")
         return
     execution_sha = os.environ.get("GITHUB_SHA", "").lower()
     if not re.fullmatch(r"[0-9a-f]{40}", execution_sha):
@@ -395,16 +472,23 @@ def main() -> None:
         if not output:
             raise
         write_outputs(output, {**lease_outputs, "provenance_valid": "false",
-                              "provenance_status": "invalid", "target": "{}"})
-        print("::warning::The claimed request cannot fit the bounded workflow handoff.")
+                              "provenance_status": "invalid",
+                              "validation_code": "handoff_too_large",
+                              "validation_field": "target", "target": "{}"})
+        print("::error title=Queue contract rejected::code=handoff_too_large,field=target")
         return
     if output:
+        validation_code = "valid" if provenance["status"] == "valid" else "workflow_provenance_invalid"
+        validation_field = "" if provenance["status"] == "valid" else "intent.workflow_definition"
         write_outputs(output, {**lease_outputs, "project_id": str(row["project_id"]),
                               "tooling_sha": row["tooling_sha"],
                               "scan_key": row["scan_identity"]["key"],
                               "scan_slot": row["scan_identity"]["slot_key"],
                               "provenance_valid": "true" if provenance["status"] == "valid" else "false",
-                              "provenance_status": provenance["status"], "profile_mode": row["profile_mode"],
+                              "provenance_status": provenance["status"],
+                              "validation_code": validation_code,
+                              "validation_field": validation_field,
+                              "profile_mode": row["profile_mode"],
                               "target": target_json})
     else:
         print(json.dumps(row, separators=(",", ":")))

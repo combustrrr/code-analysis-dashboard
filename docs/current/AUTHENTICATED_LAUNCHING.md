@@ -95,6 +95,14 @@ the coverage channel as incomplete.
 The coordinator heartbeat renews the fenced lease once per minute and exits when terminal
 completion invalidates that lease, so a published Actions run should not remain visibly active
 for more than one renewal interval solely because of its heartbeat job.
+Recovery claims preserve the immutable `intent.requested_channels` list and carry the current
+retry subset separately as `claimed_channels`. Python contract validation requires that subset
+to be canonical and contained by the original request before exposing it as execution channels.
+Reusable source and vendor jobs gate only on those execution channels. Publication reuses an
+earlier channel only when the matching canonical report contains completed evidence; a partial
+claim with missing prior evidence fails closed.
+Expected contract rejections emit only an allowlisted code and field path; request values,
+headers, tokens, and credential material are never included in the diagnostic.
 
 ## Report and completion semantics
 
@@ -104,6 +112,9 @@ for more than one renewal interval solely because of its heartbeat job.
 - A request is **Needs attention** at the request level when publication did not finish,
   the request was cancelled, or no reviewable report was produced. Activity responses
   retain publication state, failed channels, and the coordinator run when known.
+- After recording the fenced failed terminal state, the coordinator exits non-zero for invalid
+  provenance or skipped/failed publication. The GitHub Actions conclusion therefore cannot be
+  green when the durable request was rejected.
 - Published immutable reports remain reviewable until a validated replacement is
   committed. Report age is returned separately as `current`, `older`, or `unknown`; age
   does not invalidate otherwise verifiable evidence.

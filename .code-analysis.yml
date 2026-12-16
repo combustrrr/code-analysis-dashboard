@@ -18,5 +18,6 @@ pr_diff_ratchet:
     - .github/workflows/reusable-vendor.yml
     - .scanner-cache/**
     - analysis-ui/dist/**
+    - tests/scanner_benchmark/seeded/**
     - tests/scanner_fixtures/**
-  reason: Exclude deliberate insecure fixtures and generated outputs from the PR-only baseline ratchet.
+  reason: Exclude deliberate insecure fixtures, malicious benchmark seeds, and generated outputs from the PR-only baseline ratchet.

@@ -22,6 +22,7 @@ current structure.
 | [ADR-0014](0014-external-sarif-and-declarative-connectors.md) | Accepted | Accept strict identity-bound external SARIF and data-only vendor connector contracts |
 | [ADR-0015](0015-claude-code-action-reviewer.md) | Accepted | Use the official Claude Code Action for advisory pull-request review |
 | [ADR-0016](0016-pr-diff-ratchet-and-scoped-feedback.md) | Accepted | Ratchet exact PR findings against the preferred-branch baseline and publish scoped feedback |
+| [ADR-0017](0017-immutable-request-and-attempt-channel-claims.md) | Accepted | Preserve immutable requested channels and carry retry subsets as fenced attempt claims |
 
 Use [ADR-0000](0000-template.md) as the template for new decisions. Follow the process
 in [documentation governance](../governance/DOCUMENTATION.md).

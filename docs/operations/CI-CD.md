@@ -158,6 +158,11 @@ uncompressed length and SHA-256 digest, preventing large repository-profile evid
 from exceeding the runner process-environment limit. Envelope validation failure is a
 terminal request failure; operators must not bypass it by dropping identity or digest
 fields.
+Queue recovery never rewrites those immutable fields. The Worker returns retry-specific
+`claimed_channels` beside the original intent, and the coordinator accepts only a canonical
+subset of the digest-bound `requested_channels`. Rejections expose a non-secret validation
+code and field path. The completion job writes the fenced failed queue state first and then
+returns a non-zero exit code, keeping the Actions conclusion consistent with the request state.
 The publisher computes analysis keys only for inventory rows bound to a durable request.
 An unrequested discovered branch or PR remains visible inventory but cannot execute;
 a requested row missing canonical v6 scan identity fails closed instead of receiving an

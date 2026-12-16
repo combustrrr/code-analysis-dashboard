@@ -41,9 +41,32 @@ class RepositoryExecutionTests(unittest.TestCase):
         self.assertEqual(report['pr_diff_ratchet']['mode'],'advisory')
 
     def test_reusable_vendor_workflow_matches_reviewed_generated_template(self):
+        generated = reusable_vendor()
         self.assertEqual(
             Path('.github/workflows/reusable-vendor.yml').read_text(encoding='utf-8'),
-            reusable_vendor(),
+            generated,
+        )
+        workflow = generated.split('\n', 1)[1]
+        self.assertNotIn('.requested_channels', workflow)
+        self.assertIn('.execution_channels', workflow)
+
+    def test_partial_queue_execution_requires_prior_published_evidence(self):
+        from scripts.code_analysis.repository_service import queue_attempt_execution_plan
+        requested = ['codeql', 'semgrep']
+        cached = [{'channel':'codeql','status':'COMPLETED'}]
+        self.assertEqual(
+            queue_attempt_execution_plan(requested, cached, ['semgrep']),
+            (['semgrep'], ['codeql']),
+        )
+        with self.assertRaisesRegex(ValueError, 'prior canonical publication evidence'):
+            queue_attempt_execution_plan(requested, [], ['semgrep'])
+        with self.assertRaisesRegex(ValueError, 'prior canonical publication evidence'):
+            queue_attempt_execution_plan(requested, cached, ['semgrep'], run_again=True)
+        self.assertEqual(
+            queue_attempt_execution_plan(
+                requested, cached, ['semgrep'], run_again=True, same_request_evidence=True
+            ),
+            (['semgrep'], ['codeql']),
         )
 
     def test_external_queue_reconciliation_is_isolated_to_claimed_project(self):
@@ -77,6 +100,18 @@ class RepositoryExecutionTests(unittest.TestCase):
 
         self.assertTrue(retained)
         self.assertEqual(rows, [sibling, pinned])
+
+    def test_external_queue_recovery_rebinds_the_same_saved_request(self):
+        from scripts.code_analysis.repository_service import request_requires_refresh
+        self.assertTrue(request_requires_refresh(
+            'selection', 'dashboard', 'dashboard', 'request-1', 'request-1', True
+        ))
+        self.assertFalse(request_requires_refresh(
+            'selection', 'dashboard', 'dashboard', 'request-1', 'request-1', False
+        ))
+        self.assertFalse(request_requires_refresh(
+            'selection', 'dashboard', 'other', 'request-1', 'request-1', True
+        ))
 
     def test_maintenance_keeps_current_inventory_row_for_existing_target(self):
         from scripts.code_analysis.repository_service import selected_target_rows
