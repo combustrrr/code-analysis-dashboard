@@ -1416,15 +1416,16 @@ def secretlint(executable: list[str], source: Path, native: Path) -> list[dict]:
                         'info': 'INFO'}.get(native_severity)
             if severity is None:
                 raise ValueError('Secretlint reported an unsupported native severity')
+            stable_public_evidence = f'{row.get("ruleId")}\0{row.get("message")}'
+            evidence_hash = hashlib.sha256(stable_public_evidence.encode()).hexdigest()[:24]
             if has_location:
-                native_id = f'{start_line}:{safe_column if safe_column is not None else 0}:{row.get("ruleId")}'
+                column_id = safe_column if safe_column is not None else 'unknown'
+                native_id = f'{start_line}:{column_id}:{row.get("ruleId")}:{evidence_hash}'
             else:
-                stable_public_evidence = f'{row.get("ruleId")}\0{row.get("message")}'
-                evidence_hash = hashlib.sha256(stable_public_evidence.encode()).hexdigest()[:24]
                 native_id = f'unknown-location:{row.get("ruleId")}:{evidence_hash}'
             if native_id in native_ids:
                 raise ScannerEvidenceError(
-                    'Secretlint returned indistinguishable findings without unique locations.')
+                    'Secretlint returned indistinguishable findings without unique native evidence.')
             native_ids.add(native_id)
             findings.append(finding(row.get('ruleId') or 'secretlint', row.get('message'), severity,
                                     safe, start_line,

@@ -149,6 +149,30 @@ class PortfolioScannerAdapterTests(unittest.TestCase):
                            ScannerEvidenceError, 'indistinguishable findings'):
                 secretlint(['secretlint'], source, native)
 
+    def test_secretlint_distinguishes_messages_at_the_same_location(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            native = source / 'native.json'
+            messages = [
+                {'ruleId': '@secretlint/test', 'message': 'first withheld',
+                 'severity': 'error', 'line': 4, 'column': 0},
+                {'ruleId': '@secretlint/test', 'message': 'second withheld',
+                 'severity': 'error', 'line': 4, 'column': 0},
+            ]
+
+            def run(command, **_kwargs):
+                report = Path(next(value.split('=', 1)[1] for value in command
+                                   if value.startswith('--output=')))
+                report.write_text(json.dumps([{'filePath': str(source / 'example.txt'),
+                                               'messages': messages}]), encoding='utf-8')
+                return subprocess.CompletedProcess(command, 0, '', '')
+
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       side_effect=run):
+                findings = secretlint(['secretlint'], source, native)
+            self.assertEqual(len(findings), 2)
+            self.assertNotEqual(findings[0]['native_result_id'], findings[1]['native_result_id'])
+
     def test_secretlint_rejects_unreviewed_native_severity(self):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary)
