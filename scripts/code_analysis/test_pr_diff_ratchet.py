@@ -104,6 +104,8 @@ class PrDiffRatchetTests(unittest.TestCase):
         payload = json.loads(api.call_args.kwargs["data"])
         self.assertEqual(document["summary"]["by_severity"]["net_new"]["unknown"], 1)
         self.assertNotIn("unknown", payload["summary"]["by_severity"]["net_new"])
+        self.assertEqual(payload["repository"], document["identity"]["repository"])
+        self.assertNotIn("repository", payload["identity"])
 
     def test_rejects_path_traversal_and_duplicate_fingerprints(self):
         with self.assertRaises(RatchetEvidenceError):

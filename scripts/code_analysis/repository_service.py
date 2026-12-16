@@ -105,12 +105,14 @@ def publish_pr_diff_feedback(config, published):
                          if severity != 'unknown'}
         for classification, counts in ratchet['summary']['by_severity'].items()
     }}
+    wire_identity = {key: value for key, value in ratchet['identity'].items()
+                     if key != 'repository'}
     payload = {
         'schema_version': 'pr-diff-feedback-v1',
         'repository': published.get('source_repository'),
         'repository_id': ratchet['identity']['repo_id'],
         'admission': published.get('admission'),
-        'identity': ratchet['identity'],
+        'identity': wire_identity,
         'mode': ratchet['mode'],
         'evidence_state': ratchet['evidence_state'],
         'severity_threshold': ratchet['severity_threshold'],
