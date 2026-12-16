@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
+import {execFileSync,spawnSync} from 'node:child_process';
+import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {repositoryApi,channelProgress,cachedChannelsForSnapshot,registryReportState} from './repository-api.mjs';
+import {AuthExchangeStore} from './auth-exchange.mjs';
 import {CONFIGURED_TARGETS, EXECUTION_REPOSITORY, EXECUTION_REPOSITORY_ID, SUPPORTED_SCANNERS, UNAVAILABLE_SCANNERS} from './target-registry.mjs';
 import {CHANNEL_STATUS_CONTRACT,isCompleteChannelStatus,isNotRunChannelStatus,isReportIncompleteChannelStatus,isReusableChannelStatus} from './status-contract.mjs';
 
@@ -449,8 +451,10 @@ test('pull-only collaborator launch persists a pinned v6 profile and idempotent 
 
 test('confirmed project launch admits the full applicable catalog and still rejects oversized bodies',async()=>{
   const source=CONFIGURED_TARGETS[0],headSha='7'.repeat(40),baseSha='8'.repeat(40);
-  const paths=['src/app.py','src/app.php','src/app.rb','src/app.ts','src/component.tsx','src/Main.java','src/KotlinSource.KT','src/main.go','src/main.rs','src/tool.sh','src/native.c','src/style.css','src/index.html','src/query.sql','package.json','package-lock.json','composer.lock','Gemfile.lock','pyproject.toml','requirements.txt','Dockerfile','docker/Dockerfile.worker','.github/workflows/ci.yml','infra/main.tf','openapi.json','model.pkl','Makefile','.env.example','.editorconfig','README.md','mcp.json','roles/api/tasks/main.yml','k8s/deployment.yml','.code-analysis/signed-containers.json','.code-analysis/slsa-targets.json'];
-  const tree=paths.map((path,index)=>({path,type:'blob',sha:(index+1).toString(16).padStart(40,'0'),size:2}));
+  const policyText=await readFile(new URL('../.code-analysis.yml',import.meta.url),'utf8');
+  const paths=['src/app.py','src/app.php','src/app.rb','src/app.ts','src/component.tsx','src/Main.java','src/KotlinSource.KT','src/main.go','src/main.rs','src/tool.sh','src/native.c','src/style.css','src/index.html','src/query.sql','package.json','package-lock.json','composer.lock','Gemfile.lock','pyproject.toml','requirements.txt','Dockerfile','docker/Dockerfile.worker','.github/workflows/ci.yml','infra/main.tf','openapi.json','model.pkl','Makefile','.env.example','.editorconfig','README.md','mcp.json','roles/api/tasks/main.yml','k8s/deployment.yml','.code-analysis/signed-containers.json','.code-analysis/slsa-targets.json','.code-analysis.yml'];
+  const tree=paths.map((path,index)=>({path,type:'blob',sha:(index+1).toString(16).padStart(40,'0'),size:path==='.code-analysis.yml'?Buffer.byteLength(policyText):2}));
+  const entryByOid=new Map(tree.map(row=>[row.sha,row]));
   const allScannerConfig={...config,scanner_catalog:catalogFor(SUPPORTED_SCANNERS),projects:config.projects.map(project=>({...project,
     profile:{mode:'agentic-soc',python_test_command:['python','-m','pytest'],commands:{atheris:{argv:['python','fuzz.py'],cwd:'.'}},frontend_build_command:['npm','run','build'],frontend_preview_command:['npm','run','preview'],frontend_preview_url:'http://127.0.0.1:4173/',frontend_lighthouse_budgets:{performance:90,accessibility:90,lcp_ms:2500,cls:0.1}},
     enabled_scanners:[...SUPPORTED_SCANNERS],
@@ -462,7 +466,7 @@ test('confirmed project launch admits the full applicable catalog and still reje
     [`repos/${source.repository}/git/trees/${headSha}?recursive=1`]:{truncated:false,tree},
   },graphql:async(_query,variables)=>{
     const repository={};
-    Object.entries(variables).filter(([key])=>key.startsWith('oid')).forEach(([key,oid],index)=>{repository[`blob${index}`]={oid,byteSize:2,isBinary:false,isTruncated:false,text:'AWSTemplateFormatVersion: 2010-09-09\n'};});
+    Object.entries(variables).filter(([key])=>key.startsWith('oid')).forEach(([key,oid],index)=>{const entry=entryByOid.get(oid),text=entry?.path==='.code-analysis.yml'?policyText:'AWSTemplateFormatVersion: 2010-09-09\n';repository[`blob${index}`]={oid,byteSize:entry?.size,isBinary:false,isTruncated:false,text};});
     return {repository};
   }});
   const preview=await (await repositoryApi(post('/api/project-preview',{project_id:source.id,selection:{kind:'pr',ref:'410'}}),env,session,h)).json();
@@ -499,6 +503,54 @@ test('confirmed project launch admits the full applicable catalog and still reje
     ()=>repositoryApi(post('/api/project-launch',{...input,padding:'x'.repeat(env.MAX_PROJECT_LAUNCH_BYTES)}),env,session,h),
     error=>error.status===413&&error.code==='request_too_large'&&error.message.includes(String(env.MAX_PROJECT_LAUNCH_BYTES)),
   );
+});
+
+test('dashboard live request builder remains accepted by the Python queue contract',async()=>{
+  const root=fileURLToPath(new URL('../',import.meta.url));
+  const headSha=execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim();
+  const records=execFileSync('git',['ls-tree','-r','-l','-z',headSha],{cwd:root,encoding:'utf8'}).split('\0').filter(Boolean);
+  const tree=records.map(record=>{const [metadata,path]=record.split('\t',2),[mode,type,sha,size]=metadata.split(/\s+/);return{mode,type,sha,size:Number(size),path};});
+  const entryByOid=new Map(tree.filter(row=>row.type==='blob').map(row=>[row.sha,row]));
+  const liveConfig=JSON.parse(await readFile(new URL('../.github/code-analysis/projects.json',import.meta.url),'utf8'));
+  const project=liveConfig.projects.find(row=>String(row.id)===String(EXECUTION_REPOSITORY_ID));
+  const registryPath=`repos/${EXECUTION_REPOSITORY}/contents/.github/code-analysis/projects.json?ref=main`;
+  const h=helpers({permissions:{pull:true,push:false,admin:false},overrides:{
+    [registryPath]:{content:Buffer.from(JSON.stringify(liveConfig)).toString('base64')},
+    [`repos/${project.source_repository.full_name}/branches/${project.preferred_branch}`]:{commit:{sha:headSha}},
+    [`repos/${project.source_repository.full_name}/git/trees/${headSha}?recursive=1`]:{truncated:false,tree},
+  },graphql:async(_query,variables)=>{
+    const repository={};
+    Object.entries(variables).filter(([key])=>key.startsWith('oid')).forEach(([key,oid],index)=>{
+      const entry=entryByOid.get(oid),text=execFileSync('git',['cat-file','blob',oid],{cwd:root,encoding:'utf8'});
+      repository[`blob${index}`]={oid,byteSize:entry.size,isBinary:false,isTruncated:false,text};
+    });
+    return{repository};
+  }});
+  const preview=await (await repositoryApi(post('/api/project-preview',{project_id:project.id,selection:{kind:'branch',ref:project.preferred_branch}}),env,session,h)).json();
+  const requested=preview.channels.filter(channel=>channel.selectable).map(channel=>channel.id);
+  assert.equal(requested.length,99);
+  const input={project_id:project.id,preview_token:preview.preview_token,requested_channels:requested,idempotency_key:'98888888-8888-4888-8888-888888888888'};
+  assert.equal((await repositoryApi(post('/api/project-launch',input),env,session,h)).status,202);
+  const admitted=h.queueCalls.find(call=>call.path==='/queue/admit').body.request;
+  const values=new Map(),storage={get:key=>values.get(key),put:(key,value)=>values.set(key,value),delete:key=>values.delete(key),list:async({prefix}={})=>new Map([...values].filter(([key])=>!prefix||key.startsWith(prefix))),transaction:async fn=>fn(storage)};
+  const store=new AuthExchangeStore({storage});
+  const postQueue=(path,body)=>store.fetch(new Request(`https://control${path}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
+  assert.equal((await postQueue('/queue/admit',{request:admitted})).status,201);
+  const queued=values.get(`queue:id:${admitted.request_id}`),alreadyCompleted=requested[0];
+  queued.channels[alreadyCompleted]={...queued.channels[alreadyCompleted],status:'completed',completed_at:'2026-12-16T00:00:00.000Z',result:{recovered:true}};
+  values.set(`queue:id:${admitted.request_id}`,queued);
+  const claimResponse=await postQueue('/queue/claim',{request_id:admitted.request_id,source_sha:admitted.source_sha,coordinator_head_sha:headSha,workflow_path:'.github/workflows/code-analysis-coordinator.yml',workflow_run_id:123,workflow_run_attempt:1});
+  assert.equal(claimResponse.status,200);
+  const claim=await claimResponse.json();
+  assert.deepEqual(claim.intent.requested_channels,requested);
+  assert.deepEqual(claim.claimed_channels,requested.filter(channel=>channel!==alreadyCompleted));
+  const validation=spawnSync('python',['-c',[
+    'import json, sys',
+    'from scripts.code_analysis.queue_contract import scanner_target',
+    'claim = json.load(sys.stdin)',
+    'scanner_target(claim)',
+  ].join('\n')],{cwd:root,input:JSON.stringify(claim),encoding:'utf8'});
+  assert.equal(validation.status,0,validation.stderr);
 });
 
 test('Fast Path allows a pull-only collaborator and admits every available channel',async()=>{

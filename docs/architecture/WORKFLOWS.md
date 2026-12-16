@@ -19,6 +19,10 @@ size-bounded `analysis-request-envelope-v1` gzip/base64 wrapper. Routing fields 
 by Actions expressions remain outside the wrapper. Producers reject corrupt, oversized,
 non-v6, or non-canonical wrappers before source execution; the wrapper is transport, not
 a legacy request format or an identity reconstruction path.
+On recovery, the original requested-channel identity remains immutable while the Durable
+Object provides a separate canonical `claimed_channels` subset for that attempt. A rejected
+contract or skipped canonical publication is recorded as failed before the coordinator exits
+non-zero, so the workflow cannot report a false-green terminal state.
 Repository branch and PR discovery remains non-executable inventory: only a durable v6
 request may bind canonical scan identity and an analysis key to one selected row.
 Publication rejects a requested row without that identity while retaining unrelated

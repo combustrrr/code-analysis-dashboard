@@ -1,0 +1,303 @@
+name: Run analysis
+run-name: ${{ github.event_name == 'schedule' && 'Recover accepted analyses' || format('Analyze request {0}', inputs.request_id) }}
+on:
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: Durable queue request hint
+        required: true
+        type: string
+      source_sha:
+        description: Full source SHA consistency hint
+        required: true
+        type: string
+      scan_slot:
+        description: Repository, branch, and pull-request concurrency slot
+        required: true
+        type: string
+  schedule:
+    - cron: '*/15 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ inputs.scan_slot || 'recovery' }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+jobs:
+  claim:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: production
+    outputs:
+      claimed: ${{ steps.claim.outputs.claimed }}
+      request_id: ${{ steps.contract.outputs.request_id }}
+      project_id: ${{ steps.contract.outputs.project_id }}
+      tooling_sha: ${{ steps.contract.outputs.tooling_sha }}
+      profile_mode: ${{ steps.contract.outputs.profile_mode }}
+      scan_key: ${{ steps.contract.outputs.scan_key }}
+      scan_slot: ${{ steps.contract.outputs.scan_slot }}
+      target: ${{ steps.contract.outputs.target }}
+      generation: ${{ steps.contract.outputs.generation }}
+      lease_token: ${{ steps.contract.outputs.lease_token }}
+      provenance_valid: ${{ steps.contract.outputs.provenance_valid }}
+      provenance_status: ${{ steps.contract.outputs.provenance_status }}
+      validation_code: ${{ steps.contract.outputs.validation_code }}
+      validation_field: ${{ steps.contract.outputs.validation_field }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Claim exact unclaimed analysis channels
+        id: claim
+        env:
+          WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          WAKE_REQUEST_ID: ${{ inputs.request_id }}
+          WAKE_SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          status=$(curl --silent --show-error --output claim.json --write-out '%{http_code}' \
+            --request POST --header "Authorization: Bearer ${WORKER_API_TOKEN}" \
+            --header 'Content-Type: application/json' \
+            --data "{\"request_id\":\"${WAKE_REQUEST_ID}\",\"source_sha\":\"${WAKE_SOURCE_SHA}\",\"coordinator_head_sha\":\"${GITHUB_SHA}\",\"workflow_path\":\".github/workflows/code-analysis-coordinator.yml\",\"workflow_run_id\":${GITHUB_RUN_ID},\"workflow_run_attempt\":${GITHUB_RUN_ATTEMPT}}" \
+            "${WORKER_URL}/api/internal/queue/claim")
+          if [[ "$status" == 204 || "$status" == 409 ]]; then
+            echo 'claimed=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          test "$status" == 200
+          echo 'claimed=true' >> "$GITHUB_OUTPUT"
+      - name: Validate immutable queue contract
+        if: steps.claim.outputs.claimed == 'true'
+        id: contract
+        run: python -m scripts.code_analysis.queue_contract claim.json
+      - name: Bind the lease to this exact workflow attempt
+        if: steps.claim.outputs.claimed == 'true'
+        env:
+          WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          REQUEST_ID: ${{ steps.contract.outputs.request_id }}
+          GENERATION: ${{ steps.contract.outputs.generation }}
+          LEASE_TOKEN: ${{ steps.contract.outputs.lease_token }}
+          PROVENANCE_STATUS: ${{ steps.contract.outputs.provenance_status }}
+        run: |
+          curl --fail --silent --show-error --request POST \
+            --header "Authorization: Bearer ${WORKER_API_TOKEN}" --header 'Content-Type: application/json' \
+            --data "{\"request_id\":\"${REQUEST_ID}\",\"generation\":${GENERATION},\"lease_token\":\"${LEASE_TOKEN}\",\"workflow_run_id\":${GITHUB_RUN_ID},\"workflow_run_attempt\":${GITHUB_RUN_ATTEMPT},\"workflow_provenance_status\":\"${PROVENANCE_STATUS}\"}" \
+            "${WORKER_URL}/api/internal/queue/heartbeat"
+  heartbeat:
+    if: needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true'
+    needs: claim
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    environment: production
+    permissions: {}
+    steps:
+      - name: Renew only this fenced lease
+        env:
+          WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          REQUEST_ID: ${{ needs.claim.outputs.request_id }}
+          GENERATION: ${{ needs.claim.outputs.generation }}
+          LEASE_TOKEN: ${{ needs.claim.outputs.lease_token }}
+          PROVENANCE_STATUS: ${{ needs.claim.outputs.provenance_status }}
+        run: |
+          # The terminal completion call invalidates this lease. Check once per minute so
+          # the heartbeat job stops promptly instead of leaving a published run looking
+          # active for up to five additional minutes.
+          while sleep 60; do
+            curl --fail --silent --show-error --request POST \
+              --header "Authorization: Bearer ${WORKER_API_TOKEN}" --header 'Content-Type: application/json' \
+              --data "{\"request_id\":\"${REQUEST_ID}\",\"generation\":${GENERATION},\"lease_token\":\"${LEASE_TOKEN}\",\"workflow_run_id\":${GITHUB_RUN_ID},\"workflow_run_attempt\":${GITHUB_RUN_ATTEMPT},\"workflow_provenance_status\":\"${PROVENANCE_STATUS}\"}" \
+              "${WORKER_URL}/api/internal/queue/heartbeat" || exit 0
+          done
+  source_snapshot:
+    name: Isolate admitted repository source
+    if: needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true' && fromJSON(needs.claim.outputs.target).admission != null
+    needs: claim
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - name: Mint one-repository read token inside the non-executing handoff job
+        id: source-token
+        env:
+          WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          REQUEST_ID: ${{ needs.claim.outputs.request_id }}
+          GENERATION: ${{ needs.claim.outputs.generation }}
+          LEASE_TOKEN: ${{ needs.claim.outputs.lease_token }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --request POST \
+            --header "Authorization: Bearer ${WORKER_API_TOKEN}" --header 'Content-Type: application/json' \
+            --data "{\"request_id\":\"${REQUEST_ID}\",\"generation\":${GENERATION},\"lease_token\":\"${LEASE_TOKEN}\"}" \
+            "${WORKER_URL}/api/internal/source-token" > source-token.json
+          token=$(jq -er '.token' source-token.json)
+          echo "::add-mask::${token}"
+          echo "token=${token}" >> "$GITHUB_OUTPUT"
+          jq -e 'del(.token) | .schema_version == "source-token-v1"' source-token.json >/dev/null
+          rm source-token.json
+      - name: Checkout admitted source without persisting credentials
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: ${{ fromJSON(needs.claim.outputs.target).source_repository }}
+          ref: ${{ fromJSON(needs.claim.outputs.target).head_sha }}
+          path: admitted-source
+          fetch-depth: 2
+          persist-credentials: false
+          token: ${{ steps.source-token.outputs.token }}
+      - name: Checkout trusted snapshot tooling
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ needs.claim.outputs.tooling_sha }}
+          path: snapshot-tooling
+          persist-credentials: false
+      - name: Verify and package the exact bounded source
+        env:
+          EXPECTED_SHA: ${{ fromJSON(needs.claim.outputs.target).head_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C admitted-source rev-parse HEAD)" = "$EXPECTED_SHA"
+          test -z "$(git -C admitted-source config --local --get-regexp 'http\..*\.extraheader|credential\..*' || true)"
+          python -I snapshot-tooling/scripts/code_analysis/source_snapshot.py create admitted-source source-snapshot.tar.gz
+      - name: Publish credential-free source snapshot
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: admitted-source-${{ needs.claim.outputs.request_id }}
+          path: source-snapshot.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+  vendor:
+    if: needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true'
+    needs: claim
+    concurrency:
+      group: analysis-vendor-${{ needs.claim.outputs.scan_slot }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: read
+      security-events: read
+      statuses: read
+    uses: ./.github/workflows/reusable-vendor.yml
+    with:
+      tooling_sha: ${{ needs.claim.outputs.tooling_sha }}
+      target: ${{ needs.claim.outputs.target }}
+      request_id: ${{ needs.claim.outputs.request_id }}
+    secrets:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      SONAR_API_TOKEN: ${{ secrets.SONAR_API_TOKEN }}
+      CODERABBIT_GITHUB_TOKEN: ${{ secrets.CODERABBIT_GITHUB_TOKEN }}
+      SECURITY_POSTURE_TOKEN: ${{ secrets.SECURITY_POSTURE_TOKEN }}
+      WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
+  dashboard_profile:
+    name: Source scanners · Code Analysis Dashboard profile
+    if: always() && needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true' && needs.claim.outputs.profile_mode == 'code-analysis-dashboard' && (fromJSON(needs.claim.outputs.target).admission == null || needs.source_snapshot.result == 'success')
+    needs: [claim, source_snapshot]
+    concurrency:
+      group: analysis-source-${{ needs.claim.outputs.scan_slot }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      actions: read
+      security-events: read
+    uses: ./.github/workflows/reusable-source.yml
+    with:
+      tooling_sha: ${{ needs.claim.outputs.tooling_sha }}
+      target: ${{ needs.claim.outputs.target }}
+      request_id: ${{ needs.claim.outputs.request_id }}
+  agentic_profile:
+    name: Source scanners · Agentic-Kibana profile
+    if: always() && needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true' && needs.claim.outputs.profile_mode == 'agentic-soc'
+    needs: claim
+    concurrency:
+      group: analysis-source-${{ needs.claim.outputs.scan_slot }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      actions: read
+      security-events: read
+    uses: ./.github/workflows/reusable-source-full.yml
+    with:
+      tooling_sha: ${{ needs.claim.outputs.tooling_sha }}
+      target: ${{ needs.claim.outputs.target }}
+      request_id: ${{ needs.claim.outputs.request_id }}
+  publish:
+    if: always() && needs.claim.outputs.claimed == 'true' && needs.claim.outputs.provenance_valid == 'true'
+    needs: [claim, vendor, dashboard_profile, agentic_profile]
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: analysis-publication-${{ needs.claim.outputs.scan_key }}
+      cancel-in-progress: false
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ needs.claim.outputs.tooling_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.11'
+      - name: Verify the publication fence is still active
+        env:
+          WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          REQUEST_ID: ${{ needs.claim.outputs.request_id }}
+          GENERATION: ${{ needs.claim.outputs.generation }}
+          LEASE_TOKEN: ${{ needs.claim.outputs.lease_token }}
+        run: |
+          curl --fail --silent --show-error --request POST \
+            --header "Authorization: Bearer ${WORKER_API_TOKEN}" --header 'Content-Type: application/json' \
+            --data "{\"request_id\":\"${REQUEST_ID}\",\"generation\":${GENERATION},\"lease_token\":\"${LEASE_TOKEN}\",\"workflow_run_id\":${GITHUB_RUN_ID},\"workflow_run_attempt\":${GITHUB_RUN_ATTEMPT},\"publication\":true}" \
+            "${WORKER_URL}/api/internal/queue/heartbeat"
+      - name: Publish only validated artifacts from this coordinator attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
+          QUEUE_INTENT_ENVELOPE: ${{ toJSON(fromJSON(needs.claim.outputs.target).queue_intent_envelope) }}
+        run: python -m scripts.code_analysis.repository_service
+  complete:
+    if: always() && needs.claim.outputs.claimed == 'true'
+    needs: [claim, vendor, dashboard_profile, agentic_profile, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - name: Record terminal queue state
+        env:
+          WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
+          WORKER_URL: ${{ vars.WORKER_URL }}
+          REQUEST_ID: ${{ needs.claim.outputs.request_id }}
+          GENERATION: ${{ needs.claim.outputs.generation }}
+          LEASE_TOKEN: ${{ needs.claim.outputs.lease_token }}
+          DASHBOARD_RESULT: ${{ needs.dashboard_profile.result }}
+          CONFIGURED_RESULT: ${{ needs.agentic_profile.result }}
+          VENDOR_RESULT: ${{ needs.vendor.result }}
+          PUBLISH_RESULT: ${{ needs.publish.result }}
+          PROVENANCE_STATUS: ${{ needs.claim.outputs.provenance_status }}
+          VALIDATION_CODE: ${{ needs.claim.outputs.validation_code }}
+          VALIDATION_FIELD: ${{ needs.claim.outputs.validation_field }}
+        run: |
+          set -euo pipefail
+          status=published
+          # Individual scanner lanes may fail while the evidence collector still
+          # validates and publishes an explicit partial report. Publication is
+          # the request-level outcome; lane results remain report limitations.
+          if [[ "$PROVENANCE_STATUS" != valid || "$PUBLISH_RESULT" != success ]]; then status=failed; fi
+          curl --fail --silent --show-error --request POST \
+            --header "Authorization: Bearer ${WORKER_API_TOKEN}" --header 'Content-Type: application/json' \
+            --data "{\"request_id\":\"${REQUEST_ID}\",\"generation\":${GENERATION},\"lease_token\":\"${LEASE_TOKEN}\",\"status\":\"${status}\",\"result\":{\"run_id\":${GITHUB_RUN_ID},\"run_attempt\":${GITHUB_RUN_ATTEMPT},\"workflow_provenance_status\":\"${PROVENANCE_STATUS}\",\"publication_status\":\"${PUBLISH_RESULT}\",\"scanner_lanes\":{\"vendor\":\"${VENDOR_RESULT}\",\"code_analysis_dashboard\":\"${DASHBOARD_RESULT}\",\"agentic_kibana\":\"${CONFIGURED_RESULT}\"}}}" \
+            "${WORKER_URL}/api/internal/queue/complete"
+          if [[ "$status" != published ]]; then
+            echo "::error title=Analysis request failed::provenance=${PROVENANCE_STATUS},publication=${PUBLISH_RESULT},validation_code=${VALIDATION_CODE:-unavailable},validation_field=${VALIDATION_FIELD:-request}"
+            exit 1
+          fi
+
