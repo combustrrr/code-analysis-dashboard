@@ -103,6 +103,32 @@ class PortfolioScannerAdapterTests(unittest.TestCase):
             self.assertEqual(retained[0]['messages'][0]['line'], 7)
             self.assertEqual(retained[0]['messages'][0]['column'], 3)
 
+    def test_secretlint_locationless_identity_is_stable_when_an_earlier_message_is_added(self):
+        def scan(messages):
+            with tempfile.TemporaryDirectory() as temporary:
+                source = Path(temporary)
+                native = source / 'native.json'
+
+                def run(command, **_kwargs):
+                    report = Path(next(value.split('=', 1)[1] for value in command
+                                       if value.startswith('--output=')))
+                    report.write_text(json.dumps([{'filePath': str(source / 'example.txt'),
+                                                   'messages': messages}]), encoding='utf-8')
+                    return subprocess.CompletedProcess(command, 0, '', '')
+
+                with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                           side_effect=run):
+                    return secretlint(['secretlint'], source, native)
+
+        target = {'ruleId': '@secretlint/test', 'message': 'target withheld',
+                  'severity': 'info', 'line': None, 'column': None}
+        added = {'ruleId': '@secretlint/other', 'message': 'earlier withheld',
+                 'severity': 'warning', 'line': None, 'column': None}
+        original, = scan([target])
+        with_earlier = scan([added, target])[1]
+        self.assertEqual(original['native_result_id'], with_earlier['native_result_id'])
+        self.assertEqual(original['severity'], 'INFO')
+
     def test_secretlint_rejects_unreviewed_native_severity(self):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary)

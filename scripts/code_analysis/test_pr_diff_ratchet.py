@@ -1,6 +1,9 @@
+import json
 import unittest
+from unittest.mock import patch
 
 from scripts.code_analysis.pr_diff_ratchet import RatchetEvidenceError, build_ratchet, exit_code
+from scripts.code_analysis.repository_service import publish_pr_diff_feedback
 
 
 def identity():
@@ -80,6 +83,27 @@ class PrDiffRatchetTests(unittest.TestCase):
         with self.assertRaisesRegex(RatchetEvidenceError, "mode or severity threshold"):
             build_ratchet(current_findings=[], baseline_findings=[], identity=identity(),
                           baseline_scan_key="e" * 64, severity_threshold="unknown")
+
+    def test_feedback_wire_contract_strips_internal_unknown_bucket(self):
+        document, sarif = build_ratchet(
+            current_findings=[finding("1", severity="UNKNOWN", line=0)], baseline_findings=[],
+            identity=identity(), baseline_scan_key="e" * 64, mode="advisory")
+        published = {
+            "source_repository": identity()["repository"], "admission": None,
+            "targets": [{"pr_context": {"number": identity()["pr_number"]},
+                         "storage_scope": "canonical"}],
+        }
+        response = json.dumps({"schema_version": "pr-diff-feedback-result-v1"}).encode()
+        with patch("scripts.code_analysis.repository_service.load_report_documents",
+                   return_value={"pr-diff-ratchet.json": document,
+                                 "pr-diff-ratchet-sarif.json": sarif}), \
+             patch("scripts.code_analysis.repository_service.github.cf_api",
+                   return_value=response) as api:
+            publish_pr_diff_feedback(object(), published)
+
+        payload = json.loads(api.call_args.kwargs["data"])
+        self.assertEqual(document["summary"]["by_severity"]["net_new"]["unknown"], 1)
+        self.assertNotIn("unknown", payload["summary"]["by_severity"]["net_new"])
 
     def test_rejects_path_traversal_and_duplicate_fingerprints(self):
         with self.assertRaises(RatchetEvidenceError):

@@ -1391,7 +1391,7 @@ def secretlint(executable: list[str], source: Path, native: Path) -> list[dict]:
     for file_result in document:
         safe = clean_path(source, file_result.get('filePath') or file_result.get('fileName') or '')
         messages = []
-        for message_index, row in enumerate(file_result.get('messages') or []):
+        for row in file_result.get('messages') or []:
             raw_location = row.get('loc')
             location = raw_location if isinstance(raw_location, dict) else {}
             raw_location_start = location.get('start')
@@ -1411,12 +1411,16 @@ def secretlint(executable: list[str], source: Path, native: Path) -> list[dict]:
             public.update({'line': start_line or None, 'column': safe_column})
             messages.append(public)
             native_severity = row.get('severity')
-            severity = {2: 'HIGH', 1: 'MEDIUM', 'error': 'HIGH', 'warning': 'MEDIUM'}.get(
-                native_severity)
+            severity = {2: 'HIGH', 1: 'MEDIUM', 'error': 'HIGH', 'warning': 'MEDIUM',
+                        'info': 'INFO'}.get(native_severity)
             if severity is None:
                 raise ValueError('Secretlint reported an unsupported native severity')
-            native_id = (f'{start_line}:{safe_column or 0}:{row.get("ruleId")}' if has_location else
-                         f'unknown-location:{message_index}:{row.get("ruleId")}')
+            if has_location:
+                native_id = f'{start_line}:{safe_column or 0}:{row.get("ruleId")}'
+            else:
+                stable_public_evidence = f'{row.get("ruleId")}\0{row.get("message")}'
+                evidence_hash = hashlib.sha256(stable_public_evidence.encode()).hexdigest()[:24]
+                native_id = f'unknown-location:{row.get("ruleId")}:{evidence_hash}'
             findings.append(finding(row.get('ruleId') or 'secretlint', row.get('message'), severity,
                                     safe, start_line,
                                     native_id=native_id))

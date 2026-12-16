@@ -96,6 +96,14 @@ def publish_pr_diff_feedback(config, published):
     ratchet, sarif = documents.get('pr-diff-ratchet.json'), documents.get('pr-diff-ratchet-sarif.json')
     if not isinstance(ratchet, dict) or not isinstance(sarif, dict):
         return None
+    # Keep the credential-bound v1 wire contract compatible in either deployment order.
+    # The retained report has an explicit UNKNOWN bucket; the Worker derives its display
+    # count from the validated SARIF results instead of changing the envelope schema.
+    wire_summary = {**ratchet['summary'], 'by_severity': {
+        classification: {severity: count for severity, count in counts.items()
+                         if severity != 'unknown'}
+        for classification, counts in ratchet['summary']['by_severity'].items()
+    }}
     payload = {
         'schema_version': 'pr-diff-feedback-v1',
         'repository': published.get('source_repository'),
@@ -105,7 +113,7 @@ def publish_pr_diff_feedback(config, published):
         'mode': ratchet['mode'],
         'evidence_state': ratchet['evidence_state'],
         'severity_threshold': ratchet['severity_threshold'],
-        'summary': ratchet['summary'],
+        'summary': wire_summary,
         'sarif': sarif,
     }
     try:
