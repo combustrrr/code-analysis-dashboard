@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from itertools import chain
 from pathlib import Path
 from typing import Any
 
-from scripts.code_analysis.capabilities import detect_paths
+from scripts.code_analysis.capabilities import dependency_names, detect_paths
 
 ROOT = Path(__file__).resolve().parents[2]
 RULES_PATH = ROOT / "config/code-analysis/repo-profile-rules.json"
@@ -42,6 +43,36 @@ def _safe(path: str) -> bool:
 
 def _evidence(values: list[str]) -> list[str]:
     return sorted(set(values))[:MAX_EVIDENCE]
+
+
+def _dependency_manifest(path: str, rule_set: dict[str, Any]) -> bool:
+    name = Path(path).name
+    names = set(chain.from_iterable(rule_set["package_managers"].values()))
+    return name in names or bool(re.fullmatch(r"requirements[^/]*\.txt", name))
+
+
+def _mcp_config(path: str) -> bool:
+    name = Path(path).name.lower()
+    return name in {"mcp.json", "mcp.yaml", "mcp.yml"} or ".mcp" in Path(path).parts
+
+
+def _profile_content_priority(path: str, rule_set: dict[str, Any]) -> int | None:
+    lower = path.lower()
+    name = Path(path).name.lower()
+    if path == ".code-analysis.yml":
+        return 0
+    if _dependency_manifest(path, rule_set) or _mcp_config(path):
+        return 1
+    if name in {"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml",
+                "chart.yml", "chart.yaml", "template.yml", "template.yaml", "template.json"}:
+        return 2
+    parts = set(Path(lower).parts)
+    if Path(lower).suffix in {".yml", ".yaml", ".json"} and parts & {
+            "k8s", "kubernetes", "manifests", "cloudformation", "cfn", "roles", "playbooks"}:
+        return 2
+    if Path(lower).suffix in {".yml", ".yaml"}:
+        return 3
+    return None
 
 
 def _profile(entries: list[dict[str, Any]], manifest_text: dict[str, str], profile: dict | None,
@@ -82,10 +113,16 @@ def _profile(entries: list[dict[str, Any]], manifest_text: dict[str, str], profi
         if manifests:
             managers.append({"name": name, "manifests": manifests,
                              "lockfiles": [path for path in manifests if "lock" in Path(path).name.lower() or "shrinkwrap" in Path(path).name.lower()]})
+    manifest_dependencies = {
+        path: dependency_names(Path(path).name, text)
+        for path, text in manifest_text.items()
+        if _dependency_manifest(path, rule_set)
+    }
     frameworks = []
     for name, tokens in rule_set["frameworks"].items():
-        hits = _evidence([path for path, text in manifest_text.items()
-                          if any(token.lower() in text.lower() for token in tokens)])
+        normalized = {token.lower().replace("_", "-") for token in tokens}
+        hits = _evidence([path for path, dependencies in manifest_dependencies.items()
+                          if dependencies & normalized])
         if hits:
             frameworks.append({"name": name, "evidence": hits})
     tooling = []
@@ -129,15 +166,16 @@ def _profile(entries: list[dict[str, Any]], manifest_text: dict[str, str], profi
     if infrastructure["cloudformation"] and "artifact:cloudformation" not in capabilities["capabilities"]:
         capabilities["capabilities"].append("artifact:cloudformation")
         capabilities["evidence"]["artifact:cloudformation"] = infrastructure["cloudformation"]
-    agent_frameworks = {"AutoGen", "CrewAI", "LangChain", "LangGraph", "n8n", "OpenAI Agents"}
-    agent_evidence = _evidence([path for row in frameworks if row["name"] in agent_frameworks
-                                for path in row["evidence"]])
-    if agent_evidence and "surface:agentic-workflow" not in capabilities["capabilities"]:
-        capabilities["capabilities"].append("surface:agentic-workflow")
-        capabilities["evidence"]["surface:agentic-workflow"] = agent_evidence
-    if any(row["name"] in {"React", "Vue", "Angular", "Svelte", "Next.js", "Vite"} for row in frameworks) and "surface:ui" not in capabilities["capabilities"]:
-        capabilities["capabilities"].append("surface:ui")
-        capabilities["evidence"]["surface:ui"] = ["dependency-manifest"]
+    all_dependencies = set().union(*manifest_dependencies.values()) if manifest_dependencies else set()
+    for capability, expected in rule_set["capability_dependencies"].items():
+        matching = _evidence([path for path, dependencies in manifest_dependencies.items()
+                              if dependencies & set(expected)])
+        if all_dependencies & set(expected):
+            if capability not in capabilities["capabilities"]:
+                capabilities["capabilities"].append(capability)
+            capabilities["evidence"][capability] = _evidence(
+                list(capabilities["evidence"].get(capability, [])) + matching
+            )
     capabilities["capabilities"].sort()
     limitations = []
     if any(row["size"] == 0 for row in files):
@@ -157,7 +195,6 @@ def from_checkout(source: Path, profile: dict | None = None, source_identity: di
     rule_set = rules(root)
     entries: list[dict[str, Any]] = []
     manifest_text: dict[str, str] = {}
-    manifest_names = set(chain.from_iterable(rule_set["package_managers"].values()))
     for path in base.rglob("*"):
         relative = path.relative_to(base).as_posix()
         if ".git" in Path(relative).parts or not path.is_file() or path.is_symlink():
@@ -166,12 +203,11 @@ def from_checkout(source: Path, profile: dict | None = None, source_identity: di
             raise ValueError("immutable repository profile exceeds the bounded file limit")
         size = path.stat().st_size
         entries.append({"type": "blob", "path": relative, "size": size})
-    candidates = sorted(row["path"] for row in entries
-                        if (Path(row["path"]).name in manifest_names
-                            or Path(row["path"]).suffix.lower() in {".yml", ".yaml", ".json"})
-                        and row["size"] <= MAX_MANIFEST_BYTES
-                        and not any(part in rule_set["excluded_directories"] for part in Path(row["path"]).parts))
-    for relative in candidates[:MAX_MANIFESTS]:
+    candidates = [(priority, row["path"]) for row in entries
+                  if (priority := _profile_content_priority(row["path"], rule_set)) is not None
+                  and row["size"] <= MAX_MANIFEST_BYTES
+                  and not any(part in rule_set["excluded_directories"] for part in Path(row["path"]).parts)]
+    for _priority, relative in sorted(candidates)[:MAX_MANIFESTS]:
         manifest_text[relative] = (base / relative).read_text(encoding="utf-8", errors="replace")
     return _profile(entries, manifest_text, profile, source_identity, rule_set)
 

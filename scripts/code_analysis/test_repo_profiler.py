@@ -37,6 +37,47 @@ class RepositoryProfilerTests(unittest.TestCase):
             profile = from_checkout(root)
             self.assertEqual(profile["inventory"]["file_count"], 1)
 
+    def test_incidental_agent_names_outside_dependency_manifests_are_ignored(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config/code-analysis").mkdir(parents=True)
+            (root / ".github/semgrep-rules").mkdir(parents=True)
+            (root / "docs").mkdir()
+            (root / "generated").mkdir()
+            content = '{"examples":["autogen","crewai","langchain","n8n"]}'
+            (root / "config/code-analysis/proposal-tool-catalog.json").write_text(content, encoding="utf-8")
+            (root / "config/code-analysis/repo-profile-rules.json").write_text(content, encoding="utf-8")
+            (root / ".github/semgrep-rules/frameworks.yaml").write_text("patterns: [crewai, langchain]\n", encoding="utf-8")
+            (root / "docs/agent-frameworks.md").write_text("autogen crewai langchain n8n\n", encoding="utf-8")
+            (root / "generated/metadata.json").write_text(content, encoding="utf-8")
+
+            profile = from_checkout(root)
+
+            self.assertNotIn("surface:agentic-workflow", profile["capabilities"])
+            self.assertFalse({"AutoGen", "CrewAI", "LangChain", "n8n"} &
+                             {row["name"] for row in profile["frameworks"]})
+
+    def test_structured_agent_dependencies_and_mcp_config_are_admitted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "web").mkdir()
+            (root / "services").mkdir()
+            (root / ".mcp").mkdir()
+            (root / "web/package.json").write_text(
+                '{"description":"n8n is only documentation","dependencies":{"crewai":"1"}}',
+                encoding="utf-8",
+            )
+            (root / "services/requirements-agent.txt").write_text("langchain==1.0\n", encoding="utf-8")
+            (root / ".mcp/config.json").write_text('{"mcpServers":{}}', encoding="utf-8")
+
+            profile = from_checkout(root)
+
+            self.assertIn("surface:agentic-workflow", profile["capabilities"])
+            self.assertIn("surface:mcp", profile["capabilities"])
+            self.assertTrue({"CrewAI", "LangChain"} <= {row["name"] for row in profile["frameworks"]})
+            self.assertEqual(profile["capability_evidence"]["surface:agentic-workflow"],
+                             [".mcp/config.json", "services/requirements-agent.txt", "web/package.json"])
+
     def test_launcher_and_checkout_profilers_have_identical_canonical_output(self):
         entries = [
             {"type": "blob", "path": "backend/main.py", "size": 75},
@@ -44,9 +85,11 @@ class RepositoryProfilerTests(unittest.TestCase):
             {"type": "blob", "path": "web/app.tsx", "size": 25},
             {"type": "blob", "path": "web/package.json", "size": 40},
             {"type": "blob", "path": "deploy/pod.yaml", "size": 20},
+            {"type": "blob", "path": "config/catalog.json", "size": 20},
         ]
         texts = {"web/package.json": '{"dependencies":{"react":"19"}}',
-                 "deploy/pod.yaml": "apiVersion: v1\nkind: Pod\n"}
+                 "deploy/pod.yaml": "apiVersion: v1\nkind: Pod\n",
+                 "config/catalog.json": '{"tools":["crewai","langchain","n8n"]}'}
         source = {"repository_id": 7, "full_name": "owner/repo", "sha": "a" * 40}
         expected = from_tree(entries, texts, {"mode": "portable"}, source)
         script = """import {agentContext,repoProfile} from './analysis-launcher/repo-profiler.mjs';
@@ -59,6 +102,7 @@ process.stdout.write(JSON.stringify({profile,agent_context:agentContext(profile)
         observed = json.loads(completed.stdout)
         self.assertEqual(observed["profile"], expected)
         self.assertEqual(observed["agent_context"], agent_context(expected))
+        self.assertNotIn("surface:agentic-workflow", expected["capabilities"])
 
 
 if __name__ == "__main__":

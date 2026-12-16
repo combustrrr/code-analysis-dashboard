@@ -242,7 +242,7 @@ test('read-only collaborators can preview an exact branch revision and trusted c
 
 test('repository profiling reads 64 manifests in two bounded GraphQL subrequests',async()=>{
   const source=CONFIGURED_TARGETS[0],sha='b'.repeat(40);
-  const entries=Array.from({length:70},(_,index)=>({type:'blob',path:`config/manifest-${String(index).padStart(2,'0')}.json`,sha:index.toString(16).padStart(40,'0'),size:2}));
+  const entries=Array.from({length:70},(_,index)=>({type:'blob',path:`packages/${String(index).padStart(2,'0')}/package.json`,sha:index.toString(16).padStart(40,'0'),size:2}));
   const h=helpers({permissions:{pull:true,push:false,admin:false},overrides:{
     [`repos/${source.repository}/branches/Testing`]:{commit:{sha}},
     [`repos/${source.repository}/git/trees/${sha}?recursive=1`]:{truncated:false,tree:entries},

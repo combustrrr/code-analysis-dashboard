@@ -1,11 +1,12 @@
 import {compareCodePoints,detectedCapabilities} from './profile-policy.mjs';
 
 export const REPO_PROFILE_RULES={
-  schema_version:'repo-profile-rules-v1',version:'2026.12.2',digest:'7058ba22f4eeb0bf15756d1943917e9d9890b74e3a18dd4f12ee492563eab4d7',
+  schema_version:'repo-profile-rules-v1',version:'2026.12.3',digest:'d3d323f79ea67fc67a3c12cf2df5a50ee3d2a5fac712260542ea89ce586b91db',
   excluded_directories:['.git','.next','.pytest_cache','.mypy_cache','.ruff_cache','.tox','.venv','build','coverage','dist','node_modules','vendor','venv'],
   languages:{'c-cpp':['.c','.cc','.cpp','.cxx','.h','.hpp'],css:['.css','.scss','.sass','.less'],dotnet:['.cs','.fs','.vb'],go:['.go'],html:['.html','.htm','.xhtml'],javascript:['.js','.jsx','.mjs','.cjs'],jvm:['.java','.kt','.kts','.scala'],php:['.php'],python:['.py','.pyi'],ruby:['.rb'],rust:['.rs'],shell:['.sh','.bash','.zsh','.ksh'],sql:['.sql'],typescript:['.ts','.tsx']},
   package_managers:{cargo:['Cargo.toml','Cargo.lock'],composer:['composer.json','composer.lock'],dotnet:['packages.lock.json','Directory.Packages.props'],go:['go.mod','go.sum'],gradle:['build.gradle','build.gradle.kts','gradle.lockfile'],maven:['pom.xml'],npm:['package.json','package-lock.json','npm-shrinkwrap.json'],pip:['pyproject.toml','setup.py','setup.cfg','requirements.txt','requirements-dev.txt','requirements-test.txt','Pipfile','Pipfile.lock','poetry.lock','uv.lock'],pnpm:['pnpm-lock.yaml','pnpm-workspace.yaml'],rubygems:['Gemfile','Gemfile.lock'],yarn:['yarn.lock']},
   frameworks:{Angular:['@angular/core'],AutoGen:['autogen','pyautogen'],'ASP.NET':['microsoft.aspnetcore'],CrewAI:['crewai'],Django:['django'],FastAPI:['fastapi'],Flask:['flask'],LangChain:['langchain'],LangGraph:['langgraph'],Laravel:['laravel/framework'],'Next.js':['next'],n8n:['n8n'],'OpenAI Agents':['openai-agents','openai_agents'],React:['react','react-dom'],'Ruby on Rails':['rails'],Spring:['spring-boot','org.springframework'],Svelte:['svelte'],Vue:['vue'],Vite:['vite']},
+  capability_dependencies:{'surface:agentic-workflow':['@modelcontextprotocol/sdk','autogen','crewai','langchain','langgraph','mcp','n8n','openai-agents','pyautogen'],'surface:mcp':['@modelcontextprotocol/sdk','mcp'],'surface:ui':['@angular/core','next','react','react-dom','svelte','vite','vue']},
   tool_configs:{CodeQL:['codeql-config.yml','codeql-config.yaml'],EditorConfig:['.editorconfig'],ESLint:['.eslintrc','.eslintrc.json','.eslintrc.js','.eslintrc.cjs','eslint.config.js','eslint.config.mjs','eslint.config.cjs'],'GitHub Dependabot':['dependabot.yml','dependabot.yaml'],Hadolint:['.hadolint.yaml','.hadolint.yml'],Prettier:['.prettierrc','.prettierrc.json','prettier.config.js','prettier.config.mjs'],Pyright:['pyrightconfig.json'],'Ruff/Python tooling':['pyproject.toml','ruff.toml','.ruff.toml'],Semgrep:['.semgrep.yml','.semgrep.yaml'],Sonar:['sonar-project.properties'],Stylelint:['.stylelintrc','.stylelintrc.json','stylelint.config.js','stylelint.config.mjs'],TypeScript:['tsconfig.json']},
 };
 
@@ -15,10 +16,67 @@ const safePath=value=>typeof value==='string'&&value.length>0&&value.length<=409
 const basename=path=>path.split('/').at(-1)||path;
 const excluded=path=>path.split('/').some(part=>REPO_PROFILE_RULES.excluded_directories.includes(part));
 const evidence=(paths)=>[...new Set(paths)].sort(compare).slice(0,MAX_EVIDENCE);
+const dependencyManifest=path=>{
+  const names=new Set(Object.values(REPO_PROFILE_RULES.package_managers).flat()),name=basename(path);
+  return names.has(name)||/^requirements[^/]*\.txt$/.test(name);
+};
+const mcpConfig=path=>/^(?:mcp\.json|mcp\.ya?ml)$/i.test(basename(path))||path.split('/').includes('.mcp');
+const contentPriority=path=>{
+  const name=basename(path).toLowerCase(),parts=new Set(path.toLowerCase().split('/'));
+  if(path==='.code-analysis.yml')return 0;
+  if(dependencyManifest(path)||mcpConfig(path))return 1;
+  if(['docker-compose.yml','docker-compose.yaml','compose.yml','compose.yaml','chart.yml','chart.yaml','template.yml','template.yaml','template.json'].includes(name))return 2;
+  if(/\.(?:json|ya?ml)$/i.test(path)&&['k8s','kubernetes','manifests','cloudformation','cfn','roles','playbooks'].some(part=>parts.has(part)))return 2;
+  if(/\.ya?ml$/i.test(path))return 3;
+  return null;
+};
+const dependencyName=value=>{
+  const name=String(value||'').trim().split(/[<>=!~\[ ;]/,1)[0].toLowerCase().replaceAll('_','-');
+  return /^(?:@[a-z0-9._-]+\/)?[a-z0-9][a-z0-9._/-]*$/.test(name)?name:'';
+};
+const objectKeys=(value,field)=>value&&typeof value[field]==='object'&&!Array.isArray(value[field])?Object.keys(value[field]):[];
+
+export function dependencyNames(path,text){
+  const name=basename(path),result=new Set(),add=value=>{const normalized=dependencyName(value);if(normalized)result.add(normalized);};
+  try{
+    if(['package.json','package-lock.json','npm-shrinkwrap.json'].includes(name)){
+      const value=JSON.parse(String(text));
+      for(const field of ['dependencies','devDependencies','peerDependencies','optionalDependencies'])for(const dependency of objectKeys(value,field))add(dependency);
+      if(value.packages&&typeof value.packages==='object'&&!Array.isArray(value.packages))for(const [packagePath,entry] of Object.entries(value.packages)){
+        if(packagePath.startsWith('node_modules/'))add(packagePath.slice('node_modules/'.length));
+        for(const field of ['dependencies','devDependencies','peerDependencies','optionalDependencies'])for(const dependency of objectKeys(entry,field))add(dependency);
+      }
+      return result;
+    }
+    if(name==='Pipfile.lock'){
+      const value=JSON.parse(String(text));for(const field of ['default','develop'])for(const dependency of objectKeys(value,field))add(dependency);return result;
+    }
+    if(/^requirements[^/]*\.txt$/.test(name)){
+      for(const line of String(text).split(/\r?\n/)){const trimmed=line.trim();if(trimmed&&!trimmed.startsWith('#')&&!trimmed.startsWith('-'))add(trimmed);}return result;
+    }
+    if(['pyproject.toml','Pipfile','poetry.lock'].includes(name)){
+      let section='',dependencyArray=false;
+      for(const raw of String(text).split(/\r?\n/)){
+        const line=raw.replace(/\s+#.*$/,'').trim();if(!line)continue;
+        if(dependencyArray){for(const match of line.matchAll(/["']([^"']+)["']/g))add(match[1]);if(line.includes(']'))dependencyArray=false;continue;}
+        const heading=/^\[\[?([^\]]+)\]\]?$/.exec(line);if(heading){section=heading[1];continue;}
+        const assignment=/^([A-Za-z0-9_.@/-]+)\s*=\s*(.*)$/.exec(line);if(!assignment)continue;
+        if(name==='poetry.lock'&&section==='package'&&assignment[1]==='name'){for(const match of assignment[2].matchAll(/["']([^"']+)["']/g))add(match[1]);continue;}
+        if(name==='Pipfile'&&['packages','dev-packages'].includes(section)){add(assignment[1]);continue;}
+        if(name==='pyproject.toml'&&(section==='tool.poetry.dependencies'||/^tool\.poetry\.group\..+\.dependencies$/.test(section))){add(assignment[1]);continue;}
+        if(name==='pyproject.toml'&&(section==='project'&&assignment[1]==='dependencies'||section.startsWith('project.optional-dependencies'))){for(const match of assignment[2].matchAll(/["']([^"']+)["']/g))add(match[1]);dependencyArray=assignment[2].includes('[')&&!assignment[2].includes(']');}
+      }
+    }
+  }catch{return new Set();}
+  return result;
+}
 
 export function manifestEntries(entries){
-  const names=new Set(Object.values(REPO_PROFILE_RULES.package_managers).flat());
-  return entries.filter(row=>row.type==='blob'&&safePath(row.path)&&!excluded(row.path)&&(names.has(basename(row.path))||/\.(?:json|ya?ml)$/i.test(row.path))&&Number(row.size||0)<=MAX_MANIFEST_BYTES).sort((a,b)=>(a.path==='.code-analysis.yml'?-1:0)-(b.path==='.code-analysis.yml'?-1:0)||compare(a.path,b.path)).slice(0,MAX_MANIFESTS);
+  return entries.filter(row=>row.type==='blob'&&safePath(row.path)&&!excluded(row.path)&&(dependencyManifest(row.path)||mcpConfig(row.path))&&Number(row.size||0)<=MAX_MANIFEST_BYTES).sort((a,b)=>compare(a.path,b.path)).slice(0,MAX_MANIFESTS);
+}
+
+export function profileEntries(entries){
+  return entries.filter(row=>row.type==='blob'&&safePath(row.path)&&!excluded(row.path)&&contentPriority(row.path)!==null&&Number(row.size||0)<=MAX_MANIFEST_BYTES).sort((a,b)=>contentPriority(a.path)-contentPriority(b.path)||compare(a.path,b.path)).slice(0,MAX_MANIFESTS);
 }
 
 function infrastructure(paths,texts){
@@ -61,8 +119,9 @@ export function repoProfile(entries,{profile={},manifest_text={},source={}}={}){
   if(languages.length&&classifiedBytes)languages[languages.length-1].byte_ratio_ppm+=1000000-languages.reduce((sum,row)=>sum+row.byte_ratio_ppm,0);
   const managers=[];
   for(const [name,names] of Object.entries(REPO_PROFILE_RULES.package_managers)){const manifests=evidence(paths.filter(path=>names.includes(basename(path))));if(manifests.length)managers.push({name,manifests,lockfiles:manifests.filter(path=>/lock|shrinkwrap/i.test(basename(path)))});}
+  const manifestDependencies=Object.fromEntries(Object.entries(manifest_text).filter(([path])=>dependencyManifest(path)).map(([path,text])=>[path,dependencyNames(path,text)]));
   const frameworks=[];
-  for(const [name,tokens] of Object.entries(REPO_PROFILE_RULES.frameworks)){const hits=evidence(Object.entries(manifest_text).filter(([,text])=>tokens.some(token=>String(text).toLowerCase().includes(token.toLowerCase()))).map(([path])=>path));if(hits.length)frameworks.push({name,evidence:hits});}
+  for(const [name,tokens] of Object.entries(REPO_PROFILE_RULES.frameworks)){const normalized=new Set(tokens.map(token=>token.toLowerCase().replaceAll('_','-'))),hits=evidence(Object.entries(manifestDependencies).filter(([,dependencies])=>[...dependencies].some(token=>normalized.has(token))).map(([path])=>path));if(hits.length)frameworks.push({name,evidence:hits});}
   const tooling=[];
   for(const [tool,names] of Object.entries(REPO_PROFILE_RULES.tool_configs)){const configs=evidence(paths.filter(path=>names.includes(basename(path))));if(configs.length)tooling.push({tool,configs});}
   const capabilityInventory=detectedCapabilities(paths,profile);
@@ -70,9 +129,10 @@ export function repoProfile(entries,{profile={},manifest_text={},source={}}={}){
   if(infra.kubernetes.length&&!capabilityInventory.capabilities.includes('surface:kubernetes')){capabilityInventory.capabilities.push('surface:kubernetes');capabilityInventory.evidence['surface:kubernetes']=infra.kubernetes;}
   if(infra.cloudformation.length&&!capabilityInventory.capabilities.includes('surface:cloudformation')){capabilityInventory.capabilities.push('surface:cloudformation');capabilityInventory.evidence['surface:cloudformation']=infra.cloudformation;}
   if(infra.cloudformation.length&&!capabilityInventory.capabilities.includes('artifact:cloudformation')){capabilityInventory.capabilities.push('artifact:cloudformation');capabilityInventory.evidence['artifact:cloudformation']=infra.cloudformation;}
-  const agentFrameworks=new Set(['AutoGen','CrewAI','LangChain','LangGraph','n8n','OpenAI Agents']),agentEvidence=evidence(frameworks.filter(row=>agentFrameworks.has(row.name)).flatMap(row=>row.evidence));
-  if(agentEvidence.length&&!capabilityInventory.capabilities.includes('surface:agentic-workflow')){capabilityInventory.capabilities.push('surface:agentic-workflow');capabilityInventory.evidence['surface:agentic-workflow']=agentEvidence;}
-  if(frameworks.some(row=>['React','Vue','Angular','Svelte','Next.js','Vite'].includes(row.name))&&!capabilityInventory.capabilities.includes('surface:ui')){capabilityInventory.capabilities.push('surface:ui');capabilityInventory.evidence['surface:ui']=['dependency-manifest'];}
+  for(const [capability,tokens] of Object.entries(REPO_PROFILE_RULES.capability_dependencies)){
+    const expected=new Set(tokens),hits=evidence(Object.entries(manifestDependencies).filter(([,dependencies])=>[...dependencies].some(token=>expected.has(token))).map(([path])=>path));
+    if(hits.length){if(!capabilityInventory.capabilities.includes(capability))capabilityInventory.capabilities.push(capability);capabilityInventory.evidence[capability]=evidence([...(capabilityInventory.evidence[capability]||[]),...hits]);}
+  }
   capabilityInventory.capabilities.sort(compare);
   const limitations=[];if(files.some(row=>row.size===0))limitations.push('One or more Git tree entries did not expose a byte size; their language byte contribution is zero.');
   return {schema_version:'repo-profile-v1',rules:{schema_version:REPO_PROFILE_RULES.schema_version,version:REPO_PROFILE_RULES.version,digest:REPO_PROFILE_RULES.digest},source,inventory:{file_count:files.length,total_bytes:totalBytes,classified_language_bytes:classifiedBytes,unclassified_bytes:Math.max(0,totalBytes-excludedBytes-classifiedBytes),excluded_bytes:excludedBytes,truncated:false},languages,package_managers:managers,frameworks,infrastructure:infra,ci:ci(paths),tooling,capabilities:capabilityInventory.capabilities,capability_evidence:capabilityInventory.evidence,limitations};

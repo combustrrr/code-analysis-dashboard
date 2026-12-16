@@ -5,12 +5,15 @@ import hashlib
 import json
 import re
 import tomllib
+from functools import lru_cache
 from pathlib import Path
 
 IGNORED = {'.git', '.venv', 'venv', 'node_modules', 'vendor', 'dist', 'build',
            '.tox', '.mypy_cache', '.pytest_cache', 'coverage', '.next'}
 MAX_FILES = 200_000
 MAX_MANIFEST_BYTES = 1_000_000
+ROOT = Path(__file__).resolve().parents[2]
+RULES_PATH = ROOT / 'config/code-analysis/repo-profile-rules.json'
 LANGUAGES = {
     'python': {'.py'},
     'javascript-typescript': {'.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs'},
@@ -173,24 +176,79 @@ def _bounded_text(path: Path) -> str:
     return path.read_text(encoding='utf-8', errors='replace')
 
 
-def _dependencies(path: Path) -> set[str]:
+@lru_cache(maxsize=1)
+def profile_rules() -> dict:
+    value = json.loads(RULES_PATH.read_text(encoding='utf-8'))
+    if value.get('schema_version') != 'repo-profile-rules-v1':
+        raise ValueError('repository profile rules are incompatible')
+    return value
+
+
+def _dependency_name(value: object) -> str:
+    name = re.split(r'[<>=!~\[ ;]', str(value).strip(), 1)[0].lower().replace('_', '-')
+    return name if re.fullmatch(r'(?:@[a-z0-9._-]+/)?[a-z0-9][a-z0-9._/-]*', name) else ''
+
+
+def dependency_names(name: str, text: str) -> set[str]:
+    """Parse dependency names only from allowlisted manifest fields."""
     try:
-        if path.name == 'package.json':
-            data = json.loads(_bounded_text(path))
-            return set(data.get('dependencies') or {}) | set(data.get('devDependencies') or {})
-        if path.name == 'pyproject.toml':
-            data = tomllib.loads(_bounded_text(path))
-            values = list(data.get('project', {}).get('dependencies', []))
+        if name in {'package.json', 'package-lock.json', 'npm-shrinkwrap.json'}:
+            data = json.loads(text)
+            npm_values: set[str] = set()
+            for field in ('dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'):
+                if isinstance(data.get(field), dict):
+                    npm_values.update(data[field])
+            packages = data.get('packages')
+            if isinstance(packages, dict):
+                for package_path, package in packages.items():
+                    if package_path.startswith('node_modules/'):
+                        npm_values.add(package_path.removeprefix('node_modules/'))
+                    if isinstance(package, dict):
+                        for field in ('dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'):
+                            if isinstance(package.get(field), dict):
+                                npm_values.update(package[field])
+            return {normalized for value in npm_values if (normalized := _dependency_name(value))}
+        if name == 'Pipfile.lock':
+            data = json.loads(text)
+            lock_values: set[str] = set()
+            for field in ('default', 'develop'):
+                if isinstance(data.get(field), dict):
+                    lock_values.update(data[field])
+            return {normalized for value in lock_values if (normalized := _dependency_name(value))}
+        if name == 'pyproject.toml':
+            data = tomllib.loads(text)
+            toml_values: list[object] = list(data.get('project', {}).get('dependencies', []))
             for group in data.get('project', {}).get('optional-dependencies', {}).values():
-                values.extend(group)
-            return {re.split(r'[<>=!~\[ ;]', str(value), 1)[0].lower() for value in values}
-        if path.name.startswith('requirements') and path.suffix == '.txt':
-            return {re.split(r'[<>=!~\[ ;]', line.strip(), 1)[0].lower()
-                    for line in _bounded_text(path).splitlines()
-                    if line.strip() and not line.lstrip().startswith(('#', '-'))}
+                toml_values.extend(group)
+            poetry = data.get('tool', {}).get('poetry', {})
+            if isinstance(poetry.get('dependencies'), dict):
+                toml_values.extend(poetry['dependencies'])
+            for group in poetry.get('group', {}).values():
+                if isinstance(group, dict) and isinstance(group.get('dependencies'), dict):
+                    toml_values.extend(group['dependencies'])
+            return {normalized for value in toml_values if (normalized := _dependency_name(value))}
+        if name in {'Pipfile', 'poetry.lock'}:
+            data = tomllib.loads(text)
+            manifest_values: list[object] = []
+            if name == 'Pipfile':
+                for field in ('packages', 'dev-packages'):
+                    if isinstance(data.get(field), dict):
+                        manifest_values.extend(data[field])
+            else:
+                manifest_values.extend(package.get('name', '') for package in data.get('package', [])
+                                       if isinstance(package, dict))
+            return {normalized for value in manifest_values if (normalized := _dependency_name(value))}
+        if name.startswith('requirements') and name.endswith('.txt'):
+            return {normalized for line in text.splitlines()
+                    if line.strip() and not line.lstrip().startswith(('#', '-'))
+                    if (normalized := _dependency_name(line))}
     except (OSError, ValueError, TypeError, tomllib.TOMLDecodeError, json.JSONDecodeError):
         return set()
     return set()
+
+
+def _dependencies(path: Path) -> set[str]:
+    return dependency_names(path.name, _bounded_text(path))
 
 
 def detect(source: Path, profile: dict | None = None) -> dict:
@@ -237,14 +295,9 @@ def detect(source: Path, profile: dict | None = None) -> dict:
         if contains_yaml_key(text, {'hosts', 'tasks', 'roles'}, list_item=True):
             add('artifact:ansible', relative)
 
-    ui_dependencies = {'react', 'react-dom', 'vue', '@angular/core', 'svelte', 'next', 'vite'}
-    if dependencies & ui_dependencies:
-        add('surface:ui', 'dependency-manifest')
-    agent_dependencies = {'mcp', '@modelcontextprotocol/sdk', 'langchain', 'langgraph', 'crewai',
-                          'autogen', 'pyautogen', 'openai-agents', 'n8n'}
-    if dependencies & agent_dependencies:
-        add('surface:mcp', 'dependency-manifest')
-        add('surface:agentic-workflow', 'dependency-manifest')
+    for capability, expected in profile_rules()['capability_dependencies'].items():
+        if dependencies & set(expected):
+            add(capability, 'dependency-manifest')
     return {
         'schema_version': 'source-capabilities-v1',
         'capabilities': sorted(evidence),
