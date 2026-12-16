@@ -1,7 +1,7 @@
 import {readBody, BodyLimitError, resolveLimit, DEFAULT_LIMITS} from './request-limits.mjs';
 import {canonicalReportTarget, publicReports} from './reports.mjs';
 import {validatePortableProfile} from './profile-policy.mjs';
-import {analysisPlan,manifestEntries,repoProfile} from './repo-profiler.mjs';
+import {analysisPlan,profileEntries,repoProfile} from './repo-profiler.mjs';
 import {REPO_POLICY_PATH,resolveScannerPolicy,validateRequestedPolicyChannels} from './scanner-policy.mjs';
 import {SCANNER_PORTFOLIO,portfolioTool} from './scanner-portfolio.mjs';
 import {MODEL_PRICING_TABLE,resolveModelPricing} from './model-pricing.mjs';
@@ -276,7 +276,7 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     const blobs=tree.tree.filter(value=>value?.type==='blob'&&typeof value.path==='string');
     const paths=blobs.map(value=>value.path);
     const manifestText={};
-    const manifests=manifestEntries(blobs);
+    const manifests=profileEntries(blobs);
     if(manifests.some(entry=>!SHA.test(entry.sha||'')))throw new Failure(502,'A bounded repository manifest has no immutable blob identity.','profile_manifest_unavailable');
     if(manifests.length&&!githubGraphql)throw new Failure(503,'The bounded repository profile reader is unavailable.','profile_manifest_unavailable');
     const [owner,name]=checkoutRepository.split('/');

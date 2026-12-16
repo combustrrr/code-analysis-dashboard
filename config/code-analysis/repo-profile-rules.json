@@ -1,6 +1,6 @@
 {
   "schema_version": "repo-profile-rules-v1",
-  "version": "2026.12.2",
+  "version": "2026.12.3",
   "excluded_directories": [
     ".git", ".next", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox",
     ".venv", "build", "coverage", "dist", "node_modules", "vendor", "venv"
@@ -54,6 +54,11 @@
     "Svelte": ["svelte"],
     "Vue": ["vue"],
     "Vite": ["vite"]
+  },
+  "capability_dependencies": {
+    "surface:agentic-workflow": ["@modelcontextprotocol/sdk", "autogen", "crewai", "langchain", "langgraph", "mcp", "n8n", "openai-agents", "pyautogen"],
+    "surface:mcp": ["@modelcontextprotocol/sdk", "mcp"],
+    "surface:ui": ["@angular/core", "next", "react", "react-dom", "svelte", "vite", "vue"]
   },
   "tool_configs": {
     "CodeQL": ["codeql-config.yml", "codeql-config.yaml"],
