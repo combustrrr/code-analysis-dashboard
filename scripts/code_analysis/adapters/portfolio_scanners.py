@@ -1401,13 +1401,13 @@ def secretlint(executable: list[str], source: Path, native: Path) -> list[dict]:
             if not isinstance(native_line, int) or isinstance(native_line, bool) or native_line <= 0:
                 native_line = location_start.get('line')
             native_column = row.get('column')
-            if not isinstance(native_column, int) or isinstance(native_column, bool) or native_column <= 0:
+            if not isinstance(native_column, int) or isinstance(native_column, bool) or native_column < 0:
                 native_column = location_start.get('column')
             has_location = (isinstance(native_line, int) and not isinstance(native_line, bool)
                             and native_line > 0)
             start_line = native_line if has_location else 0
             safe_column = (native_column if isinstance(native_column, int)
-                           and not isinstance(native_column, bool) and native_column > 0 else None)
+                           and not isinstance(native_column, bool) and native_column >= 0 else None)
             public = {key: row.get(key) for key in ('ruleId', 'message', 'severity')}
             public.update({'line': start_line or None, 'column': safe_column})
             messages.append(public)
@@ -1417,7 +1417,7 @@ def secretlint(executable: list[str], source: Path, native: Path) -> list[dict]:
             if severity is None:
                 raise ValueError('Secretlint reported an unsupported native severity')
             if has_location:
-                native_id = f'{start_line}:{safe_column or 0}:{row.get("ruleId")}'
+                native_id = f'{start_line}:{safe_column if safe_column is not None else 0}:{row.get("ruleId")}'
             else:
                 stable_public_evidence = f'{row.get("ruleId")}\0{row.get("message")}'
                 evidence_hash = hashlib.sha256(stable_public_evidence.encode()).hexdigest()[:24]

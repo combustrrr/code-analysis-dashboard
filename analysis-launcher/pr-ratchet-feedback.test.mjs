@@ -21,6 +21,7 @@ test('feedback envelope is strict and generated comment contains exact deep link
  assert.equal(validatePrRatchetFeedback({...input(),command:'echo unsafe'}),null);
  const traversal=structuredClone(input());traversal.sarif.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri='../secret';assert.equal(validatePrRatchetFeedback(traversal),null);
  const mismatch=structuredClone(input());mismatch.summary.by_severity.net_new.high=0;assert.equal(validatePrRatchetFeedback(mismatch),null);
+ const undercountedUnknown=structuredClone(input());undercountedUnknown.sarif.runs[0].results[0].properties={canonicalSeverity:'UNKNOWN'};undercountedUnknown.summary.by_severity.net_new.high=0;undercountedUnknown.summary.blocking=0;assert.equal(validatePrRatchetFeedback(undercountedUnknown),null);
  const body=ratchetComment(input(),'https://dashboard.example/base/');
  assert.match(body,/\+2 new \/ -1 fixed \/ 7 baseline/);
  assert.match(body,/Unknown \|/);

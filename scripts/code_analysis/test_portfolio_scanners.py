@@ -86,7 +86,7 @@ class PortfolioScannerAdapterTests(unittest.TestCase):
                     'filePath': str(source / 'example.txt'),
                     'messages': [
                         {'ruleId': '@secretlint/test', 'message': 'first withheld',
-                         'severity': 'warning', 'loc': {'start': {'line': 7, 'column': 3}}},
+                         'severity': 'warning', 'loc': {'start': {'line': 7, 'column': 0}}},
                         {'ruleId': '@secretlint/test', 'message': 'second withheld',
                          'severity': 'error', 'line': None, 'column': None},
                     ],
@@ -102,7 +102,7 @@ class PortfolioScannerAdapterTests(unittest.TestCase):
             self.assertNotEqual(findings[0]['native_result_id'], findings[1]['native_result_id'])
             retained = json.loads(native.read_text(encoding='utf-8'))
             self.assertEqual(retained[0]['messages'][0]['line'], 7)
-            self.assertEqual(retained[0]['messages'][0]['column'], 3)
+            self.assertEqual(retained[0]['messages'][0]['column'], 0)
 
     def test_secretlint_locationless_identity_is_stable_when_an_earlier_message_is_added(self):
         def scan(messages):
