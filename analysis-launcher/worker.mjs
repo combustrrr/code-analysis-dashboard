@@ -100,8 +100,14 @@ async function githubFeedbackApi(path,token,{method='GET',body,accept='applicati
   ['POST',/^repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/code-scanning\/sarifs$/],
  ];
  if(!routes.some(([allowed,pattern])=>allowed===method&&pattern.test(path)))throw new Failure(405,'This GitHub write is outside the PR ratchet feedback boundary.','github_write_disabled');
+ const [rawPath,rawQuery='']=path.split('?'),segments=rawPath.split('/');
+ if(segments.some(segment=>!segment||segment==='.'||segment==='..'))throw new Failure(405,'This GitHub write is outside the PR ratchet feedback boundary.','github_write_disabled');
+ const endpoint=new URL(`https://api.github.com/${segments.map(segment=>encodeURIComponent(segment)).join('/')}`),query=new URLSearchParams(rawQuery),safeQuery=new URLSearchParams();
+ for(const [name,value] of query){if(name==='per_page'&&value==='100')safeQuery.set(name,value);else if(name==='check_name'&&value.length>0&&value.length<=200)safeQuery.set(name,value);else throw new Failure(405,'This GitHub write is outside the PR ratchet feedback boundary.','github_write_disabled');}
+ endpoint.search=safeQuery.toString();
+ if(endpoint.origin!=='https://api.github.com')throw new Failure(405,'This GitHub write is outside the PR ratchet feedback boundary.','github_write_disabled');
  const payload=path.endsWith('/code-scanning/sarifs')?{...body,sarif:await gzipBase64(body.sarif)}:body;
- let response;try{response=await fetch(`https://api.github.com/${path}`,{method,signal:AbortSignal.timeout(20_000),headers:{Accept:accept,'Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'code-analysis-pr-ratchet',Authorization:`Bearer ${token}`},...(method==='GET'?{}:{body:JSON.stringify(payload)})});}catch{throw new Failure(503,'GitHub did not complete the bounded PR feedback operation.','github_write_unavailable');}
+ let response;try{response=await fetch(endpoint,{method,signal:AbortSignal.timeout(20_000),headers:{Accept:accept,'Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'code-analysis-pr-ratchet',Authorization:`Bearer ${token}`},...(method==='GET'?{}:{body:JSON.stringify(payload)})});}catch{throw new Failure(503,'GitHub did not complete the bounded PR feedback operation.','github_write_unavailable');}
  if(!response.ok)throw new Failure([401,403,404].includes(response.status)?403:response.status===409||response.status===422?409:503,'GitHub rejected the bounded PR feedback operation.',[401,403,404].includes(response.status)?'github_forbidden':response.status===409||response.status===422?'feedback_conflict':'github_write_unavailable');
  return response.status===204?null:response.json();
 }

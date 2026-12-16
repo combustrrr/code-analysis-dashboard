@@ -5,6 +5,7 @@ const COUNTS=new Set(['critical','high','medium','low','info']);
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const exact=(value,keys)=>object(value)&&Object.keys(value).every(key=>keys.has(key))&&[...keys].every(key=>Object.hasOwn(value,key));
 const boundedCount=value=>Number.isSafeInteger(value)&&value>=0&&value<=100000;
+const githubObjectId=value=>Number.isSafeInteger(value)&&value>0?String(value):null;
 
 function validateCounts(value){return exact(value,COUNTS)&&[...COUNTS].every(key=>boundedCount(value[key]));}
 
@@ -25,13 +26,13 @@ export async function publishPrRatchetFeedback(value,{authorizeScope,githubApi,d
  const {token}=await authorizeScope(input),repo=input.repository,pr=await githubApi(`repos/${repo}/pulls/${input.identity.pr_number}`,token);
  if(pr?.base?.repo?.id!==input.repository_id||pr?.head?.repo?.id!==input.repository_id)throw new Error('fork_pull_request_feedback_denied');
  if(String(pr.head?.sha||'').toLowerCase()!==input.identity.head_sha.toLowerCase()||String(pr.base?.sha||'').toLowerCase()!==input.identity.base_sha.toLowerCase())throw new Error('stale_pull_request_identity');
- const body=ratchetComment(input,dashboardUrl),comments=await githubApi(`repos/${repo}/issues/${input.identity.pr_number}/comments?per_page=100`,token),existing=Array.isArray(comments)?comments.find(row=>typeof row?.body==='string'&&row.body.includes(MARKER)):null;
- if(existing?.id){if(existing.body!==body)await githubApi(`repos/${repo}/issues/comments/${existing.id}`,token,{method:'PATCH',body:{body}});}
+ const body=ratchetComment(input,dashboardUrl),comments=await githubApi(`repos/${repo}/issues/${input.identity.pr_number}/comments?per_page=100`,token),existing=Array.isArray(comments)?comments.find(row=>typeof row?.body==='string'&&row.body.includes(MARKER)):null,existingId=githubObjectId(existing?.id);
+ if(existingId){if(existing.body!==body)await githubApi(`repos/${repo}/issues/comments/${existingId}`,token,{method:'PATCH',body:{body}});}
  else await githubApi(`repos/${repo}/issues/${input.identity.pr_number}/comments`,token,{method:'POST',body:{body}});
- const checkName='Code Analysis PR diff ratchet',checks=await githubApi(`repos/${repo}/commits/${input.identity.head_sha}/check-runs?check_name=${encodeURIComponent(checkName)}&per_page=100`,token,{accept:'application/vnd.github+json'}),check=(checks?.check_runs||[]).find(row=>row?.external_id===input.identity.scan_key),conclusion=input.evidence_state!=='complete'?(input.mode==='enforcing'?'failure':'neutral'):input.mode==='enforcing'&&input.summary.blocking?'failure':input.summary.blocking?'neutral':'success',checkBody={name:checkName,head_sha:input.identity.head_sha,status:'completed',conclusion,external_id:input.identity.scan_key,details_url:`${dashboardUrl.replace(/\/$/,'')}/#/projects/${input.repository_id}/issues?target=${input.identity.scan_key}`,output:{title:`+${input.summary.net_new} new / -${input.summary.fixed} fixed / ${input.summary.existing_baseline} baseline`,summary:`${input.summary.blocking} finding(s) at or above ${input.severity_threshold}; mode ${input.mode}; evidence ${input.evidence_state}.`}};
- if(check?.id){const update={...checkBody};delete update.head_sha;await githubApi(`repos/${repo}/check-runs/${check.id}`,token,{method:'PATCH',body:update});}else await githubApi(`repos/${repo}/check-runs`,token,{method:'POST',body:checkBody});
+ const checkName='Code Analysis PR diff ratchet',checks=await githubApi(`repos/${repo}/commits/${input.identity.head_sha}/check-runs?check_name=${encodeURIComponent(checkName)}&per_page=100`,token,{accept:'application/vnd.github+json'}),check=(checks?.check_runs||[]).find(row=>row?.external_id===input.identity.scan_key),checkId=githubObjectId(check?.id),conclusion=input.evidence_state!=='complete'?(input.mode==='enforcing'?'failure':'neutral'):input.mode==='enforcing'&&input.summary.blocking?'failure':input.summary.blocking?'neutral':'success',checkBody={name:checkName,head_sha:input.identity.head_sha,status:'completed',conclusion,external_id:input.identity.scan_key,details_url:`${dashboardUrl.replace(/\/$/,'')}/#/projects/${input.repository_id}/issues?target=${input.identity.scan_key}`,output:{title:`+${input.summary.net_new} new / -${input.summary.fixed} fixed / ${input.summary.existing_baseline} baseline`,summary:`${input.summary.blocking} finding(s) at or above ${input.severity_threshold}; mode ${input.mode}; evidence ${input.evidence_state}.`}};
+ if(checkId){const update={...checkBody};delete update.head_sha;await githubApi(`repos/${repo}/check-runs/${checkId}`,token,{method:'PATCH',body:update});}else await githubApi(`repos/${repo}/check-runs`,token,{method:'POST',body:checkBody});
  await githubApi(`repos/${repo}/code-scanning/sarifs`,token,{method:'POST',body:{commit_sha:input.identity.head_sha,ref:`refs/pull/${input.identity.pr_number}/head`,sarif:input.sarif,checkout_uri:`https://github.com/${repo}`}});
- return{schema_version:'pr-diff-feedback-result-v1',comment:existing?.id?'updated':'created',check_conclusion:conclusion,sarif_results:input.sarif.runs[0].results?.length||0};
+ return{schema_version:'pr-diff-feedback-result-v1',comment:existingId?'updated':'created',check_conclusion:conclusion,sarif_results:input.sarif.runs[0].results?.length||0};
 }
 
 export const PR_RATCHET_COMMENT_MARKER=MARKER;
