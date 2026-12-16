@@ -186,9 +186,12 @@ def channel_execution_plan(requested, cached_channels, run_again=False):
     return execution,reused
 
 
-def queue_attempt_execution_plan(requested, cached_channels, claimed_channels, run_again=False):
+def queue_attempt_execution_plan(requested, cached_channels, claimed_channels, run_again=False,
+                                 same_request_evidence=False):
     """Bind one queue attempt to its claim and require evidence for prior channels."""
-    _planned, reusable = channel_execution_plan(requested, cached_channels, run_again)
+    _planned, reusable = channel_execution_plan(
+        requested, cached_channels, run_again and not same_request_evidence
+    )
     prior_channels = [channel for channel in requested if channel not in claimed_channels]
     if not set(prior_channels) <= set(reusable):
         raise ValueError('Partial queue claim lacks prior canonical publication evidence')
@@ -999,7 +1002,9 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
                     cached_status.append({'channel':'coderabbit-ai-advisory','status':'COMPLETED','evidence_reused':True})
                 if external_queue:
                     execution,reused=queue_attempt_execution_plan(
-                        requested,cached_status,attempt_channels,accepted['run_again'])
+                        requested,cached_status,attempt_channels,accepted['run_again'],
+                        same_request_evidence=(cached_target or {}).get(
+                            'client_request_id', (cached_target or {}).get('request_id')) == request_id)
                 else:
                     execution,reused=channel_execution_plan(
                         requested,cached_status,accepted['run_again'])

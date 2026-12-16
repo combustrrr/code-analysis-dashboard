@@ -60,6 +60,14 @@ class RepositoryExecutionTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, 'prior canonical publication evidence'):
             queue_attempt_execution_plan(requested, [], ['semgrep'])
+        with self.assertRaisesRegex(ValueError, 'prior canonical publication evidence'):
+            queue_attempt_execution_plan(requested, cached, ['semgrep'], run_again=True)
+        self.assertEqual(
+            queue_attempt_execution_plan(
+                requested, cached, ['semgrep'], run_again=True, same_request_evidence=True
+            ),
+            (['semgrep'], ['codeql']),
+        )
 
     def test_external_queue_reconciliation_is_isolated_to_claimed_project(self):
         from scripts.code_analysis.repository_service import reconciliation_scope

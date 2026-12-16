@@ -133,6 +133,8 @@ def scanner_target(claim: dict) -> dict:
     missing = next((key for key in required if not intent.get(key)), None)
     if missing:
         reject("missing_required_field", f"intent.{missing}")
+    if not isinstance(intent.get("workflow_definition"), dict):
+        reject("invalid_document", "intent.workflow_definition")
     try:
         catalog = validate_scanner_catalog(intent.get("scanner_catalog"))
     except (KeyError, TypeError, ValueError) as error:
@@ -262,10 +264,11 @@ def scanner_target(claim: dict) -> dict:
                 or not isinstance(organization.get("mandatory_channels"), list)
                 or organization["mandatory_channels"] != sorted(set(organization["mandatory_channels"]))
                 or not isinstance(decisions, list)
+                or any(not isinstance(row, dict) for row in decisions)
                 or not valid_ratchet
                 or len(decisions) != len(lanes)
                 or sorted(row.get("channel") for row in decisions) != sorted(row["id"] for row in lanes)
-                or any(not isinstance(row, dict) or not isinstance(row.get("reason"), str)
+                or any(not isinstance(row.get("reason"), str)
                        or type(row.get("org_locked")) is not bool
                        or not valid_options(row.get("options")) for row in decisions)):
             reject("invalid_document", "intent.analysis_plan.policy")
@@ -305,6 +308,12 @@ def scanner_target(claim: dict) -> dict:
     resolved = intent.get("resolved_selection") or {}
     selection = intent.get("selection") or {}
     context = intent.get("pr_context") or {}
+    if not isinstance(resolved, dict):
+        reject("invalid_document", "intent.resolved_selection")
+    if not isinstance(selection, dict):
+        reject("invalid_document", "intent.selection")
+    if not isinstance(context, dict):
+        reject("invalid_document", "intent.pr_context")
     if resolved.get("kind") != "commit" or resolved.get("ref") != intent["source_sha"] or intent.get("target_sha") != intent["source_sha"]:
         reject("identity_mismatch", "intent.resolved_selection")
     if resolved.get("repository_id") != (context.get("head_repository_id") or intent["source_repository_id"]):
@@ -437,7 +446,7 @@ def main() -> None:
                               "validation_field": error.field, "target": "{}"})
         print(f"::error title=Queue contract rejected::code={error.code},field={error.field}")
         return
-    except (KeyError, TypeError, ValueError):
+    except (AttributeError, KeyError, TypeError, ValueError):
         if not output:
             raise
         write_outputs(output, {**lease_outputs, "provenance_valid": "false",

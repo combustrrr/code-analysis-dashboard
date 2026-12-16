@@ -20,7 +20,8 @@ that list only when it is non-empty, sorted, unique, and a subset of the immutab
 requested channels. Scanner execution and its dispatch identity use the attempt subset;
 the embedded queue intent retains the complete request. Vendor jobs gate on the attempt
 subset, and the publisher requires matching completed canonical evidence before reusing any
-requested channel outside that subset.
+requested channel outside that subset. A `run_again` request may reuse such evidence only when
+it was published by the same durable request; evidence from an older request remains excluded.
 
 Expected validation rejections expose only an allowlisted diagnostic code and field path.
 After the coordinator records a failed fenced completion for invalid provenance or
