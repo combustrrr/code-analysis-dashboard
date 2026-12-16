@@ -245,6 +245,10 @@
       "preferred_branch": "main",
       "profile": {
         "mode": "code-analysis-dashboard",
+        "capability_excluded_path_prefixes": [
+          "tests/scanner_benchmark/",
+          "tests/scanner_fixtures/"
+        ],
         "python_root": "scripts/code_analysis",
         "javascript_root": "analysis-ui",
         "javascript_install_command": [

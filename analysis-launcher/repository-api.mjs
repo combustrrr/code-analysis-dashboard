@@ -3,6 +3,7 @@ import {canonicalReportTarget, publicReports} from './reports.mjs';
 import {validatePortableProfile} from './profile-policy.mjs';
 import {analysisPlan,profileEntries,repoProfile} from './repo-profiler.mjs';
 import {REPO_POLICY_PATH,resolveScannerPolicy,validateRequestedPolicyChannels} from './scanner-policy.mjs';
+import {isDefaultScanner} from './scanner-defaults.mjs';
 import {SCANNER_PORTFOLIO,portfolioTool} from './scanner-portfolio.mjs';
 import {MODEL_PRICING_TABLE,resolveModelPricing} from './model-pricing.mjs';
 import {budgetLimits,reviewedProviderUrl} from './ai-governance.mjs';
@@ -84,9 +85,9 @@ function scannerChoices(project, capabilities=null) {
     const status=!supported||UNAVAILABLE_SCANNERS.has(channel)?'NOT_AVAILABLE':!applicable?'NOT_APPLICABLE':'READY';
     const blocker=UNAVAILABLE_SCANNERS.has(channel)?'quarantine':!supported?'unsupported':!applicable?'capability':null;
     const unavailableReason=UNAVAILABLE_SCANNERS.has(channel)?`Security quarantine (fail closed): ${UNAVAILABLE_SCANNER_REASONS[channel]}`:!supported?'No registered adapter in this tooling revision.':!applicable?`Immutable source does not provide required capabilities: ${required.join(', ')}`:channel==='coderabbit-ai-advisory'?'Available only when analyzing an open pull request.':'';
-    // Fast analysis removes revision/scanner setup; it does not reduce coverage.
-    // CodeRabbit remains contextual because it requires an open pull request.
-    const approvedDefault = channel !== 'coderabbit-ai-advisory';
+    // Fast analysis restores the complete approved-default set. Explicit opt-in
+    // lanes stay selectable through preview without silently spending quota.
+    const approvedDefault = isDefaultScanner(channel);
     return {id:channel,layer:BASELINE_SCANNERS.has(channel)?'baseline':'extension',required_capabilities:required,mode,group:group?.join('+')||channel,status,reason:unavailableReason,blocker,default_selected:status==='READY'&&approvedDefault,selectable:status==='READY'};
   });
   for(const group of SCANNER_GROUPS){
@@ -276,7 +277,7 @@ export async function repositoryApi(request, env, session, helpers, executionCon
     const blobs=tree.tree.filter(value=>value?.type==='blob'&&typeof value.path==='string');
     const paths=blobs.map(value=>value.path);
     const manifestText={};
-    const manifests=profileEntries(blobs);
+    const manifests=profileEntries(blobs,project.profile||{});
     if(manifests.some(entry=>!SHA.test(entry.sha||'')))throw new Failure(502,'A bounded repository manifest has no immutable blob identity.','profile_manifest_unavailable');
     if(manifests.length&&!githubGraphql)throw new Failure(503,'The bounded repository profile reader is unavailable.','profile_manifest_unavailable');
     const [owner,name]=checkoutRepository.split('/');
@@ -427,8 +428,9 @@ export async function repositoryApi(request, env, session, helpers, executionCon
       current=await revisionSnapshot(configuration,project,source,selection);
     }
     // Fast analysis remembers the code selection, never an old reduced scanner
-    // subset. Recompute every scanner that is selectable for the exact revision.
-    const requestedChannels=current.channels.filter(channel=>channel.selectable).map(channel=>channel.id);
+    // subset. Recompute every scanner approved as a default for the exact revision;
+    // selectable opt-in lanes still require an explicit preview and confirmation.
+    const requestedChannels=current.channels.filter(channel=>channel.selectable&&channel.default_selected).map(channel=>channel.id);
     if(!requestedChannels.length)throw new Failure(409,'The trusted project has no usable default scanner channel.','default_channels_unavailable');
     if(SCANNER_GROUPS.some(group=>group.some(channel=>requestedChannels.includes(channel))&&!group.every(channel=>requestedChannels.includes(channel))))throw new Failure(409,'The trusted default scanner policy contains an incomplete shared lane.','default_channels_unavailable');
     const targetSha=current.target_sha;

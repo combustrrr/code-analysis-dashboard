@@ -120,7 +120,7 @@ export async function profileRepository(repository,token,github,githubGraphql,Fa
   if(!SHA.test(headSha||''))throw new Failure(502,'GitHub did not resolve the repository default branch to an immutable SHA.','revision_unavailable');
   const tree=await github(`repos/${repository.full_name}/git/trees/${headSha}?recursive=1`,token);
   if(tree?.truncated||!Array.isArray(tree?.tree)||tree.tree.length>200000)throw new Failure(409,'The immutable repository inventory is incomplete or oversized.','capability_inventory_incomplete');
-  const blobs=tree.tree.filter(value=>value?.type==='blob'&&typeof value.path==='string'),manifests=profileEntries(blobs),manifestText={};
+  const blobs=tree.tree.filter(value=>value?.type==='blob'&&typeof value.path==='string'),manifests=profileEntries(blobs,profile),manifestText={};
   if(manifests.some(entry=>!SHA.test(entry.sha||'')))throw new Failure(502,'A bounded repository manifest has no immutable blob identity.','profile_manifest_unavailable');
   const [owner,name]=repository.full_name.split('/');
   for(let offset=0;offset<manifests.length;offset+=PROFILE_BLOB_BATCH_SIZE){

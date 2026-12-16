@@ -78,6 +78,64 @@ class RepositoryProfilerTests(unittest.TestCase):
             self.assertEqual(profile["capability_evidence"]["surface:agentic-workflow"],
                              [".mcp/config.json", "services/requirements-agent.txt", "web/package.json"])
 
+    def test_scanner_benchmarks_do_not_admit_unrelated_repository_surfaces(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            benchmark = root / "tests/scanner_benchmark/held-out"
+            (benchmark / "cpp").mkdir(parents=True)
+            (benchmark / "cloudformation").mkdir()
+            (benchmark / "models").mkdir()
+            (benchmark / "openapi").mkdir()
+            (benchmark / "cpp/safe.c").write_text("int main(void) { return 0; }", encoding="utf-8")
+            (benchmark / "cloudformation/template.yaml").write_text(
+                "Resources:\n  Bucket:\n    Type: AWS::S3::Bucket\n", encoding="utf-8")
+            (benchmark / "models/clean.pkl").write_bytes(b"fixture")
+            (benchmark / "openapi/openapi.yaml").write_text("openapi: 3.1.0\n", encoding="utf-8")
+            (root / "app.py").write_text("print('real source')\n", encoding="utf-8")
+
+            profile = from_checkout(root, {
+                "mode": "code-analysis-dashboard",
+                "capability_excluded_path_prefixes": [
+                    "tests/scanner_benchmark/", "tests/scanner_fixtures/"
+                ],
+            })
+
+            for capability in ("language:c-cpp", "artifact:cloudformation",
+                               "artifact:ml-model", "api:openapi"):
+                self.assertNotIn(capability, profile["capabilities"])
+            self.assertEqual([row["name"] for row in profile["languages"]], ["python"])
+            self.assertIn("4 file(s) were excluded", profile["limitations"][0])
+
+    def test_fixture_shaped_paths_remain_visible_without_reviewed_project_exclusion(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "tests/scanner_fixtures").mkdir(parents=True)
+            (root / "vendor").mkdir()
+            (root / "tests/scanner_fixtures/model.pkl").write_bytes(b"fixture")
+            (root / "tests/scanner_fixtures/Dockerfile").write_text("FROM scratch\n", encoding="utf-8")
+            (root / "vendor/native.c").write_text("int main(void) { return 0; }", encoding="utf-8")
+
+            profile = from_checkout(root, {"mode": "portable"})
+
+            for capability in ("artifact:ml-model", "artifact:dockerfile", "language:c-cpp"):
+                self.assertIn(capability, profile["capabilities"])
+
+    def test_reviewed_exclusions_precede_the_bounded_manifest_selection(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            benchmark = root / "tests/scanner_benchmark"
+            benchmark.mkdir(parents=True)
+            for index in range(64):
+                (benchmark / f"{index:03}.yaml").write_text("openapi: 3.1.0\n", encoding="utf-8")
+            (root / "package.json").write_text('{"dependencies":{"react":"19"}}', encoding="utf-8")
+
+            profile = from_checkout(root, {
+                "mode": "code-analysis-dashboard",
+                "capability_excluded_path_prefixes": ["tests/scanner_benchmark/"],
+            })
+
+            self.assertIn({"name": "React", "evidence": ["package.json"]}, profile["frameworks"])
+
     def test_launcher_and_checkout_profilers_have_identical_canonical_output(self):
         entries = [
             {"type": "blob", "path": "backend/main.py", "size": 75},

@@ -148,6 +148,14 @@ class PortabilityTests(unittest.TestCase):
             self.assertIn('.ci/python-locks/', install)
             self.assertNotIn('==', install)
 
+    def test_portable_schemathesis_uses_its_dedicated_runtime_lock(self):
+        from scripts.code_analysis.portable_workflow import scanner_jobs
+        steps = scanner_jobs()['portable-schemathesis-fuzz']['steps']
+        install = next(step['run'] for step in steps
+                       if step.get('name') == 'Install hash-locked scanner dependencies')
+        self.assertIn('.ci/python-locks/schemathesis-py311.txt', install)
+        self.assertNotIn('.ci/python-locks/ci-py311.txt', install)
+
     def test_trusted_profile_runner_installs_its_pinned_runtime(self):
         jobs = yaml.safe_load(generate())['jobs']
         for name in ('scanner-1-typescript-quality', 'scanner-4-test-coverage',

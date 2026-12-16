@@ -13,8 +13,15 @@ def path(value):
 
 def validate(profile):
     frontend_fields = {'javascript_install_command','javascript_test_command','frontend_build_command','frontend_preview_command','frontend_preview_url','frontend_lighthouse_budgets'}
-    if set(profile)-({'mode','python_root','javascript_root','commands'} | frontend_fields):
+    if set(profile)-({'mode','python_root','javascript_root','commands','capability_excluded_path_prefixes'} | frontend_fields):
         raise ValueError('Unknown portable profile field')
+    prefixes = profile.get('capability_excluded_path_prefixes', [])
+    if (not isinstance(prefixes, list) or len(prefixes) > 32 or len(prefixes) != len(set(prefixes))
+            or any(not isinstance(value, str) or len(value) <= 1 or len(value) > 512
+                   or not value.endswith('/') or "\\" in value or ':' in value
+                   or PurePosixPath(value).is_absolute() or '..' in PurePosixPath(value).parts
+                   for value in prefixes)):
+        raise ValueError('Capability exclusions must be unique bounded repository-relative directory prefixes')
     for key in ('python_root','javascript_root'):
         if key in profile:path(profile[key])
     commands=profile.get('commands',{})

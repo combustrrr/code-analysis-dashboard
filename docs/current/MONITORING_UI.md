@@ -21,13 +21,14 @@ identifiers.
    shows compact readiness, active work, source/analyzed SHA, and timestamps. Opening a
    project or browsing revisions is read-only.
 2. Authorized collaborators use **Fast analysis** to repeat their most recent revision and
-   recompute every scanner available for that exact target. With no usable history it selects
+   recompute every approved-default scanner for that exact target. With no usable history it selects
    the latest preferred-branch SHA. **Configure analysis** accepts a full 40-character
    commit SHA or any available branch or open pull request. Independent scanner lanes run
    concurrently; Fast analysis does not impose serial execution.
    Branch and open-PR selection, including drafts, is available as a fallback.
    Configured analysis then chooses scanner producer groups.
-   Every available channel is selected by default; vendor lanes require explicit confirmation. Shared producer
+   Every available channel is visible; CodeRabbit, the governed AI reviewer, and secret-protection posture
+   require explicit opt-in, while all other approved-default channels start selected. Shared producer
    groups must be selected together. The scanner list is expanded by default and reports
    selected, available, and total configured counts. Every enabled or explicitly deferred
    channel is visible; disabled channels explain whether they are deferred,

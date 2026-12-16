@@ -50,6 +50,7 @@ def build_pr_diff_documents(config, index, report, documents, row):
         if (baseline_identity.get('repo_id') == (report.get('scan_identity') or {}).get('repo_id')
                 and baseline_identity.get('pr_number') == 0
                 and baseline_identity.get('branch_name') == index.get('preferred_branch')
+                and baseline_manifest.get('tooling_sha') == report.get('tooling_sha')
                 and isinstance(baseline_targets, list) and len(baseline_targets) == 1):
             try:
                 baseline_findings = load_report_documents(config, baseline_targets[0]).get('findings.json')
@@ -96,16 +97,26 @@ def publish_pr_diff_feedback(config, published):
     ratchet, sarif = documents.get('pr-diff-ratchet.json'), documents.get('pr-diff-ratchet-sarif.json')
     if not isinstance(ratchet, dict) or not isinstance(sarif, dict):
         return None
+    # Keep the credential-bound v1 wire contract compatible in either deployment order.
+    # The retained report has an explicit UNKNOWN bucket; the Worker derives its display
+    # count from the validated SARIF results instead of changing the envelope schema.
+    wire_summary = {**ratchet['summary'], 'by_severity': {
+        classification: {severity: count for severity, count in counts.items()
+                         if severity != 'unknown'}
+        for classification, counts in ratchet['summary']['by_severity'].items()
+    }}
+    wire_identity = {key: value for key, value in ratchet['identity'].items()
+                     if key != 'repository'}
     payload = {
         'schema_version': 'pr-diff-feedback-v1',
         'repository': published.get('source_repository'),
         'repository_id': ratchet['identity']['repo_id'],
         'admission': published.get('admission'),
-        'identity': ratchet['identity'],
+        'identity': wire_identity,
         'mode': ratchet['mode'],
         'evidence_state': ratchet['evidence_state'],
         'severity_threshold': ratchet['severity_threshold'],
-        'summary': ratchet['summary'],
+        'summary': wire_summary,
         'sarif': sarif,
     }
     try:

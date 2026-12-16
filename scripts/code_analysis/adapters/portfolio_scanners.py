@@ -1391,12 +1391,45 @@ def secretlint(executable: list[str], source: Path, native: Path) -> list[dict]:
     for file_result in document:
         safe = clean_path(source, file_result.get('filePath') or file_result.get('fileName') or '')
         messages = []
+        native_ids: set[str] = set()
         for row in file_result.get('messages') or []:
-            public = {key: row.get(key) for key in ('ruleId', 'message', 'severity', 'line', 'column')}
+            raw_location = row.get('loc')
+            location = raw_location if isinstance(raw_location, dict) else {}
+            raw_location_start = location.get('start')
+            location_start = raw_location_start if isinstance(raw_location_start, dict) else {}
+            native_line = row.get('line')
+            if not isinstance(native_line, int) or isinstance(native_line, bool) or native_line <= 0:
+                native_line = location_start.get('line')
+            native_column = row.get('column')
+            if not isinstance(native_column, int) or isinstance(native_column, bool) or native_column < 0:
+                native_column = location_start.get('column')
+            has_location = (isinstance(native_line, int) and not isinstance(native_line, bool)
+                            and native_line > 0)
+            start_line = native_line if has_location else 0
+            safe_column = (native_column if isinstance(native_column, int)
+                           and not isinstance(native_column, bool) and native_column >= 0 else None)
+            public = {key: row.get(key) for key in ('ruleId', 'message', 'severity')}
+            public.update({'line': start_line or None, 'column': safe_column})
             messages.append(public)
-            severity = {2: 'HIGH', 1: 'MEDIUM'}.get(row.get('severity'), 'UNKNOWN')
+            native_severity = row.get('severity')
+            severity = {2: 'HIGH', 1: 'MEDIUM', 'error': 'HIGH', 'warning': 'MEDIUM',
+                        'info': 'INFO'}.get(native_severity)
+            if severity is None:
+                raise ValueError('Secretlint reported an unsupported native severity')
+            stable_public_evidence = f'{row.get("ruleId")}\0{row.get("message")}'
+            evidence_hash = hashlib.sha256(stable_public_evidence.encode()).hexdigest()[:24]
+            if has_location:
+                column_id = safe_column if safe_column is not None else 'unknown'
+                native_id = f'{start_line}:{column_id}:{row.get("ruleId")}:{evidence_hash}'
+            else:
+                native_id = f'unknown-location:{row.get("ruleId")}:{evidence_hash}'
+            if native_id in native_ids:
+                raise ScannerEvidenceError(
+                    'Secretlint returned indistinguishable findings without unique native evidence.')
+            native_ids.add(native_id)
             findings.append(finding(row.get('ruleId') or 'secretlint', row.get('message'), severity,
-                                    safe, row.get('line'), native_id=f"{row.get('line')}:{row.get('column')}:{row.get('ruleId')}"))
+                                    safe, start_line,
+                                    native_id=native_id))
         sanitized.append({'file': safe, 'messages': messages})
     native.write_text(json.dumps(sanitized, sort_keys=True), encoding='utf-8')
     return findings
@@ -1839,7 +1872,8 @@ def gitlint(executable: list[str], source: Path, native: Path) -> list[dict]:
         line_no, rule = match.groups()
         public.append({'message_line': int(line_no), 'rule': rule})
         findings.append(finding(rule, f'Gitlint rule {rule} on commit message line {line_no}.',
-                                'LOW', '', 0, native_id=f'commit-message:{line_no}:{rule}'))
+                                'LOW', 'COMMIT_MESSAGE', int(line_no),
+                                native_id=f'commit-message:{line_no}:{rule}'))
     if completed.returncode != len(public):
         raise RuntimeError('Gitlint status does not match the retained diagnostics')
     native.write_text(json.dumps({'scope': 'checked-out-commit', 'diagnostics': public},

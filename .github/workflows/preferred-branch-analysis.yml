@@ -29,12 +29,21 @@ jobs:
     - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
       with:
         python-version: '3.11'
+    - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+      with:
+        node-version: '22'
+    - name: Install locked policy resolver dependencies
+      run: npm ci --ignore-scripts --prefix analysis-launcher
     - name: Resolve every preferred branch to an immutable SHA
       id: intents
       env:
         GH_TOKEN: ${{ github.token }}
         PROJECT_ID: ${{ inputs.project_id }}
-      run: echo "path=$(python -m scripts.code_analysis.operator_queue)" >> "$GITHUB_OUTPUT"
+      run: 'path=$(python -m scripts.code_analysis.operator_queue)
+
+        echo "path=$path" >> "$GITHUB_OUTPUT"
+
+        '
     - name: Admit trusted concurrent analyses
       env:
         WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
@@ -43,14 +52,19 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         EXECUTION_REPOSITORY: ${{ github.repository }}
       shell: bash
-      run: "set -euo pipefail\njq -c '.[]' \"$INTENTS_PATH\" | while read -r intent; do\n  status=$(curl --silent\
+      run: "set -euo pipefail\nhas_policy_failures=false\nif jq -e '.failures | length > 0' \"$INTENTS_PATH\" >/dev/null;\
+        \ then\n  has_policy_failures=true\n  jq -r '.failures[] | \"::error title=Preferred-branch policy rejected::Project\
+        \ \\(.project_id): \\(.error)\"' \"$INTENTS_PATH\"\nfi\nrequest_dir=$(mktemp -d \"$RUNNER_TEMP/preferred-request-bodies.XXXXXX\"\
+        )\ntrap 'rm -rf \"$request_dir\"' EXIT\njq -c '.intents[] | {request:.}' \"$INTENTS_PATH\" | split -l 1\
+        \ -d -a 4 - \"$request_dir/request-\"\nwhile IFS= read -r -d '' request_path; do\n  status=$(curl --silent\
         \ --show-error --output response.json --write-out '%{http_code}' --request POST \\\n    --header \"Authorization:\
-        \ Bearer ${WORKER_API_TOKEN}\" --header 'Content-Type: application/json' \\\n    --data \"$(jq -cn --argjson\
-        \ request \"$intent\" '{request:$request}')\" \\\n    \"${WORKER_URL}/api/internal/queue/admit\")\n  response=$(cat\
-        \ response.json)\n  echo \"$response\"\n  if [[ \"$status\" == 409 ]]; then\n    echo \"::notice::Project\
-        \ $(jq -r '.project_id' <<< \"$intent\") already has an active analysis; continuing with the remaining projects.\"\
-        \n    continue\n  fi\n  test \"$status\" == 200 || test \"$status\" == 201\n  request_id=$(jq -r '.request_id'\
-        \ <<< \"$response\")\n  source_sha=$(jq -r '.intent.source_sha' <<< \"$response\")\n  scan_slot=$(jq -r\
-        \ '.intent.scan_identity.slot_key' <<< \"$response\")\n  gh api --method POST \"repos/${EXECUTION_REPOSITORY}/actions/workflows/code-analysis-coordinator.yml/dispatches\"\
+        \ Bearer ${WORKER_API_TOKEN}\" --header 'Content-Type: application/json' \\\n    --data-binary \"@${request_path}\"\
+        \ \\\n    \"${WORKER_URL}/api/internal/queue/admit\")\n  response=$(cat response.json)\n  echo \"$response\"\
+        \n  if [[ \"$status\" == 409 ]]; then\n    echo \"::notice::Project $(jq -r '.request.project_id' \"$request_path\"\
+        ) already has an active analysis; continuing with the remaining projects.\"\n    continue\n  fi\n  test\
+        \ \"$status\" == 200 || test \"$status\" == 201\n  request_id=$(jq -r '.request_id' <<< \"$response\")\n\
+        \  source_sha=$(jq -r '.intent.source_sha' <<< \"$response\")\n  scan_slot=$(jq -r '.intent.scan_identity.slot_key'\
+        \ <<< \"$response\")\n  gh api --method POST \"repos/${EXECUTION_REPOSITORY}/actions/workflows/code-analysis-coordinator.yml/dispatches\"\
         \ \\\n    -f ref=main -f \"inputs[request_id]=${request_id}\" -f \"inputs[source_sha]=${source_sha}\" \\\
-        \n    -f \"inputs[scan_slot]=${scan_slot}\"\ndone\n"
+        \n    -f \"inputs[scan_slot]=${scan_slot}\"\ndone < <(find \"$request_dir\" -type f -name 'request-*' -print0\
+        \ | sort -z)\nif [[ \"$has_policy_failures\" == true ]]; then\n  exit 1\nfi\n"

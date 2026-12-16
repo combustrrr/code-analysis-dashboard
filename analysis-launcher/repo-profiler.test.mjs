@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import test from 'node:test';
 import {agentContext,manifestEntries,profileEntries,repoProfile,REPO_PROFILE_RULES} from './repo-profiler.mjs';
+import {validatePortableProfile} from './profile-policy.mjs';
 
 test('embedded repository profile rules match the reviewed rules document',async()=>{
   const bytes=await readFile(new URL('../config/code-analysis/repo-profile-rules.json',import.meta.url));
@@ -77,6 +78,49 @@ test('structured dependencies and MCP configuration prove agent capability consi
   assert.ok(profile.capabilities.includes('surface:agentic-workflow'));
   assert.ok(profile.capabilities.includes('surface:mcp'));
   assert.deepEqual(profile.capability_evidence['surface:agentic-workflow'],['.mcp/config.json','services/requirements-agent.txt','web/package.json']);
+});
+
+test('scanner benchmark fixtures do not admit repository capabilities',()=>{
+  const entries=[
+    {type:'blob',path:'app.py',size:20},
+    {type:'blob',path:'tests/scanner_benchmark/held-out/cpp/safe.c',size:20},
+    {type:'blob',path:'tests/scanner_benchmark/held-out/cloudformation/template.yaml',size:50},
+    {type:'blob',path:'tests/scanner_benchmark/held-out/models/clean.pkl',size:20},
+    {type:'blob',path:'tests/scanner_benchmark/held-out/openapi/openapi.yaml',size:20},
+  ];
+  const reviewedProfile={mode:'code-analysis-dashboard',capability_excluded_path_prefixes:['tests/scanner_benchmark/','tests/scanner_fixtures/']};
+  const profile=repoProfile(entries,{profile:reviewedProfile,manifest_text:{
+    'tests/scanner_benchmark/held-out/cloudformation/template.yaml':'Resources:\n  Bucket:\n    Type: AWS::S3::Bucket\n',
+    'tests/scanner_benchmark/held-out/openapi/openapi.yaml':'openapi: 3.1.0\n',
+  }});
+  for(const capability of ['language:c-cpp','artifact:cloudformation','artifact:ml-model','api:openapi']){
+    assert.equal(profile.capabilities.includes(capability),false);
+  }
+  assert.deepEqual(profile.languages.map(row=>row.name),['python']);
+  assert.match(profile.limitations[0],/4 file\(s\) were excluded/);
+});
+
+test('fixture-shaped paths remain visible without a reviewed project exclusion',()=>{
+  const entries=[
+    {type:'blob',path:'tests/scanner_fixtures/model.pkl',size:20},
+    {type:'blob',path:'tests/scanner_fixtures/Dockerfile',size:20},
+    {type:'blob',path:'vendor/native.c',size:20},
+  ];
+  const profile=repoProfile(entries,{profile:{mode:'portable'}});
+  for(const capability of ['artifact:ml-model','artifact:dockerfile','language:c-cpp'])assert.ok(profile.capabilities.includes(capability));
+});
+
+test('reviewed exclusions are applied before the bounded manifest selection',()=>{
+  const entries=Array.from({length:64},(_,index)=>({type:'blob',path:`tests/scanner_benchmark/${String(index).padStart(3,'0')}.yaml`,size:20}));
+  entries.push({type:'blob',path:'package.json',size:20});
+  const profile={mode:'code-analysis-dashboard',capability_excluded_path_prefixes:['tests/scanner_benchmark/']};
+  assert.deepEqual(profileEntries(entries,profile).map(row=>row.path),['package.json']);
+});
+
+test('reviewed capability exclusions reject traversal and ambiguous prefixes',()=>{
+  for(const prefixes of [['../source/'],['tests/','tests/'],['tests']]){
+    assert.throws(()=>validatePortableProfile({mode:'portable',capability_excluded_path_prefixes:prefixes}),/Capability exclusions/);
+  }
 });
 
 test('repository profile rejects unsafe paths',()=>{

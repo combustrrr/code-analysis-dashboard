@@ -1,4 +1,4 @@
-import {compareCodePoints,detectedCapabilities} from './profile-policy.mjs';
+import {capabilityPathExcluded,compareCodePoints,detectedCapabilities} from './profile-policy.mjs';
 
 export const REPO_PROFILE_RULES={
   schema_version:'repo-profile-rules-v1',version:'2026.12.3',digest:'d3d323f79ea67fc67a3c12cf2df5a50ee3d2a5fac712260542ea89ce586b91db',
@@ -71,12 +71,12 @@ export function dependencyNames(path,text){
   return result;
 }
 
-export function manifestEntries(entries){
-  return entries.filter(row=>row.type==='blob'&&safePath(row.path)&&!excluded(row.path)&&(dependencyManifest(row.path)||mcpConfig(row.path))&&Number(row.size||0)<=MAX_MANIFEST_BYTES).sort((a,b)=>compare(a.path,b.path)).slice(0,MAX_MANIFESTS);
+export function manifestEntries(entries,profile={}){
+  return entries.filter(row=>row.type==='blob'&&safePath(row.path)&&!excluded(row.path)&&!capabilityPathExcluded(row.path,profile)&&(dependencyManifest(row.path)||mcpConfig(row.path))&&Number(row.size||0)<=MAX_MANIFEST_BYTES).sort((a,b)=>compare(a.path,b.path)).slice(0,MAX_MANIFESTS);
 }
 
-export function profileEntries(entries){
-  return entries.filter(row=>row.type==='blob'&&safePath(row.path)&&!excluded(row.path)&&contentPriority(row.path)!==null&&Number(row.size||0)<=MAX_MANIFEST_BYTES).sort((a,b)=>contentPriority(a.path)-contentPriority(b.path)||compare(a.path,b.path)).slice(0,MAX_MANIFESTS);
+export function profileEntries(entries,profile={}){
+  return entries.filter(row=>row.type==='blob'&&safePath(row.path)&&!excluded(row.path)&&!capabilityPathExcluded(row.path,profile)&&contentPriority(row.path)!==null&&Number(row.size||0)<=MAX_MANIFEST_BYTES).sort((a,b)=>contentPriority(a.path)-contentPriority(b.path)||compare(a.path,b.path)).slice(0,MAX_MANIFESTS);
 }
 
 function infrastructure(paths,texts){
@@ -112,14 +112,14 @@ export function repoProfile(entries,{profile={},manifest_text={},source={}}={}){
   if(!Array.isArray(entries)||entries.length>MAX_FILES)throw new Error('Immutable repository profile inventory is invalid.');
   const files=entries.filter(row=>row?.type==='blob'&&safePath(row.path)).map(row=>({path:row.path,size:Number.isSafeInteger(row.size)&&row.size>=0?row.size:0})).sort((a,b)=>compare(a.path,b.path));
   if(files.length!==entries.filter(row=>row?.type==='blob').length)throw new Error('Immutable repository profile contains an unsafe path.');
-  const paths=files.map(row=>row.path),included=files.filter(row=>!excluded(row.path)),languageBytes=new Map(),languageEvidence=new Map();
+  const profileIncluded=files.filter(row=>!capabilityPathExcluded(row.path,profile)),paths=profileIncluded.map(row=>row.path),languageBytes=new Map(),languageEvidence=new Map();
   let totalBytes=0,excludedBytes=0,classifiedBytes=0;
-  for(const row of files){totalBytes+=row.size;if(excluded(row.path)){excludedBytes+=row.size;continue;}const suffix=/\.[^./]+$/.exec(basename(row.path).toLowerCase())?.[0];const language=Object.entries(REPO_PROFILE_RULES.languages).find(([,extensions])=>extensions.includes(suffix))?.[0];if(language){languageBytes.set(language,(languageBytes.get(language)||0)+row.size);if(!languageEvidence.has(language))languageEvidence.set(language,[]);languageEvidence.get(language).push(row.path);classifiedBytes+=row.size;}}
+  for(const row of files){totalBytes+=row.size;if(excluded(row.path)||capabilityPathExcluded(row.path,profile)){excludedBytes+=row.size;continue;}const suffix=/\.[^./]+$/.exec(basename(row.path).toLowerCase())?.[0];const language=Object.entries(REPO_PROFILE_RULES.languages).find(([,extensions])=>extensions.includes(suffix))?.[0];if(language){languageBytes.set(language,(languageBytes.get(language)||0)+row.size);if(!languageEvidence.has(language))languageEvidence.set(language,[]);languageEvidence.get(language).push(row.path);classifiedBytes+=row.size;}}
   const languages=[...languageBytes].sort((a,b)=>b[1]-a[1]||compare(a[0],b[0])).map(([name,bytes])=>({name,bytes,byte_ratio_ppm:classifiedBytes?Math.floor(bytes*1000000/classifiedBytes):0,evidence:evidence(languageEvidence.get(name)||[])}));
   if(languages.length&&classifiedBytes)languages[languages.length-1].byte_ratio_ppm+=1000000-languages.reduce((sum,row)=>sum+row.byte_ratio_ppm,0);
   const managers=[];
   for(const [name,names] of Object.entries(REPO_PROFILE_RULES.package_managers)){const manifests=evidence(paths.filter(path=>names.includes(basename(path))));if(manifests.length)managers.push({name,manifests,lockfiles:manifests.filter(path=>/lock|shrinkwrap/i.test(basename(path)))});}
-  const manifestDependencies=Object.fromEntries(Object.entries(manifest_text).filter(([path])=>dependencyManifest(path)).map(([path,text])=>[path,dependencyNames(path,text)]));
+  const manifestDependencies=Object.fromEntries(Object.entries(manifest_text).filter(([path])=>!capabilityPathExcluded(path,profile)&&dependencyManifest(path)).map(([path,text])=>[path,dependencyNames(path,text)]));
   const frameworks=[];
   for(const [name,tokens] of Object.entries(REPO_PROFILE_RULES.frameworks)){const normalized=new Set(tokens.map(token=>token.toLowerCase().replaceAll('_','-'))),hits=evidence(Object.entries(manifestDependencies).filter(([,dependencies])=>[...dependencies].some(token=>normalized.has(token))).map(([path])=>path));if(hits.length)frameworks.push({name,evidence:hits});}
   const tooling=[];
@@ -134,7 +134,7 @@ export function repoProfile(entries,{profile={},manifest_text={},source={}}={}){
     if(hits.length){if(!capabilityInventory.capabilities.includes(capability))capabilityInventory.capabilities.push(capability);capabilityInventory.evidence[capability]=evidence([...(capabilityInventory.evidence[capability]||[]),...hits]);}
   }
   capabilityInventory.capabilities.sort(compare);
-  const limitations=[];if(files.some(row=>row.size===0))limitations.push('One or more Git tree entries did not expose a byte size; their language byte contribution is zero.');
+  const limitations=[];if(files.some(row=>row.size===0))limitations.push('One or more Git tree entries did not expose a byte size; their language byte contribution is zero.');if(profileIncluded.length!==files.length)limitations.push(`${files.length-profileIncluded.length} file(s) were excluded by the reviewed project capability profile.`);
   return {schema_version:'repo-profile-v1',rules:{schema_version:REPO_PROFILE_RULES.schema_version,version:REPO_PROFILE_RULES.version,digest:REPO_PROFILE_RULES.digest},source,inventory:{file_count:files.length,total_bytes:totalBytes,classified_language_bytes:classifiedBytes,unclassified_bytes:Math.max(0,totalBytes-excludedBytes-classifiedBytes),excluded_bytes:excludedBytes,truncated:false},languages,package_managers:managers,frameworks,infrastructure:infra,ci:ci(paths),tooling,capabilities:capabilityInventory.capabilities,capability_evidence:capabilityInventory.evidence,limitations};
 }
 

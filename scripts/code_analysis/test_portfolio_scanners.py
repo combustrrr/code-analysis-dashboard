@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 from scripts.code_analysis.adapters import release_scanners
 from scripts.code_analysis.adapters.portfolio_scanners import (
+    ScannerEvidenceError,
     actionlint,
     biome,
     checkmake,
@@ -21,6 +22,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     dotenv_linter,
     editorconfig_checker,
     grype,
+    gitlint,
     import_linter_config,
     kotlin_sources,
     kube_linter,
@@ -36,6 +38,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     poutine_workflows,
     pylint,
     pytype,
+    secretlint,
     stage_python_sources,
     tach_config,
     tach_diagnostics,
@@ -46,6 +49,161 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_secretlint_normalizes_text_severity_and_missing_location(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            native = source / 'native.json'
+
+            def run(command, **_kwargs):
+                report = Path(next(value.split('=', 1)[1] for value in command
+                                   if value.startswith('--output=')))
+                report.write_text(json.dumps([{
+                    'filePath': str(source / 'example.txt'),
+                    'messages': [{'ruleId': '@secretlint/test', 'message': 'value withheld',
+                                  'severity': 'error', 'line': None, 'column': None}],
+                }]), encoding='utf-8')
+                return subprocess.CompletedProcess(command, 0, '', '')
+
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       side_effect=run):
+                finding_row, = secretlint(['secretlint'], source, native)
+
+            self.assertEqual(finding_row['severity'], 'HIGH')
+            self.assertEqual(finding_row['start_line'], 0)
+            retained = json.loads(native.read_text(encoding='utf-8'))
+            self.assertEqual(retained[0]['messages'][0]['severity'], 'error')
+            self.assertEqual(finding_row['message'], 'value withheld')
+
+    def test_secretlint_preserves_nested_location_and_distinguishes_locationless_messages(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            native = source / 'native.json'
+
+            def run(command, **_kwargs):
+                report = Path(next(value.split('=', 1)[1] for value in command
+                                   if value.startswith('--output=')))
+                report.write_text(json.dumps([{
+                    'filePath': str(source / 'example.txt'),
+                    'messages': [
+                        {'ruleId': '@secretlint/test', 'message': 'first withheld',
+                         'severity': 'warning', 'loc': {'start': {'line': 7, 'column': 0}}},
+                        {'ruleId': '@secretlint/test', 'message': 'second withheld',
+                         'severity': 'error', 'line': None, 'column': None},
+                    ],
+                }]), encoding='utf-8')
+                return subprocess.CompletedProcess(command, 0, '', '')
+
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       side_effect=run):
+                findings = secretlint(['secretlint'], source, native)
+
+            self.assertEqual([row['start_line'] for row in findings], [7, 0])
+            self.assertEqual([row['severity'] for row in findings], ['MEDIUM', 'HIGH'])
+            self.assertNotEqual(findings[0]['native_result_id'], findings[1]['native_result_id'])
+            retained = json.loads(native.read_text(encoding='utf-8'))
+            self.assertEqual(retained[0]['messages'][0]['line'], 7)
+            self.assertEqual(retained[0]['messages'][0]['column'], 0)
+
+    def test_secretlint_locationless_identity_is_stable_when_an_earlier_message_is_added(self):
+        def scan(messages):
+            with tempfile.TemporaryDirectory() as temporary:
+                source = Path(temporary)
+                native = source / 'native.json'
+
+                def run(command, **_kwargs):
+                    report = Path(next(value.split('=', 1)[1] for value in command
+                                       if value.startswith('--output=')))
+                    report.write_text(json.dumps([{'filePath': str(source / 'example.txt'),
+                                                   'messages': messages}]), encoding='utf-8')
+                    return subprocess.CompletedProcess(command, 0, '', '')
+
+                with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                           side_effect=run):
+                    return secretlint(['secretlint'], source, native)
+
+        target = {'ruleId': '@secretlint/test', 'message': 'target withheld',
+                  'severity': 'info', 'line': None, 'column': None}
+        added = {'ruleId': '@secretlint/other', 'message': 'earlier withheld',
+                 'severity': 'warning', 'line': None, 'column': None}
+        original, = scan([target])
+        with_earlier = scan([added, target])[1]
+        self.assertEqual(original['native_result_id'], with_earlier['native_result_id'])
+        self.assertEqual(original['severity'], 'INFO')
+
+    def test_secretlint_rejects_indistinguishable_locationless_findings(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            native = source / 'native.json'
+            message = {'ruleId': '@secretlint/test', 'message': 'value withheld',
+                       'severity': 'error', 'line': None, 'column': None}
+
+            def run(command, **_kwargs):
+                report = Path(next(value.split('=', 1)[1] for value in command
+                                   if value.startswith('--output=')))
+                report.write_text(json.dumps([{'filePath': str(source / 'example.txt'),
+                                               'messages': [message, message]}]), encoding='utf-8')
+                return subprocess.CompletedProcess(command, 0, '', '')
+
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       side_effect=run), self.assertRaisesRegex(
+                           ScannerEvidenceError, 'indistinguishable findings'):
+                secretlint(['secretlint'], source, native)
+
+    def test_secretlint_distinguishes_messages_at_the_same_location(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            native = source / 'native.json'
+            messages = [
+                {'ruleId': '@secretlint/test', 'message': 'first withheld',
+                 'severity': 'error', 'line': 4, 'column': 0},
+                {'ruleId': '@secretlint/test', 'message': 'second withheld',
+                 'severity': 'error', 'line': 4, 'column': 0},
+            ]
+
+            def run(command, **_kwargs):
+                report = Path(next(value.split('=', 1)[1] for value in command
+                                   if value.startswith('--output=')))
+                report.write_text(json.dumps([{'filePath': str(source / 'example.txt'),
+                                               'messages': messages}]), encoding='utf-8')
+                return subprocess.CompletedProcess(command, 0, '', '')
+
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       side_effect=run):
+                findings = secretlint(['secretlint'], source, native)
+            self.assertEqual(len(findings), 2)
+            self.assertNotEqual(findings[0]['native_result_id'], findings[1]['native_result_id'])
+
+    def test_secretlint_rejects_unreviewed_native_severity(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            native = source / 'native.json'
+
+            def run(command, **_kwargs):
+                report = Path(next(value.split('=', 1)[1] for value in command
+                                   if value.startswith('--output=')))
+                report.write_text(json.dumps([{
+                    'filePath': str(source / 'example.txt'),
+                    'messages': [{'ruleId': '@secretlint/test', 'message': 'value withheld',
+                                  'severity': 'fatal', 'line': 1, 'column': 1}],
+                }]), encoding='utf-8')
+                return subprocess.CompletedProcess(command, 0, '', '')
+
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       side_effect=run), self.assertRaisesRegex(ValueError, 'unsupported native severity'):
+                secretlint(['secretlint'], source, native)
+
+    def test_gitlint_uses_a_valid_virtual_commit_message_location(self):
+        revision = subprocess.CompletedProcess(['git'], 0, 'subject\n', '')
+        diagnostic = subprocess.CompletedProcess(['gitlint'], 1, '1: B1\n', '')
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            native = source / 'native.json'
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       side_effect=[revision, diagnostic]):
+                findings = gitlint(['gitlint'], source, native)
+        self.assertEqual(findings[0]['file'], 'COMMIT_MESSAGE')
+        self.assertEqual(findings[0]['start_line'], 1)
+
     def test_kotlin_source_inventory_normalizes_mixed_case_suffixes(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory)

@@ -97,6 +97,16 @@ reported for that channel. Healthy sibling evidence remains publishable. A rerun
 cannot borrow the adapter'"'"'s old output. Vendor checks unavailable through a plan
 or credential stay unavailable; they are not silently deferred.
 
+When a repository deliberately stores scanner fixtures that mimic unrelated project
+surfaces, add a unique directory prefix to the trusted project's
+`capability_excluded_path_prefixes` only after reviewing the fixture boundary. Prefixes
+must be relative directories ending in `/`; traversal, absolute paths, duplicates, and
+unbounded lists are rejected. Admission, operator, and checkout profiling must share the
+same pre-batch selector, and tests must prove both that the named project's fixtures are
+excluded and that the same path in an unrelated repository remains detectable. Rollback
+removes the prefix and promotes the previous profile identity; do not implement this as
+a global path-name heuristic.
+
 There is no application-maintained fixed list of extension slots. This is not
 unlimited compute or storage: GitHub workflow/runner limits, vendor quotas, the
 50 MB per-envelope bound, and the 900,000,000-byte current-report budget per project still

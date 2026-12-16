@@ -35,6 +35,53 @@ class WaveA1ParserTests(unittest.TestCase):
         retained_messages = json.dumps([row["message"] for findings in results.values() for row in findings])
         self.assertNotIn("fixture-not-a-real-secret", retained_messages.lower())
 
+    def test_whispers_accepts_its_native_json_array(self):
+        findings = wave.parse_whispers(json.dumps([{
+            "file": "config/example.yml", "line": 4,
+            "message": "Password", "severity": "High",
+        }]))
+        self.assertEqual(findings[0]["file"], "config/example.yml")
+        self.assertEqual(findings[0]["start_line"], 4)
+        self.assertNotIn("Password", findings[0]["message"])
+
+    def test_whispers_rejects_empty_output_as_incomplete_evidence(self):
+        with self.assertRaisesRegex(ValueError, "no JSON evidence"):
+            wave.parse_whispers("\n")
+
+    def test_whispers_clean_native_array_is_complete_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source"
+            work = Path(directory) / "work"
+            source.mkdir()
+            work.mkdir()
+            completed = subprocess.CompletedProcess(("python",), 0, "[]", "")
+            with patch.object(wave, "_download", return_value=b"wheel"), \
+                    patch.object(wave, "_run", return_value=completed) as run:
+                findings, version = wave._scan("ext-whispers", source, work)
+            self.assertEqual(findings, [])
+            self.assertEqual(version, "2.4.0")
+            command = run.call_args_list[-1].args[0]
+            self.assertEqual(command[1:4], ["-I", "-m", "whispers.main"])
+
+    def test_credential_digger_container_has_bounded_writable_tmpfs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source"
+            work = Path(directory) / "work"
+            source.mkdir()
+            work.mkdir()
+            (source / "example.txt").write_text("safe", encoding="utf-8")
+            completed = subprocess.CompletedProcess(("docker",), 0, "", "")
+            with (patch.object(wave, "_download", return_value=b"wheel"),
+                  patch.object(wave, "required_executable", return_value=str(Path(sys.executable).resolve())),
+                  patch.object(wave, "_run", return_value=completed) as run,
+                  patch.object(Path, "read_text", return_value="[]")):
+                wave._scan("ext-credential-digger", source, work)
+            commands = [call.args[0] for call in run.call_args_list]
+            container = next(command for command in commands if "run" in command)
+            self.assertIn("--read-only", container)
+            self.assertIn("--tmpfs", container)
+            self.assertIn("/tmp:rw,noexec,nosuid,nodev,size=64m", container)
+
     def test_go_and_rust_channels_have_exact_capability_gates(self):
         contracts = contract_by_channel()
         groups = {

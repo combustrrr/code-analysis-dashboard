@@ -31,13 +31,16 @@ test('checked-in repository policy example stays parseable',async()=>{
   assert.equal(parseRepoPolicy(text).pr_diff_ratchet.mode,'advisory');
 });
 
-test('dashboard root policy enables only advisory PR ratcheting',async()=>{
+test('dashboard root policy keeps security scanners active and scopes duplicate type lanes',async()=>{
   const text=await readFile(new URL('../.code-analysis.yml',import.meta.url),'utf8'),policy=parseRepoPolicy(text);
   assert.equal(policy.pr_diff_ratchet.enabled,true);
   assert.equal(policy.pr_diff_ratchet.mode,'advisory');
   assert.equal(policy.pr_diff_ratchet.severity_threshold,'high');
   assert.ok(policy.pr_diff_ratchet.exclude_paths.includes('tests/scanner_benchmark/seeded/**'));
   assert.ok(policy.pr_diff_ratchet.exclude_paths.includes('tests/scanner_fixtures/**'));
+  assert.deepEqual(policy.disabled_scanners.map(row=>row.scanner_id),
+    ['ext-basedpyright','pytype','type-coverage']);
+  assert.equal(policy.enabled_scanners.length,0);
 });
 
 test('PR ratchet policy is strict and rejects command-like or incomplete input',()=>{

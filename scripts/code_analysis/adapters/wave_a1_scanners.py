@@ -143,8 +143,17 @@ def parse_govulncheck(text: str) -> list[dict]:
 
 def parse_whispers(text: str) -> list[dict]:
     rows = []
-    for line in text.splitlines():
-        value = json.loads(line)
+    stripped = text.strip()
+    if not stripped:
+        raise ValueError("Whispers returned no JSON evidence")
+    try:
+        document = json.loads(stripped)
+        values = document if isinstance(document, list) else [document]
+    except json.JSONDecodeError:
+        values = [json.loads(line) for line in text.splitlines() if line.strip()]
+    for value in values:
+        if not isinstance(value, dict):
+            raise ValueError("Whispers returned a non-object finding")
         rows.append(_finding("whispers:" + re.sub(r"[^a-z0-9]+", "-", str(value.get("message", "secret")).lower()).strip("-"),
                              value.get("file", ""), value.get("line", 0), "Potential secret detected; value withheld.",
                              _severity(value.get("severity")), "SECRET"))
@@ -275,8 +284,10 @@ def _scan(channel: str, source: Path, work: Path) -> tuple[list[dict], str]:
                 "jsonschema==4.23.0", "luhn==0.2.0", "lxml==5.3.0", "PyYAML==6.0.2", "six==1.16.0", "wrapt==1.16.0"]
         _run([str(python), "-m", "pip", "install", "--disable-pip-version-check", "--no-input", *deps], work)
         _run([str(python), "-m", "pip", "install", "--disable-pip-version-check", "--no-input", "--no-deps", str(wheel)], work)
-        executable = venv / ("Scripts/whispers.exe" if platform.system() == "Windows" else "bin/whispers")
-        completed = _run([str(executable), str(source)], work)
+        # The reviewed wheel's console-script shim is not emitted consistently by
+        # pip across isolated runners. Execute the wheel's pinned module with the
+        # venv interpreter instead of depending on that generated shim.
+        completed = _run([str(python), "-I", "-m", "whispers.main", str(source)], work)
         return parse_whispers(completed.stdout), pin["version"]
     if channel == "ext-credential-digger":
         docker = required_executable("docker")
@@ -285,7 +296,9 @@ def _scan(channel: str, source: Path, work: Path) -> tuple[list[dict], str]:
         runner = work / "credential_digger_runner.py"
         runner.write_text("""import json\nfrom credentialdigger.client_sqlite import SqliteClient\nc=SqliteClient('/out/findings.db'); c.add_rules_from_file('/rules/credential-digger-rules.yml'); c.scan_path('/source', models=[])\nrows=[]\nfor d in c.get_discoveries('/source'):\n rows.append({'file':str(d.get('file_name','')),'line':int(d.get('line_number',0) or 0),'rule_id':str(d.get('rule_id','credential-digger'))})\nopen('/out/native.json','w').write(json.dumps(rows))\n""", encoding="utf-8")
         rules = ROOT / "config/code-analysis/credential-digger-rules.yml"
-        _run([docker, "run", "--rm", "--network", "none", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+        _run([docker, "run", "--rm", "--network", "none", "--read-only",
+              "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=64m",
+              "--cap-drop=ALL", "--security-opt=no-new-privileges",
               "-v", f"{source.resolve()}:/source:ro", "-v", f"{rules.parent.resolve()}:/rules:ro", "-v", f"{work.resolve()}:/out",
               "-v", f"{runner.resolve()}:/runner.py:ro", image, "python", "/runner.py"], work)
         return parse_credential_digger(json.loads((work / "native.json").read_text(encoding="utf-8"))), pin["version"]
@@ -329,8 +342,16 @@ def main() -> None:
             raise ValueError("sanitized native evidence exceeds its byte bound")
         result.update(status="COMPLETED", reason="Pinned credentialless scanner completed; sanitized native evidence retained.",
                       findings=findings, native_artifacts=["native.json"], scanner_version=version)
-    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, json.JSONDecodeError):
-        pass
+    except subprocess.TimeoutExpired:
+        result["reason"] = "Pinned scanner exceeded its bounded execution time."
+    except json.JSONDecodeError:
+        result["reason"] = "Pinned scanner returned malformed JSON evidence."
+    except OSError:
+        result["reason"] = "Pinned scanner could not access its reviewed runtime or evidence file."
+    except ValueError:
+        result["reason"] = "Pinned scanner returned evidence outside the reviewed contract."
+    except (RuntimeError, subprocess.SubprocessError):
+        result["reason"] = "Pinned scanner returned a non-success runtime status."
     output.write_text(json.dumps(result, sort_keys=True), encoding="utf-8")
 
 
