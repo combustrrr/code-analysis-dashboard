@@ -68,6 +68,7 @@ def reusable_onboarding():
             'tooling_sha': {'required': True, 'type': 'string'},
             'baseline_profile_digest': {'required': True, 'type': 'string'},
             'enabled_channels_json': {'required': True, 'type': 'string'},
+            'pr_diff_ratchet_mode': {'required': False, 'type': 'string', 'default': 'off'},
         }}},
         'permissions': {'contents': 'read'},
         'jobs': {'repository-profile': {
@@ -85,7 +86,8 @@ def reusable_onboarding():
                  'env': {'EXPECTED_REPOSITORY_ID': '${{ inputs.repository_id }}',
                          'SOURCE_SHA': '${{ github.event.pull_request.head.sha || github.sha }}',
                          'BASELINE_PROFILE_DIGEST': '${{ inputs.baseline_profile_digest }}',
-                         'ENABLED_CHANNELS_JSON': '${{ inputs.enabled_channels_json }}'},
+                         'ENABLED_CHANNELS_JSON': '${{ inputs.enabled_channels_json }}',
+                         'PR_DIFF_RATCHET_MODE': '${{ inputs.pr_diff_ratchet_mode }}'},
                  'run': ('python -I .analysis-tooling/scripts/code_analysis/onboarding_profile.py '
                          '--source .source --output onboarding-output/repo_profile.json')},
                 {'uses': UPLOAD_ARTIFACT, 'with': {'name': 'code-analysis-repo-profile',

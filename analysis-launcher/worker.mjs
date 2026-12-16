@@ -12,6 +12,7 @@ import {EXECUTION_REPOSITORY, EXECUTION_REPOSITORY_ID} from './target-registry.m
 import {authErrorDocument,authRoutePaths,authorizationFresh,bootstrapDocument} from './auth-routes.mjs';
 import {admissionStoreKey,verifyAdmission} from './repository-admission.mjs';
 import {repositoryFor} from './onboarding-api.mjs';
+import {publishPrRatchetFeedback} from './pr-ratchet-feedback.mjs';
 // Credential boundary: this Worker calls GitHub APIs only; it never runs source code.
 const encoder = new TextEncoder();
 const b64 = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
@@ -80,6 +81,29 @@ export async function githubWrite(repository,operation,token,{body,expected=[]}=
   if(!expected.includes(response.status))throw new Failure(response.status===401?401:response.status===403||response.status===404?403:response.status===409||response.status===422?409:503,'GitHub rejected the bounded setup pull-request operation.',response.status===401?'github_unauthorized':response.status===403||response.status===404?'github_forbidden':response.status===409||response.status===422?'setup_conflict':'github_write_unavailable');
   if(response.status===204)return null;
   try{return await response.json();}catch{throw new Failure(502,'GitHub returned an invalid response for the bounded setup pull-request operation. No successful write was confirmed.','github_write_unavailable');}
+}
+
+async function gzipBase64(value){
+ const input=new Blob([JSON.stringify(value)]).stream().pipeThrough(new CompressionStream('gzip')),chunks=[];for await(const chunk of input)chunks.push(chunk);
+ const size=chunks.reduce((sum,chunk)=>sum+chunk.byteLength,0),joined=new Uint8Array(size);let offset=0;for(const chunk of chunks){joined.set(chunk,offset);offset+=chunk.byteLength;}let binary='';for(let index=0;index<joined.length;index+=32768)binary+=String.fromCharCode(...joined.subarray(index,index+32768));return btoa(binary);
+}
+
+async function githubFeedbackApi(path,token,{method='GET',body,accept='application/vnd.github+json'}={}){
+ const routes=[
+  ['GET',/^repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pulls\/[1-9][0-9]*$/],
+  ['GET',/^repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/issues\/[1-9][0-9]*\/comments\?per_page=100$/],
+  ['GET',/^repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/commits\/[a-f0-9]{40}\/check-runs\?check_name=[^&]{1,200}&per_page=100$/],
+  ['POST',/^repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/issues\/[1-9][0-9]*\/comments$/],
+  ['PATCH',/^repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/issues\/comments\/[1-9][0-9]*$/],
+  ['POST',/^repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/check-runs$/],
+  ['PATCH',/^repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/check-runs\/[1-9][0-9]*$/],
+  ['POST',/^repos\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/code-scanning\/sarifs$/],
+ ];
+ if(!routes.some(([allowed,pattern])=>allowed===method&&pattern.test(path)))throw new Failure(405,'This GitHub write is outside the PR ratchet feedback boundary.','github_write_disabled');
+ const payload=path.endsWith('/code-scanning/sarifs')?{...body,sarif:await gzipBase64(body.sarif)}:body;
+ let response;try{response=await fetch(`https://api.github.com/${path}`,{method,signal:AbortSignal.timeout(20_000),headers:{Accept:accept,'Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'code-analysis-pr-ratchet',Authorization:`Bearer ${token}`},...(method==='GET'?{}:{body:JSON.stringify(payload)})});}catch{throw new Failure(503,'GitHub did not complete the bounded PR feedback operation.','github_write_unavailable');}
+ if(!response.ok)throw new Failure([401,403,404].includes(response.status)?403:response.status===409||response.status===422?409:503,'GitHub rejected the bounded PR feedback operation.',[401,403,404].includes(response.status)?'github_forbidden':response.status===409||response.status===422?'feedback_conflict':'github_write_unavailable');
+ return response.status===204?null:response.json();
 }
 export async function githubGraphql(query, variables, token) {
   if (typeof query !== 'string' || query.length > 20000 || !/^\s*query\b/.test(query)
@@ -218,6 +242,26 @@ async function route(request, env, executionContext) {
     if(!workerApiAuthorized(request,env))throw new Failure(401,'Unauthorized rotation probe.','unauthorized');
     if(request.method!=='GET')throw new Failure(405,'Method not allowed.','method_not_allowed');
     return new Response(null,{status:204});
+  }
+
+  if(url.pathname==='/api/internal/pr-ratchet-feedback'){
+    if(!workerApiAuthorized(request,env))throw new Failure(401,'Unauthorized PR feedback access.','unauthorized');
+    if(request.method!=='POST')throw new Failure(405,'Method not allowed.','method_not_allowed');
+    if(!(request.headers.get('Content-Type')||'').startsWith('application/json'))throw new Failure(415,'JSON required.','unsupported_media_type');
+    let body;try{body=JSON.parse(new TextDecoder().decode(await readBody(request,1024*1024)));}catch(error){if(error instanceof BodyLimitError)throw new Failure(413,'PR feedback request is too large.','request_too_large');throw new Failure(400,'Invalid PR feedback request.','invalid_request');}
+    const authorizeScope=async input=>{
+      const permissions={contents:'read',metadata:'read',pull_requests:'read',issues:'write',checks:'write',security_events:'write'};
+      if(input.admission){
+        if(!(await verifyAdmission(input.admission,{active:true}))||input.admission.repository!==input.repository||input.admission.repository_id!==input.repository_id)throw new Failure(403,'PR feedback repository admission is invalid.','repository_not_authorized');
+        const stored=await onboardingStoreRequest(env,admissionStoreKey(input.admission.installation_id,input.admission.repository_id),'/admission/get',{}),current=(await stored.json()).admission;
+        if(!(await verifyAdmission(current,{active:true}))||current.digest!==input.admission.digest)throw new Failure(409,'Repository admission was revoked.','repository_revoked');
+        return{token:await installationToken(env,current.installation_id,current.repository_id,permissions)};
+      }
+      if(input.repository!==env.ANALYSIS_REPOSITORY||input.repository_id!==Number(env.ANALYSIS_REPOSITORY_ID))throw new Failure(403,'Static repository feedback is restricted to the execution repository.','repository_not_authorized');
+      return{token:await reportToken(env,input.repository,permissions)};
+    };
+    try{return json(await publishPrRatchetFeedback(body,{authorizeScope,githubApi:githubFeedbackApi,dashboardUrl:new URL(env.DASHBOARD_BASE_PATH||'/',env.DASHBOARD_ORIGIN).toString()}));}
+    catch(error){if(error instanceof Failure)throw error;if(error instanceof TypeError)throw new Failure(400,error.message,'invalid_request');if(error.message==='fork_pull_request_feedback_denied')throw new Failure(403,'Untrusted fork pull requests cannot receive repository feedback.','fork_feedback_denied');if(error.message==='stale_pull_request_identity')throw new Failure(409,'Pull request identity changed before feedback publication.','stale_pr_identity');throw new Failure(503,'PR feedback could not be published.','feedback_unavailable');}
   }
 
   if(url.pathname.startsWith('/api/internal/ai-vault/') || url.pathname.startsWith('/api/internal/ai-budget/') || url.pathname==='/api/internal/ai-pilot/invoke'){

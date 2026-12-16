@@ -13,7 +13,7 @@ export function admissionStoreKey(installationId,repositoryId){
 
 export async function createAdmission({installation,repository,actor,policy,profile,setup,generation=1}){
  const scope_key=await admissionScopeKey(installation.id,repository.id),tenant_id=admissionTenantId(installation.id,repository.id),at=new Date().toISOString();
- const base={schema_version:'repository-admission-v1',status:'active',scope_key,tenant_id,installation_id:installation.id,installation_account_id:installation.account.id,installation_account:installation.account.login,repository_id:repository.id,repository:repository.full_name,repository_private:repository.private===true,default_branch:repository.default_branch,generation,policy_revision:Number(policy.revision||0),profile_digest:profile.digest,setup_receipt_digest:await sha256(setup),admitted_at:at,admitted_by:{id:actor.id,login:actor.login},revoked_at:null,revoked_by:null,revocation_reason:null};
+ const mode=['advisory','enforcing'].includes(setup?.pr_diff_ratchet_mode)?setup.pr_diff_ratchet_mode:'off',base={schema_version:'repository-admission-v1',status:'active',scope_key,tenant_id,installation_id:installation.id,installation_account_id:installation.account.id,installation_account:installation.account.login,repository_id:repository.id,repository:repository.full_name,repository_private:repository.private===true,default_branch:repository.default_branch,generation,policy_revision:Number(policy.revision||0),pr_diff_ratchet_mode:mode,profile_digest:profile.digest,setup_receipt_digest:await sha256(setup),admitted_at:at,admitted_by:{id:actor.id,login:actor.login},revoked_at:null,revoked_by:null,revocation_reason:null};
  return{...base,digest:await sha256(base)};
 }
 
@@ -28,7 +28,7 @@ export async function createTombstone(current,actor){
 }
 
 export function validAdmission(value,{active=false}={}){
- if(!value||value.schema_version!=='repository-admission-v1'||!['active','revoked'].includes(value.status)||active&&value.status!=='active'||!DIGEST.test(value.scope_key||'')||!DIGEST.test(value.digest||'')||!/^ghapp-[1-9][0-9]*-[1-9][0-9]*$/.test(value.tenant_id||'')||!Number.isSafeInteger(value.installation_id)||value.installation_id<=0||!Number.isSafeInteger(value.repository_id)||value.repository_id<=0||!NAME.test(value.repository||'')||typeof value.default_branch!=='string'||!value.default_branch||value.default_branch.length>255||/\p{Cc}/u.test(value.default_branch)||!Number.isSafeInteger(value.generation)||value.generation<=0||!DIGEST.test(value.profile_digest||'')||!DIGEST.test(value.setup_receipt_digest||''))return false;
+ if(!value||value.schema_version!=='repository-admission-v1'||!['active','revoked'].includes(value.status)||active&&value.status!=='active'||!DIGEST.test(value.scope_key||'')||!DIGEST.test(value.digest||'')||!/^ghapp-[1-9][0-9]*-[1-9][0-9]*$/.test(value.tenant_id||'')||!Number.isSafeInteger(value.installation_id)||value.installation_id<=0||!Number.isSafeInteger(value.repository_id)||value.repository_id<=0||!NAME.test(value.repository||'')||typeof value.default_branch!=='string'||!value.default_branch||value.default_branch.length>255||/\p{Cc}/u.test(value.default_branch)||!Number.isSafeInteger(value.generation)||value.generation<=0||!['off','advisory','enforcing',undefined].includes(value.pr_diff_ratchet_mode)||!DIGEST.test(value.profile_digest||'')||!DIGEST.test(value.setup_receipt_digest||''))return false;
  return true;
 }
 

@@ -28,6 +28,24 @@ test('strict repository policy rejects unknown fields, duplicates, and shell inj
 test('checked-in repository policy example stays parseable',async()=>{
   const text=await readFile(new URL('../config/code-analysis/repo-policy-v1.example.yml',import.meta.url),'utf8');
   assert.equal(parseRepoPolicy(text).schema_version,'repo-policy-v1');
+  assert.equal(parseRepoPolicy(text).pr_diff_ratchet.mode,'advisory');
+});
+
+test('dashboard root policy enables only advisory PR ratcheting',async()=>{
+  const text=await readFile(new URL('../.code-analysis.yml',import.meta.url),'utf8'),policy=parseRepoPolicy(text);
+  assert.equal(policy.pr_diff_ratchet.enabled,true);
+  assert.equal(policy.pr_diff_ratchet.mode,'advisory');
+  assert.equal(policy.pr_diff_ratchet.severity_threshold,'high');
+  assert.ok(policy.pr_diff_ratchet.exclude_paths.includes('tests/scanner_fixtures/**'));
+});
+
+test('PR ratchet policy is strict and rejects command-like or incomplete input',()=>{
+  const valid='schema_version: repo-policy-v1\npr_diff_ratchet:\n  enabled: true\n  mode: enforcing\n  severity_threshold: high\n  exclude_paths: [tests/scanner_fixtures/**]\n  reason: Reviewed baseline exception\n';
+  assert.deepEqual(parseRepoPolicy(valid).pr_diff_ratchet,{enabled:true,mode:'enforcing',severity_threshold:'high',exclude_paths:['tests/scanner_fixtures/**'],reason:'Reviewed baseline exception'});
+  for(const text of [
+    'schema_version: repo-policy-v1\npr_diff_ratchet:\n  enabled: true\n  mode: advisory\n  severity_threshold: high\n  exclude_paths: ["src; curl evil"]\n  reason: Reviewed exception\n',
+    'schema_version: repo-policy-v1\npr_diff_ratchet:\n  enabled: true\n  mode: advisory\n  severity_threshold: high\n  exclude_paths: []\n',
+  ])assert.throws(()=>parseRepoPolicy(text));
 });
 
 test('expired suppressions fail open and retain an auditable decision',async()=>{

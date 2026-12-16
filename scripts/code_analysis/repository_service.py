@@ -16,6 +16,7 @@ from scripts.code_analysis.applicability import GROUPS as SCANNER_GROUPS
 from scripts.code_analysis.audit_bundle import build_audit_bundle
 from scripts.code_analysis.hosted import accept, analysis_key, now, reconcile
 from scripts.code_analysis.project_overview import build_project_overview
+from scripts.code_analysis.pr_diff_ratchet import build_ratchet, exit_code as ratchet_exit_code
 from scripts.code_analysis.projects import service_config, validate
 from scripts.code_analysis.queue_contract import scanner_target
 from scripts.code_analysis.report_assets import shard, verify_asset
@@ -30,6 +31,97 @@ from scripts.code_analysis.workspace_documents import build_workspace_documents
 
 WORKFLOW = '.github/workflows/code-analysis-coordinator.yml'
 GENERATED_WORKFLOW = '.github/workflows/11-source-analysis.yml'
+
+
+def build_pr_diff_documents(config, index, report, documents, row):
+    """Build exact PR diff evidence without treating a missing baseline as clean."""
+    ratchet = ((((report.get('analysis_plan') or {}).get('policy') or {}).get('overrides') or {})
+               .get('pr_diff_ratchet') or {})
+    context = report.get('pr_context') or row.get('pr_context')
+    if ratchet.get('enabled') is not True or not isinstance(context, dict):
+        return None
+    baseline_key = index.get('preferred_scan_key')
+    baseline_findings = None
+    if (isinstance(baseline_key, str) and re.fullmatch(r'[0-9a-f]{64}', baseline_key)
+            and baseline_key != (report.get('scan_identity') or {}).get('key')):
+        baseline_manifest = release_manifest.read(config, f'analysis-scans/{baseline_key}/manifest')
+        baseline_identity = baseline_manifest.get('scan_identity') or {}
+        baseline_targets = baseline_manifest.get('targets')
+        if (baseline_identity.get('repo_id') == (report.get('scan_identity') or {}).get('repo_id')
+                and baseline_identity.get('pr_number') == 0
+                and baseline_identity.get('branch_name') == index.get('preferred_branch')
+                and isinstance(baseline_targets, list) and len(baseline_targets) == 1):
+            try:
+                baseline_findings = load_report_documents(config, baseline_targets[0]).get('findings.json')
+                if not isinstance(baseline_findings, list):
+                    baseline_key = None
+            except (ValueError, RuntimeError):
+                baseline_key = None
+        else:
+            baseline_key = None
+    scan_identity = report.get('scan_identity') or {}
+    identity = {
+        'repo_id': scan_identity.get('repo_id'),
+        'repository': report.get('source_repository') or row.get('repository'),
+        'branch_name': scan_identity.get('branch_name'),
+        'pr_number': scan_identity.get('pr_number'),
+        'head_sha': scan_identity.get('head_sha'),
+        'base_sha': context.get('base_sha'),
+        'scan_key': scan_identity.get('key'),
+        'tooling_sha': report.get('tooling_sha'),
+        'workflow_run_id': int(row.get('scan_run_id') or 0),
+        'workflow_run_attempt': int(row.get('run_attempt') or 0),
+    }
+    document, sarif = build_ratchet(
+        current_findings=documents.get('findings.json', []), baseline_findings=baseline_findings,
+        identity=identity, mode=ratchet.get('mode', 'advisory'),
+        severity_threshold=ratchet.get('severity_threshold', 'high'),
+        exclude_paths=ratchet.get('exclude_paths', []), baseline_scan_key=baseline_key,
+    )
+    documents['pr-diff-ratchet.json'] = document
+    documents['pr-diff-ratchet-sarif.json'] = sarif
+    report['pr_diff_ratchet'] = {key: document[key] for key in (
+        'schema_version', 'baseline_scan_key', 'evidence_state', 'mode',
+        'severity_threshold', 'summary', 'conclusion')}
+    return document
+
+
+def publish_pr_diff_feedback(config, published):
+    """Ask the credential-owning Worker to revalidate and publish bounded PR feedback."""
+    target = next((row for row in published.get('targets', [])
+                   if row.get('pr_context') and row.get('storage_scope')), None)
+    if not target:
+        return None
+    documents = load_report_documents(config, target)
+    ratchet, sarif = documents.get('pr-diff-ratchet.json'), documents.get('pr-diff-ratchet-sarif.json')
+    if not isinstance(ratchet, dict) or not isinstance(sarif, dict):
+        return None
+    payload = {
+        'schema_version': 'pr-diff-feedback-v1',
+        'repository': published.get('source_repository'),
+        'repository_id': ratchet['identity']['repo_id'],
+        'admission': published.get('admission'),
+        'identity': ratchet['identity'],
+        'mode': ratchet['mode'],
+        'evidence_state': ratchet['evidence_state'],
+        'severity_threshold': ratchet['severity_threshold'],
+        'summary': ratchet['summary'],
+        'sarif': sarif,
+    }
+    try:
+        raw = github.cf_api(config, '/api/internal/pr-ratchet-feedback', method='POST',
+                            data=json.dumps(payload, separators=(',', ':')).encode())
+    except RuntimeError as error:
+        if ratchet.get('mode') == 'advisory':
+            return {'ratchet': ratchet, 'feedback': {
+                'schema_version': 'pr-diff-feedback-result-v1', 'status': 'unavailable',
+                'reason': str(error)[:500],
+            }}
+        raise
+    result = json.loads(raw)
+    if result.get('schema_version') != 'pr-diff-feedback-result-v1':
+        raise RuntimeError('Worker did not confirm bounded PR feedback publication')
+    return {'ratchet': ratchet, 'feedback': result}
 
 
 def project_profile_digest(project):
@@ -485,7 +577,7 @@ def report_publication(config, state, report_release, document=None, required_re
                             documents[p.relative_to(destination).as_posix()] = json.loads(p.read_text(encoding='utf-8'))
                         elif p.suffix == '.md':
                             documents[p.relative_to(destination).as_posix()] = p.read_text(encoding='utf-8')
-                    report.update(profile_digest=row.get('profile_digest'),workflow_provenance=row.get('workflow_provenance'),requested_channels=row.get('requested_channels'),
+                    report.update(source_repository=state.get('source_repository'),profile_digest=row.get('profile_digest'),workflow_provenance=row.get('workflow_provenance'),requested_channels=row.get('requested_channels'),
                                   execution_channels=row.get('execution_channels',row.get('requested_channels')),
                                    scan_identity=row.get('scan_identity'),
                                    scanner_catalog=row.get('scanner_catalog'),
@@ -534,6 +626,7 @@ def report_publication(config, state, report_release, document=None, required_re
                                 channel['evidence_reused']=True
                     elif not valid_selected:
                         raise ValueError('No selected scanner channel produced valid evidence; the previous current report is preserved')
+                    build_pr_diff_documents(config,index,report,documents,row)
                     documents['report.json']=report
                     documents['project-overview.json']=build_project_overview(report,documents.get('findings.json',[]))
                     documents.update(build_workspace_documents(report, documents.get('findings.json',[])))
@@ -951,6 +1044,14 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
                                and str(project['id']) == str(project_id) else '')
         published = publish_and_persist_recovery(
             config, state, current, release, document, required_request_id)
+        feedback = publish_pr_diff_feedback(config, published)
+        if feedback:
+            published['pr_diff_ratchet_feedback'] = feedback['feedback']
+            code = ratchet_exit_code(feedback['ratchet'])
+            if code:
+                reason = ('PR diff evidence is incomplete' if code == 2 else
+                          f"PR diff ratchet found {feedback['ratchet']['summary']['blocking']} blocking net-new finding(s)")
+                raise RuntimeError(reason)
         summaries.append(published['metrics'])
         # Keep the analysis durable until every selected lane reaches a terminal state.
         if queued_asset is not None and str(project['id'])==str(project_id):

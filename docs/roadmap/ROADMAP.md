@@ -1,70 +1,68 @@
-# Code Analysis Dashboard - Roadmap & Architectural Improvements
+# Code Analysis Dashboard roadmap
 
-Status: **Proposed** (section lifecycle labels distinguish current baselines from future work)
+Status: **Active**
 
-Last reviewed: 2026-12-02
+Last reviewed: 2026-12-16
 
-This document outlines planned improvements to scale the dashboard, increase security coverage, and mitigate CI/CD resource bottlenecks.
+This roadmap distinguishes shipped foundations from planned product slices. Issue
+acceptance criteria and the exact reviewed implementation remain authoritative.
 
-## Current boundary
+## Delivered foundation
 
-The service-owned Agentic-Kibana fork and dashboard self-analysis are deployed with GitHub Actions for scanner execution,
-Cloudflare Workers for authentication/API delivery, and Cloudflare R2 for temporary
-producer artifacts and current report assets. The roadmap below is future work, not a
-description of capabilities currently promised to users.
+- **Phases 0-3C:** deterministic repository profiling, strict
+  `analysis-request-v6` identity, isolated branch/PR reports, governed AI controls,
+  four-bucket scanner UX, setup pull requests, and arbitrary installed-repository
+  admission/lifecycle.
+- **Phases 4A-4B:** three-layer `.code-analysis.yml` scanner policy and strict
+  identity-bound external SARIF/vendor connector contracts.
+- **Wave A:** deterministic scanner expansion remains tracked in #127 and the generated
+  portfolio audit. Catalog status is evidence, not a promise that every listed tool is
+  executable.
 
-Priority order:
+## Phase 4C - CI/CD PR-diff ratchet and inline gating
 
-1. Keep the active fork path reliable and truthful; defer upstream Kavach onboarding to
-   issue #194 while preserving publication/channel evidence,
-   preserve read-only source boundaries, and keep free-tier limits.
-2. Add triage and suppression only with durable audit history and explicit policy review.
-3. Expand scanner coverage through isolated, contract-tested adapters.
-4. Consider DAST/mobile analysis, compliance views, and broader onboarding only after
-   quota, authorization, and isolation acceptance is proven.
+Status: **In progress**
 
-## 1. Scanner Expansion (Defense-in-Depth) - Planned
-To further increase coverage beyond the currently integrated AI agents (Codex, Flounder, Alibaba OCR, VulnAgent) and standard SAST tools, we plan to integrate more scanners from custom and external sources. 
+Compare canonical PR findings with the preferred `main` report by stable fingerprint.
+Keep existing baseline findings non-blocking, surface net-new findings through SARIF,
+one idempotent PR summary, and an exact dashboard link, and begin in advisory mode. An
+explicit repository policy may later enforce High/Critical net-new findings. Missing
+baseline evidence stays visible and fails closed in enforcing mode.
 
-**Targeted Expansion Areas:**
-- **Software Composition Analysis (SCA):** Tools like OSV-Scanner or Dependency-Track to deeply map transitive dependency vulnerabilities.
-- **Dynamic Analysis (DAST) / API Security:** Incorporating active fuzzing tools (e.g., ZAP, Kiterunner) for live endpoint testing.
-- **Mobile Security:** Frameworks like MobSF for Android/iOS target repositories.
-- **Custom Source Scanners:** Proprietary or internal scripts and linters tailored to specific codebase architectures.
+## Phase 5A - Governed AI SDK candidates
 
-All new tools will follow the established pipeline: `Workflow Execution -> SARIF/JSON Output -> Python Normalizer -> Unified Dashboard State`.
+Status: **Planned**
 
-## 2. Artifact storage - Current baseline, maintenance only
+Continue Wave B with provider SDK/API integrations that can prove bounded, headless,
+read-only execution through the governed broker. The CLI candidates assessed in Wave B1
+remain `SAFETY_EXCLUDED` until no-shell/no-tool isolation can be proven. Every admitted
+candidate must retain DLP, isolated BYOK, budget, schema, quarantine, and advisory
+provenance controls.
 
-The R2 migration is no longer a future roadmap feature. ADR-0005 accepts R2 for
-repository-qualified current report assets and temporary producer artifacts; GitHub
-Actions artifacts remain separate execution evidence. The authoritative limits,
-retention, compatibility, and credential boundaries live in the
-[system overview](../architecture/SYSTEM_OVERVIEW.md),
-[data-handling inventory](../architecture/DATA_HANDLING_INVENTORY.md), and
-[migration guide](../MIGRATION.md).
+## Phase 5B - Wave C configured and external scanners
 
-Future storage work must start from measured capacity, latency, and cost evidence. Free
-tier availability is not guaranteed, and the deprecated original
-[R2 RFC](../architecture/R2_ARTIFACT_MIGRATION_RFC.md) is not an operator procedure.
+Status: **Planned**
 
+Deliver customer-configured, authenticated, commercial, DAST, and external-service tools
+as explicit setup slices. Reuse the four-bucket UX, policy guardrails, external SARIF,
+and vendor connector contract. Never convert a paid account, missing runtime, or unsafe
+execution mode into an apparently active zero-config scanner.
 
-## 3. Triage & False Positive Suppression Engine (OWASP Alignment) - Planned
-**The Problem:** Running 15+ scanners produces significant noise. Alert fatigue is the primary reason SAST deployments fail in enterprise environments (per OWASP guidelines).
+## Phase 6 - Compliance exports and technical-debt closure
 
-**The Solution:**
-We will implement a hybrid suppression engine to allow developers and security engineers to mute false positives:
-- **Developer-Driven:** Support a .securityignore.yml configuration at the root of target repositories to ignore findings by path, rule, or hash.
-- **Security-Driven:** Build a UI feature in the dashboard allowing security analysts to mark findings as "False Positive" or "Risk Accepted," suppressing them in all future runs.
+Status: **Planned**
 
-## 4. Compliance and SLA Tracking - Planned
-To enforce actionable security outcomes, we will track the remediation velocity of vulnerabilities.
-- **Implementation:** Configure SLAs (e.g., Critical bugs must be fixed in 48 hours). 
-- **Visibility:** Repositories violating SLAs will be flagged (color-coded red/amber) on the dashboard to immediately draw attention to non-compliant projects.
+Implement tamper-evident compliance/export work tracked by #156, then close actionable
+dependency and scanner-runtime debt under #291. Include framework mappings, attribution,
+retention, and audit evidence without overstating certification. Capacity, cost, and
+self-hosted/hybrid work must start from measurements.
 
-## 5. UI renovation - Deferred
+## Phase 7 - UI renovation, Windows rendering, and screen polish
 
-Landing-page and application-shell visual renovation is intentionally postponed. It is
-not required for the current correctness, supply-chain, or operational work and must be
-delivered independently if resumed. See the
-[deferred UI renovation record](DEFERRED_UI_RENOVATION.md) for scope and re-entry gates.
+Status: **Deferred**
+
+Reconcile `wip/ui-renovation-deferred` only after current correctness and security gates
+remain green. Cover Windows font/rendering behavior, responsive screen polish, keyboard
+and contrast checks, authenticated performance budgets, and visual regression evidence.
+Use the [deferred UI renovation record](DEFERRED_UI_RENOVATION.md) for re-entry gates; do
+not mix this work into scanner or control-plane changes.

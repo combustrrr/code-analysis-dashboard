@@ -1,0 +1,22 @@
+schema_version: repo-policy-v1
+
+disabled_scanners: []
+enabled_scanners: []
+scanner_options: {}
+
+pr_diff_ratchet:
+  enabled: true
+  mode: advisory
+  severity_threshold: high
+  exclude_paths:
+    - .extension-output/**
+    - .github/workflows/11-source-analysis.yml
+    - .github/workflows/preferred-branch-analysis.yml
+    - .github/workflows/reusable-onboarding.yml
+    - .github/workflows/reusable-source-full.yml
+    - .github/workflows/reusable-source.yml
+    - .github/workflows/reusable-vendor.yml
+    - .scanner-cache/**
+    - analysis-ui/dist/**
+    - tests/scanner_fixtures/**
+  reason: Exclude deliberate insecure fixtures and generated outputs from the PR-only baseline ratchet.

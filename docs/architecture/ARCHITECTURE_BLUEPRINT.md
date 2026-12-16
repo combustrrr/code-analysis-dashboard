@@ -2,7 +2,7 @@
 
 Status: **Current visualization companion**
 
-Last reviewed: 2026-12-15
+Last reviewed: 2026-12-16
 
 Owner: repository maintainers
 
@@ -227,6 +227,7 @@ sequenceDiagram
   participant External as Customer CI SARIF intake
   participant Publish as Publisher
   participant R2 as R2 storage
+  participant Feedback as GitHub feedback
 
   User->>UI: 1. Select repository and target
   UI->>Worker: 2. Preview branch, PR, or commit
@@ -258,15 +259,19 @@ sequenceDiagram
   Coord->>Queue: 15. Verify newest request and publication fence
   Coord->>Publish: 16. Assemble selected channel evidence
   Publish->>Publish: 17. Validate identity, schema, bounds, and provenance
-  Publish->>R2: 18. Upload immutable assets
-  Publish->>R2: 19. Atomically write manifest and scan index
-  Publish->>Queue: 20. Complete fenced request
+  Publish->>R2: 18A. Read preferred main baseline
+  Publish->>Publish: 18B. Classify fingerprint diff and build net-new SARIF
+  Publish->>R2: 19. Upload immutable assets
+  Publish->>R2: 20. Atomically write manifest and scan index
+  Publish->>Worker: 21. Send bounded exact PR feedback envelope
+  Worker->>Feedback: 22. Revalidate scope, update comment, check, and SARIF
+  Publish->>Queue: 23. Complete fenced request
 
   loop Until terminal
-    UI->>Worker: 21. Poll activity and exact scan key
-    Worker->>Queue: 22. Read request and channel state
-    Worker->>R2: 23. Read exact manifest when published
-    Worker-->>UI: 24. Return terminal or in-progress status
+    UI->>Worker: 24. Poll activity and exact scan key
+    Worker->>Queue: 25. Read request and channel state
+    Worker->>R2: 26. Read exact manifest when published
+    Worker-->>UI: 27. Return terminal or in-progress status
   end
 ```
 
@@ -395,13 +400,16 @@ flowchart TB
   normalize["4. Sanitize, normalize, and deduplicate"]
   provenance["3D. Run ID, attempt, source, tooling, profile, attribution"]
   assemble["5. Canonical report assembly"]
+  baseline[("6A. Preferred main manifest and findings")]
+  ratchet["6B. Stable fingerprint PR diff"]
 
-  assets[("6. Immutable R2 assets")]
-  manifest[("7. Exact scan manifest")]
-  index[("8. Repository scan selector index")]
-  batch["9. One bounded report-bootstrap read"]
-  selector["10. Branch and PR selector"]
-  report["11. Distinct exact-revision report"]
+  assets[("7. Immutable R2 assets")]
+  manifest[("8. Exact scan manifest")]
+  index[("9. Repository scan selector index")]
+  feedback["10. Scoped comment, check, and net-new SARIF"]
+  batch["11. One bounded report-bootstrap read"]
+  selector["12. Branch and PR selector"]
+  report["13. Distinct exact-revision report"]
   previous["Fallback. Previous valid report"]
 
   tuple --> identity
@@ -415,10 +423,14 @@ flowchart TB
   normalize --> assemble
   provenance --> assemble
   lease -->|"Newest accepted revision only"| assemble
+  baseline -->|"Exact preferred branch identity"| ratchet
+  assemble --> ratchet
 
   assemble -->|"Upload"| assets
+  ratchet -->|"Bounded evidence assets"| assets
   assets -->|"Commit exact references"| manifest
   manifest -->|"Update selectable target"| index
+  ratchet -->|"Worker revalidates PR identity"| feedback
   assets --> batch
   manifest --> batch
   index --> batch
@@ -436,6 +448,12 @@ and one allowlisted, size-bounded initial evidence shard through a single endpoi
 the Worker and browser verify the manifest identity, byte count, and SHA-256 digest; a
 large shard is omitted from the batch and remains available through the normal exact
 asset route.
+
+For an opted-in pull request, publication compares canonical stable fingerprints with
+the preferred-branch report. Existing baseline findings do not block. The Worker mints
+write authority only after it revalidates the repository scope, same-repository PR, and
+exact head/base SHAs; scanner jobs never receive comment, Checks, or SARIF credentials.
+Missing baseline evidence remains explicit and blocks only when enforcement is enabled.
 
 ## 7. Governed AI reviewer and BYOK boundary
 
@@ -552,6 +570,7 @@ Update this page in the same pull request when any of these change:
 - scanner applicability, policy precedence, the four-bucket model, or security quarantine behavior;
 - AI DLP, validation, BYOK, pricing, budget, or provider-broker boundaries; or
 - CI gates, deployment order, rollback, or protected tooling promotion.
+- PR baseline comparison, inline feedback, or repository-scoped GitHub write permissions.
 
 For converter stability:
 

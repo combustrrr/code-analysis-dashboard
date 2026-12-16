@@ -15,3 +15,11 @@ scanner_options:
     exclude_paths:
       - services/payments/vendor/**
     severity_threshold: high
+
+pr_diff_ratchet:
+  enabled: true
+  mode: advisory
+  severity_threshold: high
+  exclude_paths:
+    - tests/scanner_fixtures/**
+  reason: Ignore deliberate scanner fixtures while validating the advisory PR ratchet.
