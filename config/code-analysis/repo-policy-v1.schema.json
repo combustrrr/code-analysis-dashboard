@@ -41,6 +41,23 @@
           "severity_threshold": { "enum": ["info", "low", "medium", "high", "critical"] }
         }
       }
+    },
+    "pr_diff_ratchet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "mode", "severity_threshold", "exclude_paths", "reason"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "mode": { "enum": ["advisory", "enforcing"] },
+        "severity_threshold": { "enum": ["info", "low", "medium", "high", "critical"] },
+        "exclude_paths": { "$ref": "#/$defs/pathList" },
+        "reason": { "type": ["string", "null"], "minLength": 8, "maxLength": 500 }
+      },
+      "allOf": [{
+        "if": { "properties": { "enabled": { "const": true } } },
+        "then": { "properties": { "reason": { "type": "string" } } },
+        "else": { "properties": { "reason": { "type": "null" } } }
+      }]
     }
   },
   "$defs": {

@@ -15,6 +15,7 @@ class OnboardingProfileTests(unittest.TestCase):
             "SOURCE_SHA": "a" * 40,
             "BASELINE_PROFILE_DIGEST": "b" * 64,
             "ENABLED_CHANNELS_JSON": json.dumps(["ext-semgrep", "ext-trivy"]),
+            "PR_DIFF_RATCHET_MODE": "advisory",
         }
 
     def test_profile_binds_server_authorized_repository_and_sorted_channels(self):
@@ -24,6 +25,7 @@ class OnboardingProfileTests(unittest.TestCase):
             result = build(source, self.environment())
         self.assertEqual(result["schema_version"], "onboarding-repo-profile-v1")
         self.assertEqual(result["selected_channels"], ["ext-semgrep", "ext-trivy"])
+        self.assertEqual(result["pr_diff_ratchet_mode"], "advisory")
         self.assertEqual(result["repo_profile"]["source"]["repository_id"], 77)
         self.assertEqual(result["repo_profile"]["source"]["sha"], "a" * 40)
 
@@ -39,6 +41,13 @@ class OnboardingProfileTests(unittest.TestCase):
         environment["ENABLED_CHANNELS_JSON"] = json.dumps(["ext-semgrep", "ext-semgrep"])
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaisesRegex(ValueError, "channel policy"):
+                build(Path(directory), environment)
+
+    def test_profile_rejects_unreviewed_ratchet_modes(self):
+        environment = self.environment()
+        environment["PR_DIFF_RATCHET_MODE"] = "run-shell"
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "ratchet mode"):
                 build(Path(directory), environment)
 
 

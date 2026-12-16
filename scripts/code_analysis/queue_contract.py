@@ -185,6 +185,7 @@ def scanner_target(claim: dict) -> dict:
         source = policy.get("source") if isinstance(policy, dict) else None
         organization = policy.get("organization") if isinstance(policy, dict) else None
         decisions = policy.get("decisions") if isinstance(policy, dict) else None
+        overrides = policy.get("overrides") if isinstance(policy, dict) else None
         unsafe_option = re.compile(r"[;&|$`<>()[\]{}!\\\x00-\x1f\x7f]")
         def valid_options(value: object) -> bool:
             if value is None:
@@ -200,6 +201,20 @@ def scanner_target(claim: dict) -> dict:
                                or unsafe_option.search(path) for path in paths)):
                     return False
             return value.get("severity_threshold") in {None, "info", "low", "medium", "high", "critical"}
+        ratchet = overrides.get("pr_diff_ratchet") if isinstance(overrides, dict) else None
+        valid_ratchet = (isinstance(ratchet, dict)
+                         and set(ratchet) == {"enabled", "mode", "severity_threshold", "exclude_paths", "reason"}
+                         and type(ratchet.get("enabled")) is bool
+                         and ratchet.get("mode") in {"advisory", "enforcing"}
+                         and ratchet.get("severity_threshold") in {"info", "low", "medium", "high", "critical"}
+                         and isinstance(ratchet.get("exclude_paths"), list)
+                         and len(ratchet["exclude_paths"]) <= 100
+                         and ratchet["exclude_paths"] == sorted(set(ratchet["exclude_paths"]))
+                         and all(isinstance(path, str) and path and len(path) <= 512
+                                 and not path.startswith("/") and ".." not in path.split("/")
+                                 and not unsafe_option.search(path) for path in ratchet["exclude_paths"])
+                         and (isinstance(ratchet.get("reason"), str) and 8 <= len(ratchet["reason"]) <= 500
+                              if ratchet["enabled"] else ratchet.get("reason") is None))
         if (policy.get("schema_version") != "scanner-policy-resolution-v1"
                 or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", str(policy.get("evaluation_date", "")))
                 or not isinstance(source, dict) or source.get("path") != ".code-analysis.yml"
@@ -210,6 +225,7 @@ def scanner_target(claim: dict) -> dict:
                 or not isinstance(organization.get("mandatory_channels"), list)
                 or organization["mandatory_channels"] != sorted(set(organization["mandatory_channels"]))
                 or not isinstance(decisions, list)
+                or not valid_ratchet
                 or len(decisions) != len(lanes)
                 or sorted(row.get("channel") for row in decisions) != sorted(row["id"] for row in lanes)
                 or any(not isinstance(row, dict) or not isinstance(row.get("reason"), str)

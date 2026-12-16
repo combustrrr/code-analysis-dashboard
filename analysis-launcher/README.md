@@ -92,7 +92,9 @@ Repository mode uses the installed GitHub App. The sign-in redirect intentionall
 omits an OAuth `scope` parameter: the signed-in user token establishes identity,
 while registry/workflow reads, collaborator checks, and reports use a scoped central
 installation token. Explicit launches verify the user's current `push` permission, then commit an immutable request to the Durable Object queue. The App registration requires
-`actions: read`, `metadata: read`, `contents: write`, and `pull_requests: write`.
+`actions: read`, `metadata: read`, `contents: write`, `pull_requests: write`,
+`issues: write`, `checks: write`, and `security_events: write`. The last three are used
+only by the Worker PR-ratchet adapter after exact repository and PR revalidation.
 Analysis tokens remain read-only; setup tokens are minted for one repository and are
 restricted again by the application write allowlist. The App does not require
 `workflows: write`. App permissions are distinct from OAuth
@@ -107,8 +109,10 @@ the Worker does not request a repository OAuth scope or support another mode.
 - Source execution is read-only and receives no publication credential. SARIF
   publication is limited to the explicitly scoped reconciliation/native-publication
   job with `security-events: write`; generated source and diagnostic jobs cannot
-  publish SARIF. Observer projects do not upload findings to their source. Only the
-  connected self-analysis project also has native feedback disabled; no configured target receives findings, checks, or SARIF.
+  publish SARIF. Observer projects do not upload findings to their source unless the
+  repository explicitly opts into PR-diff feedback. In that case only the Worker, not a
+  source job, writes one scoped comment/check and net-new-only SARIF after live identity
+  validation.
 - Reports are scan-key-only. The Worker first serves a bounded project scan index,
   then requires the selected 64-character scan key for manifest, asset, and export
   reads. Missing reports are not reconstructed or served as empty results.

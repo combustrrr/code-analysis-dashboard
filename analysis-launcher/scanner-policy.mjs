@@ -9,9 +9,10 @@ const ID=/^[a-z0-9][a-z0-9_.-]{0,127}$/;
 const DATE=/^(\d{4})-(\d{2})-(\d{2})$/;
 const SAFE_PATH=/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9._/*?-]+$/;
 const SEVERITIES=new Set(['info','low','medium','high','critical']);
-const POLICY_KEYS=new Set(['schema_version','disabled_scanners','enabled_scanners','scanner_options']);
+const POLICY_KEYS=new Set(['schema_version','disabled_scanners','enabled_scanners','scanner_options','pr_diff_ratchet']);
 const DISABLED_KEYS=new Set(['scanner_id','reason','expires_at']);
 const OPTION_KEYS=new Set(['paths','exclude_paths','severity_threshold']);
+const RATCHET_KEYS=new Set(['enabled','mode','severity_threshold','exclude_paths','reason']);
 const lexical=(left,right)=>String(left).localeCompare(String(right),'en');
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const exact=(value,keys)=>object(value)&&Object.keys(value).every(key=>keys.has(key));
@@ -35,8 +36,16 @@ function normalizeOptions(value){
   return Object.fromEntries(Object.entries(value).map(([key,item])=>[key,Array.isArray(item)?[...item].sort(lexical):item]).sort(([left],[right])=>lexical(left,right)));
 }
 
+function normalizeRatchet(value){
+  const fallback={enabled:false,mode:'advisory',severity_threshold:'high',exclude_paths:[],reason:null};
+  if(value===undefined)return fallback;
+  if(!exact(value,RATCHET_KEYS)||Object.keys(value).length!==RATCHET_KEYS.size||typeof value.enabled!=='boolean'||!['advisory','enforcing'].includes(value.mode)||!SEVERITIES.has(value.severity_threshold)||!pathList(value.exclude_paths))throw new TypeError('PR diff ratchet must use the strict reviewed policy fields.');
+  if(value.enabled&&(typeof value.reason!=='string'||value.reason.trim()!==value.reason||value.reason.length<8||value.reason.length>500)||!value.enabled&&value.reason!==undefined&&value.reason!==null)throw new TypeError('An enabled PR diff ratchet needs a bounded audit reason.');
+  return{enabled:value.enabled,mode:value.mode,severity_threshold:value.severity_threshold,exclude_paths:[...value.exclude_paths].sort(lexical),reason:value.enabled?value.reason:null};
+}
+
 export function parseRepoPolicy(text,{present=text!==undefined}={}){
-  if(!present)return{schema_version:REPO_POLICY_SCHEMA,disabled_scanners:[],enabled_scanners:[],scanner_options:{}};
+  if(!present)return{schema_version:REPO_POLICY_SCHEMA,disabled_scanners:[],enabled_scanners:[],scanner_options:{},pr_diff_ratchet:normalizeRatchet()};
   if(typeof text!=='string'||new TextEncoder().encode(text).byteLength>MAX_REPO_POLICY_BYTES)throw new TypeError(`${REPO_POLICY_PATH} must be UTF-8 text no larger than ${MAX_REPO_POLICY_BYTES} bytes.`);
   const document=parseDocument(text,{schema:'core',uniqueKeys:true,customTags:[]});
   if(document.errors.length)throw new TypeError(`${REPO_POLICY_PATH} is invalid YAML: ${document.errors[0].message}`);
@@ -50,7 +59,7 @@ export function parseRepoPolicy(text,{present=text!==undefined}={}){
   }).sort((left,right)=>lexical(left.scanner_id,right.scanner_id));
   if(new Set(enabled).size!==enabled.length||enabled.some(id=>!ID.test(id))||enabled.some(id=>seenDisabled.has(id)))throw new TypeError('Enabled scanner IDs must be unique and cannot also be disabled.');
   const scannerOptions={};for(const [id,row] of Object.entries(options).sort(([left],[right])=>lexical(left,right))){if(!ID.test(id))throw new TypeError('Scanner option IDs are invalid.');scannerOptions[id]=normalizeOptions(row);}
-  return{schema_version:REPO_POLICY_SCHEMA,disabled_scanners:normalizedDisabled,enabled_scanners:[...enabled].sort(lexical),scanner_options:scannerOptions};
+  return{schema_version:REPO_POLICY_SCHEMA,disabled_scanners:normalizedDisabled,enabled_scanners:[...enabled].sort(lexical),scanner_options:scannerOptions,pr_diff_ratchet:normalizeRatchet(value.pr_diff_ratchet)};
 }
 
 function toolMap(portfolio,channels){

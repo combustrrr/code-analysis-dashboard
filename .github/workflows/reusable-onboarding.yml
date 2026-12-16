@@ -15,6 +15,10 @@ name: Reusable repository onboarding profile
       enabled_channels_json:
         required: true
         type: string
+      pr_diff_ratchet_mode:
+        required: false
+        type: string
+        default: 'off'
 permissions:
   contents: read
 jobs:
@@ -46,6 +50,7 @@ jobs:
         SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         BASELINE_PROFILE_DIGEST: ${{ inputs.baseline_profile_digest }}
         ENABLED_CHANNELS_JSON: ${{ inputs.enabled_channels_json }}
+        PR_DIFF_RATCHET_MODE: ${{ inputs.pr_diff_ratchet_mode }}
       run: python -I .analysis-tooling/scripts/code_analysis/onboarding_profile.py --source .source --output onboarding-output/repo_profile.json
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:

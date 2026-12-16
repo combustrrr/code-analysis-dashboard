@@ -6,17 +6,19 @@ const fixture=()=>({
  installation:{id:17,account:{id:91,login:'Acme'}},
  repository:{id:42,full_name:'Acme/outside-registry',private:true,default_branch:'main'},
  actor:{id:7,login:'admin'},policy:{revision:3},profile:{digest:'a'.repeat(64)},
- setup:{schema_version:'setup-pr-receipt-v1',repository_id:42},
+ setup:{schema_version:'setup-pr-receipt-v1',repository_id:42,pr_diff_ratchet_mode:'advisory'},
 });
 
 test('admission binds the installation and repository tuple cryptographically',async()=>{
  const admission=await createAdmission(fixture());
  assert.equal(admission.scope_key,await admissionScopeKey(17,42));
  assert.equal(admission.tenant_id,'ghapp-17-42');
+ assert.equal(admission.pr_diff_ratchet_mode,'advisory');
  assert.equal(await verifyAdmission(admission,{active:true}),true);
  for(const mutation of [
   value=>{value.installation_id=18;},value=>{value.repository_id=43;},
   value=>{value.repository='Acme/lookalike';},value=>{value.generation=2;},
+  value=>{value.pr_diff_ratchet_mode='enforcing';},
  ]){
   const tampered=structuredClone(admission);mutation(tampered);
   assert.equal(await verifyAdmission(tampered,{active:true}),false);

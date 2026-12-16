@@ -234,6 +234,11 @@ setup ref, managed workflow path, and setup PR. The App does not request Workflo
 permission. Accept the installation permission update before live setup verification,
 and treat every scope change as an authorization-boundary change.
 
+An opted-in PR ratchet uses a separate one-repository token with `issues: write`,
+`checks: write`, and `security_events: write`. The Worker first verifies active admission,
+same-repository PR ownership, and exact head/base SHAs. Scanner and source-executing jobs
+never receive this token. Fork PRs and stale identities fail before any write.
+
 
 Pages builds with VITE_APPLICATION_MODE=repositories and the matching
 VITE_LAUNCH_ENDPOINT. The Worker origin must match the configured dashboard origin.

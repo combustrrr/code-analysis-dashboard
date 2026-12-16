@@ -36,6 +36,9 @@ def build(source: Path, environment: dict[str, str] | None = None) -> dict:
             or len(set(channels)) != len(channels)
             or any(not isinstance(value, str) or not CHANNEL.fullmatch(value) for value in channels)):
         raise ValueError("enabled channel policy is invalid")
+    ratchet_mode = env.get("PR_DIFF_RATCHET_MODE", "off")
+    if ratchet_mode not in {"off", "advisory", "enforcing"}:
+        raise ValueError("PR diff ratchet mode is invalid")
     profile = identity(from_checkout(source, {"mode": "portable"}, {
         "repository_id": int(actual_id), "full_name": repository, "sha": source_sha,
     }))
@@ -43,6 +46,7 @@ def build(source: Path, environment: dict[str, str] | None = None) -> dict:
         "schema_version": "onboarding-repo-profile-v1",
         "baseline_profile_digest": baseline_digest,
         "selected_channels": sorted(channels),
+        "pr_diff_ratchet_mode": ratchet_mode,
         "repo_profile": profile,
     }
 
