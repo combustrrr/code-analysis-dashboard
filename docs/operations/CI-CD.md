@@ -36,6 +36,12 @@ repository-owned governed reviewer or a structured Local Adversarial Review prev
 hosted quota from becoming a merge dependency. All valid findings remain actionable;
 none of these routes replaces deterministic checks or maintainer approval.
 
+Maintainers may also run a subscription-authenticated Claude Code CLI review locally,
+using the exact pull-request diff and a bounded model/effort setting, then include its
+sanitized findings in the selected review evidence. This local aid is optional and is
+never a required credential, workflow, or merge gate; do not add the CLI OAuth token or
+an API key to GitHub Actions for this purpose.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs on every pull request and every branch push. This gives
