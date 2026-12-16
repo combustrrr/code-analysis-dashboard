@@ -232,6 +232,12 @@ required check is never replaced by AI review or maintainer approval.
      audits fail-closed behavior, secret and credential boundaries, input validation,
      edge cases and failure modes, and regression coverage, with every finding resolved
      or given a technically supported disposition.
+- When a maintainer has a subscription-authenticated local Claude Code CLI, they may
+  use it for an exact-head review (for example, Sonnet at medium effort or the local
+  `ultrareview` command) and attach its sanitized findings to the selected review route.
+  This is optional advisory assistance. Missing CLI access, login, model availability,
+  quota, or a failed local run must never block the change and must never require an API
+  key to be added to the repository or a workflow.
 - Treat a material head change as invalidating the selected AI-review evidence. Re-run the
   chosen route for the new head. A branch review or evidence for an older commit is stale.
 - External reviewer quota exhaustion, subscription state, skipped checks, rate limits, or
