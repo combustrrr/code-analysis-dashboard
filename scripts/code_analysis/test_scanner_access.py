@@ -99,7 +99,7 @@ class ScannerAccessTests(unittest.TestCase):
     def test_governed_ai_worker_token_is_confined_to_vendor_job(self):
         vendor = yaml.safe_load(Path('.github/workflows/reusable-vendor.yml').read_text())
         pilot = vendor['jobs']['governed-ai-reviewer']
-        self.assertIn("contains(fromJSON(inputs.target).requested_channels, 'ext-governed-ai-reviewer')", pilot['if'])
+        self.assertIn("contains(fromJSON(inputs.target).execution_channels, 'ext-governed-ai-reviewer')", pilot['if'])
         self.assertIn('WORKER_API_TOKEN', vendor.get('on', vendor.get(True))['workflow_call']['secrets'])
         self.assertIn('${{ secrets.WORKER_API_TOKEN }}', yaml.safe_dump(pilot))
         runner = next(step for step in pilot['steps']
@@ -124,7 +124,7 @@ class ScannerAccessTests(unittest.TestCase):
         workflow = yaml.safe_load(Path('.github/workflows/reusable-vendor.yml').read_text())
         posture = workflow['jobs']['security-posture']
         self.assertIn('SECURITY_POSTURE_TOKEN', workflow.get('on', workflow.get(True))['workflow_call']['secrets'])
-        self.assertIn("contains(fromJSON(inputs.target).requested_channels, 'github-secret-protection-posture')", posture['if'])
+        self.assertIn("contains(fromJSON(inputs.target).execution_channels, 'github-secret-protection-posture')", posture['if'])
         self.assertEqual(posture['permissions'], {'contents': 'read', 'security-events': 'read'})
         self.assertEqual(posture['env']['GH_TOKEN'], '${{ secrets.SECURITY_POSTURE_TOKEN || github.token }}')
         self.assertNotIn('actions/checkout@', yaml.safe_dump(posture))
@@ -137,9 +137,9 @@ class ScannerAccessTests(unittest.TestCase):
         coordinator = yaml.safe_load(Path('.github/workflows/code-analysis-coordinator.yml').read_text())
         self.assertEqual(coordinator['jobs']['vendor']['secrets']['SECURITY_POSTURE_TOKEN'],
                          '${{ secrets.SECURITY_POSTURE_TOKEN }}')
-        self.assertIn("contains(fromJSON(inputs.target).requested_channels, 'snyk')", workflow['jobs']['snyk']['if'])
-        self.assertIn("contains(fromJSON(inputs.target).requested_channels, 'sonarqube-cloud')", workflow['jobs']['sonar']['if'])
-        self.assertIn("contains(fromJSON(inputs.target).requested_channels, 'coderabbit-ai-advisory')", workflow['jobs']['coderabbit']['if'])
+        self.assertIn("contains(fromJSON(inputs.target).execution_channels, 'snyk')", workflow['jobs']['snyk']['if'])
+        self.assertIn("contains(fromJSON(inputs.target).execution_channels, 'sonarqube-cloud')", workflow['jobs']['sonar']['if'])
+        self.assertIn("contains(fromJSON(inputs.target).execution_channels, 'coderabbit-ai-advisory')", workflow['jobs']['coderabbit']['if'])
         snapshot = workflow['jobs']['source-snapshot']
         checkout = next(step for step in snapshot['steps'] if step.get('uses', '').startswith('actions/checkout@'))
         self.assertEqual(checkout['with']['repository'], '${{ fromJSON(inputs.target).source_repository }}')

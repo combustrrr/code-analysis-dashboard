@@ -18,7 +18,9 @@ Keep the admitted v6 intent unchanged for the request lifetime. Return a separat
 canonical `claimed_channels` list for each fenced attempt. The Python contract accepts
 that list only when it is non-empty, sorted, unique, and a subset of the immutable
 requested channels. Scanner execution and its dispatch identity use the attempt subset;
-the embedded queue intent retains the complete request.
+the embedded queue intent retains the complete request. Vendor jobs gate on the attempt
+subset, and the publisher requires matching completed canonical evidence before reusing any
+requested channel outside that subset.
 
 Expected validation rejections expose only an allowlisted diagnostic code and field path.
 After the coordinator records a failed fenced completion for invalid provenance or

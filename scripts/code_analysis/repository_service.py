@@ -186,6 +186,15 @@ def channel_execution_plan(requested, cached_channels, run_again=False):
     return execution,reused
 
 
+def queue_attempt_execution_plan(requested, cached_channels, claimed_channels, run_again=False):
+    """Bind one queue attempt to its claim and require evidence for prior channels."""
+    _planned, reusable = channel_execution_plan(requested, cached_channels, run_again)
+    prior_channels = [channel for channel in requested if channel not in claimed_channels]
+    if not set(prior_channels) <= set(reusable):
+        raise ValueError('Partial queue claim lacks prior canonical publication evidence')
+    return list(claimed_channels), prior_channels
+
+
 def channel_lanes(channels):
     lanes=[]
     seen=set()
@@ -234,12 +243,15 @@ def queued_selection(intent):
     return json.dumps(selection)
 
 
-def queued_target(intent):
+def queued_target(intent, execution_channels=None):
     """Rebuild the canonical target while the checkout stays pinned separately."""
-    return scanner_target({
+    claim = {
         'intent': intent,
         'workflow_provenance': intent.get('workflow_provenance'),
-    })
+    }
+    if execution_channels is not None:
+        claim['claimed_channels'] = execution_channels
+    return scanner_target(claim)
 
 
 def load_projects(repository):
@@ -859,10 +871,21 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
     _repo, document, execution_sha = load_projects(repository)
     queued_asset = None
     intent = {}
+    attempt_channels = []
     external_queue = bool(os.environ.get('QUEUE_INTENT_ENVELOPE'))
     if external_queue:
-        from scripts.code_analysis.queue_contract import decode_queue_intent
+        from scripts.code_analysis.queue_contract import (
+            decode_queue_intent,
+            validate_claimed_channels,
+        )
         intent = decode_queue_intent(json.loads(os.environ['QUEUE_INTENT_ENVELOPE']))
+        try:
+            raw_attempt_channels = json.loads(os.environ['QUEUE_EXECUTION_CHANNELS'])
+        except (KeyError, TypeError, json.JSONDecodeError) as error:
+            raise ValueError('Queue execution channels are unavailable') from error
+        attempt_channels = validate_claimed_channels(
+            raw_attempt_channels, intent.get('requested_channels', [])
+        )
         project_id = intent.get('project_id', '')
         selection = queued_selection(intent)
         request_id = intent.get('request_id', '')
@@ -924,7 +947,8 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
         rows = [] if admission else github.inventory(config, old)  # Admitted targets are already immutable and queue-fenced.
         selected = None
         if selection and str(project['id']) == str(project_id):
-            selected = queued_target(intent) if external_queue else github.resolve_selection(config, selection, rows)
+            selected = (queued_target(intent, attempt_channels) if external_queue
+                        else github.resolve_selection(config, selection, rows))
             rows, retained_selected = selected_target_rows(rows, selected, external_queue)
             if retained_selected:
                 manual = old.get('manual_target', {})
@@ -973,7 +997,12 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
                 overlay=current_manifest.get('current_overlay',{})
                 if matching_pr_overlay(overlay,intent):
                     cached_status.append({'channel':'coderabbit-ai-advisory','status':'COMPLETED','evidence_reused':True})
-                execution,reused=channel_execution_plan(requested,cached_status,accepted['run_again'])
+                if external_queue:
+                    execution,reused=queue_attempt_execution_plan(
+                        requested,cached_status,attempt_channels,accepted['run_again'])
+                else:
+                    execution,reused=channel_execution_plan(
+                        requested,cached_status,accepted['run_again'])
                 # One durable request owns the global slot. Dispatch every missing
                 # producer lane in that one workflow so its jobs can fan out while
                 # all lanes remain pinned to the same immutable source revision.
@@ -1070,7 +1099,7 @@ def reconcile_repository(repository, project_id='', selection='', request_id='')
                     active_request = {'status':'collected', 'remaining_channels':[],
                                       'scan_run_id':exact_run['id'],
                                       'run_attempt':exact_run.get('run_attempt', 1),
-                                      'execution_channels':intent.get('requested_channels', [])}
+                                      'execution_channels':attempt_channels}
             if active_request:
                 receipt=next((row for row in state['requests'] if row.get('request_id')==request_id),None)
                 if receipt:

@@ -371,6 +371,58 @@ class QueueContractTests(unittest.TestCase):
         self.assertEqual(fields['provenance_status'], 'invalid')
         self.assertEqual(fields['target'], '{}')
 
+    def test_oversized_intent_is_terminally_rejected_before_target_encoding(self):
+        claim = self.intent()
+        claim['lease_token'] = '22222222-2222-4222-8222-222222222222'
+        claim['intent']['opaque_test_padding'] = 'x' * (MAX_QUEUE_INTENT_BYTES + 1)
+        with tempfile.TemporaryDirectory() as temporary:
+            claim_path = Path(temporary) / 'claim.json'
+            claim_path.write_text(json.dumps(claim), encoding='utf-8')
+            output = Path(temporary) / 'github-output'
+            with patch.object(sys, 'argv', ['queue_contract', str(claim_path)]), patch.dict(
+                os.environ, GITHUB_OUTPUT=str(output)
+            ), patch('builtins.print') as printed:
+                main()
+            fields = dict(line.split('=', 1) for line in output.read_text(encoding='utf-8').splitlines())
+        self.assertEqual(fields['validation_code'], 'handoff_too_large')
+        self.assertEqual(fields['validation_field'], 'intent')
+        self.assertEqual(fields['target'], '{}')
+        self.assertNotIn('opaque_test_padding', str(printed.call_args_list))
+
+    def test_non_string_claimed_channel_is_a_safe_terminal_rejection(self):
+        claim = self.intent()
+        claim['lease_token'] = '22222222-2222-4222-8222-222222222222'
+        claim['claimed_channels'] = [{}]
+        with tempfile.TemporaryDirectory() as temporary:
+            claim_path = Path(temporary) / 'claim.json'
+            claim_path.write_text(json.dumps(claim), encoding='utf-8')
+            output = Path(temporary) / 'github-output'
+            with patch.object(sys, 'argv', ['queue_contract', str(claim_path)]), patch.dict(
+                os.environ, GITHUB_OUTPUT=str(output)
+            ), patch('builtins.print'):
+                main()
+            fields = dict(line.split('=', 1) for line in output.read_text(encoding='utf-8').splitlines())
+        self.assertEqual(fields['validation_code'], 'noncanonical_field')
+        self.assertEqual(fields['validation_field'], 'claimed_channels')
+
+    def test_unexpected_validator_error_is_terminal_and_never_echoed(self):
+        claim = self.intent()
+        claim['lease_token'] = '22222222-2222-4222-8222-222222222222'
+        secret = 'ghp_unexpected_error_must_stay_private'
+        with tempfile.TemporaryDirectory() as temporary:
+            claim_path = Path(temporary) / 'claim.json'
+            claim_path.write_text(json.dumps(claim), encoding='utf-8')
+            output = Path(temporary) / 'github-output'
+            with patch.object(sys, 'argv', ['queue_contract', str(claim_path)]), patch.dict(
+                os.environ, GITHUB_OUTPUT=str(output)
+            ), patch('scripts.code_analysis.queue_contract.scanner_target',
+                     side_effect=ValueError(secret)), patch('builtins.print') as printed:
+                main()
+            fields = dict(line.split('=', 1) for line in output.read_text(encoding='utf-8').splitlines())
+        self.assertEqual(fields['validation_code'], 'internal_validation_error')
+        self.assertEqual(fields['validation_field'], 'request')
+        self.assertNotIn(secret, str(printed.call_args_list))
+
     def test_incomplete_claim_retains_valid_lease_only_for_terminal_completion(self):
         claim = self.intent()
         claim['lease_token'] = '22222222-2222-4222-8222-222222222222'

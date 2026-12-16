@@ -98,6 +98,9 @@ for more than one renewal interval solely because of its heartbeat job.
 Recovery claims preserve the immutable `intent.requested_channels` list and carry the current
 retry subset separately as `claimed_channels`. Python contract validation requires that subset
 to be canonical and contained by the original request before exposing it as execution channels.
+Reusable source and vendor jobs gate only on those execution channels. Publication reuses an
+earlier channel only when the matching canonical report contains completed evidence; a partial
+claim with missing prior evidence fails closed.
 Expected contract rejections emit only an allowlisted code and field path; request values,
 headers, tokens, and credential material are never included in the diagnostic.
 

@@ -20,6 +20,8 @@ class OperationalWorkflowTests(unittest.TestCase):
         claim_outputs = workflow["jobs"]["claim"]["outputs"]
         self.assertIn("validation_code", claim_outputs)
         self.assertIn("validation_field", claim_outputs)
+        publish_env = workflow["jobs"]["publish"]["steps"][-1]["env"]
+        self.assertIn("QUEUE_EXECUTION_CHANNELS", publish_env)
         terminal = workflow["jobs"]["complete"]["steps"][0]["run"]
         self.assertLess(terminal.index("/api/internal/queue/complete"), terminal.index("exit 1"))
         self.assertIn('if [[ "$status" != published ]]', terminal)

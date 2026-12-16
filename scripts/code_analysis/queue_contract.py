@@ -49,6 +49,17 @@ def reject(code: str, field: str) -> NoReturn:
     raise QueueContractValidationError(code, field)
 
 
+def validate_claimed_channels(value: object, requested: list[str]) -> list[str]:
+    """Return a canonical attempt subset without inspecting or logging payload values."""
+    if (not isinstance(value, list) or not value
+            or not all(isinstance(channel, str) and channel for channel in value)
+            or value != sorted(set(value))):
+        reject("noncanonical_field", "claimed_channels")
+    if not set(value) <= set(requested):
+        reject("identity_mismatch", "claimed_channels")
+    return value
+
+
 def encode_queue_intent(intent: dict) -> dict:
     """Encode one strict v6 request for a bounded workflow handoff."""
     if not isinstance(intent, dict) or intent.get("schema_version") != "analysis-request-v6":
@@ -193,7 +204,9 @@ def scanner_target(claim: dict) -> dict:
             or type(row.get("selected")) is not bool for row in lanes)
             or len({row["id"] for row in lanes}) != len(lanes)):
         reject("invalid_field", "intent.analysis_plan.lanes")
-    if not isinstance(intent.get("requested_channels"), list):
+    if (not isinstance(intent.get("requested_channels"), list)
+            or not all(isinstance(channel, str) and channel
+                       for channel in intent["requested_channels"])):
         reject("invalid_field", "intent.requested_channels")
     selected = sorted(row["id"] for row in lanes if row["selected"])
     if selected != intent["requested_channels"]:
@@ -285,12 +298,10 @@ def scanner_target(claim: dict) -> dict:
             or not isinstance(intent.get("requested_channels"), list)
             or not intent["requested_channels"]):
         reject("untrusted_identity", "intent")
-    claimed_channels = claim.get("claimed_channels", intent["requested_channels"])
-    if (not isinstance(claimed_channels, list) or not claimed_channels
-            or claimed_channels != sorted(set(claimed_channels))):
-        reject("noncanonical_field", "claimed_channels")
-    if not set(claimed_channels) <= set(intent["requested_channels"]):
-        reject("identity_mismatch", "claimed_channels")
+    claimed_channels = validate_claimed_channels(
+        claim.get("claimed_channels", intent["requested_channels"]),
+        intent["requested_channels"],
+    )
     resolved = intent.get("resolved_selection") or {}
     selection = intent.get("selection") or {}
     context = intent.get("pr_context") or {}
@@ -338,6 +349,12 @@ def scanner_target(claim: dict) -> dict:
     workflow_provenance = claim.get("workflow_provenance")
     queue_intent = {**intent, "scan_identity": scan_identity,
                     "workflow_provenance": workflow_provenance}
+    try:
+        queue_intent_envelope = encode_queue_intent(queue_intent)
+    except ValueError as error:
+        raise QueueContractValidationError(
+            "handoff_too_large", "intent"
+        ) from error
     row.update(project_id=intent["project_id"], tooling_sha=intent["tooling_sha"],
                scan_identity=scan_identity, scan_key=scan_identity["key"],
                pr_context=context if kind == "pr" else None,
@@ -347,7 +364,7 @@ def scanner_target(claim: dict) -> dict:
                dispatch_id=expected_dispatch_id(intent["request_id"], claimed_channels),
                workflow_provenance=workflow_provenance,
                admission=admission,
-               queue_intent_envelope=encode_queue_intent(queue_intent))
+               queue_intent_envelope=queue_intent_envelope)
     if str(intent['project_id']) in SONAR_PROJECTS:
         sonar_organization, sonar_project_key = SONAR_PROJECTS[str(intent["project_id"])]
     else:
@@ -419,6 +436,15 @@ def main() -> None:
                               "validation_code": error.code,
                               "validation_field": error.field, "target": "{}"})
         print(f"::error title=Queue contract rejected::code={error.code},field={error.field}")
+        return
+    except (KeyError, TypeError, ValueError):
+        if not output:
+            raise
+        write_outputs(output, {**lease_outputs, "provenance_valid": "false",
+                              "provenance_status": "invalid",
+                              "validation_code": "internal_validation_error",
+                              "validation_field": "request", "target": "{}"})
+        print("::error title=Queue contract rejected::code=internal_validation_error,field=request")
         return
     execution_sha = os.environ.get("GITHUB_SHA", "").lower()
     if not re.fullmatch(r"[0-9a-f]{40}", execution_sha):
