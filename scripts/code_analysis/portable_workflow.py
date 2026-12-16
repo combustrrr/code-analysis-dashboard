@@ -13,6 +13,7 @@ def scanner_jobs():
                {'name':'Install hash-locked scanner dependencies','run':install_command(
                    'portable-coverage-py311' if job == 'test-coverage' else
                    'portable-atheris-py311' if job == 'atheris-state-machine' else
+                   'schemathesis-py311' if job == 'schemathesis-fuzz' else
                    'ci-py311')},
                {'uses':CHECKOUT,'with':{'repository':'${{ fromJSON(inputs.target).source_repository }}','ref':'${{ fromJSON(inputs.target).head_sha }}','path':'.source','persist-credentials':False}}]
         if job == 'test-coverage':

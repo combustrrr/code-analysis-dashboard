@@ -1,10 +1,11 @@
 # Scanner coverage contract
 
-Fast analysis selects every scanner that is enabled, supported by the trusted
-project profile, allowed by the resolved scanner policy, and applicable to the selected target. Context-specific lanes
-remain explicit: CodeRabbit requires an open pull request, while repository
-secret-protection posture requires a separately provisioned read-only security
-credential and is never granted to a source-executing job.
+Fast analysis selects every approved-default scanner that is enabled, supported by
+the trusted project profile, allowed by the resolved scanner policy, and applicable
+to the selected target. CodeRabbit, the governed AI reviewer, and repository
+secret-protection posture are explicit opt-in lanes. CodeRabbit additionally requires
+an open pull request; secret-protection posture uses a separately provisioned read-only
+security credential that is never granted to a source-executing job.
 
 Repository branch pushes run ordinary CI and, when scanner-owned surfaces change,
 credentialless scanner compatibility. Those checks provide fast commit feedback; they
@@ -13,10 +14,10 @@ reported as execution of the full scanner catalog. SonarQube Cloud automatic ana
 covers pull requests and `main`, while CodeRabbit remains limited to open pull requests.
 
 Fast analysis remembers only the user's last revision selection. It recomputes
-the complete selectable channel set at launch time, so an older request that used
-fewer scanners cannot suppress a scanner that is now ready. Configure analysis
-also starts with every available scanner selected, but permits an explicit narrower
-selection after the user reviews the channel list.
+the complete approved-default channel set at launch time, so an older request that
+used fewer scanners cannot suppress a scanner that is now ready by default. Configure
+analysis displays every available scanner and starts with approved defaults selected;
+users may explicitly add opt-in lanes or narrow the selection after reviewing the list.
 
 ## Three-layer scanner policy
 
@@ -42,10 +43,26 @@ remain visible with their reason but cannot be selected. The four browser/fronte
 
 The catalog provides two layers. The common baseline runs for every
 immutable revision. Every extension whose required capabilities are proved by the
-immutable source tree is also selected; capability detection covers language, package
+immutable source tree is also selected when it is an approved default; capability detection covers language, package
 manager, workflows, containers, IaC, API descriptions, UI, and agent/MCP surfaces.
 Repository names never affect selection. A user may narrow one configured run, but a
 previously narrowed run never changes the defaults of a later run.
+
+Trusted project profiles may declare bounded, repository-relative
+`capability_excluded_path_prefixes`. These prefixes are applied before manifest batching
+and capability detection by admission, operator, and immutable-checkout profilers. They
+are intended for repository-owned scanner fixtures that deliberately imitate unrelated
+languages or artifacts; they are not inferred from familiar directory names and never
+apply globally to customer repositories. `repo_profile.json` records the excluded-file
+count as a limitation. Removing a prefix restores those paths to applicability on the
+next immutable revision.
+
+The dashboard repository's root `.code-analysis.yml` disables its duplicate
+`ext-basedpyright`, `pytype`, and `type-coverage` lanes with audit reasons. Core Pyright,
+mypy, TypeScript, ESLint, and every security scanner remain active. Optional CodeRabbit,
+governed-AI, and secret-protection posture lanes remain selectable but are not automatic
+baseline defaults; an explicitly selected lane that cannot execute or observe its controls stays
+unavailable or partial rather than being reported as complete.
 
 The optional External SARIF channel is evidence-driven rather than auto-selected. It is
 absent when customer CI supplied no identity-bound envelope, so it cannot make ordinary

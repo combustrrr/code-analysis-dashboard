@@ -9,6 +9,8 @@ import yaml
 
 from scripts.code_analysis.generate_source_workflow import CHECKOUT, PYTHON
 
+NODE = "actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444"
+
 ROOT = Path(__file__).resolve().parents[2]
 COORDINATOR_TEMPLATE = (
     ROOT / "config/code-analysis/workflow-templates/code-analysis-coordinator.yml"
@@ -59,6 +61,11 @@ def preferred_branch_analysis() -> str:
                 "steps": [
                     {"uses": CHECKOUT, "with": {"persist-credentials": False}},
                     {"uses": PYTHON, "with": {"python-version": "3.11"}},
+                    {"uses": NODE, "with": {"node-version": "22"}},
+                    {
+                        "name": "Install locked policy resolver dependencies",
+                        "run": "npm ci --ignore-scripts --prefix analysis-launcher",
+                    },
                     {
                         "name": "Resolve every preferred branch to an immutable SHA",
                         "id": "intents",
@@ -66,7 +73,9 @@ def preferred_branch_analysis() -> str:
                             "GH_TOKEN": "${{ github.token }}",
                             "PROJECT_ID": "${{ inputs.project_id }}",
                         },
-                        "run": 'echo "path=$(python -m scripts.code_analysis.operator_queue)" >> "$GITHUB_OUTPUT"',
+                        "run": """path=$(python -m scripts.code_analysis.operator_queue)
+echo "path=$path" >> "$GITHUB_OUTPUT"
+""",
                     },
                     {
                         "name": "Admit trusted concurrent analyses",
@@ -79,15 +88,23 @@ def preferred_branch_analysis() -> str:
                         },
                         "shell": "bash",
                         "run": """set -euo pipefail
-jq -c '.[]' "$INTENTS_PATH" | while read -r intent; do
+has_policy_failures=false
+if jq -e '.failures | length > 0' "$INTENTS_PATH" >/dev/null; then
+  has_policy_failures=true
+  jq -r '.failures[] | "::error title=Preferred-branch policy rejected::Project \\(.project_id): \\(.error)"' "$INTENTS_PATH"
+fi
+request_dir=$(mktemp -d "$RUNNER_TEMP/preferred-request-bodies.XXXXXX")
+trap 'rm -rf "$request_dir"' EXIT
+jq -c '.intents[] | {request:.}' "$INTENTS_PATH" | split -l 1 -d -a 4 - "$request_dir/request-"
+while IFS= read -r -d '' request_path; do
   status=$(curl --silent --show-error --output response.json --write-out '%{http_code}' --request POST \\
     --header "Authorization: Bearer ${WORKER_API_TOKEN}" --header 'Content-Type: application/json' \\
-    --data "$(jq -cn --argjson request "$intent" '{request:$request}')" \\
+    --data-binary "@${request_path}" \\
     "${WORKER_URL}/api/internal/queue/admit")
   response=$(cat response.json)
   echo "$response"
   if [[ "$status" == 409 ]]; then
-    echo "::notice::Project $(jq -r '.project_id' <<< "$intent") already has an active analysis; continuing with the remaining projects."
+    echo "::notice::Project $(jq -r '.request.project_id' "$request_path") already has an active analysis; continuing with the remaining projects."
     continue
   fi
   test "$status" == 200 || test "$status" == 201
@@ -97,7 +114,10 @@ jq -c '.[]' "$INTENTS_PATH" | while read -r intent; do
   gh api --method POST "repos/${EXECUTION_REPOSITORY}/actions/workflows/code-analysis-coordinator.yml/dispatches" \\
     -f ref=main -f "inputs[request_id]=${request_id}" -f "inputs[source_sha]=${source_sha}" \\
     -f "inputs[scan_slot]=${scan_slot}"
-done
+done < <(find "$request_dir" -type f -name 'request-*' -print0 | sort -z)
+if [[ "$has_policy_failures" == true ]]; then
+  exit 1
+fi
 """,
                     },
                 ],

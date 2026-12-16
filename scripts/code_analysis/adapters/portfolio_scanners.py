@@ -1839,7 +1839,8 @@ def gitlint(executable: list[str], source: Path, native: Path) -> list[dict]:
         line_no, rule = match.groups()
         public.append({'message_line': int(line_no), 'rule': rule})
         findings.append(finding(rule, f'Gitlint rule {rule} on commit message line {line_no}.',
-                                'LOW', '', 0, native_id=f'commit-message:{line_no}:{rule}'))
+                                'LOW', 'COMMIT_MESSAGE', int(line_no),
+                                native_id=f'commit-message:{line_no}:{rule}'))
     if completed.returncode != len(public):
         raise RuntimeError('Gitlint status does not match the retained diagnostics')
     native.write_text(json.dumps({'scope': 'checked-out-commit', 'diagnostics': public},

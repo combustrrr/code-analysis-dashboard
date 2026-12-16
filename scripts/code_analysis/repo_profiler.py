@@ -8,7 +8,11 @@ from itertools import chain
 from pathlib import Path
 from typing import Any
 
-from scripts.code_analysis.capabilities import dependency_names, detect_paths
+from scripts.code_analysis.capabilities import (
+    capability_excluded_path_prefixes,
+    dependency_names,
+    detect_paths,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 RULES_PATH = ROOT / "config/code-analysis/repo-profile-rules.json"
@@ -75,6 +79,30 @@ def _profile_content_priority(path: str, rule_set: dict[str, Any]) -> int | None
     return None
 
 
+def profile_manifest_entries(entries: list[dict[str, Any]], profile: dict | None = None,
+                             rule_set: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Select the same bounded reviewed-content set for every profiler producer."""
+    selected_rules = rule_set or rules()
+    capability_prefixes = capability_excluded_path_prefixes(profile)
+    excluded_names = set(selected_rules["excluded_directories"])
+    candidates: list[tuple[int, str, dict[str, Any]]] = []
+    for row in entries:
+        if row.get("type") != "blob" or not _safe(str(row.get("path", ""))):
+            continue
+        path = str(row["path"])
+        priority = _profile_content_priority(path, selected_rules)
+        try:
+            size = int(row.get("size") or 0)
+        except (TypeError, ValueError):
+            continue
+        if (priority is None or size < 0 or size > MAX_MANIFEST_BYTES
+                or path.startswith(capability_prefixes)
+                or any(part in excluded_names for part in Path(path).parts)):
+            continue
+        candidates.append((priority, path, row))
+    return [row for _priority, _path, row in sorted(candidates, key=lambda value: (value[0], value[1]))[:MAX_MANIFESTS]]
+
+
 def _profile(entries: list[dict[str, Any]], manifest_text: dict[str, str], profile: dict | None,
              source: dict | None, rule_set: dict[str, Any]) -> dict[str, Any]:
     if len(entries) > MAX_FILES:
@@ -84,7 +112,10 @@ def _profile(entries: list[dict[str, Any]], manifest_text: dict[str, str], profi
         raise ValueError("immutable repository profile contains an unsafe path")
     files = sorted(({"path": str(row["path"]), "size": max(0, int(row.get("size") or 0))} for row in blobs), key=lambda row: row["path"])
     excluded_names = set(rule_set["excluded_directories"])
-    is_excluded = lambda path: any(part in excluded_names for part in path.split("/"))
+    capability_prefixes = capability_excluded_path_prefixes(profile)
+    is_language_excluded = lambda path: (path.startswith(capability_prefixes)
+                                         or any(part in excluded_names for part in path.split("/")))
+    is_capability_excluded = lambda path: path.startswith(capability_prefixes)
     extension_language = {suffix: language for language, suffixes in rule_set["languages"].items() for suffix in suffixes}
     language_bytes: dict[str, int] = {}
     language_paths: dict[str, list[str]] = {}
@@ -92,7 +123,7 @@ def _profile(entries: list[dict[str, Any]], manifest_text: dict[str, str], profi
     excluded_bytes = 0
     classified = 0
     for row in files:
-        if is_excluded(row["path"]):
+        if is_language_excluded(row["path"]):
             excluded_bytes += row["size"]
             continue
         language = extension_language.get(Path(row["path"]).suffix.lower())
@@ -106,7 +137,7 @@ def _profile(entries: list[dict[str, Any]], manifest_text: dict[str, str], profi
                  for name, count in sorted(language_bytes.items(), key=lambda item: (-item[1], item[0]))]
     if languages and classified:
         languages[-1]["byte_ratio_ppm"] += 1_000_000 - sum(row["byte_ratio_ppm"] for row in languages)
-    paths = [row["path"] for row in files]
+    paths = [row["path"] for row in files if not is_capability_excluded(row["path"])]
     managers = []
     for name, names in rule_set["package_managers"].items():
         manifests = _evidence([path for path in paths if Path(path).name in names])
@@ -116,7 +147,7 @@ def _profile(entries: list[dict[str, Any]], manifest_text: dict[str, str], profi
     manifest_dependencies = {
         path: dependency_names(Path(path).name, text)
         for path, text in manifest_text.items()
-        if _dependency_manifest(path, rule_set)
+        if not is_capability_excluded(path) and _dependency_manifest(path, rule_set)
     }
     frameworks = []
     for name, tokens in rule_set["frameworks"].items():
@@ -180,6 +211,11 @@ def _profile(entries: list[dict[str, Any]], manifest_text: dict[str, str], profi
     limitations = []
     if any(row["size"] == 0 for row in files):
         limitations.append("One or more Git tree entries did not expose a byte size; their language byte contribution is zero.")
+    profile_excluded = sum(1 for row in files if is_capability_excluded(row["path"]))
+    if profile_excluded:
+        limitations.append(
+            f"{profile_excluded} file(s) were excluded by the reviewed project capability profile."
+        )
     return {"schema_version": "repo-profile-v1", "rules": {"schema_version": rule_set["schema_version"], "version": rule_set["version"], "digest": rule_set["digest"]},
             "source": source or {}, "inventory": {"file_count": len(files), "total_bytes": total,
             "classified_language_bytes": classified, "unclassified_bytes": max(0, total - excluded_bytes - classified),
@@ -203,11 +239,8 @@ def from_checkout(source: Path, profile: dict | None = None, source_identity: di
             raise ValueError("immutable repository profile exceeds the bounded file limit")
         size = path.stat().st_size
         entries.append({"type": "blob", "path": relative, "size": size})
-    candidates = [(priority, row["path"]) for row in entries
-                  if (priority := _profile_content_priority(row["path"], rule_set)) is not None
-                  and row["size"] <= MAX_MANIFEST_BYTES
-                  and not any(part in rule_set["excluded_directories"] for part in Path(row["path"]).parts)]
-    for _priority, relative in sorted(candidates)[:MAX_MANIFESTS]:
+    for entry in profile_manifest_entries(entries, profile, rule_set):
+        relative = entry["path"]
         manifest_text[relative] = (base / relative).read_text(encoding="utf-8", errors="replace")
     return _profile(entries, manifest_text, profile, source_identity, rule_set)
 
@@ -249,7 +282,8 @@ def agent_context(profile: dict[str, Any]) -> dict[str, Any]:
 
 
 def analysis_plan(channel_rows: list[dict[str, Any]], profile: dict[str, Any], selected: list[str],
-                  profile_digest: str, catalog_digest: str | None) -> dict[str, Any]:
+                  profile_digest: str, catalog_digest: str | None,
+                  policy: dict[str, Any] | None = None) -> dict[str, Any]:
     chosen = set(selected)
     def lane(row: dict[str, Any]) -> dict[str, Any]:
         return {"id": row["id"], "layer": row["layer"], "status": row["status"],
@@ -261,4 +295,6 @@ def analysis_plan(channel_rows: list[dict[str, Any]], profile: dict[str, Any], s
             "phase_2b": {"method": "governed-agent-context", "agent_context": agent_context(profile),
                          "lanes": [lane(row) for row in channel_rows if row.get("evidence_source") == "AI_ADVISORY"]},
             "repo_profile_digest": profile_digest, "scanner_catalog_digest": catalog_digest}
+    if policy is not None:
+        base["policy"] = policy
     return {**base, "digest": canonical_digest(base)}

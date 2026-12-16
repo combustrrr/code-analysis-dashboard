@@ -292,7 +292,7 @@ test('unsafe repository policy fails closed before a preview is issued',async()=
   await assert.rejects(()=>repositoryApi(post('/api/project-preview',{project_id:source.id,selection:{kind:'branch',ref:'Testing'}}),env,session,h),error=>error.status===409&&error.code==='invalid_repository_policy');
 });
 
-test('repository secret-protection posture is a selectable isolated vendor lane',async()=>{
+test('optional secret-protection posture is selectable but not in automatic baseline',async()=>{
   const source=CONFIGURED_TARGETS[0];
   const enabled=[...config.projects[0].enabled_scanners,'github-secret-protection-posture'];
   const configured={...config,scanner_catalog:catalogFor(enabled),projects:config.projects.map(project=>({
@@ -305,7 +305,7 @@ test('repository secret-protection posture is a selectable isolated vendor lane'
   const posture=result.channels.find(channel=>channel.id==='github-secret-protection-posture');
   assert.equal(posture.mode,'vendor');
   assert.equal(posture.status,'READY');
-  assert.equal(posture.default_selected,true);
+  assert.equal(posture.default_selected,false);
   assert.equal(posture.selectable,true);
 });
 
@@ -477,14 +477,15 @@ test('confirmed project launch admits the full applicable catalog and still reje
     assert.equal(choice.selectable,false);
     assert.match(choice.reason,/Security quarantine \(fail closed\):/);
   }
-  assert.equal(requested.length,SUPPORTED_SCANNERS.length-UNAVAILABLE_SCANNERS.size);
+  assert.equal(requested.length,SUPPORTED_SCANNERS.length-UNAVAILABLE_SCANNERS.size-3);
   assert.ok(requested.length>=95);
   const input={project_id:source.id,preview_token:preview.preview_token,requested_channels:requested,idempotency_key:'99999999-9999-4999-8999-999999999999'};
   assert.ok(new TextEncoder().encode(JSON.stringify(input)).byteLength>env.MAX_LAUNCH_BYTES);
   const response=await repositoryApi(post('/api/project-launch',input),env,session,h);
   assert.equal(response.status,202);
   const admitted=h.queueCalls.find(call=>call.path==='/queue/admit').body.request;
-  assert.deepEqual(admitted.requested_channels,SUPPORTED_SCANNERS.filter(channel=>!UNAVAILABLE_SCANNERS.has(channel)).sort((left,right)=>left.localeCompare(right)));
+  const policyDisabled=new Set(['ext-basedpyright','ext-pytype','ext-type-coverage']);
+  assert.deepEqual(admitted.requested_channels,SUPPORTED_SCANNERS.filter(channel=>!UNAVAILABLE_SCANNERS.has(channel)&&!policyDisabled.has(channel)).sort((left,right)=>left.localeCompare(right)));
   assert.equal(Object.hasOwn(admitted.repo_profile.capability_evidence,'target:pull-request'),false);
   assert.deepEqual(admitted.source_capabilities.evidence['target:pull-request'],['pull-request:410']);
   const validation=spawnSync('python',['-c',[
@@ -528,7 +529,15 @@ test('dashboard live request builder remains accepted by the Python queue contra
   }});
   const preview=await (await repositoryApi(post('/api/project-preview',{project_id:project.id,selection:{kind:'branch',ref:project.preferred_branch}}),env,session,h)).json();
   const requested=preview.channels.filter(channel=>channel.selectable).map(channel=>channel.id);
-  assert.equal(requested.length,99);
+  assert.equal(requested.length,84);
+  for(const channel of ['ext-basedpyright','ext-pytype','ext-type-coverage','ext-cppcheck','ext-cfn-nag','ext-modelscan']){
+    assert.equal(requested.includes(channel),false,channel);
+  }
+  for(const channel of ['ext-governed-ai-reviewer','github-secret-protection-posture']){
+    const optional=preview.channels.find(row=>row.id===channel);
+    assert.equal(optional.selectable,true,channel);
+    assert.equal(optional.default_selected,false,channel);
+  }
   const input={project_id:project.id,preview_token:preview.preview_token,requested_channels:requested,idempotency_key:'98888888-8888-4888-8888-888888888888'};
   assert.equal((await repositoryApi(post('/api/project-launch',input),env,session,h)).status,202);
   const admitted=h.queueCalls.find(call=>call.path==='/queue/admit').body.request;
@@ -568,10 +577,10 @@ test('Fast Path allows a pull-only collaborator and admits every available chann
   assert.deepEqual(h.wakeCalls,[[key,'f'.repeat(40),intent.scan_identity.slot_key,intent.tooling_sha]]);
 });
 
-test('Fast Path repeats the current users last revision and restores every available scanner',async()=>{
+test('Fast Path repeats the current users last revision and restores every default scanner',async()=>{
   const source=CONFIGURED_TARGETS[1],key='44444444-4444-4444-8444-444444444445',sha='c'.repeat(40),base='d'.repeat(40);
   const remembered={request_id:'33333333-3333-4333-8333-333333333333',status:'published',intent:{project_id:source.id,actor_id:73,selection:{kind:'pr',ref:'12'},requested_channels:['gitleaks']}};
-  const allChannels=['gitleaks','snyk','coderabbit-ai-advisory'];
+  const allChannels=['gitleaks','snyk','coderabbit-ai-advisory','ext-governed-ai-reviewer','github-secret-protection-posture'];
   const allScannerConfig={...config,scanner_catalog:catalogFor(allChannels),projects:config.projects.map(project=>({...project,enabled_scanners:allChannels}))};
   const h=helpers({queueRecent:[remembered],overrides:{
     [`repos/${EXECUTION_REPOSITORY}/contents/.github/code-analysis/projects.json?ref=main`]:{content:Buffer.from(JSON.stringify(allScannerConfig)).toString('base64')},
@@ -582,8 +591,8 @@ test('Fast Path repeats the current users last revision and restores every avail
   assert.equal(response.status,202);
   assert.deepEqual(result.selection,{kind:'pr',ref:'12'});
   assert.equal(result.selection_source,'remembered');
-  assert.deepEqual(result.requested_channels,['coderabbit-ai-advisory','gitleaks','snyk']);
-  assert.deepEqual(intent.requested_channels,['coderabbit-ai-advisory','gitleaks','snyk']);
+  assert.deepEqual(result.requested_channels,['gitleaks','snyk']);
+  assert.deepEqual(intent.requested_channels,['gitleaks','snyk']);
   assert.equal(result.pr_context.number,12);
   assert.equal(intent.target_sha,sha);
   assert.equal(intent.actor_id,73);

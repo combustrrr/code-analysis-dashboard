@@ -115,6 +115,17 @@ def build_context(target: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def completion_status(outcome_status: str, has_findings: bool) -> str:
+    """Map opt-in broker outcomes without relabeling deterministic evidence."""
+    if has_findings:
+        return "POLICY_FINDINGS"
+    if outcome_status == "succeeded":
+        return "COMPLETED_OPTIONAL"
+    if outcome_status in {"budget_denied", "redacted"}:
+        return "NOT_AVAILABLE"
+    return "OPERATIONAL_FAILURE"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--request", type=Path, required=True)
@@ -137,9 +148,10 @@ def main() -> None:
         "remediation": row["remediation"], "provenance": row["provenance"],
         "agent_id": "security-reviewer", "model_id": outcome.telemetry.get("model"),
     } for row in outcome.findings]
-    status = ("POLICY_FINDINGS" if findings else "COMPLETED_OPTIONAL"
-              if outcome.status == "quarantined" else "NOT_AVAILABLE"
-              if outcome.status in {"budget_denied", "redacted"} else "OPERATIONAL_FAILURE")
+    # Only a completed provider review may become complete advisory evidence.
+    # DLP/budget controls remain explicit unavailable states, while malformed
+    # output, provider, and settlement failures remain operational failures.
+    status = completion_status(outcome.status, bool(findings))
     args.output.write_text(json.dumps({
         "source_repository": target["source_repository"], "source_sha": target["head_sha"],
         "status": status, "reason": outcome.reason, "findings": findings,

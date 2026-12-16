@@ -1,6 +1,12 @@
 schema_version: repo-policy-v1
 
-disabled_scanners: []
+disabled_scanners:
+  - scanner_id: ext-basedpyright
+    reason: Core Pyright remains authoritative for this repository; the stricter duplicate produced 912 High type-only diagnostics that obscure security triage.
+  - scanner_id: pytype
+    reason: Core Pyright and mypy remain active; Pytype cannot finish scripts/code_analysis/repository_service.py within its bounded per-file runtime.
+  - scanner_id: type-coverage
+    reason: TypeScript compiler and ESLint remain authoritative; identifier-level coverage over tests and generated harnesses creates non-security baseline noise.
 enabled_scanners: []
 scanner_options: {}
 

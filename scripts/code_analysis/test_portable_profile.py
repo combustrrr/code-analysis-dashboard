@@ -83,7 +83,14 @@ class PortableTests(unittest.TestCase):
             kill_group.assert_called_once_with(4312)
 
     def test_reject_escape_and_malformed_commands(self):
-        for profile in [{'mode':'portable','python_root':'../secret'},{'mode':'portable','commands':{'coverage':{'argv':'pytest'}}},{'mode':'portable','commands':{'coverage':{'argv':['pytest'],'cwd':'C:/host'}}}]:
+        for profile in [
+                {'mode':'portable','python_root':'../secret'},
+                {'mode':'portable','commands':{'coverage':{'argv':'pytest'}}},
+                {'mode':'portable','commands':{'coverage':{'argv':['pytest'],'cwd':'C:/host'}}},
+                {'mode':'portable','capability_excluded_path_prefixes':['../source/']},
+                {'mode':'portable','capability_excluded_path_prefixes':['tests/','tests/']},
+                {'mode':'portable','capability_excluded_path_prefixes':['tests']},
+        ]:
             with self.assertRaises(ValueError):validate(profile)
 
     def test_coverage_retains_failed_test_exit(self):

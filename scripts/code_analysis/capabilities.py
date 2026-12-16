@@ -50,11 +50,23 @@ def contains_yaml_key(text: str, keys: set[str], *, list_item: bool = False) -> 
     return False
 
 
+def capability_excluded_path_prefixes(profile: dict | None = None) -> tuple[str, ...]:
+    values = (profile or {}).get('capability_excluded_path_prefixes', [])
+    if (not isinstance(values, list) or len(values) > 32 or len(values) != len(set(values))
+            or any(not isinstance(value, str) or len(value) <= 1 or len(value) > 512
+                   or not value.endswith('/') or "\\" in value or ':' in value
+                   or Path(value).is_absolute() or '..' in Path(value).parts for value in values)):
+        raise ValueError('capability exclusions must be unique bounded repository-relative directory prefixes')
+    return tuple(values)
+
+
 def detect_paths(paths: list[str], profile: dict | None = None) -> dict:
     """Detect capabilities from a bounded immutable Git tree without source execution."""
     if (len(paths) > MAX_FILES or any(not isinstance(path, str) or not path
                                       or len(path) > 4096 or '\x00' in path for path in paths)):
         raise ValueError('immutable source capability inventory is invalid')
+    prefixes = capability_excluded_path_prefixes(profile)
+    paths = [path for path in paths if not path.startswith(prefixes)]
     evidence: dict[str, set[str]] = {'repository': {'.'}}
 
     def add(name: str, path: str) -> None:
@@ -259,6 +271,7 @@ def detect(source: Path, profile: dict | None = None) -> dict:
     dockerfiles: list[str] = []
     dependencies: set[str] = set()
 
+    prefixes = capability_excluded_path_prefixes(profile)
     for path in root.rglob('*'):
         relative_path = path.relative_to(root)
         if any(part in IGNORED for part in relative_path.parts):
@@ -268,6 +281,8 @@ def detect(source: Path, profile: dict | None = None) -> dict:
         if len(paths) >= MAX_FILES:
             raise ValueError('immutable source capability inventory exceeds the bounded file limit')
         relative = relative_path.as_posix()
+        if relative.startswith(prefixes):
+            continue
         paths.append(relative)
         if path.name in DEPENDENCY_NAMES or re.fullmatch(r'requirements[^/]*\.txt', path.name):
             manifests.append(relative)

@@ -6,7 +6,11 @@ import unittest
 from unittest.mock import patch
 
 from scripts.code_analysis.ai_egress import AIEgressGuard, EgressBlockedError
-from scripts.code_analysis.adapters.governed_ai_reviewer import _candidate_paths, _fetch_windows
+from scripts.code_analysis.adapters.governed_ai_reviewer import (
+    _candidate_paths,
+    _fetch_windows,
+    completion_status,
+)
 from scripts.code_analysis.governed_ai import (
     CONTROL_PLANE_TIMEOUT_SECONDS,
     PROMPT,
@@ -96,6 +100,14 @@ class BlocksAfterReservation(AIEgressGuard):
 
 
 class GovernedAIPilotTests(unittest.TestCase):
+    def test_only_completed_provider_review_becomes_complete_advisory_evidence(self):
+        self.assertEqual(completion_status("succeeded", False), "COMPLETED_OPTIONAL")
+        for status in ("redacted", "budget_denied"):
+            self.assertEqual(completion_status(status, False), "NOT_AVAILABLE")
+        self.assertEqual(completion_status("quarantined", False), "OPERATIONAL_FAILURE")
+        self.assertEqual(completion_status("succeeded", True), "POLICY_FINDINGS")
+        self.assertEqual(completion_status("provider_failed", False), "OPERATIONAL_FAILURE")
+
     def test_worker_and_adapter_share_the_versioned_prompt_identity(self):
         worker_source = (
             Path(__file__).resolve().parents[2] / "analysis-launcher" / "ai-governance.mjs"

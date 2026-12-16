@@ -21,6 +21,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     dotenv_linter,
     editorconfig_checker,
     grype,
+    gitlint,
     import_linter_config,
     kotlin_sources,
     kube_linter,
@@ -46,6 +47,18 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_gitlint_uses_a_valid_virtual_commit_message_location(self):
+        revision = subprocess.CompletedProcess(['git'], 0, 'subject\n', '')
+        diagnostic = subprocess.CompletedProcess(['gitlint'], 1, '1: B1\n', '')
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            native = source / 'native.json'
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       side_effect=[revision, diagnostic]):
+                findings = gitlint(['gitlint'], source, native)
+        self.assertEqual(findings[0]['file'], 'COMMIT_MESSAGE')
+        self.assertEqual(findings[0]['start_line'], 1)
+
     def test_kotlin_source_inventory_normalizes_mixed_case_suffixes(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory)

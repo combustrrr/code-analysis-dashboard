@@ -1,8 +1,19 @@
 ﻿// Pure repository-profile policy. Keep discovery and validation independent from routing.
+
+export function capabilityExcludedPathPrefixes(profile={}) {
+  const values=profile.capability_excluded_path_prefixes||[];
+  const path=value=>typeof value==='string'&&value.length>1&&value.length<=512&&value.endsWith('/')&&!value.includes('\\')&&!value.includes(':')&&!value.startsWith('/')&&!value.split('/').includes('..');
+  if(!Array.isArray(values)||values.length>32||values.some(value=>!path(value))||new Set(values).size!==values.length)throw new Error('Capability exclusions must be unique bounded repository-relative directory prefixes.');
+  return values;
+}
+
+export const capabilityPathExcluded=(path,profile={})=>capabilityExcludedPathPrefixes(profile).some(prefix=>path.startsWith(prefix));
+
 export function validatePortableProfile(profile) {
   const path = p => typeof p === 'string' && p.length > 0 && !p.includes('\\') && !p.includes(':') && !p.startsWith('/') && !p.split('/').includes('..');
   const frontendFields=['javascript_install_command','javascript_test_command','frontend_build_command','frontend_preview_command','frontend_preview_url','frontend_lighthouse_budgets'];
-  if (!profile || !['portable','code-analysis-dashboard'].includes(profile.mode) || Object.keys(profile).some(k => !['mode', 'python_root', 'javascript_root', 'commands', ...frontendFields].includes(k))) throw new Error('Use the reviewed Code Analysis Dashboard profile with explicit paths and command adapters.');
+  if (!profile || !['portable','code-analysis-dashboard'].includes(profile.mode) || Object.keys(profile).some(k => !['mode', 'python_root', 'javascript_root', 'commands', 'capability_excluded_path_prefixes', ...frontendFields].includes(k))) throw new Error('Use the reviewed Code Analysis Dashboard profile with explicit paths and command adapters.');
+  capabilityExcludedPathPrefixes(profile);
   for (const key of ['python_root', 'javascript_root']) if (key in profile && !path(profile[key])) throw new Error('Profile paths must stay inside the repository.');
   const commands = profile.commands || {};
   if (typeof commands !== 'object' || Array.isArray(commands)) throw new Error('Commands must be an object.');
@@ -63,6 +74,7 @@ export function compareCodePoints(left, right) {
 
 export function detectedCapabilities(paths,profile={}){
   if(!Array.isArray(paths)||paths.length>200000||paths.some(path=>typeof path!=='string'||path.length>4096||path.includes('\0')))throw new Error('Immutable source capability inventory is invalid.');
+  paths=paths.filter(path=>!capabilityPathExcluded(path,profile));
   const evidence=new Map([['repository',new Set(['.'])]]),add=(name,path)=>{if(!evidence.has(name))evidence.set(name,new Set());if(evidence.get(name).size<100)evidence.get(name).add(path);};
   // Match the checkout detector's first 100 paths in Unicode code-point order.
   for(const path of [...paths].sort(compareCodePoints)){

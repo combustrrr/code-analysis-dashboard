@@ -130,6 +130,9 @@ class ScannerAccessTests(unittest.TestCase):
         self.assertNotIn('actions/checkout@', yaml.safe_dump(posture))
         self.assertNotIn('secret-scanning-alert-numbers', yaml.safe_dump(posture))
         self.assertIn("--jq 'length'", yaml.safe_dump(posture))
+        posture_script = next(step['run'] for step in posture['steps']
+                              if step.get('name') == 'Observe secret scanning and push protection without alert contents')
+        self.assertIn('status=CONFIGURED_PARTIAL', posture_script)
         upload = next(step for step in posture['steps'] if step.get('uses', '').startswith('actions/upload-artifact@'))['with']
         self.assertIn('fromJSON(inputs.target).scan_identity.key', upload['name'])
         self.assertTrue(upload['name'].endswith('-${{ inputs.request_id }}'))
