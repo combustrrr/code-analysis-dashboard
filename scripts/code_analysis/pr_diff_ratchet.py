@@ -64,7 +64,8 @@ def _normalize(rows: object, exclusions: list[str]) -> dict[str, dict[str, Any]]
 
 def _counts(rows: list[dict[str, Any]]) -> dict[str, int]:
     values = Counter(row["severity"].lower() for row in rows)
-    return {name: values.get(name, 0) for name in ("critical", "high", "medium", "low", "info")}
+    return {name: values.get(name, 0) for name in
+            ("critical", "high", "medium", "low", "info", "unknown")}
 
 
 def _validate_identity(identity: dict[str, Any]) -> dict[str, Any]:
@@ -132,7 +133,10 @@ def build_ratchet(*, current_findings: object, baseline_findings: object | None,
     fixed = [baseline[key] for key in fixed_ids]
     existing = [current[key] for key in existing_ids]
     threshold = SEVERITY_ORDER[severity_threshold.upper()]
-    blockers = [row for row in net_new if SEVERITY_ORDER[row["severity"]] >= threshold]
+    # An unclassified net-new finding cannot be proven below the configured threshold.
+    # Advisory mode remains non-blocking, while enforcing mode fails closed.
+    blockers = [row for row in net_new if row["severity"] == "UNKNOWN"
+                or SEVERITY_ORDER[row["severity"]] >= threshold]
     conclusion = ("incomplete" if evidence_state != "complete" else
                   "failure" if mode == "enforcing" and blockers else
                   "neutral" if mode == "advisory" and blockers else "success")

@@ -1391,20 +1391,35 @@ def secretlint(executable: list[str], source: Path, native: Path) -> list[dict]:
     for file_result in document:
         safe = clean_path(source, file_result.get('filePath') or file_result.get('fileName') or '')
         messages = []
-        for row in file_result.get('messages') or []:
-            public = {key: row.get(key) for key in ('ruleId', 'message', 'severity', 'line', 'column')}
+        for message_index, row in enumerate(file_result.get('messages') or []):
+            raw_location = row.get('loc')
+            location = raw_location if isinstance(raw_location, dict) else {}
+            raw_location_start = location.get('start')
+            location_start = raw_location_start if isinstance(raw_location_start, dict) else {}
+            native_line = row.get('line')
+            if not isinstance(native_line, int) or isinstance(native_line, bool) or native_line <= 0:
+                native_line = location_start.get('line')
+            native_column = row.get('column')
+            if not isinstance(native_column, int) or isinstance(native_column, bool) or native_column <= 0:
+                native_column = location_start.get('column')
+            has_location = (isinstance(native_line, int) and not isinstance(native_line, bool)
+                            and native_line > 0)
+            start_line = native_line if has_location else 0
+            safe_column = (native_column if isinstance(native_column, int)
+                           and not isinstance(native_column, bool) and native_column > 0 else None)
+            public = {key: row.get(key) for key in ('ruleId', 'message', 'severity')}
+            public.update({'line': start_line or None, 'column': safe_column})
             messages.append(public)
             native_severity = row.get('severity')
             severity = {2: 'HIGH', 1: 'MEDIUM', 'error': 'HIGH', 'warning': 'MEDIUM'}.get(
                 native_severity)
             if severity is None:
                 raise ValueError('Secretlint reported an unsupported native severity')
-            native_line = row.get('line')
-            start_line = native_line if isinstance(native_line, int) and not isinstance(native_line, bool) \
-                and native_line > 0 else 1
+            native_id = (f'{start_line}:{safe_column or 0}:{row.get("ruleId")}' if has_location else
+                         f'unknown-location:{message_index}:{row.get("ruleId")}')
             findings.append(finding(row.get('ruleId') or 'secretlint', row.get('message'), severity,
                                     safe, start_line,
-                                    native_id=f"{row.get('line')}:{row.get('column')}:{row.get('ruleId')}"))
+                                    native_id=native_id))
         sanitized.append({'file': safe, 'messages': messages})
     native.write_text(json.dumps(sanitized, sort_keys=True), encoding='utf-8')
     return findings

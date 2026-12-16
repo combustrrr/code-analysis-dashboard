@@ -68,10 +68,40 @@ class PortfolioScannerAdapterTests(unittest.TestCase):
                 finding_row, = secretlint(['secretlint'], source, native)
 
             self.assertEqual(finding_row['severity'], 'HIGH')
-            self.assertEqual(finding_row['start_line'], 1)
+            self.assertEqual(finding_row['start_line'], 0)
             retained = json.loads(native.read_text(encoding='utf-8'))
             self.assertEqual(retained[0]['messages'][0]['severity'], 'error')
             self.assertEqual(finding_row['message'], 'value withheld')
+
+    def test_secretlint_preserves_nested_location_and_distinguishes_locationless_messages(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            native = source / 'native.json'
+
+            def run(command, **_kwargs):
+                report = Path(next(value.split('=', 1)[1] for value in command
+                                   if value.startswith('--output=')))
+                report.write_text(json.dumps([{
+                    'filePath': str(source / 'example.txt'),
+                    'messages': [
+                        {'ruleId': '@secretlint/test', 'message': 'first withheld',
+                         'severity': 'warning', 'loc': {'start': {'line': 7, 'column': 3}}},
+                        {'ruleId': '@secretlint/test', 'message': 'second withheld',
+                         'severity': 'error', 'line': None, 'column': None},
+                    ],
+                }]), encoding='utf-8')
+                return subprocess.CompletedProcess(command, 0, '', '')
+
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       side_effect=run):
+                findings = secretlint(['secretlint'], source, native)
+
+            self.assertEqual([row['start_line'] for row in findings], [7, 0])
+            self.assertEqual([row['severity'] for row in findings], ['MEDIUM', 'HIGH'])
+            self.assertNotEqual(findings[0]['native_result_id'], findings[1]['native_result_id'])
+            retained = json.loads(native.read_text(encoding='utf-8'))
+            self.assertEqual(retained[0]['messages'][0]['line'], 7)
+            self.assertEqual(retained[0]['messages'][0]['column'], 3)
 
     def test_secretlint_rejects_unreviewed_native_severity(self):
         with tempfile.TemporaryDirectory() as temporary:

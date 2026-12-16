@@ -26,9 +26,12 @@ class PrDiffRatchetTests(unittest.TestCase):
         self.assertEqual(document["summary"], {
             "net_new": 1, "fixed": 1, "existing_baseline": 1, "blocking": 1,
             "by_severity": {
-                "net_new": {"critical": 1, "high": 0, "medium": 0, "low": 0, "info": 0},
-                "fixed": {"critical": 0, "high": 0, "medium": 0, "low": 1, "info": 0},
-                "existing_baseline": {"critical": 0, "high": 1, "medium": 0, "low": 0, "info": 0},
+                "net_new": {"critical": 1, "high": 0, "medium": 0, "low": 0, "info": 0,
+                            "unknown": 0},
+                "fixed": {"critical": 0, "high": 0, "medium": 0, "low": 1, "info": 0,
+                          "unknown": 0},
+                "existing_baseline": {"critical": 0, "high": 1, "medium": 0, "low": 0,
+                                      "info": 0, "unknown": 0},
             },
         })
         self.assertEqual([row["partialFingerprints"]["codeAnalysisFindingId/v1"]
@@ -56,15 +59,22 @@ class PrDiffRatchetTests(unittest.TestCase):
         self.assertEqual(document["summary"]["net_new"], 1)
         self.assertEqual(sarif["runs"][0]["results"][0]["locations"][0]["physicalLocation"]["artifactLocation"]["uri"], "src/real.py")
 
-    def test_unknown_canonical_severity_is_classified_as_non_blocking_note(self):
+    def test_unknown_canonical_severity_is_advisory_note_and_enforcement_blocker(self):
         document, sarif = build_ratchet(
             current_findings=[finding("1", severity="UNKNOWN", line=0)], baseline_findings=[],
             identity=identity(), baseline_scan_key="e" * 64, mode="enforcing")
         self.assertEqual(document["summary"]["net_new"], 1)
-        self.assertEqual(document["summary"]["blocking"], 0)
+        self.assertEqual(document["summary"]["blocking"], 1)
+        self.assertEqual(document["summary"]["by_severity"]["net_new"]["unknown"], 1)
         self.assertEqual(document["classifications"]["net_new"][0]["severity"], "UNKNOWN")
         self.assertEqual(sarif["runs"][0]["results"][0]["level"], "note")
-        self.assertEqual(exit_code(document), 0)
+        self.assertEqual(exit_code(document), 1)
+
+        advisory, _ = build_ratchet(
+            current_findings=[finding("1", severity="UNKNOWN", line=0)], baseline_findings=[],
+            identity=identity(), baseline_scan_key="e" * 64, mode="advisory")
+        self.assertEqual(advisory["conclusion"], "neutral")
+        self.assertEqual(exit_code(advisory), 0)
 
     def test_unknown_is_not_an_allowed_enforcement_threshold(self):
         with self.assertRaisesRegex(RatchetEvidenceError, "mode or severity threshold"):

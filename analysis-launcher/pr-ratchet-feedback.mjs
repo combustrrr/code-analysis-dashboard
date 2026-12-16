@@ -1,13 +1,13 @@
 const SHA=/^[a-f0-9]{40}$/i,DIGEST=/^[a-f0-9]{64}$/i,REPOSITORY=/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const FINDING=/^(?:sid-v1|ai-finding-v1|external-sarif-v1):[a-f0-9]{64}$/i,SAFE_PATH=/^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[A-Za-z0-9._\/@+\[\]-]+$/;
 const MARKER='<!-- code-analysis-pr-diff-ratchet:v1 -->';
-const COUNTS=new Set(['critical','high','medium','low','info']);
+const LEGACY_COUNTS=new Set(['critical','high','medium','low','info']),COUNTS=new Set([...LEGACY_COUNTS,'unknown']);
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const exact=(value,keys)=>object(value)&&Object.keys(value).every(key=>keys.has(key))&&[...keys].every(key=>Object.hasOwn(value,key));
 const boundedCount=value=>Number.isSafeInteger(value)&&value>=0&&value<=100000;
 const githubObjectId=value=>Number.isSafeInteger(value)&&value>0?String(value):null;
 
-function validateCounts(value){return exact(value,COUNTS)&&[...COUNTS].every(key=>boundedCount(value[key]));}
+function validateCounts(value){const keys=Object.hasOwn(value||{},'unknown')?COUNTS:LEGACY_COUNTS;return exact(value,keys)&&[...keys].every(key=>boundedCount(value[key]));}
 
 export function validatePrRatchetFeedback(value){
  const keys=new Set(['schema_version','repository','repository_id','admission','identity','mode','evidence_state','severity_threshold','summary','sarif']),identityKeys=new Set(['repo_id','branch_name','pr_number','head_sha','base_sha','scan_key','tooling_sha','workflow_run_id','workflow_run_attempt']),summaryKeys=new Set(['net_new','fixed','existing_baseline','blocking','by_severity']),severityKeys=new Set(['net_new','fixed','existing_baseline']);
@@ -18,7 +18,7 @@ export function validatePrRatchetFeedback(value){
 
 export function ratchetComment(value,dashboardUrl){
  const count=value.summary.by_severity.net_new,link=`${dashboardUrl.replace(/\/$/,'')}/#/projects/${value.repository_id}/issues?target=${value.identity.scan_key}`;
- return `${MARKER}\n## Code Analysis PR diff ratchet\n\n**+${value.summary.net_new} new / -${value.summary.fixed} fixed / ${value.summary.existing_baseline} baseline** · ${value.mode} · threshold ${value.severity_threshold}\n\n| Severity | Critical | High | Medium | Low | Info |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| Net new | ${count.critical} | ${count.high} | ${count.medium} | ${count.low} | ${count.info} |\n\nEvidence: **${value.evidence_state.replaceAll('_',' ')}**. Blocking findings: **${value.summary.blocking}**.\n\n[Open this exact PR scan in the dashboard](${link})\n`;
+ return `${MARKER}\n## Code Analysis PR diff ratchet\n\n**+${value.summary.net_new} new / -${value.summary.fixed} fixed / ${value.summary.existing_baseline} baseline** · ${value.mode} · threshold ${value.severity_threshold}\n\n| Severity | Critical | High | Medium | Low | Info | Unknown |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: |\n| Net new | ${count.critical} | ${count.high} | ${count.medium} | ${count.low} | ${count.info} | ${count.unknown||0} |\n\nEvidence: **${value.evidence_state.replaceAll('_',' ')}**. Blocking findings: **${value.summary.blocking}**.\n\n[Open this exact PR scan in the dashboard](${link})\n`;
 }
 
 export async function publishPrRatchetFeedback(value,{authorizeScope,githubApi,dashboardUrl}){
