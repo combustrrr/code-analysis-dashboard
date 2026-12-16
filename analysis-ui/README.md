@@ -10,6 +10,7 @@ framework is shipped to browsers.
 | Application shell | `src/AppShell.tsx` |
 | Modern route contract | `src/appRoutes.ts` |
 | Theme tokens | `src/ui.css` |
+| Responsive screen composition | `src/responsive-workspace.css` |
 | Native controls and icons | `src/ui.tsx`, `src/icons.tsx` |
 | Fixed target selection | `src/Repositories.tsx` |
 | Organization onboarding and setup preview | `src/RepositoryOnboarding.tsx` |
@@ -31,12 +32,16 @@ never receives an installation token and cannot directly admit a repository for 
 Signed-in users land on Projects and follow one workflow: review current evidence,
 start analysis when authorized, inspect progress in the project, review Issues, and
 download from Report. Activity has no route or navigation entry. Each project has only
-Overview, Issues, and Report navigation. The persistent evidence rail keeps repository,
+Overview, Issues, Coverage, and Reports navigation. The persistent evidence rail keeps repository,
 immutable revision, scanner coverage, publication time, and run state visible.
 Operational detail is consolidated in global Settings. The shell is branded **Code Analysis** with the endorsement
 **IIT Bombay Trust Lab × Mphasis**; dark mode is the default and light mode is fully
 supported from the shared token source. Manrope is bundled for interface copy, Sora for product headings,
 and IBM Plex Mono is reserved for SHAs, branches, rules, and run identifiers.
+Large (`>=1280px`), medium (`768-1279px`), and small (`<768px`) profiles use
+deliberate compositions from the same evidence payload. Run Analysis and small/medium
+Issue Detail are route screens rather than desktop dialogs. Small Overview progressively
+reveals supporting distributions without loading findings pages or a device-specific API.
 The dashboard includes a **Threat Report** view for newly published analyses. It
 summarizes severity/category coverage and deterministic catalog guidance, then links
 back to Issues for scanner evidence. Reports can be copied as authenticated private

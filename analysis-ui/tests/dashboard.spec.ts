@@ -83,6 +83,7 @@ test.describe('production shell',()=>{
   await severityOptions.first().click();
   await severityOptions.first().click();
   await expect.poll(async()=>new URL(page.url()).hash.match(/severity=/g)?.length||0).toBe(2);
+  await page.locator('.path-multi-picker summary').first().click();
   await expect(page.getByLabel('Location',{exact:true})).toBeVisible();
   await page.getByLabel('Location',{exact:true}).fill('Any file and line');
   await expect(page).toHaveURL(/location=located/);
@@ -283,33 +284,73 @@ test.describe('production shell',()=>{
    documentWidth:document.documentElement.scrollWidth,
    viewportWidth:window.innerWidth,
    tabs:[...document.querySelectorAll('.project-navigation .ant-tabs-tab')].map(item=>item.getBoundingClientRect()),
+	   tabStrip:(()=>{const item=document.querySelector('.project-navigation .ant-tabs-nav') as HTMLElement|null;return item?{client:item.clientWidth,scroll:item.scrollWidth,right:item.getBoundingClientRect().right}:null;})(),
+	   shellTargets:[...document.querySelectorAll('.shell-links a')].map(item=>item.getBoundingClientRect()),
    firstRow:document.querySelector('.issues-table .ant-table-row')?.getBoundingClientRect(),
   }));
   expect(geometry.documentWidth).toBe(geometry.viewportWidth);
   expect(geometry.tabs).toHaveLength(4);
-  expect(new Set(geometry.tabs.map(tab=>Math.round(tab.top))).size).toBe(2);
+  expect(new Set(geometry.tabs.map(tab=>Math.round(tab.top))).size).toBe(1);
+	  expect(geometry.tabStrip?.scroll).toBeLessThanOrEqual(geometry.tabStrip?.client||0);
+	  expect(geometry.tabStrip?.right).toBeLessThanOrEqual(geometry.viewportWidth);
+	  expect(geometry.shellTargets.every(target=>target.width>=44&&target.height>=44)).toBe(true);
   expect(geometry.firstRow?.width).toBeLessThanOrEqual(370);
  });
 
- test('mobile finding detail opens as a bounded full-screen evidence sheet',async({page})=>{
+ test('mobile finding detail opens as a bounded dedicated screen',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await page.goto(PROJECT+'/issues');
   await expect(page.getByRole('heading',{name:'Findings to investigate'})).toBeVisible();
   await expect(page.locator('.issues-table .ant-table-row')).toHaveCount(20);
   await page.locator('.issue-link').first().click();
-  const dialog=page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-  await expect(dialog.locator(':scope > header')).toContainText('Issue detail');
-  await expect(dialog.getByRole('button',{name:'Close'})).toHaveCSS('min-height','44px');
-  const geometry=await dialog.evaluate(element=>{
-   const rect=element.getBoundingClientRect(),body=element.querySelector('.ant-drawer-body') as HTMLElement|null,source=element.querySelector('.source') as HTMLElement|null;
-   return{left:rect.left,right:rect.right,width:rect.width,viewport:window.innerWidth,bodyWidth:body?.clientWidth||0,bodyScrollWidth:body?.scrollWidth||0,sourceWidth:source?.clientWidth||0};
+  const screen=page.locator('.issue-detail-screen');
+  await expect(screen).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(screen.getByRole('heading',{name:'Issue detail'})).toBeVisible();
+  await expect(screen.getByRole('button',{name:'Back to findings'})).toHaveCSS('min-height','44px');
+  const geometry=await screen.evaluate(element=>{
+   const rect=element.getBoundingClientRect(),source=element.querySelector('.source') as HTMLElement|null;
+   return{left:rect.left,right:rect.right,width:rect.width,viewport:window.innerWidth,documentWidth:document.documentElement.scrollWidth,sourceWidth:source?.clientWidth||0};
   });
-  expect(geometry.left).toBe(0);
-  expect(geometry.right).toBe(geometry.viewport);
-  expect(geometry.width).toBe(geometry.viewport);
-  expect(geometry.bodyScrollWidth).toBeLessThanOrEqual(geometry.bodyWidth);
-  expect(geometry.sourceWidth).toBeLessThanOrEqual(geometry.bodyWidth);
+  expect(geometry.left).toBeGreaterThanOrEqual(0);
+  expect(geometry.right).toBeLessThanOrEqual(geometry.viewport);
+  expect(geometry.documentWidth).toBe(geometry.viewport);
+  expect(geometry.sourceWidth).toBeLessThanOrEqual(geometry.width);
+ });
+
+ test('medium finding detail uses the dedicated route screen rather than a split desktop pane',async({page})=>{
+  await page.setViewportSize({width:1024,height:900});
+  await page.goto(PROJECT+'/issues');
+  await expect(page.locator('.issue-link').first()).toBeVisible();
+  await page.locator('.issue-link').first().click();
+  await expect(page.locator('.issue-detail-screen')).toBeVisible();
+  await expect(page.locator('.findings-workspace.split')).toHaveCount(0);
+  await expect(page.locator('.evidence-panel')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+ });
+
+ test('overview density adapts from large canvas to focused small screen without extra evidence requests',async({page})=>{
+  const reportRequests:string[]=[];
+  page.on('request',request=>{if(request.url().includes('/data/reports/retained/'))reportRequests.push(request.url());});
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(PROJECT);
+  await expect(page.getByRole('heading',{name:'Where should the review focus?'})).toBeVisible();
+  await expect(page.locator('.overview-chart')).toHaveCount(5);
+  await expect.poll(()=>page.locator('.revision-ribbon').evaluate(element=>element.scrollWidth<=element.clientWidth&&[...element.children].every(child=>child.getBoundingClientRect().right<=element.getBoundingClientRect().right+1))).toBe(true);
+  await page.setViewportSize({width:1024,height:900});
+  await expect(page.locator('.overview-chart')).toHaveCount(5);
+  await expect.poll(()=>page.locator('.revision-ribbon').evaluate(element=>element.scrollWidth<=element.clientWidth&&[...element.children].every(child=>child.getBoundingClientRect().right<=element.getBoundingClientRect().right+1))).toBe(true);
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.locator('.overview-chart')).toHaveCount(1);
+  await expect(page.getByRole('button',{name:'Explore full evidence map'})).toBeVisible();
+  const before=reportRequests.length;
+  await page.getByRole('button',{name:'Explore full evidence map'}).click();
+  await expect(page.locator('.overview-chart')).toHaveCount(5);
+  expect(reportRequests).toHaveLength(before);
+  const geometry=await page.evaluate(()=>({documentWidth:document.documentElement.scrollWidth,viewportWidth:innerWidth}));
+  expect(geometry.documentWidth).toBe(geometry.viewportWidth);
+  expect(reportRequests.some(url=>url.includes('findings-catalog')||url.includes('findings-pages'))).toBe(false);
+  expect(reportRequests.some(url=>url.endsWith('/project-overview.json'))).toBe(true);
  });
 
  test('in-workspace route changes preserve the reading position',async({page})=>{
@@ -442,7 +483,15 @@ test.describe('production shell',()=>{
   await page.goto(PROJECT+'/issues');
   await expect(page.locator('.issue-link').first()).toBeVisible();
   await page.locator('.issue-link').first().click();
-  await expect(page.getByRole('dialog',{name:'Issue detail'})).toBeVisible();
+  await expect(page.locator('.issue-detail-screen')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expectAxeClean(page);
+  await page.goto(PROJECT);
+  await page.evaluate(()=>{
+   document.documentElement.dataset.motion='reduced';
+   document.documentElement.dataset.theme='light';
+  });
+  await page.waitForTimeout(50);
   await expectAxeClean(page);
  });
 
@@ -514,7 +563,15 @@ test.describe('production shell',()=>{
   await page.goto(PROJECT);
   await page.getByRole('link',{name:'Run analysis'}).click();
   await expect(page).toHaveURL(/#\/projects\/1278177697\/run$/);
-  await expect(page.getByRole('dialog',{name:'Run analysis'})).toBeVisible();
+  await expect(page.locator('.analysis-configurator-screen')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Run analysis',level:1})).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.revision-ribbon')).toHaveCount(1);
+  await expect(page.locator('.revision-ribbon')).toContainText('2c38720d0b68');
+  await expect(page.locator('.revision-ribbon')).toContainText('2 of 4');
+  await expect(page.locator('.analysis-screen-heading')).toContainText('combustrrr/Agentic-Kibana');
+  await expect(page.locator('.analysis-screen-heading')).not.toContainText('combustrrr/code-analysis-dashboard');
+  await expect(page.locator('main h1')).toHaveCount(1);
   await expect(page.getByRole('button',{name:/Fast analysis/})).toBeVisible();
   await page.getByRole('button',{name:/Configure analysis/}).click();
   await expect(page.getByLabel('Full commit SHA')).toBeVisible();

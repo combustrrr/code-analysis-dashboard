@@ -1,0 +1,518 @@
+/* Phase 7 responsive screen system.
+ * This final layer owns composition across large, medium, and small screens.
+ * Existing evidence, identity, and authorization contracts remain unchanged. */
+
+:root {
+  --workspace-paper: #0d0f18;
+  --workspace-panel: #151824;
+  --workspace-panel-raised: #1d2030;
+  --workspace-line: #343648;
+  --workspace-ink: #f5f4f8;
+  --workspace-muted: #b2afbd;
+  --workspace-trust: #47bff1;
+  --workspace-accent: #d875c2;
+  --workspace-primary: #aa4094;
+  --workspace-attention: #efb663;
+  --chart-critical: #f22972;
+  --chart-high: #e35870;
+  --chart-medium: #dfa33b;
+  --chart-low: #6f8fe4;
+  --chart-info: #42c5db;
+  --chart-unknown: #91a5c3;
+  --workspace-page-gutter: clamp(18px, 2.4vw, 40px);
+  --workspace-measure: 1560px;
+}
+
+:root[data-theme="light"] {
+  --workspace-paper: #f7f8fb;
+  --workspace-panel: #ffffff;
+  --workspace-panel-raised: #f1f1f6;
+  --workspace-line: #d9d8e3;
+  --workspace-ink: #171825;
+  --workspace-muted: #625f6d;
+  --workspace-trust: #006f9f;
+  --workspace-accent: #aa4094;
+  --workspace-primary: #963681;
+  --workspace-attention: #9a6319;
+  --chart-critical: #b70f50;
+  --chart-high: #ad3349;
+  --chart-medium: #8a590d;
+  --chart-low: #365cae;
+  --chart-info: #006f87;
+  --chart-unknown: #586b82;
+}
+
+.application-shell {
+  color: var(--workspace-ink);
+  background: var(--workspace-paper);
+}
+
+.shell-header {
+  min-height: 72px;
+  padding-inline: var(--workspace-page-gutter);
+  border-bottom-color: color-mix(in srgb, var(--workspace-line) 82%, transparent);
+  background: color-mix(in srgb, var(--workspace-paper) 92%, transparent);
+}
+
+.shell-links a.active {
+  box-shadow: inset 0 -2px var(--workspace-accent);
+}
+
+.project-workspace {
+  width: min(100%, var(--workspace-measure));
+  max-width: none !important;
+  box-sizing: border-box;
+  padding: 24px var(--workspace-page-gutter) 64px !important;
+}
+
+.application-shell .revision-ribbon {
+  grid-template-columns: minmax(220px, 1.45fr) repeat(5, minmax(104px, .62fr)) minmax(164px, .9fr) !important;
+  gap: 16px !important;
+  padding: 16px 18px !important;
+  border-left-color: var(--workspace-accent) !important;
+  border-radius: 10px !important;
+  background: color-mix(in srgb, var(--workspace-panel) 94%, var(--workspace-accent)) !important;
+  box-shadow: none !important;
+}
+
+.application-shell .revision-ribbon:has(.revision-target) {
+  grid-template-columns: minmax(180px, 1.2fr) minmax(170px, 1.1fr) repeat(5, minmax(104px, .58fr)) minmax(150px, .82fr) !important;
+}
+
+.revision-repository strong,
+.revision-fact strong {
+  color: var(--workspace-ink);
+}
+
+.application-shell .revision-freshness {
+  grid-column: auto;
+  order: 2;
+  justify-self: start !important;
+}
+
+.application-shell .revision-freshness .ant-tag {
+  border-color: color-mix(in srgb, var(--workspace-attention) 50%, var(--workspace-line));
+  color: var(--workspace-ink);
+  background: color-mix(in srgb, var(--workspace-attention) 10%, transparent);
+}
+
+.analysis-entry {
+  border-left: 3px solid var(--workspace-accent) !important;
+  background: var(--workspace-panel) !important;
+  box-shadow: none !important;
+}
+
+.application-shell .ant-btn-primary,
+.application-shell .project-action-primary {
+  border-color: var(--workspace-primary) !important;
+  background: var(--workspace-primary) !important;
+  color: #fff !important;
+}
+
+.project-navigation .ant-tabs-nav {
+  position: sticky !important;
+  top: 72px !important;
+  z-index: 40 !important;
+  width: 100% !important;
+  border-radius: 0 !important;
+  border-width: 0 0 1px !important;
+  background: color-mix(in srgb, var(--workspace-paper) 94%, transparent) !important;
+  backdrop-filter: blur(16px);
+}
+
+.project-navigation .ant-tabs-nav-list {
+  min-width: max-content;
+}
+
+.project-navigation .ant-tabs-tab {
+  min-height: 44px !important;
+  border-radius: 0 !important;
+}
+
+.overview-brief,
+.overview-guidance,
+.overview-evidence-grid > .panel,
+.issues-heading,
+.findings-list,
+.coverage-card,
+.report-workspace-heading {
+  box-shadow: none !important;
+}
+
+.overview-mobile-disclosure {
+  display: none;
+}
+
+.overview-evidence-grid {
+  align-items: start !important;
+}
+
+.overview-evidence-grid > .panel {
+  height: auto !important;
+}
+
+.analysis-configurator-screen {
+  width: min(100%, 1120px) !important;
+  max-width: none !important;
+  margin: 0 auto;
+}
+
+.analysis-run-route .revision-ribbon {
+  margin-bottom: 28px;
+}
+
+.analysis-screen-heading,
+.issue-detail-screen-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px;
+  padding: 0 0 24px;
+  border-bottom: 1px solid var(--workspace-line);
+}
+
+.analysis-screen-heading h1,
+.issue-detail-screen-heading h2 {
+  margin: 6px 0 8px;
+  font-family: Sora, sans-serif;
+  font-size: clamp(28px, 4vw, 46px);
+  line-height: 1.08;
+  letter-spacing: -.04em;
+}
+
+.analysis-screen-heading p,
+.issue-detail-screen-heading p {
+  max-width: 720px;
+  margin: 0;
+  color: var(--workspace-muted);
+  line-height: 1.6;
+}
+
+.analysis-screen-body {
+  padding-top: 28px;
+}
+
+.analysis-configurator-screen .analysis-mode-picker,
+.analysis-configurator-screen .revision-choice,
+.analysis-configurator-screen .channel-configurator,
+.analysis-configurator-screen .analysis-review,
+.analysis-configurator-screen .fast-path {
+  width: min(100%, 920px);
+  margin-inline: auto;
+}
+
+.issue-detail-route .project-navigation,
+.issue-detail-route .workspace-tab-issues,
+.issue-detail-route .analysis-entry {
+  display: none;
+}
+
+.issue-detail-screen {
+  width: min(100%, 1080px);
+  margin: 28px auto 0;
+}
+
+.issue-detail-screen .evidence-content {
+  padding-top: 24px;
+}
+
+.issue-detail-screen .evidence-content > h2 {
+  max-width: 900px;
+  font: 650 clamp(26px, 4vw, 42px)/1.18 Sora, sans-serif;
+  letter-spacing: -.035em;
+}
+
+.issue-detail-screen .issue-evidence-map {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (min-width: 1280px) {
+  .overview-evidence-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1279px) {
+  .project-workspace {
+    padding-inline: clamp(20px, 3vw, 34px) !important;
+  }
+
+  .shell-header {
+    grid-template-columns: minmax(190px, 1fr) auto !important;
+  }
+
+  .shell-context,
+  .shell-user {
+    display: none !important;
+  }
+
+  .application-shell .revision-ribbon {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+
+  .application-shell .revision-ribbon:has(.revision-target) {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+
+  .application-shell .revision-repository,
+  .application-shell .revision-target {
+    grid-column: span 2;
+  }
+
+  .application-shell .revision-freshness {
+    grid-column: auto;
+    align-self: center;
+  }
+
+  .application-shell .revision-ribbon:has(.revision-target) .revision-freshness {
+    grid-column: span 3;
+  }
+
+  .overview-brief {
+    grid-template-columns: minmax(0, 1.15fr) minmax(330px, .85fr) !important;
+  }
+
+  .application-shell .overview-evidence-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  .application-shell .overview-evidence-grid > .panel:nth-child(n) {
+    grid-column: auto !important;
+  }
+
+  .application-shell .overview-evidence-grid > .investigation-panel {
+    grid-column: 1 / -1 !important;
+  }
+}
+
+@media (max-width: 767px) {
+  :root {
+    --workspace-page-gutter: 12px;
+  }
+
+  .shell-header {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    min-height: 64px;
+    gap: 10px;
+  }
+
+  .shell-context,
+  .shell-user,
+  .shell-native-button,
+  .shell-links a span {
+    display: none !important;
+  }
+
+  .shell-actions {
+    gap: 4px;
+  }
+
+  .shell-links a {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 !important;
+    justify-content: center;
+  }
+
+  .project-workspace {
+    padding-top: 14px !important;
+  }
+
+  .application-shell .revision-ribbon {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    padding: 14px !important;
+  }
+
+  .application-shell .revision-ribbon:has(.revision-target) {
+    grid-template-columns: 1fr 1fr !important;
+  }
+
+  .application-shell .revision-repository {
+    grid-column: 1 / -1 !important;
+    min-width: 0;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--workspace-line);
+  }
+
+  .application-shell .revision-freshness {
+    grid-column: 1 / -1;
+    min-width: 0;
+    order: 3;
+  }
+
+  .application-shell .revision-target,
+  .application-shell .revision-ribbon > .revision-fact:last-of-type {
+    grid-column: 1 / -1 !important;
+  }
+
+  .application-shell .revision-fact {
+    display: grid;
+    grid-template-columns: 12px minmax(0, 1fr);
+    min-width: 0;
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+  }
+
+  .application-shell .revision-fact span {
+    min-width: 0;
+  }
+
+  .application-shell .revision-fact strong {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .project-context-actions {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: center !important;
+  }
+
+  .project-context-actions a {
+    grid-column: 1 / -1;
+  }
+
+  .analysis-entry {
+    padding: 18px 16px !important;
+  }
+
+  .project-navigation {
+    position: sticky;
+    top: 0;
+    z-index: 35;
+    margin-inline: -12px !important;
+  }
+
+  .project-navigation .ant-tabs-nav {
+    top: 0 !important;
+    box-sizing: border-box;
+    overflow: hidden !important;
+    padding-inline: 8px !important;
+  }
+
+  .application-shell .project-navigation .ant-tabs-nav-list {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    width: 100% !important;
+    min-width: 100%;
+  }
+
+  .application-shell .project-navigation .ant-tabs-tab {
+    justify-content: center !important;
+    min-width: 0 !important;
+    padding-inline: 5px !important;
+    overflow: hidden;
+    font-size: 12.5px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .application-shell .project-navigation .ant-tabs-tab-btn {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .overview-brief {
+    display: block !important;
+  }
+
+  .overview-brief-copy {
+    padding: 24px 17px !important;
+  }
+
+  .overview-brief-copy h2 {
+    font-size: clamp(26px, 7.2vw, 30px) !important;
+  }
+
+  .overview-evidence-state {
+    grid-template-columns: 1fr 1fr !important;
+    border-top: 1px solid var(--workspace-line);
+  }
+
+  .overview-section-heading {
+    display: block !important;
+  }
+
+  .overview-section-heading p {
+    margin-top: 10px;
+  }
+
+  .application-shell .overview-evidence-grid {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+  }
+
+  .application-shell .overview-evidence-grid > .panel:nth-child(n) {
+    grid-column: 1 !important;
+  }
+
+  .overview-mobile-disclosure {
+    display: block;
+    border-left: 3px solid var(--workspace-accent) !important;
+  }
+
+  .overview-mobile-disclosure .ant-btn {
+    width: 100%;
+    margin-top: 8px;
+  }
+
+  .analysis-screen-heading,
+  .issue-detail-screen-heading {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .analysis-screen-heading h1,
+  .issue-detail-screen-heading h2,
+  .issue-detail-screen .evidence-content > h2 {
+    font-size: clamp(24px, 7vw, 28px);
+  }
+
+  .analysis-screen-heading .ant-btn,
+  .issue-detail-screen-heading .ant-btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .analysis-screen-body {
+    padding-top: 20px;
+  }
+
+  .analysis-configurator-screen .analysis-mode-options {
+    grid-template-columns: 1fr;
+  }
+
+  .issue-detail-screen {
+    margin-top: 18px;
+  }
+
+  .issue-detail-screen .issue-evidence-map {
+    grid-template-columns: 1fr;
+  }
+
+  .issue-detail-screen .issue-utilities {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+  }
+
+  .issue-detail-screen .issue-utilities .ant-btn {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .application-shell *,
+  .application-shell *::before,
+  .application-shell *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+}

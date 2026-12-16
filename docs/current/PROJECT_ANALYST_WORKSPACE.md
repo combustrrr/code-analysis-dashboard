@@ -2,12 +2,20 @@
 
 The authenticated project workspace is a current-report command center. One verified report remains authoritative for each configured project. A newer analysis does not hide or replace that report while scanners are running.
 
-The visual hierarchy uses a compact management-dashboard grid without changing evidence semantics: the revision ribbon and analysis action form the command strip, tab navigation is a bounded segmented control, and Overview uses a responsive 12-column evidence grid. Severity, coverage, revision freshness, and investigation actions determine card emphasis; decorative business metrics are not introduced. Selected findings replace the list canvas with one full-width review surface so filters and an empty split column do not compete with source evidence.
+The visual hierarchy uses the [responsive screen system](RESPONSIVE_SCREEN_SYSTEM.md)
+without changing evidence semantics. The revision rail and analysis action form the command
+strip, tab navigation stays on one bounded row, and Overview moves from a 12-column large
+canvas to a two-column medium workspace and a focused small task screen. Severity, coverage,
+revision freshness, and investigation actions determine emphasis; decorative business
+metrics are not introduced. Selected findings replace the list canvas with one full-width
+review surface so filters and an empty split column do not compete with source evidence.
 
 ## Routes and cutover
 
 - `#/projects/:projectId` opens Overview.
 - `/issues`, `/coverage`, and `/report` are the four evidence destinations with Overview.
+- `#/projects/:projectId/run` is a dedicated analysis-configuration screen, not a modal over
+  a second workspace route.
 - `#/projects/:projectId/progress?request=<requestId>` is contextual and is not a fifth tab.
 - Starting analysis from a published report leaves the current route and filters intact and shows a sticky progress banner. The banner names both the exact target being analyzed and the separately displayed published target/SHA so an in-flight PR can never make an older `main` report look current.
 - The dedicated progress route opens a newly verified target after publication. Other routes present an explicit switch action so an analyst is not interrupted during review.
@@ -29,11 +37,20 @@ Overview, Issues, Coverage, Reports, and contextual Progress each have a statica
 
 PDF generation runs in a dedicated module Web Worker. The worker and jsPDF are absent from the landing, workspace shell, Overview, Issues, and Coverage dependency graphs and are requested only after an analyst starts a PDF export. It reports bounded progress through the existing polite live region, yields after each 20-finding batch, supports cancellation by terminating the worker, and returns only the completed Blob to the UI thread. Navigating away terminates an active export and no partial download is created.
 
-Issues mounts 50 table rows per page on larger screens and 20 evidence cards per page below 700px. Mobile cards replace compressed table columns, while the four workspace destinations use a two-by-two navigation control. Opening a mobile finding uses a full-viewport evidence sheet with an independently scrolling body and contained source-code overflow. Source excerpts are React text children, never HTML. GitHub links continue through the trusted URL helper and open with opener isolation.
+Issues mounts 50 table rows per page on larger screens and 20 evidence cards per page below
+700px. Mobile cards replace compressed table columns, while the four workspace destinations
+remain on one horizontally bounded navigation row. Opening a finding below the large-screen
+breakpoint uses a dedicated route screen with a clear return action and contained source-code
+overflow. Source excerpts are React text children, never HTML. GitHub links continue through
+the trusted URL helper and open with opener isolation.
 
 The Issues surface follows a read-only evidence-IDE model. The report list is a bounded issue queue with compact filters and scanner-support indicators. Opening a finding hides the queue controls and gives the inspector the full canvas. Source context uses an editor-like frame only to clarify immutable path and line provenance; it remains inert React text, exposes no editing or execution controls, and never introduces syntax parsing or HTML injection.
 
-All modal setup surfaces render outside the application root, mark the background root inert and hidden from assistive technology, contain keyboard focus, restore focus to the opener, and restore the document state on close. Initial finding hydration uses a loading state rather than a false empty-result message.
+Remaining modal setup surfaces render outside the application root, mark the background root
+inert and hidden from assistive technology, contain keyboard focus, restore focus to the
+opener, and restore the document state on close. Navigable Run Analysis and Issue Detail work
+use route screens instead. Initial finding hydration uses a loading state rather than a false
+empty-result message.
 
 ## Sanitized audit bundle
 
@@ -52,8 +69,9 @@ Deploy the strict v6 Cloudflare Worker, workflows, and Pages application as one 
 Issue-detail navigation uses element anchors rather than restoring an absolute window
 offset. Opening a desktop finding focuses and reveals the detail canvas below the sticky
 header. Closing the detail restores focus to the originating finding when it remains on
-the active page, with the Issues heading as the fallback. Mobile retains the drawer and
-restores the same finding without moving the document to its top or bottom. Dynamic
+the active page, with the Issues heading as the fallback. Small and medium profiles use a
+dedicated detail screen and restore the same finding without retaining an off-screen list
+or modal layer. Dynamic
 Issues content opts out of native scroll anchoring to prevent catalog and polling updates
 from moving the analyst's viewport.
 

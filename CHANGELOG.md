@@ -57,6 +57,9 @@ uses Semantic Versioning.
 
 ### Changed
 
+- Added deliberate large, medium, and small authenticated workspace compositions, moved
+  Run Analysis and small/medium Issue Detail into dedicated route screens, and made the
+  small Overview progressively disclose supporting evidence without extra report requests.
 - Published `repo_profile.json` and the browser-safe versioned scanner-portfolio
   projection with Coverage documents, and replaced the hidden issue-detail focus style
   with a high-contrast visible focus indicator.

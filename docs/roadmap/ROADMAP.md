@@ -59,10 +59,12 @@ self-hosted/hybrid work must start from measurements.
 
 ## Phase 7 - UI renovation, Windows rendering, and screen polish
 
-Status: **Deferred**
+Status: **In progress under #274**
 
-Reconcile `wip/ui-renovation-deferred` only after current correctness and security gates
-remain green. Cover Windows font/rendering behavior, responsive screen polish, keyboard
-and contrast checks, authenticated performance budgets, and visual regression evidence.
-Use the [deferred UI renovation record](DEFERRED_UI_RENOVATION.md) for re-entry gates; do
-not mix this work into scanner or control-plane changes.
+The re-entry gate is open for a dedicated responsive screen-system change. Reuse only the
+quiet density and spacing lessons from `wip/ui-renovation-deferred`; current evidence,
+authorization, and route contracts remain authoritative. Cover Windows font/rendering,
+large/medium/small composition, keyboard and contrast checks, authenticated performance
+budgets, and visual regression evidence. Use the
+[renovation re-entry record](DEFERRED_UI_RENOVATION.md) and do not mix this work into
+scanner or control-plane changes.

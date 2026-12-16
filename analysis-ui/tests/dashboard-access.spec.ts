@@ -692,7 +692,7 @@ test('authorized user follows one repository project from selection through publ
   await expect(scannerRows.filter({hasText:'owasp-go'}).getByRole('checkbox')).toBeDisabled();
   await expect(scannerRows.first().locator('.scanner-option-name')).not.toContainText(' + ');
   await page.setViewportSize({width:390,height:844});
-  const scannerGeometry=await page.locator('.analysis-configurator .ant-modal').evaluate(element=>({clientWidth:element.clientWidth,scrollWidth:element.scrollWidth}));
+  const scannerGeometry=await page.locator('.analysis-configurator-screen').evaluate(element=>({clientWidth:element.clientWidth,scrollWidth:element.scrollWidth}));
   expect(scannerGeometry.scrollWidth).toBeLessThanOrEqual(scannerGeometry.clientWidth);
   await page.setViewportSize({width:1536,height:720});
   await page.getByRole('button',{name:'Select all applicable scanners'}).click();

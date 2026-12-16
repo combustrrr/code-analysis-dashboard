@@ -1,4 +1,5 @@
 import './workspace.css';
+import './responsive-workspace.css';
 import './projects-light.css';
 import {AppShell} from './AppShell';
 import {Repositories} from './Repositories';
