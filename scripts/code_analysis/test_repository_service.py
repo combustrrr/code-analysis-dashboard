@@ -29,6 +29,7 @@ class RepositoryExecutionTests(unittest.TestCase):
                                       {'id':'sid-v1:'+'2'*64,'severity':'HIGH','file':'tests/scanner_fixtures/a.py','line':1}]}
         baseline = {'findings.json':[{'id':'sid-v1:'+'3'*64,'severity':'LOW','file':'src/fixed.py','line':2}]}
         manifest = {'scan_identity':{'repo_id':1360051890,'branch_name':'main','pr_number':0},
+                    'tooling_sha':'d'*40,
                     'targets':[{'storage_scope':'analysis-scans/'+'e'*64,'assets':{}}]}
         with patch('scripts.code_analysis.repository_service.release_manifest.read',return_value=manifest), \
              patch('scripts.code_analysis.repository_service.load_report_documents',return_value=baseline):
@@ -39,6 +40,29 @@ class RepositoryExecutionTests(unittest.TestCase):
         self.assertEqual(result['summary']['blocking'],1)
         self.assertIn('pr-diff-ratchet-sarif.json',documents)
         self.assertEqual(report['pr_diff_ratchet']['mode'],'advisory')
+
+    def test_pr_ratchet_rejects_a_baseline_from_another_tooling_revision(self):
+        identity = {'repo_id':1360051890,'branch_name':'feature','pr_number':9,
+                    'head_sha':'a'*40,'key':'c'*64}
+        report = {'source_repository':'combustrrr/code-analysis-dashboard','scan_identity':identity,
+                  'tooling_sha':'d'*40,'pr_context':{'base_sha':'b'*40},
+                  'analysis_plan':{'policy':{'overrides':{'pr_diff_ratchet':{
+                      'enabled':True,'mode':'advisory','severity_threshold':'high',
+                      'exclude_paths':[],'reason':'Reviewed policy'}}}}}
+        documents = {'findings.json':[{'id':'sid-v1:'+'1'*64,'severity':'HIGH',
+                                       'file':'src/new.py','line':3}]}
+        manifest = {'scan_identity':{'repo_id':1360051890,'branch_name':'main','pr_number':0},
+                    'tooling_sha':'c'*40,
+                    'targets':[{'storage_scope':'analysis-scans/'+'e'*64,'assets':{}}]}
+        with patch('scripts.code_analysis.repository_service.release_manifest.read',
+                   return_value=manifest), \
+             patch('scripts.code_analysis.repository_service.load_report_documents') as load:
+            result = build_pr_diff_documents(
+                {}, {'preferred_branch':'main','preferred_scan_key':'e'*64}, report, documents,
+                {'scan_run_id':44,'run_attempt':1})
+        self.assertEqual(result['evidence_state'],'incomplete_baseline')
+        self.assertIsNone(result['baseline_scan_key'])
+        load.assert_not_called()
 
     def test_reusable_vendor_workflow_matches_reviewed_generated_template(self):
         generated = reusable_vendor()

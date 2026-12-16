@@ -1391,6 +1391,7 @@ def secretlint(executable: list[str], source: Path, native: Path) -> list[dict]:
     for file_result in document:
         safe = clean_path(source, file_result.get('filePath') or file_result.get('fileName') or '')
         messages = []
+        native_ids: set[str] = set()
         for row in file_result.get('messages') or []:
             raw_location = row.get('loc')
             location = raw_location if isinstance(raw_location, dict) else {}
@@ -1421,6 +1422,10 @@ def secretlint(executable: list[str], source: Path, native: Path) -> list[dict]:
                 stable_public_evidence = f'{row.get("ruleId")}\0{row.get("message")}'
                 evidence_hash = hashlib.sha256(stable_public_evidence.encode()).hexdigest()[:24]
                 native_id = f'unknown-location:{row.get("ruleId")}:{evidence_hash}'
+            if native_id in native_ids:
+                raise ScannerEvidenceError(
+                    'Secretlint returned indistinguishable findings without unique locations.')
+            native_ids.add(native_id)
             findings.append(finding(row.get('ruleId') or 'secretlint', row.get('message'), severity,
                                     safe, start_line,
                                     native_id=native_id))

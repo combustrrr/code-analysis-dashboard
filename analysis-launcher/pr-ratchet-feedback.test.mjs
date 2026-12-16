@@ -20,6 +20,7 @@ test('feedback envelope is strict and generated comment contains exact deep link
  assert.ok(validatePrRatchetFeedback(input()));
  assert.equal(validatePrRatchetFeedback({...input(),command:'echo unsafe'}),null);
  const traversal=structuredClone(input());traversal.sarif.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri='../secret';assert.equal(validatePrRatchetFeedback(traversal),null);
+ const mismatch=structuredClone(input());mismatch.summary.by_severity.net_new.high=0;assert.equal(validatePrRatchetFeedback(mismatch),null);
  const body=ratchetComment(input(),'https://dashboard.example/base/');
  assert.match(body,/\+2 new \/ -1 fixed \/ 7 baseline/);
  assert.match(body,/Unknown \|/);
@@ -36,9 +37,9 @@ test('feedback updates one marker comment and check instead of spamming retries'
 });
 
 test('unknown severity is derived from validated SARIF without changing the v1 count schema',async()=>{
- const value=input();value.sarif.runs[0].results[0].properties={canonicalSeverity:'UNKNOWN'};
+ const value=input();value.sarif.runs[0].results[0].properties={canonicalSeverity:'UNKNOWN'};value.summary.by_severity.net_new.high=0;
  const body=ratchetComment(value,'https://dashboard.example/base');
- assert.match(body,/\| Net new \| 0 \| 1 \| 1 \| 0 \| 0 \| 1 \|/);
+ assert.match(body,/\| Net new \| 0 \| 0 \| 1 \| 0 \| 0 \| 1 \|/);
  const fixture=apiFixture();
  await publishPrRatchetFeedback(value,{authorizeScope:async()=>({token:'scoped'}),githubApi:fixture.githubApi,dashboardUrl:'https://dashboard.example/base'});
  const check=fixture.writes.find(row=>row.path==='repos/owner/repo/check-runs/13');

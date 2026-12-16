@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 from scripts.code_analysis.adapters import release_scanners
 from scripts.code_analysis.adapters.portfolio_scanners import (
+    ScannerEvidenceError,
     actionlint,
     biome,
     checkmake,
@@ -128,6 +129,25 @@ class PortfolioScannerAdapterTests(unittest.TestCase):
         with_earlier = scan([added, target])[1]
         self.assertEqual(original['native_result_id'], with_earlier['native_result_id'])
         self.assertEqual(original['severity'], 'INFO')
+
+    def test_secretlint_rejects_indistinguishable_locationless_findings(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            native = source / 'native.json'
+            message = {'ruleId': '@secretlint/test', 'message': 'value withheld',
+                       'severity': 'error', 'line': None, 'column': None}
+
+            def run(command, **_kwargs):
+                report = Path(next(value.split('=', 1)[1] for value in command
+                                   if value.startswith('--output=')))
+                report.write_text(json.dumps([{'filePath': str(source / 'example.txt'),
+                                               'messages': [message, message]}]), encoding='utf-8')
+                return subprocess.CompletedProcess(command, 0, '', '')
+
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       side_effect=run), self.assertRaisesRegex(
+                           ScannerEvidenceError, 'indistinguishable findings'):
+                secretlint(['secretlint'], source, native)
 
     def test_secretlint_rejects_unreviewed_native_severity(self):
         with tempfile.TemporaryDirectory() as temporary:

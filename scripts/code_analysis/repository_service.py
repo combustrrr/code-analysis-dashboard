@@ -50,6 +50,7 @@ def build_pr_diff_documents(config, index, report, documents, row):
         if (baseline_identity.get('repo_id') == (report.get('scan_identity') or {}).get('repo_id')
                 and baseline_identity.get('pr_number') == 0
                 and baseline_identity.get('branch_name') == index.get('preferred_branch')
+                and baseline_manifest.get('tooling_sha') == report.get('tooling_sha')
                 and isinstance(baseline_targets, list) and len(baseline_targets) == 1):
             try:
                 baseline_findings = load_report_documents(config, baseline_targets[0]).get('findings.json')
