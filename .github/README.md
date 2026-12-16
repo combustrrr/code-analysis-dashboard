@@ -40,8 +40,10 @@ updates and responds to `@claude` comments from repository members. The action a
 checkout references are pinned to reviewed commits. Configure the value of the
 repository Actions secret `CLAUDE_CODE_OAUTH_TOKEN` through GitHub settings; never commit or
 print the value. Claude receives only review-scoped GitHub permissions and this one
-model-inference credential. Its findings are advisory and do not replace deterministic
-checks or maintainer approval. See [ADR-0015](../docs/decisions/0015-claude-code-action-reviewer.md)
+model-inference credential. Both review paths explicitly select the `sonnet` alias so
+Claude Code uses Anthropic's current mid-tier model rather than inheriting an unspecified
+default. Its findings are advisory and do not replace deterministic checks or maintainer
+approval. See [ADR-0015](../docs/decisions/0015-claude-code-action-reviewer.md)
 and [issue #490](https://github.com/combustrrr/code-analysis-dashboard/issues/490).
 
 Generated workflows must be regenerated from the Python generator. Workflow changes
