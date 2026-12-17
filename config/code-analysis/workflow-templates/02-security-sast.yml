@@ -21,7 +21,7 @@ concurrency:
 jobs:
   codeql:
     name: CodeQL (Semantic SAST)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
       actions: read
@@ -90,7 +90,7 @@ jobs:
     name: Semgrep (Pattern Analysis)
     # Fail closed until the catalog quarantine is cleared after a patched upstream release.
     if: ${{ false }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
       contents: read
@@ -119,7 +119,7 @@ jobs:
     - name: Install Semgrep
       # Semgrep 1.187.0 constrains Click to ~=8.4.2. Keep the transitive
       # runtime pin explicit so dependency resolution remains reproducible.
-      run: pip install semgrep==1.189.0 click==8.4.2 python-dateutil==2.9.0.post0
+      run: pip install semgrep==1.189.0 click==8.4.2 python-dateutil==4.0.0
     - name: Validate custom Semgrep rules
       run: semgrep --validate --config=.analysis-tooling/.github/semgrep-rules/
     - name: Run Semgrep (JSON output)

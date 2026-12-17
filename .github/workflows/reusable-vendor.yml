@@ -34,7 +34,7 @@ jobs:
   governed-ai-reviewer:
     name: Governed AI reviewer
     if: ${{ contains(fromJSON(inputs.target).execution_channels, 'ext-governed-ai-reviewer') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -68,7 +68,7 @@ jobs:
   security-posture:
     if: ${{ contains(fromJSON(inputs.target).execution_channels, 'github-secret-protection-posture') }}
     name: Isolated repository security posture
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -130,7 +130,7 @@ jobs:
   source-snapshot:
     if: ${{ contains(fromJSON(inputs.target).execution_channels, 'snyk') || contains(fromJSON(inputs.target).execution_channels, 'sonarqube-cloud') }}
     name: Prepare credentialless source snapshot
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -169,7 +169,7 @@ jobs:
   snyk:
     if: ${{ contains(fromJSON(inputs.target).execution_channels, 'snyk') }}
     name: Isolated Snyk evidence
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     needs: source-snapshot
     permissions:
@@ -228,7 +228,7 @@ jobs:
   sonar:
     if: ${{ contains(fromJSON(inputs.target).execution_channels, 'sonarqube-cloud') }}
     name: Isolated SonarQube evidence
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     needs: source-snapshot
     outputs:
@@ -345,7 +345,7 @@ jobs:
   sonar-finalize:
     if: ${{ always() && needs.sonar.result != 'skipped' }}
     name: Finalize SonarQube evidence
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     needs: sonar
     permissions:
@@ -392,7 +392,7 @@ jobs:
   coderabbit:
     name: Isolated CodeRabbit evidence
     if: ${{ contains(fromJSON(inputs.target).execution_channels, 'coderabbit-ai-advisory') && fromJSON(inputs.target).pr_context.number != null }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
       CODERABBIT_GITHUB_TOKEN: ${{ secrets.CODERABBIT_GITHUB_TOKEN || github.token }}
