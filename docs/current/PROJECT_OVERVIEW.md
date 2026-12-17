@@ -1,25 +1,11 @@
-# Project Overview
+# Project overview (deprecated)
 
-Status: **Current UI contract**
+Status: **Deprecated**
 
-The project Overview is a read-only evidence briefing for one immutable analyzed
-revision. It answers three questions before presenting detailed charts:
+The separate Overview screen is no longer a current product route. Legacy Overview URLs
+canonicalize to the Findings workspace so reviewers begin with the bounded evidence queue
+for one immutable analyzed revision.
 
-1. What is the current review objective?
-2. What evidence needs attention first?
-3. What should the reviewer do next?
-
-The objective is derived conservatively from retained evidence. Critical findings take
-priority, followed by high-severity findings, incomplete scanner coverage, and then
-the leading evidence clusters. This ordering guides investigation; it does not claim
-exploitability, business impact, or a shared root cause.
-
-The evidence-state summary reports canonical findings, immediate-review volume, source
-location availability, and scanner completion. The supporting guidance explains how to
-interpret severity, scanner overlap, and related findings. Every chart and suggested
-cluster links to the corresponding filtered Issues evidence. Coverage and report
-downloads remain in their dedicated sections.
-
-Opening the Overview, selecting a chart, or following a suggested investigation is
-read-only. These actions never start analysis, modify a configured source repository,
-or publish feedback to source control.
+Use the [responsive screen system](RESPONSIVE_SCREEN_SYSTEM.md) for the current navigation
+and composition contract, and the [project analyst workspace](PROJECT_ANALYST_WORKSPACE.md)
+for evidence loading, finding detail, coverage, exports, and route behavior.

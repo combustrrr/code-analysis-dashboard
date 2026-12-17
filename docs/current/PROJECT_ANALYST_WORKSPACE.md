@@ -4,16 +4,15 @@ The authenticated project workspace is a current-report command center. One veri
 
 The visual hierarchy uses the [responsive screen system](RESPONSIVE_SCREEN_SYSTEM.md)
 without changing evidence semantics. The revision rail and analysis action form the command
-strip, tab navigation stays on one bounded row, and Overview moves from a 12-column large
-canvas to a two-column medium workspace and a focused small task screen. Severity, coverage,
+strip, while Findings is the canonical default evidence destination at every profile. Severity, coverage,
 revision freshness, and investigation actions determine emphasis; decorative business
 metrics are not introduced. Selected findings replace the list canvas with one full-width
 review surface so filters and an empty split column do not compete with source evidence.
 
 ## Routes and cutover
 
-- `#/projects/:projectId` opens Overview.
-- `/issues`, `/coverage`, and `/report` are the four evidence destinations with Overview.
+- `#/projects/:projectId` opens Findings. Legacy Overview URLs canonicalize to this route.
+- `/issues`, `/coverage`, and `/report` are the three evidence destinations: Findings, Coverage, and Exports.
 - `#/projects/:projectId/run` is a dedicated analysis-configuration screen, not a modal over
   a second workspace route.
 - `#/projects/:projectId/progress?request=<requestId>` is contextual and is not a fifth tab.
@@ -26,20 +25,20 @@ review surface so filters and an empty split column do not compete with source e
 Publication uses an immutable `analysis-report-v1` manifest and content-addressed gzip assets under the required scan key. `analysis-scan-index-v1` exposes only bounded branch/PR discovery metadata and the preferred scan key. Every publication contains `project-overview.json` with schema `project-overview-v1`.
 
 1. The project shell loads only the manifest.
-2. Overview loads the required `project-overview.json` and derives its shell metrics from that compact document. Missing or incompatible documents fail closed.
-3. Issues loads the required `findings-catalog.json` and the first immutable 500-row `findings-pages/<page>.json` document. The analyst explicitly loads the remaining pages before report-wide search and filters become available. Remaining pages use at most four concurrent requests, publish progress incrementally, preserve already verified pages after a failure or cancellation, and offer retry for only the missing pages. This prevents both an incomplete result from being presented as complete and an unbounded request fan-out.
+2. Findings loads the required `project-overview.json`, `findings-catalog.json`, and the first immutable 500-row `findings-pages/<page>.json` document. Missing or incompatible documents fail closed rather than displaying a false empty state.
+3. The analyst explicitly loads the remaining findings pages before report-wide search and filters become available. Remaining pages use at most four concurrent requests, publish progress incrementally, preserve already verified pages after a failure or cancellation, and offer retry for only the missing pages. This prevents both an incomplete result from being presented as complete and an unbounded request fan-out.
 4. Issue detail loads its existing 100-finding detail page and then its separate source document when available.
 5. Coverage loads the required compact `coverage.json` channel projection. Active and Ready catalog buckets initially mount at most 12 cards each; collapsed buckets mount no cards. Execution evidence begins as outcome counts and mounts only the selected group, also capped at 12 until explicitly expanded. Reports uses the overview metadata and loads export code only after navigation.
 
 `project-overview.json`, `coverage.json`, `findings-catalog.json`, every findings page, every locator bucket, `report.json`, and `findings.json` have independent content-addressed gzip delivery boundaries. Deep-linked findings use one of 16 `finding-locators/<hex>.json` buckets to resolve the existing detail shard without downloading the complete catalog. Existing manifests remain valid, but they retain their original packing until the project is republished.
 
-Overview, Issues, Coverage, Reports, and contextual Progress each have a statically analyzable dynamic-import boundary. The production budget check fails if any tab stops being an independent lazy entry. Reports then loads the threat-report interface only when opened.
+Findings, Coverage, Exports, and contextual Progress each retain bounded loading boundaries. Exports loads the threat-report interface only when opened.
 
-PDF generation runs in a dedicated module Web Worker. The worker and jsPDF are absent from the landing, workspace shell, Overview, Issues, and Coverage dependency graphs and are requested only after an analyst starts a PDF export. It reports bounded progress through the existing polite live region, yields after each 20-finding batch, supports cancellation by terminating the worker, and returns only the completed Blob to the UI thread. Navigating away terminates an active export and no partial download is created.
+PDF generation runs in a dedicated module Web Worker. The worker and jsPDF are absent from the landing, workspace shell, Findings, and Coverage dependency graphs and are requested only after an analyst starts a PDF export. It reports bounded progress through the existing polite live region, yields after each 20-finding batch, supports cancellation by terminating the worker, and returns only the completed Blob to the UI thread. Navigating away terminates an active export and no partial download is created.
 
-Issues mounts 50 table rows per page on larger screens and 20 evidence cards per page below
-700px. Mobile cards replace compressed table columns, while the four workspace destinations
-remain on one horizontally bounded navigation row. Opening a finding below the large-screen
+Findings mounts 50 table rows per page on larger screens and 20 evidence cards per page below
+700px. Mobile cards replace compressed table columns, while the three workspace destinations
+remain in the evidence navigation. Opening a finding below the large-screen
 breakpoint uses a dedicated route screen with a clear return action and contained source-code
 overflow. Source excerpts are React text children, never HTML. GitHub links continue through
 the trusted URL helper and open with opener isolation.

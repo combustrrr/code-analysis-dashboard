@@ -17,16 +17,53 @@ test.describe('production shell',()=>{
   await expect(page).toHaveURL(/#\/not-a-route$/);
  });
 
- test('authenticated header icons remain compact and cannot expand the shell',async({page})=>{
+ test('authenticated evidence spine remains bounded and icons stay compact',async({page})=>{
   await page.goto('/#/projects');
   await expect(page.getByRole('heading',{name:'Projects',level:1})).toBeVisible();
   const geometry=await page.evaluate(()=>({
-   header:document.querySelector('.shell-header')?.getBoundingClientRect().height||0,
+   width:document.querySelector('.shell-header')?.getBoundingClientRect().width||0,
+   height:document.querySelector('.shell-header')?.getBoundingClientRect().height||0,
    icons:[...document.querySelectorAll('.shell-header .ui-icon')].map(icon=>icon.getBoundingClientRect().width),
   }));
-  expect(geometry.header).toBeLessThanOrEqual(100);
+  expect(geometry.width).toBe(248);
+  expect(geometry.height).toBeGreaterThanOrEqual(700);
   expect(geometry.icons.length).toBeGreaterThan(0);
   expect(Math.max(...geometry.icons)).toBeLessThanOrEqual(20);
+ });
+
+ test('collapsed evidence spine remains understandable and scrollable on short screens',async({page})=>{
+  await page.setViewportSize({width:844,height:390});
+  await page.goto(PROJECT);
+  const shell=page.locator('.shell-header');
+  await expect(shell).toBeVisible();
+  await expect(shell).toHaveCSS('overflow-y','auto');
+  const navigation=page.locator('.shell-links');
+  for(const label of ['Projects','Findings','Coverage','Exports','Run analysis','Settings']){
+   await expect(navigation.getByRole('link',{name:label})).toHaveAttribute('title',label);
+  }
+  const settings=navigation.getByRole('link',{name:'Settings'});
+  await settings.scrollIntoViewIfNeeded();
+  const bounds=await settings.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds!.y).toBeGreaterThanOrEqual(0);
+  expect(bounds!.y+bounds!.height).toBeLessThanOrEqual(390);
+  expect(await shell.evaluate(element=>element.scrollHeight>element.clientHeight)).toBe(true);
+ });
+
+ test('medium shell keeps its compact target header on short-content pages',async({page})=>{
+  await page.setViewportSize({width:1024,height:900});
+  await page.goto('/#/projects');
+  await expect(page.getByRole('heading',{name:'Projects',level:1})).toBeVisible();
+  const geometry=await page.evaluate(()=>{
+   const shell=document.querySelector<HTMLElement>('.application-shell')!;
+   const header=shell.querySelector<HTMLElement>('.shell-mobile-target')!;
+   for(const child of shell.children)if(child!==header&&!child.classList.contains('shell-header'))(child as HTMLElement).style.display='none';
+   const headerStyle=getComputedStyle(header);const shellStyle=getComputedStyle(shell);
+   return{height:header.getBoundingClientRect().height,minHeight:headerStyle.minHeight,display:headerStyle.display,alignContent:shellStyle.alignContent,viewport:innerWidth};
+  });
+  expect(geometry).toMatchObject({minHeight:'52px',display:'grid',alignContent:'start',viewport:1024});
+  expect(geometry.height).toBeGreaterThanOrEqual(52);
+  expect(geometry.height).toBeLessThanOrEqual(54);
  });
 
  test('project register primary actions keep accessible text in the light theme',async({page})=>{
@@ -53,30 +90,26 @@ test.describe('production shell',()=>{
   await expect(primaryAction).toHaveCSS('color','rgb(255, 255, 255)');
  });
 
- test('project overview keeps one explicit run action and immutable revision context',async({page})=>{
+ test('project default opens findings with one run action and immutable revision context',async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('analysis-issue-grouping','rule'));
   await page.goto(PROJECT);
   await expect(page.getByLabel('Selected analysis revision')).toContainText('Agentic-Kibana');
   await expect(page.getByLabel('Selected analysis revision')).toContainText(/Revision/);
   await expect(page.getByLabel('Target revision')).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Run analysis'})).toHaveCount(1);
-  await expect(page.getByRole('tab',{name:/Overview/})).toHaveAttribute('aria-selected','true');
-  await expect(page.getByText('CURRENT REVIEW OBJECTIVE',{exact:true})).toBeVisible();
-  await expect(page.getByRole('heading',{name:/Validate critical findings|Triage high-severity findings|Close the scanner coverage gaps|Review the leading evidence clusters/})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Where should the review focus?'})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Investigation plan'})).toBeVisible();
-  await expect(page.getByRole('button',{name:/Review critical findings|Review high findings|Review all issues/})).toBeVisible();
-  await expect(page.locator('.overview-chart')).toHaveCount(5);
-  await expect(page.getByLabel('Finding counts by severity')).toBeVisible();
-  await expect(page.getByLabel('Finding counts by scanner')).toBeVisible();
-  await expect(page.getByLabel('Finding counts by rule')).toBeVisible();
+  await expect(page.locator('.shell-links').getByRole('link',{name:'Findings'})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
+  await expect(page).not.toHaveURL(/target=/);
+  await expect(page.locator('.overview-chart')).toHaveCount(0);
+  const revisionRows=await page.locator('.revision-ribbon > *').evaluateAll(items=>new Set(items.map(item=>Math.round(item.getBoundingClientRect().top))).size);
+  expect(revisionRows).toBe(1);
  });
 
  test('issues support search, grouping, advanced filters, and evidence',async({page})=>{
   await page.goto(PROJECT+'/issues');
-  await expect(page.getByRole('heading',{name:'Findings to investigate'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
   await page.getByRole('button',{name:'Load complete catalog'}).click();
-  await expect(page.getByLabel('Search issues')).toBeVisible();
-  await expect(page.getByText('How to read this evidence')).toBeVisible();
+  await expect(page.getByLabel('Search loaded findings')).toBeVisible();
   await expect(page.getByText(/scanner.*support.*finding/i).first()).toBeVisible();
   await page.locator('.path-multi-picker summary').first().click();
   const severityOptions=page.getByLabel('Severities options').getByRole('option');
@@ -87,7 +120,7 @@ test.describe('production shell',()=>{
   await expect(page.getByLabel('Location',{exact:true})).toBeVisible();
   await page.getByLabel('Location',{exact:true}).fill('Any file and line');
   await expect(page).toHaveURL(/location=located/);
-  await page.getByLabel('Search issues').fill('CVE-2026-42561');
+  await page.getByLabel('Search loaded findings').fill('CVE-2026-42561');
   await expect(page).toHaveURL(/q=CVE-2026-42561/);
   await expect(page.locator('.ant-table-tbody > tr.ant-table-row').first()).toBeVisible();
   await page.getByLabel('Group issues').selectOption('rule');
@@ -108,12 +141,19 @@ test.describe('production shell',()=>{
   await page.locator('.issue-link').first().click();
   await expect(page.locator('.filters')).toBeHidden();
   await expect(page.getByRole('button',{name:'Back to findings'})).toBeVisible();
-  await expect.poll(async()=>page.locator('.evidence-panel').evaluate(element=>element.getBoundingClientRect().width/window.innerWidth)).toBeGreaterThan(.9);
+  await expect.poll(async()=>page.locator('.evidence-panel').evaluate(element=>element.getBoundingClientRect().width/(window.innerWidth-248))).toBeGreaterThan(.5);
   await expect(page.getByText('Reported by',{exact:true})).toBeVisible();
   await expect(page.getByText('Rules applied',{exact:true})).toBeVisible();
   await expect(page.getByRole('link',{name:'Open code on GitHub'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Code at the reported location'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Why this was reported'})).toBeVisible();
+ });
+
+ test('deep-linked issue filters survive the initial report selection',async({page})=>{
+  await page.goto(`${PROJECT}/issues?severity=CRITICAL`);
+  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
+  await expect.poll(()=>new URL(page.url()).hash).toContain('severity=CRITICAL');
+  await expect(page).toHaveURL(/target=fixture-target/);
  });
 
  test('complete catalog loading is bounded and retries only missing pages',async({page})=>{
@@ -134,7 +174,7 @@ test.describe('production shell',()=>{
   expect(retainedPages.length).toBeGreaterThan(0);
   for(const pageNumber of retainedPages)expect(requests.get(pageNumber)).toBe(1);
   await page.getByRole('button',{name:'Retry remaining pages'}).click();
-  await expect(page.getByLabel('Search issues')).toBeVisible();
+  await expect(page.getByLabel('Search loaded findings')).toBeVisible();
   expect(requests.get(5)).toBe(2);
   for(const pageNumber of retainedPages)expect(requests.get(pageNumber)).toBe(1);
   expect(peak).toBeLessThanOrEqual(4);
@@ -149,7 +189,20 @@ test.describe('production shell',()=>{
   await page.goto(PROJECT+'/issues');
   await expect(page.getByText('The findings catalog is temporarily unavailable')).toBeVisible();
   await page.getByRole('button',{name:'Retry catalog'}).click();
-  await expect(page.getByLabel('Search issues')).toBeVisible();
+  await expect(page.getByLabel('Search loaded findings')).toBeVisible();
+ });
+
+ test('project summary failure is explicit instead of leaving Findings on a permanent skeleton',async({page})=>{
+  await page.route('**/data/reports/retained/project-overview.json',route=>route.fulfill({status:503,contentType:'application/json',body:'{"error":"temporary"}'}));
+  await page.goto(PROJECT+'/issues');
+  await expect(page.getByText('Evidence summary unavailable')).toBeVisible();
+  await expect(page.getByText('No report available yet. Run analysis to publish the first report.')).toHaveCount(0);
+  await page.getByRole('button',{name:'Refresh results'}).click();
+  await expect(page.getByText('Evidence summary unavailable')).toBeVisible();
+  await expect(page.getByLabel('Loading project evidence')).toHaveCount(0);
+  await page.locator('.shell-links').getByRole('link',{name:'Coverage'}).click();
+  await expect(page.getByRole('heading',{name:'Analysis channels'})).toBeVisible();
+  await expect(page.getByText('Evidence summary unavailable')).toHaveCount(0);
  });
 
  test('page-zero retry survives a tab round trip without publishing a partial catalog',async({page})=>{
@@ -173,11 +226,11 @@ test.describe('production shell',()=>{
   await expect(page.getByText(/remaining 2 bounded pages/)).toBeVisible();
   await expect(page.getByText('No findings match these filters.')).toHaveCount(0);
   await expect(page.getByText('Loading the first page of immutable findings…')).toBeVisible();
-  await page.getByRole('tab',{name:'Overview'}).click();
-  await page.getByRole('tab',{name:/Issues/}).click();
+  await page.locator('.shell-links').getByRole('link',{name:'Coverage'}).click();
+  await page.locator('.shell-links').getByRole('link',{name:'Findings'}).click();
   await expect(page.getByText('Loading the first page of immutable findings…')).toBeVisible();
   releaseRetryRemainder();
-  await expect(page.getByLabel('Search issues')).toBeVisible();
+  await expect(page.getByLabel('Search loaded findings')).toBeVisible();
   for(const pageNumber of [0,1,2])await expect(page.getByText(`Round trip page ${pageNumber}`)).toBeVisible();
   expect(requests.get(0)).toBe(2);expect(requests.get(1)).toBe(1);expect(requests.get(2)).toBe(1);
  });
@@ -252,7 +305,7 @@ test.describe('production shell',()=>{
 
  test('project status and issue content remain in intrinsic document flow',async({page})=>{
   await page.goto(PROJECT+'/issues');
-  await expect(page.getByRole('heading',{name:'Findings to investigate'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
   const geometry=await page.locator('.project-workspace').evaluate(workspace=>{
    const banner=document.createElement('section');
    banner.className='analysis-progress-banner';
@@ -266,33 +319,38 @@ test.describe('production shell',()=>{
     bannerBottom:bannerRect.bottom,
     followingTop:followingRect?.top||0,
     workspaceWidth:workspace.getBoundingClientRect().width,
-    viewportWidth:window.innerWidth,
+    availableWidth:window.innerWidth-248,
    };
   });
   expect(geometry.position).not.toBe('sticky');
   expect(geometry.bannerBottom).toBeLessThanOrEqual(geometry.followingTop);
-  expect(geometry.workspaceWidth/geometry.viewportWidth).toBeGreaterThan(.9);
+  expect(geometry.workspaceWidth/geometry.availableWidth).toBeGreaterThan(.9);
  });
 
  test('mobile issues use bounded evidence cards instead of compressed table columns',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await page.goto(PROJECT+'/issues');
-  await expect(page.getByRole('heading',{name:'Findings to investigate'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
+  const revision=page.getByRole('region',{name:'Selected analysis revision'});
+  await expect(revision).toContainText('combustrrr/Agentic-Kibana');
+  await expect(revision).toContainText('Target freshness unavailable');
+  await expect(revision).toContainText('Partial');
+  await expect(revision.locator('.revision-repository strong')).toHaveCSS('white-space','normal');
+  await expect(page.locator('.shell-mobile-target strong')).toHaveCSS('overflow-wrap','anywhere');
   await expect(page.locator('.issues-table .ant-table-thead')).toHaveCSS('position','absolute');
   await expect(page.locator('.issues-table .ant-table-row')).toHaveCount(20);
   const geometry=await page.evaluate(()=>({
    documentWidth:document.documentElement.scrollWidth,
    viewportWidth:window.innerWidth,
    tabs:[...document.querySelectorAll('.project-navigation .ant-tabs-tab')].map(item=>item.getBoundingClientRect()),
-	   tabStrip:(()=>{const item=document.querySelector('.project-navigation .ant-tabs-nav') as HTMLElement|null;return item?{client:item.clientWidth,scroll:item.scrollWidth,right:item.getBoundingClientRect().right}:null;})(),
-	   shellTargets:[...document.querySelectorAll('.shell-links a')].map(item=>item.getBoundingClientRect()),
+   bottomNav:document.querySelector('.shell-mobile-nav')?.getBoundingClientRect(),
+	   shellTargets:[...document.querySelectorAll('.shell-mobile-nav a,.shell-mobile-nav button')].map(item=>item.getBoundingClientRect()),
    firstRow:document.querySelector('.issues-table .ant-table-row')?.getBoundingClientRect(),
   }));
   expect(geometry.documentWidth).toBe(geometry.viewportWidth);
   expect(geometry.tabs).toHaveLength(4);
-  expect(new Set(geometry.tabs.map(tab=>Math.round(tab.top))).size).toBe(1);
-	  expect(geometry.tabStrip?.scroll).toBeLessThanOrEqual(geometry.tabStrip?.client||0);
-	  expect(geometry.tabStrip?.right).toBeLessThanOrEqual(geometry.viewportWidth);
+  expect(geometry.tabs.every(tab=>tab.width===0&&tab.height===0)).toBe(true);
+  expect(geometry.bottomNav?.right).toBeLessThanOrEqual(geometry.viewportWidth);
 	  expect(geometry.shellTargets.every(target=>target.width>=44&&target.height>=44)).toBe(true);
   expect(geometry.firstRow?.width).toBeLessThanOrEqual(370);
  });
@@ -300,11 +358,13 @@ test.describe('production shell',()=>{
  test('mobile finding detail opens as a bounded dedicated screen',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await page.goto(PROJECT+'/issues');
-  await expect(page.getByRole('heading',{name:'Findings to investigate'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
   await expect(page.locator('.issues-table .ant-table-row')).toHaveCount(20);
   await page.locator('.issue-link').first().click();
   const screen=page.locator('.issue-detail-screen');
   await expect(screen).toBeVisible();
+  await expect(page.locator('.workspace-tab-issues')).toBeHidden();
+  await expect(page.locator('.findings-list')).toBeHidden();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(screen.getByRole('heading',{name:'Issue detail'})).toBeVisible();
   await expect(screen.getByRole('button',{name:'Back to findings'})).toHaveCSS('min-height','44px');
@@ -324,45 +384,44 @@ test.describe('production shell',()=>{
   await expect(page.locator('.issue-link').first()).toBeVisible();
   await page.locator('.issue-link').first().click();
   await expect(page.locator('.issue-detail-screen')).toBeVisible();
+  await expect(page.locator('.workspace-tab-issues')).toBeHidden();
+  await expect(page.locator('.findings-list')).toBeHidden();
   await expect(page.locator('.findings-workspace.split')).toHaveCount(0);
   await expect(page.locator('.evidence-panel')).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
  });
 
- test('overview density adapts from large canvas to focused small screen without extra evidence requests',async({page})=>{
+ test('findings default remains bounded from large canvas to small screen',async({page})=>{
   const reportRequests:string[]=[];
   page.on('request',request=>{if(request.url().includes('/data/reports/retained/'))reportRequests.push(request.url());});
   await page.setViewportSize({width:1440,height:900});
   await page.goto(PROJECT);
-  await expect(page.getByRole('heading',{name:'Where should the review focus?'})).toBeVisible();
-  await expect(page.locator('.overview-chart')).toHaveCount(5);
+  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
+  await expect(page.locator('.overview-chart')).toHaveCount(0);
   await expect.poll(()=>page.locator('.revision-ribbon').evaluate(element=>element.scrollWidth<=element.clientWidth&&[...element.children].every(child=>child.getBoundingClientRect().right<=element.getBoundingClientRect().right+1))).toBe(true);
   await page.setViewportSize({width:1024,height:900});
-  await expect(page.locator('.overview-chart')).toHaveCount(5);
+  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
   await expect.poll(()=>page.locator('.revision-ribbon').evaluate(element=>element.scrollWidth<=element.clientWidth&&[...element.children].every(child=>child.getBoundingClientRect().right<=element.getBoundingClientRect().right+1))).toBe(true);
   await page.setViewportSize({width:390,height:844});
-  await expect(page.locator('.overview-chart')).toHaveCount(1);
-  await expect(page.getByRole('button',{name:'Explore full evidence map'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
   const before=reportRequests.length;
-  await page.getByRole('button',{name:'Explore full evidence map'}).click();
-  await expect(page.locator('.overview-chart')).toHaveCount(5);
   expect(reportRequests).toHaveLength(before);
   const geometry=await page.evaluate(()=>({documentWidth:document.documentElement.scrollWidth,viewportWidth:innerWidth}));
   expect(geometry.documentWidth).toBe(geometry.viewportWidth);
-  expect(reportRequests.some(url=>url.includes('findings-catalog')||url.includes('findings-pages'))).toBe(false);
-  expect(reportRequests.some(url=>url.endsWith('/project-overview.json'))).toBe(true);
+  expect(reportRequests.some(url=>url.includes('findings-catalog')||url.includes('findings-pages'))).toBe(true);
  });
 
- test('in-workspace route changes preserve the reading position',async({page})=>{
+ test('distinct workspace screens reset to a readable route start',async({page})=>{
   await page.goto(PROJECT);
-  await expect(page.getByRole('heading',{name:'Investigation plan'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
   await page.evaluate(()=>window.scrollTo(0,900));
   const before=await page.evaluate(()=>window.scrollY);
-  await page.getByRole('tab',{name:/Issues/}).evaluate((element:HTMLElement)=>element.click());
-  await expect(page.getByRole('heading',{name:'Findings to investigate'})).toBeVisible();
+  await page.locator('.shell-links').getByRole('link',{name:'Coverage'}).evaluate((element:HTMLElement)=>element.click());
+  await expect(page.getByRole('heading',{name:'Analysis channels'})).toBeVisible();
   await page.waitForTimeout(100);
-  const {after,maximum}=await page.evaluate(()=>({after:window.scrollY,maximum:document.documentElement.scrollHeight-window.innerHeight}));
-  expect(after).toBeGreaterThanOrEqual(Math.min(before-100,maximum));
+  const after=await page.evaluate(()=>window.scrollY);
+  expect(before).toBeGreaterThan(0);
+  expect(after).toBeLessThanOrEqual(200);
  });
 
  test('coverage keeps scanner outcomes separate from downloadable reports',async({page})=>{
@@ -462,13 +521,13 @@ test.describe('production shell',()=>{
  test('every evidence workspace route passes automated WCAG checks',async({page})=>{
   test.setTimeout(90_000);
   await page.goto(PROJECT);
-  await expect(page.getByRole('heading',{name:'Where should the review focus?'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
   await expectAxeClean(page);
 
   await page.goto(PROJECT+'/issues');
-  await expect(page.getByRole('heading',{name:'Findings to investigate'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
   await page.getByRole('button',{name:'Load complete catalog'}).click();
-  await expect(page.getByLabel('Search issues')).toBeVisible();
+  await expect(page.getByLabel('Search loaded findings')).toBeVisible();
   await expectAxeClean(page);
 
   await page.goto(PROJECT+'/coverage');
@@ -501,7 +560,7 @@ test.describe('production shell',()=>{
   const loadAll=page.getByRole('button',{name:'Load complete catalog'});
   await expect(loadAll).toBeVisible();
   await loadAll.click();
-  await expect(page.getByLabel('Search issues')).toBeVisible();
+  await expect(page.getByLabel('Search loaded findings')).toBeVisible();
   const issue=page.locator('.issue-link').nth(10);
   await issue.scrollIntoViewIfNeeded();
   const label=(await issue.textContent())?.trim();
@@ -579,18 +638,27 @@ test.describe('production shell',()=>{
   await page.getByRole('button',{name:'Choose a branch or pull request instead'}).click();
   await expect(page.getByRole('radiogroup',{name:'Revision type'})).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page).toHaveURL(/#\/projects\/1278177697$/);
+  await expect(page).toHaveURL(/#\/projects\/1278177697\/issues$/);
+  await page.goto(`${PROJECT}/issues?target=fixture-target`);
+  await page.getByRole('link',{name:'Run analysis'}).click();
+  await expect(page).toHaveURL(/#\/projects\/1278177697\/run\?target=fixture-target$/);
+  await expect(page.locator('.analysis-configurator-screen')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/#\/projects\/1278177697\/issues\?target=fixture-target$/);
  });
 
  test('theme persists and mobile navigation remains bounded',async({page},testInfo)=>{
-  await page.goto(PROJECT);
-  await expect(page.getByText('CURRENT REVIEW OBJECTIVE',{exact:true})).toBeVisible();
+  await page.goto(`${PROJECT}/issues?target=fixture-target`);
+  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
   await page.screenshot({path:testInfo.outputPath('desktop-dark.png'),fullPage:true});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await expect(page.locator('.shell-header').getByText('Light',{exact:true})).toHaveCount(0);
   await expect(page.getByLabel('Open navigation')).toHaveCount(0);
   await page.locator('.shell-header').getByRole('link',{name:'Settings'}).click();
-  await expect(page).toHaveURL(/#\/settings\/overview$/);
+  await expect(page).toHaveURL(/#\/settings\/overview\?project=1278177697&target=fixture-target$/);
+  await page.locator('.shell-header').getByRole('link',{name:'Findings'}).click();
+  await expect(page).toHaveURL(/#\/projects\/1278177697\/issues\?target=fixture-target$/);
+  await page.locator('.shell-header').getByRole('link',{name:'Settings'}).click();
   await expect(page.getByRole('link',{name:'Trust Lab and Mphasis code analysis workspace'})).toBeVisible();
   await page.locator('.settings-preference-list').getByText('Light',{exact:true}).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme','light');
@@ -604,13 +672,29 @@ test.describe('production shell',()=>{
   await expect(page.locator('html')).toHaveAttribute('data-density','compact');
   await expect(page.locator('html')).toHaveAttribute('data-motion','reduced');
   await page.setViewportSize({width:390,height:844});
-  await expect(page.locator('.shell-header').getByRole('link',{name:'Project register'})).toBeVisible();
-  await expect(page.locator('.shell-header').getByRole('link',{name:'Settings'})).toBeVisible();
-  await expect(page.getByLabel('Open navigation')).toHaveCount(0);
+  await expect(page.locator('html')).toHaveCSS('scroll-padding-top','48px');
+  await expect(page.locator('html')).toHaveCSS('scroll-padding-bottom','72px');
+  await expect(page.locator('.shell-header')).toBeHidden();
+  await expect(page.getByLabel('Settings section',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.screenshot({path:testInfo.outputPath('mobile-light.png'),fullPage:true});
   await page.locator('.settings-preference-list').getByText('Dark',{exact:true}).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
   await page.screenshot({path:testInfo.outputPath('mobile-dark.png'),fullPage:true});
+  await page.goto(PROJECT);
+  await expect(page.locator('.shell-mobile-nav')).toBeVisible();
+  await page.getByRole('button',{name:'More workspace destinations'}).click();
+  const mobileProjects=page.locator('.shell-mobile-more').getByRole('link',{name:'Projects'});
+  await expect(mobileProjects).toBeVisible();
+  await expect(page.locator('.shell-mobile-more').getByRole('link',{name:'Run analysis'})).toBeVisible();
+  await expect(page.locator('.shell-mobile-more').getByRole('link',{name:'Settings'})).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(mobileProjects).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.shell-mobile-more')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'More workspace destinations'})).toBeFocused();
+  await page.getByRole('button',{name:'More workspace destinations'}).click();
+  await page.locator('.shell-mobile-target').click();
+  await expect(page.locator('.shell-mobile-more')).toHaveCount(0);
  });
 });

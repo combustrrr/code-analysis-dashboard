@@ -43,12 +43,14 @@ test('authenticated boot overlaps the application chunk and bootstrap request',a
 test('first report open batches scan index, manifest, and initial evidence',async({page,context})=>{
   test.skip(!process.env.TEST_DASHBOARD_ACCESS,'Requires access-test build');
   await context.addInitScript(value=>sessionStorage.setItem('analysis-auth-session',value),handle);
-  const projectOverview={schema_version:'project-overview-v1',analyzed_sha:sha,generated_at:new Date().toISOString(),findings:{total:0,observations:0,critical:0,high:0,located:0},coverage:{completed:1,total:1,publication_gate_satisfied:true,incomplete_channels:[]},distributions:{severity:[],category:[],scanner:[],rule:[],directory:[],scanner_overlap:[]},priority_findings:[],investigation_clusters:[]};
+  const firstFinding={id:'performance-fixture-finding',severity:'HIGH',category:'security_sast',message:'Performance fixture finding',file:'src/performance.ts',line:7,scanners:['fixture-scanner'],rules:['fixture-rule'],page:0};
+  const projectOverview={schema_version:'project-overview-v1',analyzed_sha:sha,generated_at:new Date().toISOString(),findings:{total:1,observations:1,critical:0,high:1,located:1},coverage:{completed:1,total:1,publication_gate_satisfied:true,incomplete_channels:[]},distributions:{severity:[{label:'HIGH',count:1}],category:[{label:'security_sast',count:1}],scanner:[{label:'fixture-scanner',count:1}],rule:[{label:'fixture-rule',count:1}],directory:[{label:'src',count:1}],scanner_overlap:[]},priority_findings:[firstFinding],investigation_clusters:[]};
+  const findingsCatalog={schema_version:'findings-catalog-v1',total:1,page_size:500,pages:1};
   const assetName='analysis-'+createHash('sha256').update('performance-fixture').digest('hex')+'.json.gz';
-  const compressed=gzipSync(Buffer.from(JSON.stringify({'project-overview.json':projectOverview})));
+  const compressed=gzipSync(Buffer.from(JSON.stringify({'project-overview.json':projectOverview,'findings-catalog.json':findingsCatalog,'findings-pages/0.json':[firstFinding]})));
   const asset={sha256:createHash('sha256').update(compressed).digest('hex'),bytes:compressed.byteLength};
   const index={schema_version:'analysis-scan-index-v1',analysis_repository:execution,project_id:project,preferred_branch:'Testing',preferred_scan_key:scanKey,available_scans:[{scan_key:scanKey,repo_id:Number(project),branch_name:'Testing',pr_number:0,head_sha:sha}]};
-  const manifest={schema_version:'analysis-report-v1',analysis_repository:execution,project_id:project,checked_at:new Date().toISOString(),scan_identity:{schema_version:'scan-identity-v1',repo_id:Number(project),branch_name:'Testing',pr_number:0,head_sha:sha,key:scanKey,slot_key:createHash('sha256').update(JSON.stringify([Number(project),'Testing',0])).digest('hex')},storage_scope:`analysis-scans/${scanKey}`,preferred_branch:'Testing',current_target_id:'published-target',targets:[{id:'published-target',label:'Testing',repository:source,source_repository:source,head_sha:sha,kind:'branch',branch:'Testing',checked_at:new Date().toISOString(),status:'complete',collected_run:43,documents:{'project-overview.json':assetName},assets:{[assetName]:asset}}]};
+  const manifest={schema_version:'analysis-report-v1',analysis_repository:execution,project_id:project,checked_at:new Date().toISOString(),scan_identity:{schema_version:'scan-identity-v1',repo_id:Number(project),branch_name:'Testing',pr_number:0,head_sha:sha,key:scanKey,slot_key:createHash('sha256').update(JSON.stringify([Number(project),'Testing',0])).digest('hex')},storage_scope:`analysis-scans/${scanKey}`,preferred_branch:'Testing',current_target_id:'published-target',targets:[{id:'published-target',label:'Testing',repository:source,source_repository:source,head_sha:sha,kind:'branch',branch:'Testing',checked_at:new Date().toISOString(),status:'complete',collected_run:43,documents:{'project-overview.json':assetName,'findings-catalog.json':assetName,'findings-pages/0.json':assetName},assets:{[assetName]:asset}}]};
   const reportPaths:string[]=[];
   await context.route('https://launcher.example/**',async route=>{
     const url=new URL(route.request().url());
@@ -64,7 +66,8 @@ test('first report open batches scan index, manifest, and initial evidence',asyn
   });
   const startedAt=Date.now();
   await page.goto(`/#/projects/${project}`);
-  await expect(page.locator('.overview-evidence-state')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
+  await expect(page.getByText('Performance fixture finding')).toBeVisible();
   const metrics={report_ready_ms:Date.now()-startedAt,serial_report_request_count:reportPaths.length,report_paths:reportPaths};
   console.log('AUTHENTICATED_REPORT_METRICS '+JSON.stringify(metrics));
   if(!baseline){expect(reportPaths).toEqual(['/api/public/report-bootstrap']);expect(metrics.report_ready_ms).toBeLessThan(2000);}

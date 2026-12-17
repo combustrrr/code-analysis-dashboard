@@ -1,5 +1,5 @@
 import {describe,expect,test} from 'vitest';
-import {parseAppRoute,routeHash} from './appRoutes';
+import {parseAppRoute,retainTargetForProject,routeHash} from './appRoutes';
 
 describe('project evidence routes',()=>{
  test('round-trips developer issue filters without repository names',()=>{
@@ -13,14 +13,22 @@ describe('project evidence routes',()=>{
   expect(parseAppRoute(filtered)).toEqual({kind:'project',projectId:'1278177697',view:'coverage',target:'branch:Testing',issue:undefined,filters:{domain:'AI Advisory',engine:'ai'}});
  });
  test('supports contextual progress and rejects poisoned opaque identifiers',()=>{
-  expect(parseAppRoute('#/projects/1278177697/progress?request=req_abc-123')).toEqual({kind:'project-progress',projectId:'1278177697',requestId:'req_abc-123'});
+  expect(parseAppRoute('#/projects/1278177697/progress?request=req_abc-123')).toEqual({kind:'project-progress',projectId:'1278177697',requestId:'req_abc-123',target:undefined});
   expect(routeHash({kind:'project-progress',projectId:'1278177697',requestId:'req_abc-123'})).toBe('#/projects/1278177697/progress?request=req_abc-123');
   expect(parseAppRoute('#/projects/1278177697/issues?target=..%2Fsecret&issue=bad%5Cpath')).toMatchObject({kind:'project',target:undefined,issue:undefined});
  });
  test('normalizes legacy settings sections into canonical paths',()=>{
-  expect(parseAppRoute('#/settings?section=connections&project=1278177697')).toEqual({kind:'settings',section:'integrations',projectId:'1278177697'});
+  expect(parseAppRoute('#/settings?section=connections&project=1278177697')).toEqual({kind:'settings',section:'integrations',projectId:'1278177697',target:undefined});
   expect(routeHash({kind:'settings',section:'provenance',projectId:'1278177697'})).toBe('#/settings/provenance?project=1278177697');
-  expect(parseAppRoute('#/settings/integrations?project=not-trusted')).toEqual({kind:'settings',section:'integrations',projectId:undefined});
+  expect(parseAppRoute('#/settings/integrations?project=not-trusted')).toEqual({kind:'settings',section:'integrations',projectId:undefined,target:undefined});
+ });
+ test('carries an explicit scan identity through run, progress, and settings routes',()=>{
+  const target='a'.repeat(64);
+  expect(parseAppRoute(routeHash({kind:'project-run',projectId:'1278177697',target}))).toEqual({kind:'project-run',projectId:'1278177697',target});
+  expect(parseAppRoute(routeHash({kind:'project-progress',projectId:'1278177697',requestId:'request-1',target}))).toEqual({kind:'project-progress',projectId:'1278177697',requestId:'request-1',target});
+  expect(parseAppRoute(routeHash({kind:'settings',section:'overview',projectId:'1278177697',target}))).toEqual({kind:'settings',section:'overview',projectId:'1278177697',target});
+  expect(retainTargetForProject('1278177697',target,'1278177697')).toBe(target);
+  expect(retainTargetForProject('1278177697',target,'42')).toBeUndefined();
  });
  test('redirects duplicate settings project routes to the project register',()=>{
   expect(parseAppRoute('#/settings?section=projects&project=1267340546')).toEqual({kind:'projects'});

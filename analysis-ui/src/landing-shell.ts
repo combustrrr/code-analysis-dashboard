@@ -1,17 +1,46 @@
 import trustLabLogo from './assets/trustlab-logo-landing.webp';
 import mphasisLogo from './assets/mphasis-logo-landing.webp';
-import {landingProjects} from './landingData';
-type LandingProject={name:string;relationship:string};
+import {AUTH_ENTRY_BOUNDARIES,AUTH_ENTRY_DENIAL,AUTH_ENTRY_DESCRIPTION,AUTH_ENTRY_PATHS,AUTH_ENTRY_SCOPE,AUTH_ENTRY_STORY_DESCRIPTION,AUTH_ENTRY_STORY_TITLE,AUTH_ENTRY_TITLE,AUTH_ENTRY_TRUST_DESCRIPTION,AUTH_ENTRY_TRUST_TITLE} from './authEntryCopy';
 
-export function landingShell(projects:readonly LandingProject[]=landingProjects){
- const rows=projects.length?projects.map((project,index)=>`<div class="dossier-row"><span class="dossier-index">0${index+1}</span><div class="dossier-project"><strong>${project.name}</strong><small>${project.relationship}</small></div><span class="dossier-coverage">Sign in to review</span></div>`).join(''):'<div class="dossier-empty"><strong>No repositories available</strong><span>The trusted register is temporarily unavailable.</span></div>';
- return `<main class="landing-page" id="top"><div class="landing-wrap">
- <nav class="landing-nav" aria-label="Main navigation"><a class="institutional-lockup landing-brand" href="#top" aria-label="Trust Lab and Mphasis code analysis workspace"><img class="institutional-lockup-trustlab" src="${trustLabLogo}" width="124" height="78" alt="" aria-hidden="true"><span class="institutional-lockup-separator" aria-hidden="true"></span><img class="institutional-lockup-mphasis" src="${mphasisLogo}" width="212" height="66" alt="" aria-hidden="true"></a><div class="landing-nav-right"><div class="appearance-toggle landing-theme-toggle" role="group" aria-label="Color theme"><button type="button" data-theme-value="dark">Dark</button><button type="button" data-theme-value="light">Light</button></div><button type="button" class="landing-button landing-button-primary landing-nav-cta" data-sign-in>Sign in with GitHub</button></div></nav>
- <section class="landing-hero" aria-labelledby="landing-title"><div class="landing-copy"><span class="landing-signal">Git-managed registry · Read-only analysis</span><span class="landing-kicker"><i></i> Verifiable security evidence</span><h1 id="landing-title">Trace every finding<br><em>to the exact code analyzed.</em></h1><p>See which scanners ran, what they found, and where coverage remains incomplete. Every report is bound to an immutable source revision, workflow run, and publication record.</p><div class="landing-actions"><button type="button" class="landing-button landing-button-primary" data-sign-in>Sign in with GitHub <span aria-hidden="true">→</span></button><a class="landing-secondary-action" href="#method">See how evidence is produced →</a></div><p class="landing-auth-hint"><span class="landing-glyph" aria-hidden="true">●</span> Access is limited to approved GitHub collaborators.</p><div class="landing-status" aria-live="polite" aria-atomic="true"></div></div>
- <aside class="analysis-dossier" aria-label="Trusted project register preview"><header><div><span>Trusted project register</span><strong>Repositories under analysis</strong></div><span class="dossier-live"><i></i> Access controlled</span></header><div class="dossier-columns"><span>Repository</span><span>Evidence</span></div>${rows}<footer><span><span class="landing-glyph" aria-hidden="true">▣</span> Evidence is available after authorization</span><span>${projects.length} trusted repositories</span></footer></aside></section>
- <section class="landing-proof" aria-label="Evidence capabilities"><div><strong>${projects.length}</strong><span>trusted repositories<br>in one register</span></div><div><strong>Independent</strong><span>scanner channels report<br>their own status</span></div><div><strong>Immutable</strong><span>source and tooling<br>provenance</span></div></section>
- <section class="method-section" id="method"><header><span class="landing-kicker">From source revision to published evidence</span><h2>A result is useful only when you can verify how it was produced.</h2><p>Each stage preserves the context engineers, reviewers, and program owners need to assess a result without reconstructing the analysis.</p></header><div class="method-grid"><article><span class="method-number">01</span><span class="landing-glyph" aria-hidden="true">⑂</span><h3>Capture the source context</h3><p>The request records the repository, branch, immutable SHA, analysis profile, tooling revision, and requesting user.</p><b>Repository → immutable revision</b></article><article><span class="method-number">02</span><span class="landing-glyph" aria-hidden="true">◎</span><h3>Run scanners independently</h3><p>Scanner channels run independently. Completed, failed, deferred, and unavailable checks remain explicit.</p><b>Scanner runs → explicit coverage</b></article><article><span class="method-number">03</span><span class="landing-glyph" aria-hidden="true">▣</span><h3>Publish reviewable evidence</h3><p>The report preserves its findings, workflow run, attempt, channel evidence, and publication time.</p><b>Evidence → verifiable report</b></article></div></section>
- <section class="assurance-section"><div class="assurance-copy"><span class="landing-kicker">Built for careful review</span><h2>Start with the evidence, not the job history.</h2><p>Review the latest report, confirm its revision and coverage, and run a new analysis only when the published evidence needs to be updated.</p><button type="button" class="landing-button landing-button-primary" data-sign-in>Open the workspace →</button></div><div class="assurance-list"><div><span class="landing-glyph" aria-hidden="true">✓</span><span><strong>Complete provenance</strong><small>Every report identifies its source, tooling, workflow run, attempt, and publication.</small></span></div><div><span class="landing-glyph" aria-hidden="true">●</span><span><strong>Separated credentials</strong><small>Source-executing jobs cannot access publication or vendor credentials.</small></span></div><div><span class="landing-glyph" aria-hidden="true">◎</span><span><strong>Honest coverage</strong><small>Incomplete scanner evidence remains visible alongside successful results.</small></span></div></div></section>
- <footer class="landing-footer"><div class="landing-footer-copy"><strong>Code Analysis</strong><span>Traceable evidence for trusted repositories</span></div><span class="landing-footer-policy">Read-only analysis <i aria-hidden="true"></i> GitHub-controlled access</span></footer>
- </div></main>`;
+function evidenceWeave(){
+ return `<div class="auth-entry-weave" aria-hidden="true"><svg viewBox="0 0 760 760" preserveAspectRatio="xMidYMid slice"><path class="weave-path weave-path-a" d="M-30 94 C170 94 136 250 332 250 S480 406 790 406"/><path class="weave-path weave-path-b" d="M-30 182 C168 182 162 332 352 332 S514 492 790 492"/><path class="weave-path weave-path-c" d="M-30 270 C144 270 186 414 382 414 S548 578 790 578"/><circle cx="332" cy="250" r="8"/><circle cx="352" cy="332" r="8"/><circle cx="382" cy="414" r="8"/><circle class="weave-terminal" cx="654" cy="492" r="12"/></svg></div>`;
+}
+
+function reviewPaths(){
+ return AUTH_ENTRY_PATHS.map(path=>`<article data-reveal><div class="auth-entry-path-visual" aria-hidden="true"><span></span><i></i><i></i><i></i></div><div class="auth-entry-path-copy"><span class="auth-entry-path-number">${path.number}</span><div><small>${path.eyebrow}</small><h3>${path.title}</h3><p>${path.description}</p></div></div></article>`).join('');
+}
+
+export function landingShell(){
+ return `<main class="auth-entry landing-page" id="top">
+  <header class="auth-entry-header landing-nav">
+   <a class="auth-entry-product" href="#top"><i aria-hidden="true"></i><span><strong>Code Analysis Evidence Workbench</strong><small>Enterprise AppSec case file</small></span></a>
+   <div class="auth-entry-nav-actions"><a href="#evidence-model">Evidence model</a><div class="appearance-toggle auth-entry-theme" role="group" aria-label="Color theme"><button type="button" data-theme-value="dark">Dark</button><button type="button" data-theme-value="light">Light</button></div></div>
+  </header>
+  <section class="auth-entry-layout landing-hero" aria-labelledby="landing-title">
+   ${evidenceWeave()}
+   <article class="auth-entry-action landing-copy">
+    <span class="auth-entry-kicker">GitHub-controlled authorization</span>
+    <h1 id="landing-title">${AUTH_ENTRY_TITLE}</h1>
+    <p>${AUTH_ENTRY_DESCRIPTION}</p>
+    <div class="landing-actions"><button type="button" class="auth-entry-primary" data-sign-in>Sign in with GitHub</button><a class="auth-entry-secondary" href="#evidence-model">See how evidence is built</a></div>
+    <span class="auth-entry-scope">${AUTH_ENTRY_SCOPE}</span>
+    <div class="landing-status" aria-live="polite" aria-atomic="true"></div>
+   </article>
+   <aside class="auth-entry-chain landing-proof" aria-labelledby="landing-chain-title">
+    <header><span>Evidence chain</span><h2 id="landing-chain-title">From verified account to reviewable evidence.</h2></header>
+    <ol>${AUTH_ENTRY_BOUNDARIES.map(([term,description],index)=>`<li><span>${String(index+1).padStart(2,'0')}</span><div><strong>${term}</strong><p>${description}</p></div></li>`).join('')}</ol>
+    <p class="auth-entry-denial">${AUTH_ENTRY_DENIAL}</p>
+   </aside>
+  </section>
+  <section class="auth-entry-statement" id="evidence-model" data-reveal aria-labelledby="evidence-model-title">
+   <div class="auth-entry-track" aria-hidden="true"><span>Repository</span><span>Target</span><span>Revision</span><span>Evidence</span></div>
+   <div class="auth-entry-statement-grid"><h2 id="evidence-model-title">${AUTH_ENTRY_STORY_TITLE}</h2><p>${AUTH_ENTRY_STORY_DESCRIPTION}</p></div>
+  </section>
+  <section class="auth-entry-paths" aria-labelledby="review-paths-title">
+   <header data-reveal><span>One evidence standard</span><h2 id="review-paths-title">Two review paths.<br>One canonical record.</h2><p>Automation and advisory intelligence have different roles. The interface keeps those roles explicit while preserving the same source identity.</p></header>
+   <div class="auth-entry-path-grid">${reviewPaths()}</div>
+  </section>
+  <section class="auth-entry-trust" data-reveal aria-labelledby="trust-title"><span>Evidence before assurance</span><div><h2 id="trust-title">${AUTH_ENTRY_TRUST_TITLE}</h2><p>${AUTH_ENTRY_TRUST_DESCRIPTION}</p><button type="button" class="auth-entry-primary" data-sign-in>Open the evidence workbench</button></div></section>
+  <footer class="auth-entry-footer"><a class="institutional-lockup auth-entry-institutions" href="#top" aria-label="Trust Lab and Mphasis"><img class="institutional-lockup-trustlab" src="${trustLabLogo}" width="124" height="78" alt="" aria-hidden="true"><span class="institutional-lockup-separator" aria-hidden="true"></span><img class="institutional-lockup-mphasis" src="${mphasisLogo}" width="212" height="66" alt="" aria-hidden="true"></a><span>Findings are scanner observations, not confirmed defects.</span></footer>
+ </main>`;
 }

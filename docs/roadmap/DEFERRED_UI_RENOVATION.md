@@ -23,10 +23,9 @@ are not deployed behavior and must not be cited as acceptance evidence.
 - large, medium, and small authenticated-screen composition;
 - a subtle Mphasis-aligned light palette and restrained dark palette;
 - route-level Run Analysis and Issue Detail screens;
-- progressive mobile evidence disclosure; and
+- progressive mobile evidence and filter disclosure;
+- a single privacy-safe public authorization screen; and
 - Windows/browser, accessibility, Lighthouse, and responsive regression evidence.
-
-The public landing page is not part of this slice.
 
 Authentication, authorization, report provenance, scanner semantics, source-write
 boundaries, and release controls are not visual-renovation scope. A future design change

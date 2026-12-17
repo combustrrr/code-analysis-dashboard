@@ -30,18 +30,21 @@ preview the exact pinned workflow diff, and request a dedicated setup PR. The br
 never receives an installation token and cannot directly admit a repository for scans.
 
 Signed-in users land on Projects and follow one workflow: review current evidence,
-start analysis when authorized, inspect progress in the project, review Issues, and
-download from Report. Activity has no route or navigation entry. Each project has only
-Overview, Issues, Coverage, and Reports navigation. The persistent evidence rail keeps repository,
+start analysis when authorized, inspect progress in the project, review Findings, and
+download from Exports. Activity has no route or navigation entry. Each project has only
+Findings, Coverage, and Exports navigation. The persistent evidence rail keeps repository,
 immutable revision, scanner coverage, publication time, and run state visible.
 Operational detail is consolidated in global Settings. The shell is branded **Code Analysis** with the endorsement
 **IIT Bombay Trust Lab × Mphasis**; dark mode is the default and light mode is fully
-supported from the shared token source. Manrope is bundled for interface copy, Sora for product headings,
-and IBM Plex Mono is reserved for SHAs, branches, rules, and run identifiers.
+supported from the shared token source. The product self-hosts Google Fonts' Instrument Sans
+for product and screen headings and Source Sans 3 for interface copy. IBM Plex Mono remains reserved
+for SHAs, branches, rules, and run identifiers. The public entry uses a non-looping evidence-weave
+path draw, viewport-triggered section reveals, and short control feedback; none delays GitHub
+authorization and all motion is removed by `prefers-reduced-motion`.
 Large (`>=1280px`), medium (`768-1279px`), and small (`<768px`) profiles use
-deliberate compositions from the same evidence payload. Run Analysis and small/medium
-Issue Detail are route screens rather than desktop dialogs. Small Overview progressively
-reveals supporting distributions without loading findings pages or a device-specific API.
+deliberate compositions from the same evidence payload. Run Analysis is a route screen rather
+than a desktop dialog. Finding detail replaces the queue with one full-width source-first
+review surface at every profile, without a device-specific API.
 The dashboard includes a **Threat Report** view for newly published analyses. It
 summarizes severity/category coverage and deterministic catalog guidance, then links
 back to Issues for scanner evidence. Reports can be copied as authenticated private

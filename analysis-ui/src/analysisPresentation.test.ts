@@ -7,6 +7,7 @@ describe('analysis presentation',()=>{
     expect(analysisStatus('scanning')).toBe('Analyzing');
     expect(analysisStatus('collecting')).toBe('Preparing report');
     expect(analysisStatus('published')).toBe('Ready');
+    expect(analysisStatus('superseded')).not.toBe('Ready');
     expect(analysisStatus('failed')).toBe('Needs attention');
     expect(analysisStage('Preparing report')).toBe(3);
   });

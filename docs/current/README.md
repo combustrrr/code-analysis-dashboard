@@ -9,7 +9,7 @@ Authoritative current-state material for the deployed service.
 | Acceptance limitations | [Production readiness](../operations/PRODUCTION_READINESS.md) | Authoritative |
 | Application usage | [Monitoring UI](MONITORING_UI.md) | Current |
 | Launch and authentication | [Authenticated launching](AUTHENTICATED_LAUNCHING.md) | Current |
-| Project overview | [Project overview](PROJECT_OVERVIEW.md) | Current UI contract |
+| Retired project Overview route | [Project overview deprecation](PROJECT_OVERVIEW.md) | Deprecated; redirects to Findings |
 | Analyst workspace, routes, and evidence loading | [Project analyst workspace](PROJECT_ANALYST_WORKSPACE.md) | Current |
 | Large, medium, and small screen composition | [Responsive screen system](RESPONSIVE_SCREEN_SYSTEM.md) | Current UI contract |
 | Settings and compatibility routes | [Project settings](PROJECT_SETTINGS.md) | Current |

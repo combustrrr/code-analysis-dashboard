@@ -57,9 +57,13 @@ uses Semantic Versioning.
 
 ### Changed
 
-- Added deliberate large, medium, and small authenticated workspace compositions, moved
-  Run Analysis and small/medium Issue Detail into dedicated route screens, and made the
-  small Overview progressively disclose supporting evidence without extra report requests.
+- Rebuilt the product as a task-based Evidence Workbench across large, medium, and small
+  screens: Findings is now the project default, Run Analysis and small/medium Issue Detail
+  use dedicated route compositions, mutation actions follow server capabilities, and the
+  anonymous sign-in surface uses one GitHub action and an unboxed evidence chain without
+  exposing configured repository identity or report data. Its self-hosted Instrument Sans and
+  Source Sans 3 type system, evidence-weave visual narrative, and bounded entrance/section motion
+  stay within the landing performance budget and disable completely for reduced-motion users.
 - Published `repo_profile.json` and the browser-safe versioned scanner-portfolio
   projection with Coverage documents, and replaced the hidden issue-detail focus style
   with a high-contrast visible focus indicator.

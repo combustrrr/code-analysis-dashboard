@@ -1,14 +1,10 @@
 import './landing-fonts.css';
 import './document.css';
-import './landing.css';
-import './landing-dossier.css';
-import './brand-landing.css';
-import './auth.css';
 import './landing-controls.css';
 import './institutional-lockup.css';
-import './landing-refinement.css';
-import './landing-stripe-inspired.css';
+import './auth-entry.css';
 import {landingShell} from './landing-shell';
+import {setupLandingMotion} from './landingMotion';
 import {beginGitHubSignIn,readSessionHandle} from './authClient';
 import {preloadAuthenticatedBootstrap,validBootstrapEndpoint} from './authBootstrap';
 
@@ -25,7 +21,10 @@ if (needsApplication) {
 } else {
   const root = document.getElementById('root');
   if (!root) throw new Error('Application root is missing.');
+  const motion = (() => { try { return localStorage.getItem('analysis-motion') === 'reduced' ? 'reduced' : 'system'; } catch { return 'system'; } })();
+  document.documentElement.dataset.motion = motion;
   root.innerHTML = landingShell();
+  setupLandingMotion(root);
   const appearance = (() => { try { return localStorage.getItem('analysis-theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; } })();
   const setAppearance = (value: 'dark'|'light') => {
     document.documentElement.dataset.theme = value;
@@ -38,7 +37,7 @@ if (needsApplication) {
   const status = document.querySelector<HTMLElement>('.landing-status');
   const actions = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-sign-in]'));
   const announce = (message: string, error = false) => { if (!status) return; status.className = `landing-status${error ? ' landing-error' : ''}`; status.setAttribute('role', error ? 'alert' : 'status'); status.textContent = message; };
-  const setPending = (pending: boolean) => actions.forEach(action => { action.disabled = pending || !endpoint; action.textContent = pending ? 'Opening GitHub…' : action.classList.contains('landing-nav-cta') ? 'Sign in with GitHub' : action.closest('.assurance-copy') ? 'Open the workspace →' : 'Sign in with GitHub →'; });
+  const setPending = (pending: boolean) => actions.forEach(action => { action.disabled = pending || !endpoint; action.textContent = pending ? 'Opening GitHub…' : 'Sign in with GitHub'; });
   setPending(false);
   if (!endpoint) announce('GitHub sign-in is temporarily unavailable. Try again shortly.', true);
   const signIn = async () => {

@@ -1,31 +1,31 @@
 @font-face {
-  font-family: 'Manrope';
+  font-family: 'Source Sans 3';
   font-style: normal;
-  font-display: optional;
+  font-display: swap;
   font-weight: 400;
-  src: url('../node_modules/@fontsource/manrope/files/manrope-latin-400-normal.woff2') format('woff2');
+  src: url('../node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-400-normal.woff2') format('woff2');
 }
 
 @font-face {
-  font-family: 'Manrope';
+  font-family: 'Source Sans 3';
   font-style: normal;
-  font-display: optional;
+  font-display: swap;
   font-weight: 600;
-  src: url('../node_modules/@fontsource/manrope/files/manrope-latin-600-normal.woff2') format('woff2');
+  src: url('../node_modules/@fontsource/source-sans-3/files/source-sans-3-latin-600-normal.woff2') format('woff2');
 }
 
 @font-face {
-  font-family: 'Sora';
+  font-family: 'Instrument Sans';
   font-style: normal;
-  font-display: optional;
+  font-display: swap;
   font-weight: 600;
-  src: url('../node_modules/@fontsource/sora/files/sora-latin-600-normal.woff2') format('woff2');
+  src: url('../node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-600-normal.woff2') format('woff2');
 }
 
 @font-face {
   font-family: 'IBM Plex Mono';
   font-style: normal;
-  font-display: optional;
+  font-display: swap;
   font-weight: 400;
   src: url('../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
 }

@@ -60,63 +60,60 @@ test('public welcome page explains the evidence workflow at desktop and mobile w
  const csp=await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
  expect(csp).toContain("script-src 'self'");expect(csp).toContain("script-src-attr 'none'");expect(csp).toContain('connect-src \'self\' https://launcher.example');
  expect(await page.evaluate(()=>getComputedStyle(document.body).margin)).toBe('0px');
- expect(await page.locator('.dossier-live').evaluate(element=>getComputedStyle(element).borderTopWidth)).toBe('0px');
- expect(await page.locator('.dossier-live i').evaluate(element=>getComputedStyle(element).boxShadow)).toBe('none');
  await expect.poll(()=>page.evaluate(()=>performance.getEntriesByType('resource').map(entry=>entry.name).some(name=>name.includes('WorkspaceApp')))).toBe(false);
  await expect.poll(()=>page.evaluate(()=>performance.getEntriesByType('resource').map(entry=>entry.name).some(name=>name.includes('ProjectsApp')))).toBe(false);
- await expect(page.getByRole('link',{name:'Trust Lab and Mphasis code analysis workspace'})).toBeVisible();
- await expect(page.locator('.landing-nav')).not.toContainText('Code Analysis');
- await expect(page.locator('.landing-nav')).not.toContainText('Evidence workspace');
- await expect(page.getByRole('heading',{name:'Trace every finding to the exact code analyzed.'})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Trust Lab and Mphasis'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Security evidence, tied to the exact revision.'})).toBeVisible();
  await expect(page.locator('.landing-copy > p').first()).toBeVisible();
- const rootLanding=await page.evaluate(()=>{const wrap=document.querySelector('.landing-wrap')!.getBoundingClientRect();const hero=getComputedStyle(document.querySelector('.landing-hero')!);return{left:Math.round(wrap.left),width:Math.round(wrap.width),columns:hero.gridTemplateColumns};});
+ await expect(page.locator('body')).not.toContainText('Agentic Kibana');
+ await expect(page.locator('body')).not.toContainText('Code Analysis Dashboard');
+ const rootLanding=await page.evaluate(()=>{const root=document.querySelector('.auth-entry')!.getBoundingClientRect();const hero=getComputedStyle(document.querySelector('.landing-hero')!);return{left:Math.round(root.left),width:Math.round(root.width),columns:hero.gridTemplateColumns};});
  const deepLink='/#/projects/1360051890/issues?target=current%3A1360051890&issue=sid-v1%3A04443b9946a4607db5f55027efa217a78d6f8fa4d730a69f0e08f16a8d27df79';
  await page.goto(deepLink);
  await page.reload();
  expect(await page.evaluate(()=>performance.getEntriesByType('resource').some(entry=>entry.name.includes('WorkspaceApp')||entry.name.includes('ProjectsApp')))).toBe(false);
- await expect(page.getByRole('heading',{name:'Sign in to open the requested issue detail.'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Security evidence, tied to the exact revision.'})).toBeVisible();
  expect(new URL(page.url()).hash).toBe(deepLink.slice(1));
- await expect(page.getByLabel('Requested destination')).toContainText('Code Analysis');
- await expect(page.getByLabel('Requested destination')).toContainText('Issue detail after authorization');
- await expect(page.getByLabel('Requested destination').locator('.dossier-row')).toHaveCount(1);
- await expect(page.getByText('The requested route remains in the address bar')).toBeVisible();
- const deepLinkLanding=await page.evaluate(()=>{const wrap=document.querySelector('.landing-wrap')!.getBoundingClientRect();const hero=getComputedStyle(document.querySelector('.landing-hero')!);return{left:Math.round(wrap.left),width:Math.round(wrap.width),columns:hero.gridTemplateColumns};});
+ await expect(page.getByLabel('Requested destination')).toContainText('Issue evidence');
+ await expect(page.getByLabel('Requested destination')).not.toContainText('Code Analysis');
+ await page.getByRole('link',{name:'Evidence model'}).click();
+ expect(new URL(page.url()).hash).toBe(deepLink.slice(1));
+ await expect.poll(()=>page.locator('#evidence-model').evaluate(element=>Math.round(element.getBoundingClientRect().top))).toBeLessThan(100);
+ await page.locator('.auth-entry-product').click();
+ expect(new URL(page.url()).hash).toBe(deepLink.slice(1));
+ await expect.poll(()=>page.evaluate(()=>Math.round(window.scrollY))).toBe(0);
+ await page.getByRole('link',{name:/Trust Lab and Mphasis/}).click();
+ expect(new URL(page.url()).hash).toBe(deepLink.slice(1));
+ const deepLinkLanding=await page.evaluate(()=>{const root=document.querySelector('.auth-entry')!.getBoundingClientRect();const hero=getComputedStyle(document.querySelector('.auth-entry-layout')!);return{left:Math.round(root.left),width:Math.round(root.width),columns:hero.gridTemplateColumns};});
  expect(deepLinkLanding).toEqual(rootLanding);
- await page.getByRole('link',{name:'Return to public home'}).click();
- await expect(page.getByRole('heading',{name:'Trace every finding to the exact code analyzed.'})).toBeVisible();
+ await page.goto('/');
  await page.getByText('Light',{exact:true}).click();
  await expect(page.locator('.landing-copy > p').first()).toBeVisible();
- await expect(page.locator('.landing-proof')).toContainText('Independent');
- await expect(page.getByText(/Access is limited to approved GitHub collaborators/)).toBeVisible();
+ await expect(page.locator('.landing-proof')).toContainText('Repository authorized');
+ await expect(page.getByText(/repository writes require a separate explicit action/)).toBeVisible();
  await expect(page.getByRole('button',{name:'Sign in with GitHub'})).toHaveCount(2);
  await expect(page.locator('.landing-actions').getByRole('button',{name:'Sign in with GitHub'})).toBeEnabled();
+ const themeTargets=await page.locator('.appearance-toggle button').evaluateAll(buttons=>buttons.map(button=>({width:button.getBoundingClientRect().width,height:button.getBoundingClientRect().height})));
+ expect(themeTargets.every(target=>target.width>=44&&target.height>=44)).toBe(true);
  await page.setViewportSize({width:1536,height:720});
- const compactDossier=await page.locator('.analysis-dossier').boundingBox();
- expect(compactDossier).not.toBeNull();
- expect(compactDossier!.y+compactDossier!.height).toBeLessThanOrEqual(720);
- await expect(page.locator('.dossier-row')).toHaveCount(2);
- await expect(page.locator('.analysis-dossier')).not.toContainText('Kavach');
- await expect(page.locator('.landing-proof>div').first().locator('strong')).toHaveText('2');
- const firstName=page.locator('.dossier-project strong').first();
- await firstName.evaluate(element=>{element.textContent='A very long configured repository name that deliberately exceeds sixty characters for clamping';});
- expect(await firstName.evaluate(element=>getComputedStyle(element).webkitLineClamp)).toBe('2');
- for(const evidence of await page.locator('.dossier-coverage').all()){
-  expect(await evidence.evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);
- }
+ const evidenceChain=await page.locator('.auth-entry-chain').boundingBox();
+ expect(evidenceChain).not.toBeNull();
+ expect(evidenceChain!.y+evidenceChain!.height).toBeLessThanOrEqual(720);
  await page.setViewportSize({width:1254,height:790});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1254);
- const dossierBox=await page.locator('.analysis-dossier').boundingBox();
- expect(dossierBox).not.toBeNull();expect(dossierBox!.x).toBeGreaterThanOrEqual(0);expect(dossierBox!.x+dossierBox!.width).toBeLessThanOrEqual(1254);
+ const chainBox=await page.locator('.auth-entry-chain').boundingBox();
+ expect(chainBox).not.toBeNull();expect(chainBox!.x).toBeGreaterThanOrEqual(0);expect(chainBox!.x+chainBox!.width).toBeLessThanOrEqual(1254);
  expect(await page.locator('.landing-hero').evaluate(element=>getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(2);
- expect(dossierBox!.y+dossierBox!.height).toBeLessThanOrEqual(790);
- const navActionBox=await page.locator('.landing-nav-cta').boundingBox();
- expect(navActionBox).not.toBeNull();expect(navActionBox!.x+navActionBox!.width).toBeLessThanOrEqual(1254);
- await page.getByRole('link',{name:/how evidence is produced/i}).click();
- await expect(page).toHaveURL(/#method$/);
- await expect(page.getByRole('heading',{name:/A result is useful only when you can verify how it was produced/})).toBeVisible();
+ expect(chainBox!.y+chainBox!.height).toBeLessThanOrEqual(790);
  await page.setViewportSize({width:390,height:844});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
- await expect(page.getByRole('link',{name:'Trust Lab and Mphasis code analysis workspace'})).toBeVisible();
+ await expect(page.locator('html')).toHaveCSS('scroll-padding-top','60px');
+ await page.locator('.auth-entry-trust .auth-entry-primary').focus();
+ await page.keyboard.press('Shift+Tab');
+ await expect(page.locator('.auth-entry-secondary')).toBeFocused();
+ const focusedAction=await page.locator('.auth-entry-secondary').boundingBox();
+ expect(focusedAction).not.toBeNull();expect(focusedAction!.y).toBeGreaterThanOrEqual(60);
+ await expect(page.getByRole('link',{name:'Trust Lab and Mphasis'})).toBeVisible();
 });
 
 test('public landing remains accessible and visually stable across target viewports',async({page})=>{
@@ -138,6 +135,7 @@ test('public landing remains accessible and visually stable across target viewpo
   await page.evaluate(theme=>localStorage.setItem('analysis-theme',theme.toLowerCase()),viewport.theme);
   await page.reload({waitUntil:'networkidle'});
   await page.evaluate(()=>document.fonts.ready);
+  if(viewport.theme==='Dark')await expect(page.locator('.appearance-toggle button').filter({hasText:'Dark'})).toHaveAttribute('aria-pressed','true');
   await expect(page.locator('.institutional-lockup img')).toHaveCount(2);
   await page.locator('.institutional-lockup img').evaluateAll(images=>Promise.all(images.map(image=>(image as HTMLImageElement).decode())));
   await expect.poll(()=>page.locator('.institutional-lockup img').evaluateAll(images=>images.every(image=>(image as HTMLImageElement).complete&&(image as HTMLImageElement).naturalWidth>0&&image.getBoundingClientRect().width>0))).toBe(true);
@@ -160,6 +158,10 @@ test('public landing remains accessible and visually stable across target viewpo
 test('public landing controls respond within the interaction budget',async({page})=>{
  test.skip(!process.env.TEST_DASHBOARD_ACCESS,'Requires access-test build');
  await page.goto('/');
+ await page.locator('.landing-status').evaluate(element=>{element.textContent='Opening GitHub. Continue securely to confirm your identity.';});
+ await expect(page.locator('.landing-status')).toBeVisible();
+ await expect(page.locator('.landing-status')).toHaveCSS('font-size','12px');
+ await expect(page.locator('.landing-status')).toHaveCSS('margin-top','18px');
  const themeDuration=await page.evaluate(()=>{
   const button=document.querySelector<HTMLButtonElement>('[data-theme-value="light"]')!;
   const started=performance.now();button.click();return performance.now()-started;
@@ -172,6 +174,49 @@ test('public landing controls respond within the interaction budget',async({page
  });
  expect(action.duration).toBeLessThanOrEqual(100);
  expect(action.disabled).toBe(true);
+});
+
+test('public landing loads its type system and respects reduced motion',async({page})=>{
+ test.skip(!process.env.TEST_DASHBOARD_ACCESS,'Requires access-test build');
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.goto('/');
+ await page.evaluate(()=>document.fonts.ready);
+ const preloadedFonts=await page.locator('link[rel="preload"][as="font"]').evaluateAll(links=>links.map(link=>(link as HTMLLinkElement).href));
+ expect(preloadedFonts.some(href=>href.includes('source-sans-3-latin-400-normal')&&href.endsWith('.woff2'))).toBe(true);
+ expect(preloadedFonts.some(href=>href.includes('source-sans-3-latin-600-normal')&&href.endsWith('.woff2'))).toBe(true);
+ expect(preloadedFonts.some(href=>href.includes('instrument-sans-latin-600-normal')&&href.endsWith('.woff2'))).toBe(true);
+ expect(preloadedFonts.some(href=>href.includes('ibm-plex-mono-latin-400-normal')&&href.endsWith('.woff2'))).toBe(true);
+ expect(preloadedFonts.some(href=>/manrope|sora/.test(href))).toBe(false);
+ const typography=await page.evaluate(()=>({
+  display:getComputedStyle(document.querySelector('.auth-entry-action h1')!).fontFamily,
+  body:getComputedStyle(document.querySelector('.auth-entry-action > p')!).fontFamily,
+  displayLoaded:document.fonts.check('600 48px "Instrument Sans"'),
+  bodyLoaded:document.fonts.check('400 16px "Source Sans 3"'),
+  evidenceLoaded:document.fonts.check('400 12px "IBM Plex Mono"'),
+  animation:getComputedStyle(document.querySelector('.auth-entry-action h1')!).animationName,
+ }));
+ expect(typography.display).toContain('Instrument Sans');expect(typography.body).toContain('Source Sans 3');
+ expect(typography.displayLoaded).toBe(true);expect(typography.bodyLoaded).toBe(true);
+ expect(typography.evidenceLoaded).toBe(true);
+ expect(typography.animation).toBe('auth-rise-in');
+ await expect(page.locator('.auth-entry-weave .weave-path').first()).toHaveCSS('animation-name','auth-weave-in');
+ await page.locator('#evidence-model').scrollIntoViewIfNeeded();
+ await expect(page.locator('#evidence-model')).toHaveAttribute('data-visible','true');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await expect.poll(()=>page.locator('.auth-entry-action h1').evaluate(element=>getComputedStyle(element).animationName)).toBe('none');
+ await expect.poll(()=>page.locator('.auth-entry-primary').first().evaluate(element=>getComputedStyle(element).transitionDuration)).toBe('0s');
+});
+
+test('public landing honors the saved reduced-motion preference before motion starts',async({page})=>{
+ test.skip(!process.env.TEST_DASHBOARD_ACCESS,'Requires access-test build');
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.addInitScript(()=>localStorage.setItem('analysis-motion','reduced'));
+ await page.goto('/');
+ await expect(page.locator('html')).toHaveAttribute('data-motion','reduced');
+ await expect(page.locator('.auth-entry')).not.toHaveAttribute('data-motion-ready','true');
+ await expect(page.locator('.auth-entry-action h1')).toHaveCSS('animation-name','none');
+ await expect(page.locator('.auth-entry-primary').first()).toHaveCSS('transition-duration','0s');
+ await expect(page.locator('.auth-entry-weave .weave-path').first()).toHaveCSS('stroke-dasharray','none');
 });
 
 test('GitHub sign-in presents one stable confirmation state',async({page,context})=>{
@@ -234,6 +279,14 @@ test('view access requires login and clears on logout',async({page,context})=>{
  await page.locator('.landing-actions').getByRole('button',{name:/Sign in with GitHub/}).click();
  await expect(page.getByRole('link',{name:/Run analysis/})).toBeVisible();expect(reports).toBe(0);
   await expect.poll(()=>page.evaluate(()=>performance.getEntriesByType('resource').map(entry=>entry.name).some(name=>name.includes('WorkspaceApp')))).toBe(false);
+ await page.setViewportSize({width:844,height:390});
+ const signOut=page.getByRole('button',{name:'Sign out',exact:true});
+ await expect(signOut).toHaveAttribute('title','Sign out');
+ await expect(signOut.locator('path')).toHaveAttribute('d','M10 17l5-5-5-5m5 5H3m12-8h5v16h-5');
+ await signOut.scrollIntoViewIfNeeded();
+ const signOutBox=await signOut.boundingBox();
+ expect(signOutBox?.width).toBeGreaterThanOrEqual(44);expect(signOutBox?.height).toBeGreaterThanOrEqual(44);
+ expect(signOutBox!.y).toBeGreaterThanOrEqual(0);expect(signOutBox!.y+signOutBox!.height).toBeLessThanOrEqual(390);
  await page.getByRole('button',{name:'Sign out',exact:true}).click();await expect(page.getByRole('link',{name:/Run analysis/})).toHaveCount(0);
   allowed=false;await page.locator('.landing-actions').getByRole('button',{name:/Sign in with GitHub/}).click();await expect(page.getByText(/needs collaborator access from the repository owner/)).toBeVisible();await expect(page.getByRole('link',{name:/Run analysis/})).toHaveCount(0);
  });
@@ -374,7 +427,7 @@ test('visible tabs recheck collaborator access and clear the session when revoke
    await page.getByRole('button',{name:'Review evidence'}).click();
    await expect(page.getByLabel('Selected analysis revision')).toBeVisible();
    await expect(page.getByText('No report available yet. Run analysis to publish the first report.')).toBeVisible();
-   await expect(page.locator('.analysis-entry .ant-btn-disabled')).toHaveText('Run analysis');
+   await expect(page.getByRole('link',{name:'Run analysis'})).toHaveCount(0);
    expect(sessionChecks).toBe(1);
   await page.clock.fastForward(5*60_000+1);
   await expect(page.getByText(/needs collaborator access from the repository owner/)).toBeVisible();
@@ -397,9 +450,9 @@ test('repository deep links open the authenticated workspace with a shared theme
   throw new Error(`Unexpected request ${url.pathname}`);
  });
  await page.goto('/#/projects');
- await expect(page.getByRole('heading',{name:'Sign in to open the requested project register.'})).toBeVisible();
- await expect(page.getByLabel('Requested destination')).toContainText('Project register after authorization');
- await expect(page.getByText(/Access is limited to approved GitHub collaborators/)).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Security evidence, tied to the exact revision.'})).toBeVisible();
+ await expect(page.getByLabel('Requested destination')).toContainText('Project register');
+ await expect(page.getByText(/repository writes require a separate explicit action/)).toBeVisible();
  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
  await page.getByText('Light',{exact:true}).click();
  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
@@ -414,10 +467,9 @@ test('repository deep links open the authenticated workspace with a shared theme
  await page.setViewportSize({width:390,height:844});
  const mobileLayout=await page.evaluate(()=>({scrollWidth:document.documentElement.scrollWidth,overflowing:[...document.querySelectorAll('body *')].map(element=>({element:element.tagName+'.'+(element as HTMLElement).className?.toString().replaceAll(' ',' .'),right:Math.round(element.getBoundingClientRect().right)})).filter(item=>item.right>innerWidth+1).slice(0,8)}));
  expect(mobileLayout.scrollWidth,JSON.stringify(mobileLayout.overflowing)).toBeLessThanOrEqual(390);
-  await expect(page.getByRole('link',{name:'Trust Lab and Mphasis code analysis workspace'})).toBeVisible();
-  const projectRegister=page.locator('.shell-header').getByRole('link',{name:'Project register'});
+  await expect(page.locator('.shell-mobile-target')).toContainText('Projects');
+  const projectRegister=page.locator('.shell-mobile-nav').getByRole('link',{name:'Projects'});
   await expect(projectRegister).toBeVisible();
-  await expect(page.locator('.shell-header')).not.toContainText('Evidence workspace');
   await projectRegister.click();
   await expect(page.getByRole('heading',{name:'Projects'})).toBeVisible();
 });
@@ -463,15 +515,15 @@ test('authorization restores a validated configured-project route',async({page,c
      requestOrder.push('projects');
      return route.fulfill({headers,json:{execution_repository:{id:1360051890,full_name:'combustrrr/code-analysis-dashboard'},can_launch:false,can_configure:false,projects:[{id:'1278177697',source_repository:'combustrrr/Agentic-Kibana',source_repository_id:1278177697,relationship:'observer',preferred_branch:'Testing',native_feedback_enabled:false}]}});
     }
-    if(url.pathname==='/api/public/scans'){
+    if(url.pathname==='/api/public/report-bootstrap'||url.pathname==='/api/public/scans'){
      requestOrder.push('manifest');
-      return route.fulfill({headers,json:{schema_version:'analysis-scan-index-v1',analysis_repository:'combustrrr/code-analysis-dashboard',project_id:'1278177697',checked_at:new Date().toISOString(),preferred_branch:'Testing',available_scans:[]}});
+      return route.fulfill({status:404,headers,json:{code:'scan_index_not_found',error:'No report is published yet.'}});
     }
   throw new Error(`Unexpected request ${url.pathname}`);
  });
  await page.goto('/#/projects/1278177697');
   await page.locator('.landing-actions').getByRole('button',{name:/Sign in with GitHub/}).click();
-  await expect(page).toHaveURL(/#\/projects\/1278177697$/);
+  await expect(page).toHaveURL(/#\/projects\/1278177697\/issues$/);
   expect(requestOrder).toContain('session');
   expect(requestOrder).toContain('projects');
   expect(requestOrder).not.toContain('manifest');
@@ -508,7 +560,9 @@ test('branch and PR selector retains the requested scan while its manifest loads
  const headers={'Access-Control-Allow-Origin':'http://127.0.0.1:4178','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'GET, POST, OPTIONS'};
  const project='1278177697',repository='combustrrr/Agentic-Kibana';
  const mainKey='a'.repeat(64),prKey='b'.repeat(64),mainSha='1'.repeat(40),prSha='2'.repeat(40);
- const manifestKeys:string[]=[];
+ const projectOverview={schema_version:'project-overview-v1',analyzed_sha:prSha,generated_at:'2026-12-17T00:00:00Z',findings:{total:0,observations:0,critical:0,high:0,located:0},coverage:{completed:0,total:0,publication_gate_satisfied:true,incomplete_channels:[]},distributions:{severity:[],category:[],scanner:[],rule:[],directory:[],scanner_overlap:[]},priority_findings:[],investigation_clusters:[]};
+ const assetName='project-overview.json.gz',compressed=gzipSync(Buffer.from(JSON.stringify({'project-overview.json':projectOverview}))),assetSha=createHash('sha256').update(compressed).digest('hex');
+ const manifestKeys:string[]=[],assetKeys:string[]=[];
  await context.route('https://launcher.example/**',async route=>{
   const url=new URL(route.request().url());
   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
@@ -519,9 +573,9 @@ test('branch and PR selector retains the requested scan while its manifest loads
   if(url.pathname==='/api/projects')return route.fulfill({headers,json:{execution_repository:{id:1360051890,full_name:'combustrrr/code-analysis-dashboard'},can_launch:false,can_configure:false,projects:[{id:project,source_repository:repository,source_repository_id:Number(project),relationship:'observer',preferred_branch:'Testing',native_feedback_enabled:false}]}});
   if(url.pathname==='/api/public/report-bootstrap'){
    const requested=url.searchParams.get('scan_key'),isPr=requested===prKey,selected=requested||mainKey,headSha=isPr?prSha:mainSha;
-   manifestKeys.push(selected);if(isPr)await new Promise(resolve=>setTimeout(resolve,250));
+   manifestKeys.push(selected);if(isPr)await new Promise(resolve=>setTimeout(resolve,750));
    const index={schema_version:'analysis-scan-index-v1',analysis_repository:'combustrrr/code-analysis-dashboard',project_id:project,preferred_branch:'Testing',preferred_scan_key:mainKey,available_scans:[{scan_key:prKey,repo_id:Number(project),branch_name:'feature/selector',pr_number:410,head_sha:prSha},{scan_key:mainKey,repo_id:Number(project),branch_name:'Testing',pr_number:0,head_sha:mainSha}]};
-   const manifest={schema_version:'analysis-report-v1',analysis_repository:'combustrrr/code-analysis-dashboard',project_id:project,preferred_branch:'Testing',scan_identity:{key:selected},targets:[{id:isPr?'pr:410':'current:'+project,label:isPr?'PR #410':'Testing',repository,source_repository:repository,head_sha:headSha,kind:isPr?'pr':'branch',branch:isPr?'feature/selector':'Testing',pr:isPr?410:undefined,status:'partial',collected_run:isPr?2:1,assets:{}}]};
+   const manifest={schema_version:'analysis-report-v1',analysis_repository:'combustrrr/code-analysis-dashboard',project_id:project,preferred_branch:'Testing',scan_identity:{key:selected},targets:[{id:isPr?'pr:410':'current:'+project,label:isPr?'PR #410':'Testing',repository,source_repository:repository,head_sha:headSha,kind:isPr?'pr':'branch',branch:isPr?'feature/selector':'Testing',pr:isPr?410:undefined,status:'partial',collected_run:isPr?2:1,documents:{'project-overview.json':assetName},assets:{[assetName]:{sha256:assetSha,bytes:compressed.length}}}]};
    return route.fulfill({headers,json:{schema_version:'report-bootstrap-v1',index,selected_scan_key:selected,manifest,initial_asset:null}});
   }
   if(url.pathname==='/api/public/scans')return route.fulfill({headers,json:{schema_version:'analysis-scan-index-v1',analysis_repository:'combustrrr/code-analysis-dashboard',project_id:project,preferred_branch:'Testing',preferred_scan_key:mainKey,available_scans:[
@@ -533,7 +587,12 @@ test('branch and PR selector retains the requested scan while its manifest loads
    manifestKeys.push(url.searchParams.get('scan_key')||'');
    if(isPr)await new Promise(resolve=>setTimeout(resolve,250));
    const scanKey=isPr?prKey:mainKey,headSha=isPr?prSha:mainSha;
-   return route.fulfill({headers,json:{schema_version:'analysis-report-v1',analysis_repository:'combustrrr/code-analysis-dashboard',project_id:project,preferred_branch:'Testing',scan_identity:{key:scanKey},targets:[{id:isPr?'pr:410':'current:'+project,label:isPr?'PR #410':'Testing',repository,source_repository:repository,head_sha:headSha,kind:isPr?'pr':'branch',branch:isPr?'feature/selector':'Testing',pr:isPr?410:undefined,status:'partial',collected_run:isPr?2:1,assets:{}}]}});
+   return route.fulfill({headers,json:{schema_version:'analysis-report-v1',analysis_repository:'combustrrr/code-analysis-dashboard',project_id:project,preferred_branch:'Testing',scan_identity:{key:scanKey},targets:[{id:isPr?'pr:410':'current:'+project,label:isPr?'PR #410':'Testing',repository,source_repository:repository,head_sha:headSha,kind:isPr?'pr':'branch',branch:isPr?'feature/selector':'Testing',pr:isPr?410:undefined,status:'partial',collected_run:isPr?2:1,documents:{'project-overview.json':assetName},assets:{[assetName]:{sha256:assetSha,bytes:compressed.length}}}]}});
+  }
+  if(url.pathname==='/api/public/asset'){
+   const scanKey=url.searchParams.get('scan_key')||'';assetKeys.push(scanKey);
+   if(scanKey===prKey)await new Promise(resolve=>setTimeout(resolve,750));
+   return route.fulfill({headers,body:compressed});
   }
   throw new Error(`Unexpected request ${url.pathname}`);
  });
@@ -541,12 +600,24 @@ test('branch and PR selector retains the requested scan while its manifest loads
  await page.locator('.landing-actions').getByRole('button',{name:/Sign in with GitHub/}).click();
  const selector=page.getByRole('combobox',{name:'Branch / PR report'});
  await expect(selector).toHaveValue(mainKey);
+ await expect(page).not.toHaveURL(/target=/);
+ await expect(selector.locator(`option[value="${mainKey}"]`)).toContainText('preferred');
+ await expect(selector.locator(`option[value="${prKey}"]`)).toContainText('available');
+ await selector.focus();
+ await expect(selector).toBeFocused();
  await selector.selectOption(prKey);
  await expect(page).toHaveURL(new RegExp(`target=${prKey}$`));
  await expect(selector).toHaveValue(prKey);
+ await expect(selector.locator(`option[value="${mainKey}"]`)).toContainText('preferred');
+ await expect(selector.locator(`option[value="${prKey}"]`)).toContainText('available');
+ await expect(page.getByRole('status',{name:'Loading selected report'})).toBeVisible();
  await expect.poll(()=>manifestKeys.at(-1)).toBe(prKey);
- await selector.selectOption(mainKey);
- await expect(page).toHaveURL(new RegExp(`target=${mainKey}$`));
+ await expect.poll(()=>assetKeys.at(-1)).toBe(prKey);
+ await expect(selector).toHaveValue(prKey);
+ await expect(selector).toBeFocused();
+ await expect(page.getByRole('status',{name:'Loading selected report'})).toBeVisible();
+ await page.goBack();
+ await expect(page).not.toHaveURL(/target=/);
  await expect(selector).toHaveValue(mainKey);
 });
 
@@ -672,7 +743,7 @@ test('authorized user follows one repository project from selection through publ
     await expect(page.locator('.project-record')).toHaveCount(2);
     await page.goto(`/#/settings/projects?project=${project}`);
     await expect(page).toHaveURL(/#\/projects$/);
-    await page.locator('.shell-header').getByRole('link',{name:'Project register'}).click();
+    await page.locator('.shell-header').getByRole('link',{name:'Projects'}).click();
     await page.locator('.project-record').filter({hasText:source}).getByRole('button',{name:'Review evidence'}).click();
      await expect(page).toHaveURL(new RegExp(`#/projects/${project}`));
     await expect(page.getByRole('heading',{name:'Separate PR review overlay · #7'})).toBeVisible();
@@ -718,10 +789,9 @@ test('authorized user follows one repository project from selection through publ
  await page.getByRole('link',{name:'View live progress'}).click();
  await expect(page).toHaveURL(new RegExp(`/report\\?target=${scanKey}`));
  await expect(page.getByLabel('Selected analysis revision')).toContainText(sha.slice(0,12));
- await page.getByRole('tab',{name:'Overview'}).click();
- const [gridBox,priorityBox]=await Promise.all([page.locator('.insights-grid').boundingBox(),page.locator('.priority-panel').boundingBox()]);
-  expect(gridBox).not.toBeNull();expect(priorityBox).not.toBeNull();expect(priorityBox!.width).toBeGreaterThan(600);
-  await page.getByRole('tab',{name:'Coverage'}).click();
+ await page.locator('.shell-links').getByRole('link',{name:'Findings'}).click();
+ await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
+ await page.locator('.shell-links').getByRole('link',{name:'Coverage'}).click();
   await expect(page.getByRole('heading',{name:'Enterprise scanner inventory'})).toBeVisible();
   await page.getByRole('button',{name:'Manage isolated key'}).click();
   await expect(page.locator('#root')).toHaveAttribute('inert','');

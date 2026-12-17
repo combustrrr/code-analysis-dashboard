@@ -6,8 +6,8 @@ scan and configuration permissions are checked separately. Both themes are suppo
 The landing page and signed-in shell use a calm evidence palette: Ink and Slate surfaces,
 Trust Blue navigation and actions, Evidence Teal completion, and Attention Amber for
 incomplete coverage. Light mode uses Paper surfaces without changing status meaning.
-Manrope is bundled for interface copy, Sora is used for headings, and IBM Plex Mono is reserved for immutable
-identifiers.
+Source Sans 3 is bundled for interface copy, Instrument Sans is used for headings, and IBM Plex Mono is reserved
+for immutable identifiers.
 
 1. Projects is the only signed-in home. After access is verified, opening the site root
    is normalized to `#/projects`; the public landing page is only shown before sign-in.
@@ -16,7 +16,7 @@ identifiers.
    repository relationship, preferred branch, one of the four public lifecycle states,
    immutable published SHA, live preferred-branch head, publication time, channel coverage, limitations, and Review evidence plus
    Configure analysis or View progress actions. There is no Activity route or API.
-2. Select one of the two configured source projects. The project overview distinguishes
+2. Select one of the configured or admitted source projects. The project workspace distinguishes
    the current source-only report from an optional separately retained PR overlay and
    shows compact readiness, active work, source/analyzed SHA, and timestamps. Opening a
    project or browsing revisions is read-only.
@@ -60,19 +60,17 @@ identifiers.
    current overlay keyed by project, PR, head repository/SHA, base SHA, tooling, and
    profile; it is never merged into source-only findings. Readers can inspect reports;
    only writers can submit, and no cancel control is provided.
-3. Overview places report-derived visual evidence near the top: actionable severity,
-   category, scanner, rule, scanner-completion, scanner-overlap, and affected-directory
-   views, followed by
-   cautious investigation suggestions. Empty values remain zero or unavailable exactly
-   as reported. Missing category metadata is labelled unavailable instead of being drawn
-   as a misleading empty chart. Coverage limitation counts use the same channel set as
-   the accompanying names, including deferred and not-applicable channels. Display labels
-   remove runner-local prefixes and Markdown URL syntax while filters and evidence retain
-   the exact underlying scanner values. No invented quality score or proven-root-cause claim.
-4. Issues combines text, severity, category, scanner, rule, multiple exact file paths, directory, source-location
+3. Findings opens as the default report-derived workspace. It preserves the exact immutable
+   revision, makes incomplete evidence explicit, and loads a bounded first page before the
+   reviewer requests the complete catalog. Empty values remain zero or unavailable exactly
+   as reported. Coverage limitation counts use the same channel set as the accompanying
+   names, including deferred and not-applicable channels. Display labels remove runner-local
+   prefixes and Markdown URL syntax while filters and evidence retain the exact underlying
+   scanner values. No invented quality score or proven-root-cause claim.
+4. Findings combines text, severity, category, scanner, rule, multiple exact file paths, directory, source-location
    and scanner-overlap filters. Severity, category, scanner, rule, file, and directory selectors accept multiple
    values. Values within one selector use OR semantics; separate selectors combine with AND semantics. Selectors are searchable where useful. Clear filters
-   resets the selection; overview shortcuts clear unrelated filters. Group by rule,
+   resets the selection; target changes clear unrelated filters. Group by rule,
    scanner, category, file, directory, or an exact searchable `file:line` location. The file picker supports
    searching and retaining several paths at once; repeated `file` URL parameters preserve that scope in shared links.
    The filtered PDF uses the same multi-value selection rules and records every selected value in its frozen filter provenance. Location also supports

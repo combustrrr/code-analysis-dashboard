@@ -14,6 +14,8 @@ const loadProjectsApp=()=>import('./ProjectsApp');
 const ProjectsApp=lazy(()=>loadProjectsApp().then(module=>({default:module.ProjectsApp})));
 type Auth=ReturnType<typeof useLaunchAuth>;
 
+try{document.documentElement.dataset.motion=localStorage.getItem('analysis-motion')==='reduced'?'reduced':'system';}catch{document.documentElement.dataset.motion='system';}
+
 function openWorkspace(){
  try{sessionStorage.setItem('analysis-workspace-requested','true');}catch{}
  location.hash=routeHash({kind:'projects'});
