@@ -11,8 +11,9 @@ review surface so filters and an empty split column do not compete with source e
 
 ## Routes and cutover
 
-- `#/projects/:projectId` opens Findings. Legacy Overview URLs canonicalize to this route.
-- `/issues`, `/coverage`, and `/report` are the three evidence destinations: Findings, Coverage, and Exports.
+- `#/projects/:projectId` opens Findings as the default task.
+- `/overview`, `/issues`, `/coverage`, and `/report` are distinct canonical destinations:
+  Overview, Findings, Coverage, and Exports.
 - `#/projects/:projectId/run` is a dedicated analysis-configuration screen, not a modal over
   a second workspace route.
 - `#/projects/:projectId/progress?request=<requestId>` is contextual and is not a fifth tab.
@@ -28,7 +29,9 @@ Publication uses an immutable `analysis-report-v1` manifest and content-addresse
 2. Findings loads the required `project-overview.json`, `findings-catalog.json`, and the first immutable 500-row `findings-pages/<page>.json` document. Missing or incompatible documents fail closed rather than displaying a false empty state.
 3. The analyst explicitly loads the remaining findings pages before report-wide search and filters become available. Remaining pages use at most four concurrent requests, publish progress incrementally, preserve already verified pages after a failure or cancellation, and offer retry for only the missing pages. This prevents both an incomplete result from being presented as complete and an unbounded request fan-out.
 4. Issue detail loads its existing 100-finding detail page and then its separate source document when available.
-5. Coverage loads the required compact `coverage.json` channel projection. Active and Ready catalog buckets initially mount at most 12 cards each; collapsed buckets mount no cards. Execution evidence begins as outcome counts and mounts only the selected group, also capped at 12 until explicitly expanded. Reports uses the overview metadata and loads export code only after navigation.
+5. Overview requires the verified compact `project-overview.json`; a failed summary never
+   falls back to zero-valued charts or a report reconstructed from a different tab.
+6. Coverage loads the required compact `coverage.json` channel projection. Active and Ready catalog buckets initially mount at most 12 cards each; collapsed buckets mount no cards. Execution evidence begins as outcome counts and mounts only the selected group, also capped at 12 until explicitly expanded. Reports uses the overview metadata and loads export code only after navigation.
 
 `project-overview.json`, `coverage.json`, `findings-catalog.json`, every findings page, every locator bucket, `report.json`, and `findings.json` have independent content-addressed gzip delivery boundaries. Deep-linked findings use one of 16 `finding-locators/<hex>.json` buckets to resolve the existing detail shard without downloading the complete catalog. Existing manifests remain valid, but they retain their original packing until the project is republished.
 

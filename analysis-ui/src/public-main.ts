@@ -1,7 +1,7 @@
 import './landing-fonts.css';
 import './document.css';
 import './landing-controls.css';
-import './institutional-lockup.css';
+import './institutional-marks.css';
 import './auth-entry.css';
 import {landingShell} from './landing-shell';
 import {setupLandingMotion} from './landingMotion';

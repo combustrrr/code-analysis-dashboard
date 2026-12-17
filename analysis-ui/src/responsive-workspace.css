@@ -1070,6 +1070,11 @@
     text-decoration: none;
   }
 
+  .shell-mobile-more a.active {
+    color: var(--workspace-accent);
+    background: color-mix(in srgb, var(--workspace-accent) 8%, var(--workspace-panel));
+  }
+
   .shell-mobile-more > :last-child {
     border-bottom: 0;
   }

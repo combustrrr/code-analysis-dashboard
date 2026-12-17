@@ -1,7 +1,7 @@
 import {useEffect,useState,type ReactNode} from 'react';
 import {DashboardApiError,pendingAuthDestination,restoreAuthDestination,useLaunchAuth} from './useLaunchAuth';
 import {applicationEndpoint,setReportSession} from './repositoryReports';
-import {isWorkspaceRoute,routeHash} from './appRoutes';
+import {isWorkspaceRoute,navigateAppHash,routeHash} from './appRoutes';
 import {JourneyState} from './JourneyState';
 
 export function DashboardAccess({children,publicFallback}:{children:(auth?:ReturnType<typeof useLaunchAuth>)=>ReactNode;publicFallback?:(auth:ReturnType<typeof useLaunchAuth>,accessError?:string,accessPending?:boolean,workspaceRequested?:boolean,clearAccessError?:()=>void)=>ReactNode}) {
@@ -25,7 +25,7 @@ export function DashboardAccess({children,publicFallback}:{children:(auth?:Retur
   void verify();const timer=window.setInterval(recheck,5*60*1000);document.addEventListener('visibilitychange',recheck);window.addEventListener('focus',recheck);window.addEventListener('analysis-access-denied',denied);
   return()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',recheck);window.removeEventListener('focus',recheck);window.removeEventListener('analysis-access-denied',denied);setReportSession(undefined);};
  },[required,auth.session?.token,auth.verified]);
- useEffect(()=>{if(!auth.session||verified!==auth.session.token)return;try{const restored=restoreAuthDestination();if(sessionStorage.getItem('analysis-workspace-requested')==='true'){sessionStorage.removeItem('analysis-workspace-requested');if(!isWorkspaceRoute())location.hash=routeHash({kind:'projects'});setWorkspaceRequested(true);}else if(restored)setWorkspaceRequested(isWorkspaceRoute());}catch{}},[auth.session?.token,verified]);
+ useEffect(()=>{if(!auth.session||verified!==auth.session.token)return;try{const restored=restoreAuthDestination();if(sessionStorage.getItem('analysis-workspace-requested')==='true'){sessionStorage.removeItem('analysis-workspace-requested');if(!isWorkspaceRoute())navigateAppHash(routeHash({kind:'projects'}));setWorkspaceRequested(true);}else if(restored)setWorkspaceRequested(isWorkspaceRoute());}catch{}},[auth.session?.token,verified]);
  if(!applicationEndpoint)return children(auth.available?auth:undefined);
  if(required===false)return children();
  if(auth.session&&verified===auth.session.token)return <>{children({...auth,signOut:()=>{setReportSession(undefined);setVerified(undefined);auth.signOut();}})}</>;

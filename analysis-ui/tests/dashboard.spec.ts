@@ -48,7 +48,7 @@ test.describe('production shell',()=>{
   await expect(shell).toBeVisible();
   await expect(shell).toHaveCSS('overflow-y','auto');
   const navigation=page.locator('.shell-links');
-  for(const label of ['Projects','Findings','Coverage','Exports','Run analysis','Settings']){
+  for(const label of ['Projects','Overview','Findings','Coverage','Exports','Run analysis','Settings']){
    await expect(navigation.getByRole('link',{name:label})).toHaveAttribute('title',label);
   }
   const settings=navigation.getByRole('link',{name:'Settings'});
@@ -159,6 +159,15 @@ test.describe('production shell',()=>{
   await expect(page.getByRole('heading',{name:'Why this was reported'})).toBeVisible();
  });
 
+ test('multi-word finding search retains spaces while synchronizing the URL',async({page})=>{
+  await page.goto(PROJECT+'/issues');
+  const search=page.getByLabel('Search loaded findings');
+  await expect(search).toBeVisible();
+  await search.pressSequentially('sql injection',{delay:75});
+  await expect(search).toHaveValue('sql injection');
+  await expect(page).toHaveURL(/q=sql(?:\+|%20)injection/);
+ });
+
  test('deep-linked issue filters survive the initial report selection',async({page})=>{
   await page.goto(`${PROJECT}/issues?severity=CRITICAL`);
   await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
@@ -210,6 +219,10 @@ test.describe('production shell',()=>{
   await page.getByRole('button',{name:'Refresh results'}).click();
   await expect(page.getByText('Evidence summary unavailable')).toBeVisible();
   await expect(page.locator('.journey-state-loading')).toHaveCount(0);
+  await page.locator('.shell-links').getByRole('link',{name:'Overview'}).click();
+  await expect(page.getByRole('heading',{name:'The selected summary could not be opened'})).toBeVisible();
+  await expect(page.getByText('Source located')).toHaveCount(0);
+  await expect(page.getByText('No repeated high-priority clusters found')).toHaveCount(0);
   await page.locator('.shell-links').getByRole('link',{name:'Coverage'}).click();
   await expect(page.getByRole('heading',{name:'Analysis channels'})).toBeVisible();
   await expect(page.getByText('Evidence summary unavailable')).toHaveCount(0);
@@ -285,8 +298,11 @@ test.describe('production shell',()=>{
   });
   await page.goto(PROJECT+'/issues');
   await expect(page.getByText('Report A finding')).toBeVisible();
+  await page.getByLabel('Search loaded findings').fill('Report');
+  await expect(page).toHaveURL(/q=Report/);
   await page.getByLabel('Target revision').fill('feature/state');
   await expect(page).toHaveURL(/target=b/);
+  await expect(page).not.toHaveURL(/q=Report/);
   await expect(page.getByText('Report B finding')).toBeVisible();
   await expect(page.getByText('Report A finding')).toHaveCount(0);
  });
@@ -497,6 +513,141 @@ test.describe('production shell',()=>{
   const after=await page.evaluate(()=>window.scrollY);
   expect(before).toBeGreaterThan(0);
   expect(after).toBeLessThanOrEqual(200);
+ });
+
+ test('project screens have canonical URLs and remain coherent through browser history',async({page})=>{
+  await page.goto(PROJECT+'/issues');
+  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
+  await expect(page).toHaveURL(/#\/projects\/1278177697\/issues$/);
+
+  await page.locator('.shell-links').getByRole('link',{name:'Overview'}).click();
+  await expect(page).toHaveURL(/#\/projects\/1278177697\/overview$/);
+  await expect(page.getByRole('heading',{name:'Where should the review focus?'})).toBeVisible();
+
+  await page.locator('.shell-links').getByRole('link',{name:'Coverage'}).click();
+  await expect(page).toHaveURL(/#\/projects\/1278177697\/coverage$/);
+  await expect(page.getByRole('heading',{name:'Analysis channels'})).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/projects\/1278177697\/overview$/);
+  await expect(page.getByRole('heading',{name:'Where should the review focus?'})).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/projects\/1278177697\/issues$/);
+  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(/#\/projects\/1278177697\/overview$/);
+ });
+
+ test('settings sections preserve their canonical URL through back and forward',async({page})=>{
+  await page.goto(PROJECT+'/overview');
+  await page.locator('.shell-links').getByRole('link',{name:'Settings'}).click();
+  await expect(page).toHaveURL(/#\/settings\/overview\?project=1278177697$/);
+  await expect(page.getByRole('heading',{name:'Account and preferences'})).toBeVisible();
+
+  await page.locator('.settings-rail').getByRole('link',{name:/Integrations/}).click();
+  await expect(page).toHaveURL(/#\/settings\/integrations\?project=1278177697$/);
+  await expect(page.getByRole('heading',{name:'Integrations'})).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/settings\/overview\?project=1278177697$/);
+  await expect(page.getByRole('heading',{name:'Account and preferences'})).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(/#\/settings\/integrations\?project=1278177697$/);
+ });
+
+ test('finding close returns through history without creating a back-button loop',async({page})=>{
+  await page.setViewportSize({width:1024,height:900});
+  await page.goto(PROJECT+'/issues');
+  await page.locator('.issue-link').first().click();
+  await expect(page).toHaveURL(/\bissue=/);
+  await expect(page.getByRole('heading',{name:'Issue detail'})).toBeVisible();
+
+  await page.getByRole('button',{name:'Back to findings'}).click();
+  await expect(page).not.toHaveURL(/\bissue=/);
+  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
+
+  await page.goForward();
+  await expect(page).toHaveURL(/\bissue=/);
+  await expect(page.getByRole('heading',{name:'Issue detail'})).toBeVisible();
+ });
+
+ test('repeated close input cannot traverse past the findings origin',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(PROJECT+'/overview');
+  await page.locator('.shell-links').getByRole('link',{name:'Findings'}).click();
+  await page.locator('.issue-link').first().click();
+  await expect(page.getByRole('heading',{name:'Issue detail'})).toBeVisible();
+  await page.evaluate(()=>{window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));});
+  await expect(page).not.toHaveURL(/\bissue=/);
+  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/projects\/1278177697\/overview$/);
+ });
+
+ test('finding close preserves filters changed while the detail is open',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(PROJECT+'/issues');
+  await page.locator('.issue-link').first().click();
+  await expect(page.getByRole('heading',{name:'Issue detail'})).toBeVisible();
+  await page.evaluate(()=>{
+    const [path,query='']=location.hash.split('?');
+    const params=new URLSearchParams(query);
+    params.set('q','Fixture');
+    history.replaceState(history.state,'',`${path}?${params.toString()}`);
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+  await expect(page).toHaveURL(/q=Fixture/);
+
+  await page.getByRole('button',{name:'Back to findings'}).click();
+  await expect(page).not.toHaveURL(/\bissue=/);
+  await expect(page).toHaveURL(/q=Fixture/);
+  await expect(page.getByRole('textbox',{name:'Search loaded findings'})).toHaveValue('Fixture');
+ });
+
+ test('opening and closing a finding retains the filtered list context',async({page})=>{
+  await page.goto(PROJECT+'/issues');
+  const search=page.getByLabel('Search loaded findings');
+  await search.fill('CVE-2026-42561');
+  await expect(page).toHaveURL(/q=CVE-2026-42561/);
+  await page.locator('.issue-link').first().click();
+  await expect(page).toHaveURL(/q=CVE-2026-42561/);
+  await expect(page).toHaveURL(/\bissue=/);
+  await page.getByRole('button',{name:'Back to findings'}).click();
+  await expect(page).not.toHaveURL(/\bissue=/);
+  await expect(search).toHaveValue('CVE-2026-42561');
+ });
+
+ test('related finding navigation replaces the open detail instead of stacking history',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(PROJECT+'/overview');
+  await page.locator('.shell-links').getByRole('link',{name:'Findings'}).click();
+  await page.locator('.issue-link').first().click();
+  await expect(page.getByRole('heading',{name:'Issue detail'})).toBeVisible();
+  const related=page.locator('.related-finding').first();
+  await expect(related).toBeVisible();
+  await related.click();
+  await page.getByRole('button',{name:'Back to findings'}).click();
+  await expect(page).not.toHaveURL(/\bissue=/);
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/projects\/1278177697\/overview/);
+ });
+
+ test('route feedback uses a dismissible accessible notification state',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(PROJECT+'/overview');
+  await page.getByRole('button',{name:'Refresh results'}).click();
+  const notice=page.locator('#ui-message');
+  await expect(notice).toHaveAttribute('role','status');
+  await expect(notice).toHaveAttribute('aria-live','polite');
+  await expect(notice).toContainText('Checking for a new report');
+  const [noticeBox,navigationBox]=await Promise.all([notice.boundingBox(),page.locator('.shell-mobile-nav').boundingBox()]);
+  expect(noticeBox).not.toBeNull();expect(navigationBox).not.toBeNull();expect(noticeBox!.y+noticeBox!.height).toBeLessThanOrEqual(navigationBox!.y);
+  await notice.getByRole('button',{name:'Dismiss notification'}).click();
+  await expect(notice).toHaveCount(0);
+  await page.getByRole('button',{name:'Refresh results'}).click();
+  await expect(notice).toBeVisible();
+  await page.getByRole('button',{name:'More workspace destinations'}).click();
+  await expect(notice).toHaveCount(0);
  });
 
  test('coverage keeps scanner outcomes separate from downloadable reports',async({page})=>{
@@ -720,6 +871,11 @@ test.describe('production shell',()=>{
   await expect(page.locator('.analysis-configurator-screen')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/#\/projects\/1278177697\/issues\?target=fixture-target$/);
+  await page.goto(`${PROJECT}/overview`);
+  await page.getByRole('link',{name:'Run analysis'}).click();
+  await expect(page).toHaveURL(/#\/projects\/1278177697\/run$/);
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/#\/projects\/1278177697\/overview$/);
  });
 
  test('theme persists and mobile navigation remains bounded',async({page},testInfo)=>{
@@ -734,7 +890,9 @@ test.describe('production shell',()=>{
   await page.locator('.shell-header').getByRole('link',{name:'Findings'}).click();
   await expect(page).toHaveURL(/#\/projects\/1278177697\/issues\?target=fixture-target$/);
   await page.locator('.shell-header').getByRole('link',{name:'Settings'}).click();
-  await expect(page.getByRole('link',{name:'Trust Lab and Mphasis code analysis workspace'})).toBeVisible();
+   await expect(page.getByRole('group',{name:'Institutional contributors'})).toBeVisible();
+   await expect(page.getByAltText('IIT Bombay Trust Lab')).toBeVisible();
+   await expect(page.getByAltText('Mphasis')).toBeVisible();
   await page.locator('.settings-preference-list').getByText('Light',{exact:true}).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme','light');
   await page.getByRole('group',{name:'Information density'}).getByText('Compact',{exact:true}).click();
@@ -771,5 +929,14 @@ test.describe('production shell',()=>{
   await page.getByRole('button',{name:'More workspace destinations'}).click();
   await page.locator('.shell-mobile-target').click();
   await expect(page.locator('.shell-mobile-more')).toHaveCount(0);
+ });
+
+ test('mobile More identifies Exports as the current destination',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(PROJECT+'/report');
+  const more=page.getByRole('button',{name:'More workspace destinations, Exports selected'});
+  await expect(more).toHaveClass(/active/);
+  await more.click();
+  await expect(page.locator('.shell-mobile-more').getByRole('link',{name:'Exports'})).toHaveAttribute('aria-current','page');
  });
 });

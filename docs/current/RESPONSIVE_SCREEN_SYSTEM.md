@@ -27,7 +27,7 @@ controls remain governed by server-derived session and project capabilities.
 
 | Screen | Responsibility |
 |---|---|
-| Sign in | Present GitHub authorization, the evidence chain, and the deterministic/advisory evidence model without exposing repository identity or report data. |
+| Sign in | Present a focused GitHub authorization entry and the deterministic/advisory evidence model without exposing repository identity or report data. |
 | Projects | Select a configured repository and inspect its last published evidence state. |
 | Findings | Default daily workspace: bounded loading, filters, ledger, and source-first finding detail. |
 | Coverage | Explain what ran, what can be unlocked, what is not applicable, and what is roadmap. |
@@ -53,8 +53,12 @@ must extend one of these contracts instead of introducing a local spinner or gen
 | Missing report, export, integration, channel, provenance, or source-preview evidence | Empty or error `JourneyState` with scoped recovery where retry is safe; no prior evidence is silently substituted or described as current. |
 | Revoked or denied access | Authorization error state returns to the public boundary and exposes no project identity. |
 
-The legacy project Overview URL canonicalizes to Findings. Opening a finding replaces the queue
-with one full-width source-first review surface at every size. A durable Runs
+Every project screen owns a distinct canonical URL: `/overview`, `/issues`, `/coverage`, and
+`/report`. The legacy bare project URL remains a read-only alias and canonicalizes to `/issues`.
+Programmatic transitions create browser-history entries, filter synchronization updates the
+current entry, and finding/run close actions traverse to a valid prior route when one exists so
+Back and Forward do not form loops. Opening a finding replaces the queue with one full-width
+source-first review surface at every size. A durable Runs
 screen is deliberately deferred because the service does not expose a server-side run-list
 contract. Installation Policy, Admitted Repository, and Connections remain design studies until
 their existing operations justify separate routes; production must not manufacture navigation
@@ -73,6 +77,56 @@ out remains reachable on medium and small screens. Mutation actions are omitted 
 session or project capability does not authorize them; a disabled decorative action is not used
 as a substitute for authorization.
 
+## Interaction and feedback states
+
+- Primary buttons identify the single recommended action in a region; secondary buttons retain
+  the neutral surface treatment, links navigate, and destructive actions use the shared danger
+  treatment only when the action is genuinely destructive.
+- Loading buttons are disabled and expose `aria-busy`. Settings controls retain explicit labels,
+  selected state, keyboard focus, and a minimum touch target at small sizes.
+- Inline information, success, warning, and error notices use the shared `Alert` contract. Errors
+  are assertive; non-blocking states are polite; a recovery action is placed with the state it
+  repairs rather than in an unrelated global banner.
+- Short-lived operation feedback uses the shared dismissible notification surface. It is bounded,
+  does not cover the primary task at small sizes, and distinguishes loading, success, and failure
+  without relying on color alone.
+- Route-level loading, empty, denied, and failed states continue to use `JourneyState`; a toast is
+  never used as the sole record of a failed operation or unavailable evidence.
+
+## User comfort contract
+
+User comfort is a product requirement, not a decorative mode. The default experience must remain
+calm and readable during a long security-review session, while compactness and motion remain
+explicit personal choices.
+
+- **Low cognitive load:** each screen has one primary task, one obvious recommended action, and
+  progressive disclosure for secondary filters, provenance, and configuration. Repeated identity
+  information stays in a stable location instead of moving between cards or banners.
+- **Reading comfort:** comfortable density is the default. Body copy keeps a readable measure and
+  line height; evidence identifiers use the utility typeface without forcing prose into monospace.
+  Light and dark themes preserve hierarchy and contrast rather than merely inverting colors.
+- **Physical comfort:** frequent controls remain reachable by keyboard and pointer, mobile targets
+  are at least `44px`, focus is always visible, and no essential action depends on precise hover or
+  horizontal scrolling.
+- **Motion comfort:** animation explains a transition or provenance relationship and never
+  continuously competes with evidence. System and in-product reduced-motion preferences remove
+  non-essential movement without removing status or meaning.
+- **Interruption comfort:** notifications are brief, dismissible, and route-scoped. Errors and
+  decisions that need attention remain inline beside the affected task. The interface does not
+  stack banners, repeat the same warning, or use success animation as a reward loop.
+- **Orientation comfort:** canonical URLs, Back/Forward, Escape, scroll restoration, and focus
+  restoration behave predictably. Search, filters, selected revision, and project context survive
+  detail inspection instead of making the user reconstruct their working state.
+- **Waiting comfort:** local controls acknowledge input immediately, longer work exposes an honest
+  loading state, and the UI never implies scanner progress that the backend has not reported.
+  Performance budgets cover authenticated boot and first-report opening, not only the public page.
+- **Preference safety:** theme, density, motion, and issue-grouping choices stay local to the
+  browser and never modify repository policy, evidence, authorization, or another user's view.
+
+Comfort review must include large, medium, and small screens plus keyboard-only and reduced-motion
+passes. A screen is not complete when it is technically reachable but tiring, disorienting, or
+unnecessarily interruptive in repeated use.
+
 ## Evidence-first visual language
 
 - Light mode uses quiet paper and white canvas surfaces. Dark mode uses charcoal tonal steps.
@@ -80,16 +134,15 @@ as a substitute for authorization.
   label. Anonymous GitHub sign-in is deliberately neutral high-contrast ink so the provider action
   remains recognizable while the product mark retains magenta.
 - Trust blue identifies source identity and provenance; it does not mean success.
-- Trust Lab and Mphasis are presented as separate institutional marks with independent optical
-  sizing and a neutral divider. They are never flattened into one white sponsor badge; their
-  original proportions and light-theme colors remain intact.
+- Trust Lab and Mphasis are presented as separate institutional components, image assets, and
+  accessibility nodes with independent optical sizing and a neutral divider. They are an
+  attribution group rather than one navigation link, and are never flattened into one white
+  sponsor badge; their original proportions and light-theme colors remain intact.
 - Instrument Sans carries product and screen headings, Source Sans 3 carries readable interface
   copy, and IBM Plex Mono carries SHAs, paths, rules, run IDs, timestamps, and evidence labels.
-- Public entry uses a contained provenance-convergence trace between the Evidence Chain heading
-  and its first ruled row. Neutral branch lines merge into a compact `repository / target / SHA`
-  identity artifact; the GitHub action remains the sole high-contrast hero action. Its one-time
-  path draw, bounded section reveals, and short control feedback never animate evidence values,
-  block authorization, or loop continuously, and are removed when reduced motion is requested.
+- Public entry uses one editorial copy column with intentional open space. The hero contains no
+  evidence-chain motif, authorization dossier, sample dashboard, or secondary visual panel. The
+  GitHub action remains the sole high-contrast hero action; product detail begins below the fold.
 - The lower provenance marquee is the deliberate looping exception: two identical
   `Repository / Target / Revision / Evidence /` groups translate as one seamless linear track,
   pause on hover or an explicit keyboard/touch control, remain clipped within a faded viewport,
@@ -124,6 +177,13 @@ Production decisions follow inspected APIs, repository governance, accessibility
 frequency. A Stitch control is omitted or changed when the backend cannot truthfully provide its
 state or action. Runs history, cancellation, role administration, signed-report claims, and other
 unimplemented concepts remain absent even if a sample board depicts them.
+
+The public visual system also references [Woven by Toyota](https://woven.toyota/en/) for its calm
+editorial spacing, pacing, and restrained motion. That reference is inspiration only: this project
+does not copy Woven assets or implementation, does not claim affiliation, and adapts all decisions
+to the evidence-workbench requirements above. [Google Fonts](https://fonts.google.com/) is credited
+as the source of the self-hosted Instrument Sans and Source Sans 3 files. Trust Lab and Mphasis are
+separate institutional contributor attributions, not design-inspiration claims.
 
 ## Backend, privacy, and accessibility boundaries
 

@@ -6,7 +6,7 @@ import {DashboardAccess} from './DashboardAccess';
 import {LandingPage} from './LandingPage';
 import {AuthTransition} from './AuthTransition';
 import {JourneyState} from './JourneyState';
-import {isWorkspaceRoute, parseAppRoute, routeHash} from './appRoutes';
+import {isWorkspaceRoute,navigateAppHash,parseAppRoute,routeHash} from './appRoutes';
 import type {useLaunchAuth} from './useLaunchAuth';
 
 const loadWorkspaceApp=()=>import('./WorkspaceApp');
@@ -26,7 +26,7 @@ try{document.documentElement.dataset.motion=localStorage.getItem('analysis-motio
 
 function openWorkspace(){
  try{sessionStorage.setItem('analysis-workspace-requested','true');}catch{}
- location.hash=routeHash({kind:'projects'});
+ navigateAppHash(routeHash({kind:'projects'}));
 }
 
 function PublicLanding({auth,accessError,accessPending,workspaceRequested,clearAccessError}:{auth:Auth;accessError?:string;accessPending?:boolean;workspaceRequested?:boolean;clearAccessError?:()=>void}){
@@ -40,13 +40,13 @@ function Authenticated({auth}:{auth:Auth}){
 }
 
 function AuthenticatedHome({auth}:{auth:Auth}){
- useEffect(()=>{history.replaceState(null,'',routeHash({kind:'projects'}));},[]);
+ useEffect(()=>{navigateAppHash(routeHash({kind:'projects'}),{replace:true});},[]);
  return <Suspense fallback={<JourneyState size="route" eyebrow="Opening projects" title="Preparing your evidence workspace" description="The verified session is ready. The project register is being opened without exposing a previous user's evidence." steps={['Session','Projects','Workspace']} activeStep={1}/>}><ProjectsApp viewerAuth={auth}/></Suspense>;
 }
 
 function WorkspaceRoute({auth}:{auth:Auth}){
  const [kind,setKind]=useState(()=>parseAppRoute().kind);
- useEffect(()=>{const update=()=>{const parsed=parseAppRoute(),canonical=routeHash(parsed),recognized=/^#\/(projects(?:\/|$)|settings(?:\/|\?|$))/.test(location.hash);if(recognized&&location.hash!==canonical)history.replaceState(null,'',canonical);setKind(parsed.kind)};update();window.addEventListener('hashchange',update);return()=>window.removeEventListener('hashchange',update);},[]);
+ useEffect(()=>{const update=()=>{const parsed=parseAppRoute(),canonical=routeHash(parsed),recognized=/^#\/(projects(?:\/|$)|settings(?:\/|\?|$))/.test(location.hash);if(recognized&&location.hash!==canonical)navigateAppHash(canonical,{replace:true,preserveScroll:true});setKind(parsed.kind)};update();window.addEventListener('hashchange',update);return()=>window.removeEventListener('hashchange',update);},[]);
  return <Suspense fallback={<JourneyState size="route" eyebrow="Opening workspace" title="Preparing the selected evidence view" description="The protected route is preserved while the application view loads." steps={['Route','Context','View']} activeStep={1}/>} >{kind==='projects'?<ProjectsApp viewerAuth={auth}/>:<WorkspaceApp viewerAuth={auth}/>}</Suspense>;
 }
 

@@ -107,111 +107,17 @@
   min-height: calc(100svh - 65px);
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(430px, .92fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: clamp(64px, 9vw, 148px);
+  gap: 0;
   margin: 0 auto;
   padding: clamp(54px, 8vh, 88px) 0;
 }
 
-.auth-entry-action,
-.auth-entry-chain {
+.auth-entry-action {
   position: relative;
   z-index: 2;
-}
-
-.auth-entry-weave {
-  position: relative;
-  z-index: 1;
-  width: 100%;
-  height: auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  margin: -2px 0 16px;
-  pointer-events: none;
-}
-
-.auth-entry-weave svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 38 / 11;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 8%, #000 100%);
-  mask-image: linear-gradient(90deg, transparent 0, #000 8%, #000 100%);
-}
-
-.auth-entry-weave .weave-path,
-.auth-entry-weave .weave-mobile-connector {
-  fill: none;
-  vector-effect: non-scaling-stroke;
-}
-
-.auth-entry-weave .weave-path-primary,
-.auth-entry-weave .weave-path-extension {
-  stroke: color-mix(in srgb, var(--auth-ink) 34%, var(--auth-line));
-  stroke-width: 1.7;
-}
-
-.auth-entry-weave .weave-path-secondary {
-  stroke: color-mix(in srgb, var(--auth-ink) 17%, var(--auth-line));
-  stroke-width: 1.1;
-}
-
-.auth-entry-weave .weave-path-tertiary {
-  stroke: color-mix(in srgb, var(--auth-ink) 14%, var(--auth-line));
-  stroke-width: 1;
-  stroke-dasharray: 3 8;
-}
-
-.auth-entry-weave .weave-node-endpoint-halo {
-  fill: color-mix(in srgb, var(--auth-trust) 8%, transparent);
-  stroke: color-mix(in srgb, var(--auth-trust) 24%, transparent);
-  stroke-width: 1;
-}
-
-.auth-entry-weave .weave-node-endpoint {
-  fill: var(--auth-trust);
-  stroke: none;
-}
-
-.auth-entry-weave .weave-mobile-connector {
-  display: none;
-  stroke: color-mix(in srgb, var(--auth-ink) 38%, var(--auth-line));
-  stroke-width: 1;
-}
-
-.auth-entry-weave .weave-node-merge {
-  fill: var(--auth-paper);
-  stroke: color-mix(in srgb, var(--auth-ink) 48%, var(--auth-line));
-  stroke-width: 1.4;
-  vector-effect: non-scaling-stroke;
-}
-
-.weave-revision {
-  position: relative;
-  right: auto;
-  top: auto;
-  display: grid;
-  gap: 3px;
-  min-width: 164px;
-  box-sizing: border-box;
-  padding: 7px 11px;
-  border: 1px solid color-mix(in srgb, var(--auth-ink) 16%, var(--auth-line));
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--auth-panel) 93%, transparent);
-}
-
-.weave-revision span {
-  color: var(--auth-muted);
-  font: 600 10px/14px "IBM Plex Mono", monospace;
-  letter-spacing: .07em;
-  text-transform: uppercase;
-}
-
-.weave-revision strong {
-  color: var(--auth-ink);
-  font: 500 11px/16px "IBM Plex Mono", monospace;
+  width: min(100%, 900px);
 }
 
 .auth-entry-action h1 {
@@ -353,79 +259,6 @@
   color: var(--auth-trust);
   font-weight: 700;
   cursor: pointer;
-}
-
-.auth-entry-chain {
-  min-width: 0;
-}
-
-.auth-entry-chain > header {
-  max-width: 470px;
-  margin: 0 0 24px 48px;
-}
-
-.auth-entry-chain > header > span {
-  color: var(--auth-accent);
-  font: 600 10px/15px "IBM Plex Mono", monospace;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-}
-
-.auth-entry-chain h2 {
-  margin: 8px 0 0;
-  color: var(--auth-ink);
-  font: 600 clamp(24px, 2.4vw, 34px)/1.14 "Instrument Sans", "Source Sans 3", sans-serif;
-  letter-spacing: -.035em;
-}
-
-.auth-entry-chain ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.auth-entry-chain li {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
-  gap: 0;
-  padding: 17px 0;
-  border-top: 1px solid var(--auth-line);
-}
-
-.auth-entry-chain li:last-child {
-  border-bottom: 1px solid var(--auth-line);
-}
-
-.auth-entry-chain li > span {
-  padding-top: 2px;
-  color: var(--auth-accent);
-  font: 600 11px/18px "IBM Plex Mono", monospace;
-}
-
-.auth-entry-chain li > div {
-  display: grid;
-  grid-template-columns: 132px minmax(0, 1fr);
-  gap: 18px;
-}
-
-.auth-entry-chain li strong {
-  color: var(--auth-ink);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.auth-entry-chain li p {
-  margin: 0;
-  color: var(--auth-muted);
-  font-size: 12px;
-  line-height: 1.55;
-}
-
-.auth-entry-denial {
-  max-width: 520px;
-  margin: 16px 0 0 48px;
-  color: var(--auth-muted);
-  font: 500 10px/17px "IBM Plex Mono", monospace;
 }
 
 .auth-entry-statement,
@@ -715,6 +548,17 @@
   width: 176px;
 }
 
+.auth-entry-credits {
+  display: grid;
+  gap: 2px;
+  text-align: right;
+}
+
+.auth-entry-credits a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
 .auth-entry :focus-visible {
   outline: 3px solid var(--auth-trust);
   outline-offset: 3px;
@@ -765,10 +609,7 @@
   .auth-entry-action h1,
   .auth-entry-action > p:not(.auth-entry-status),
   .auth-entry-action .landing-actions,
-  .auth-entry-scope,
-  .auth-entry-chain > header,
-  .auth-entry-chain li,
-  .auth-entry-denial {
+  .auth-entry-scope {
     animation: auth-rise-in 520ms cubic-bezier(.2, .75, .25, 1) both;
   }
 
@@ -776,12 +617,6 @@
   .auth-entry-action > p:not(.auth-entry-status) { animation-delay: 90ms; }
   .auth-entry-action .landing-actions { animation-delay: 135ms; }
   .auth-entry-scope { animation-delay: 180ms; }
-  .auth-entry-chain > header { animation-delay: 90ms; }
-  .auth-entry-chain li:nth-child(1) { animation-delay: 145ms; }
-  .auth-entry-chain li:nth-child(2) { animation-delay: 195ms; }
-  .auth-entry-chain li:nth-child(3) { animation-delay: 245ms; }
-  .auth-entry-chain li:nth-child(4) { animation-delay: 295ms; }
-  .auth-entry-denial { animation-delay: 345ms; }
 
   .auth-entry-primary,
   .auth-entry-secondary,
@@ -811,23 +646,6 @@
     color: var(--auth-accent);
   }
 
-  .auth-entry-weave .weave-path-primary {
-    clip-path: inset(0 100% 0 0);
-    animation: auth-weave-in 1000ms cubic-bezier(.2, .75, .25, 1) forwards;
-  }
-
-  .auth-entry-weave .weave-path-secondary,
-  .auth-entry-weave .weave-path-tertiary,
-  .auth-entry-weave .weave-node,
-  .auth-entry-weave .weave-revision {
-    animation: auth-weave-detail-in 620ms ease 240ms both;
-  }
-
-  .auth-entry-weave .weave-path-extension,
-  .auth-entry-weave .weave-mobile-connector {
-    animation: auth-weave-detail-in 220ms ease 820ms both;
-  }
-
   .auth-entry[data-motion-ready="true"] [data-reveal] {
     opacity: 0;
     clip-path: inset(0 0 14% 0);
@@ -853,10 +671,6 @@
 :root[data-motion="reduced"] .auth-entry *::after {
   animation: none !important;
   transition: none !important;
-}
-
-:root[data-motion="reduced"] .auth-entry-weave .weave-path-primary {
-  clip-path: none;
 }
 
 :root[data-motion="reduced"] .auth-entry [data-reveal] {
@@ -908,57 +722,6 @@
   }
 }
 
-@keyframes auth-weave-in {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0);
-  }
-}
-
-@keyframes auth-weave-detail-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@media (max-width: 1100px) {
-  .auth-entry-weave {
-    width: min(100%, 480px);
-    height: auto;
-    display: block;
-    aspect-ratio: auto;
-    margin-left: auto;
-    margin-bottom: 12px;
-  }
-
-  .auth-entry-weave svg {
-    height: auto;
-    aspect-ratio: 38 / 11;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 100%);
-    mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 100%);
-  }
-
-  .auth-entry-weave .weave-mobile-connector {
-    display: block;
-  }
-
-  .auth-entry-weave .weave-path-extension {
-    display: none;
-  }
-
-  .weave-revision {
-    min-width: 150px;
-    width: max-content;
-    margin: 0 0 0 auto;
-    padding: 7px 9px;
-  }
-}
-
 @media (max-width: 1024px) {
   .auth-entry-layout {
     grid-template-columns: 1fr;
@@ -968,10 +731,6 @@
 
   .auth-entry-action {
     max-width: 720px;
-  }
-
-  .auth-entry-chain {
-    max-width: 760px;
   }
 
   .auth-entry-statement-grid,
@@ -1057,26 +816,15 @@
     justify-content: center;
   }
 
-  .auth-entry-chain > header,
-  .auth-entry-weave,
-  .auth-entry-denial {
-    margin-left: 0;
-  }
-
-  .auth-entry-chain li {
-    grid-template-columns: 36px minmax(0, 1fr);
-  }
-
-  .auth-entry-chain li > div {
-    grid-template-columns: 1fr;
-    gap: 3px;
-  }
-
   .auth-entry-footer {
     align-items: flex-start;
     flex-direction: column;
     justify-content: center;
     padding: 16px 0;
+  }
+
+  .auth-entry-credits {
+    text-align: left;
   }
 
   .auth-entry-institutions {

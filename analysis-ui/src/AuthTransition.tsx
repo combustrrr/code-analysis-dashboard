@@ -3,7 +3,7 @@ import type {useLaunchAuth} from './useLaunchAuth';
 import {readSessionHandle} from './authClient';
 import {AppearanceToggle} from './Appearance';
 import {GithubProviderIcon} from './GithubProviderIcon';
-import {InstitutionalLockup} from './InstitutionalLockup';
+import {InstitutionalMarks} from './InstitutionalMarks';
 import './auth.css';
 
 type Auth=ReturnType<typeof useLaunchAuth>;
@@ -43,6 +43,6 @@ export function AuthTransition({auth,accessError,accessPending=false,onClearAcce
     <p className="auth-transition-note"><span aria-hidden="true">◇</span><small>GitHub handles your credentials. The workbench receives only an opaque, short-lived application session.</small></p>
    </aside>
   </section>
-  <footer className="auth-entry-footer auth-transition-footer"><InstitutionalLockup className="auth-entry-institutions" href={homeHref}/><span>Repository evidence remains hidden until access is verified.</span></footer>
+  <footer className="auth-entry-footer auth-transition-footer"><InstitutionalMarks className="auth-entry-institutions"/><span>Repository evidence remains hidden until access is verified.</span></footer>
  </main>;
 }

@@ -12,13 +12,13 @@ export function ConfigProvider({children}:Loose){return <>{children}</>}
 export function Button({children,type,icon,loading,block,danger,href,target,rel,className,disabled,onClick,size,...rest}:Loose){
  const classes=cx('ant-btn',type==='primary'?'ant-btn-primary':type==='link'?'ant-btn-link':'ant-btn-default',size&&`ant-btn-${size}`,block&&'ant-btn-block',danger&&'ant-btn-dangerous',loading&&'ant-btn-loading',disabled&&'ant-btn-disabled',className);
  const content=<>{loading?<span className="ui-spinner" aria-hidden="true"/>:icon as ReactNode}<span>{children}</span></>;
- if(href)return <a {...rest as React.AnchorHTMLAttributes<HTMLAnchorElement>} className={classes} href={href as string} target={target as string} rel={rel as string} aria-disabled={disabled as boolean||undefined} onClick={disabled?(event)=>event.preventDefault():onClick as React.MouseEventHandler<HTMLAnchorElement>}>{content}</a>;
- return <button {...rest as React.ButtonHTMLAttributes<HTMLButtonElement>} className={classes} type="button" disabled={Boolean(disabled||loading)} onClick={onClick as React.MouseEventHandler<HTMLButtonElement>}>{content}</button>;
+ if(href)return <a {...rest as React.AnchorHTMLAttributes<HTMLAnchorElement>} className={classes} href={href as string} target={target as string} rel={rel as string} aria-disabled={disabled as boolean||undefined} aria-busy={loading||undefined} onClick={disabled?(event)=>event.preventDefault():onClick as React.MouseEventHandler<HTMLAnchorElement>}>{content}</a>;
+ return <button {...rest as React.ButtonHTMLAttributes<HTMLButtonElement>} className={classes} type="button" disabled={Boolean(disabled||loading)} aria-busy={loading||undefined} onClick={onClick as React.MouseEventHandler<HTMLButtonElement>}>{content}</button>;
 }
 
 export function Alert({type='info',title,message:legacyTitle,description,showIcon,closable,onClose,className,...rest}:Loose){
  const [visible,setVisible]=useState(true);if(!visible)return null;const heading=title??legacyTitle;
- return <div {...rest as React.HTMLAttributes<HTMLDivElement>} className={cx('ant-alert',`ant-alert-${type}`,className)} role={type==='error'?'alert':'status'}>{showIcon&&<span className="ant-alert-icon" aria-hidden="true">{type==='success'?'✓':type==='warning'?'!':type==='error'?'×':'i'}</span>}<div className="ant-alert-content">{heading&&<div className="ant-alert-message ant-alert-title">{heading as ReactNode}</div>}{description&&<div className="ant-alert-description">{description as ReactNode}</div>}</div>{closable&&<button className="ant-alert-close-icon" type="button" aria-label="Close" onClick={()=>{setVisible(false);(onClose as (()=>void)|undefined)?.()}}>×</button>}</div>;
+ return <div {...rest as React.HTMLAttributes<HTMLDivElement>} className={cx('ant-alert',`ant-alert-${type}`,className)} role={type==='error'?'alert':'status'} aria-live={type==='error'?'assertive':'polite'} aria-atomic="true">{showIcon&&<span className="ant-alert-icon" aria-hidden="true"/>}<div className="ant-alert-content">{heading&&<div className="ant-alert-message ant-alert-title">{heading as ReactNode}</div>}{description&&<div className="ant-alert-description">{description as ReactNode}</div>}</div>{closable&&<button className="ant-alert-close-icon" type="button" aria-label="Dismiss notification" onClick={()=>{setVisible(false);(onClose as (()=>void)|undefined)?.()}}><span aria-hidden="true">×</span></button>}</div>;
 }
 
 type Option={value?:string|number;label:ReactNode;disabled?:boolean;options?:Option[]};
@@ -113,6 +113,24 @@ export const Typography={Title,Text,Paragraph};
 function useBreakpoint(){const read=()=>({xs:innerWidth<576,sm:innerWidth>=576,md:innerWidth>=768,lg:innerWidth>=992,xl:innerWidth>=1200,xxl:innerWidth>=1600});const [value,setValue]=useState(read);useEffect(()=>{const update=()=>setValue(read());addEventListener('resize',update);return()=>removeEventListener('resize',update)},[]);return value}
 export const Grid={useBreakpoint};
 
-let toastTimer:number|undefined;
-function toast(content:unknown,kind:string,duration=2){let host=document.getElementById('ui-message');if(!host){host=document.createElement('div');host.id='ui-message';host.setAttribute('role','status');document.body.append(host)}host.className=`ui-message ui-message-${kind}`;host.textContent=typeof content==='string'?content:String((content as {content?:unknown})?.content||'');clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>host?.remove(),Number((content as {duration?:number})?.duration||duration)*1000)}
-export const message={success:(content:unknown)=>toast(content,'success'),loading:(content:unknown)=>toast(content,'loading',1.2),error:(content:unknown)=>toast(content,'error')};
+let toastTimer:number|undefined,toastRouteListener:(()=>void)|undefined;
+function destroyToast(){
+ clearTimeout(toastTimer);toastTimer=undefined;
+ document.getElementById('ui-message')?.remove();
+ if(toastRouteListener){window.removeEventListener('hashchange',toastRouteListener);toastRouteListener=undefined;}
+}
+function toast(content:unknown,kind:string,duration=2){
+ destroyToast();
+ let host=document.getElementById('ui-message');
+ if(!host){host=document.createElement('div');host.id='ui-message';document.body.append(host)}
+ const options=content&&typeof content==='object'?content as {content?:unknown;duration?:number}:undefined;
+ const messageText=typeof content==='string'?content:String(options?.content||'');
+ const icon=document.createElement('span'),copy=document.createElement('span'),close=document.createElement('button');
+ icon.className='ui-message-icon';icon.setAttribute('aria-hidden','true');copy.className='ui-message-copy';copy.textContent=messageText;
+ close.className='ui-message-close';close.type='button';close.setAttribute('aria-label','Dismiss notification');close.textContent='×';close.addEventListener('click',destroyToast,{once:true});
+ host.className=`ui-message ui-message-${kind}`;host.setAttribute('role',kind==='error'?'alert':'status');host.setAttribute('aria-live',kind==='error'?'assertive':'polite');host.setAttribute('aria-atomic','true');
+ if(kind==='loading')host.setAttribute('aria-busy','true');else host.removeAttribute('aria-busy');host.replaceChildren(icon,copy,close);
+ toastRouteListener=destroyToast;window.addEventListener('hashchange',toastRouteListener,{once:true});
+ const timeout=Number(options?.duration??duration);if(timeout>0)toastTimer=window.setTimeout(destroyToast,timeout*1000);
+}
+export const message={success:(content:unknown)=>toast(content,'success'),loading:(content:unknown)=>toast(content,'loading',1.2),error:(content:unknown)=>toast(content,'error',0),destroy:destroyToast};

@@ -260,7 +260,7 @@
 @media (max-width: 600px) {
   .auth-transition-header-state,
   .auth-transition-header .auth-entry-product small,
-  .auth-transition-footer > span {
+  .auth-transition-footer > span:last-child {
     display: none;
   }
 

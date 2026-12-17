@@ -57,14 +57,20 @@ uses Semantic Versioning.
 
 ### Changed
 
+- Made Overview, Findings, Coverage, and Exports distinct canonical project routes with coherent
+  browser Back/Forward behavior, non-looping finding-detail returns, and an explicit bare project
+  URL canonicalization to Findings.
+- Unified loading-button semantics and accessible inline/short-lived notification treatments
+  across workspace and Settings flows.
+- Split the Trust Lab and Mphasis endorsement into independent semantic mark components while
+  retaining the existing sub-5 KB WebP assets and Lighthouse performance budgets.
 - Rebuilt the product as a task-based Evidence Workbench across large, medium, and small
   screens: Findings is now the project default, Run Analysis and small/medium Issue Detail
   use dedicated route compositions, mutation actions follow server capabilities, and the
-  anonymous sign-in surface uses one GitHub action and an unboxed evidence chain without
-  exposing configured repository identity or report data. Its self-hosted Instrument Sans and
-  Source Sans 3 type system, contained provenance-convergence visual, neutral GitHub action, and
-  bounded entrance/section motion stay within the landing performance budget and disable
-  completely for reduced-motion users.
+  anonymous sign-in surface uses one GitHub action and a deliberately open, single-column hero
+  without exposing configured repository identity or report data. Its self-hosted Instrument Sans
+  and Source Sans 3 type system, neutral GitHub action, and bounded entrance/section motion stay
+  within the landing performance budget and disable completely for reduced-motion users.
 - Restored the separately sized Trust Lab and Mphasis institutional marks from the deferred UI
   study, using a transparent divided lockup and theme-aware rendering instead of a combined
   white badge.
