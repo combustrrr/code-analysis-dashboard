@@ -63,7 +63,7 @@ test('public welcome page explains the evidence workflow at desktop and mobile w
  await expect.poll(()=>page.evaluate(()=>performance.getEntriesByType('resource').map(entry=>entry.name).some(name=>name.includes('WorkspaceApp')))).toBe(false);
  await expect.poll(()=>page.evaluate(()=>performance.getEntriesByType('resource').map(entry=>entry.name).some(name=>name.includes('ProjectsApp')))).toBe(false);
  await expect(page.getByRole('link',{name:'Trust Lab and Mphasis'})).toBeVisible();
- await expect(page.getByRole('heading',{name:'Security evidence, tied to the exact revision.'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Security evidence—bound to the exact revision.'})).toBeVisible();
  await expect(page.locator('.landing-copy > p').first()).toBeVisible();
  await expect(page.locator('body')).not.toContainText('Agentic Kibana');
  await expect(page.locator('body')).not.toContainText('Code Analysis Dashboard');
@@ -72,7 +72,7 @@ test('public welcome page explains the evidence workflow at desktop and mobile w
  await page.goto(deepLink);
  await page.reload();
  expect(await page.evaluate(()=>performance.getEntriesByType('resource').some(entry=>entry.name.includes('WorkspaceApp')||entry.name.includes('ProjectsApp')))).toBe(false);
- await expect(page.getByRole('heading',{name:'Security evidence, tied to the exact revision.'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Security evidence—bound to the exact revision.'})).toBeVisible();
  expect(new URL(page.url()).hash).toBe(deepLink.slice(1));
  await expect(page.getByLabel('Requested destination')).toContainText('Issue evidence');
  await expect(page.getByLabel('Requested destination')).not.toContainText('Code Analysis');
@@ -96,19 +96,73 @@ test('public welcome page explains the evidence workflow at desktop and mobile w
  const themeTargets=await page.locator('.appearance-toggle button').evaluateAll(buttons=>buttons.map(button=>({width:button.getBoundingClientRect().width,height:button.getBoundingClientRect().height})));
  expect(themeTargets.every(target=>target.width>=44&&target.height>=44)).toBe(true);
  await page.setViewportSize({width:1536,height:720});
+ const motifGeometry=await page.evaluate(()=>{
+  const box=(selector:string)=>{const rect=document.querySelector(selector)!.getBoundingClientRect();return{left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom};};
+  const distanceToPrimary=(selector:string)=>{const node=document.querySelector<SVGCircleElement>(selector)!;const path=document.querySelector<SVGPathElement>('.weave-path-primary')!;const target={x:node.cx.baseVal.value,y:node.cy.baseVal.value};let minimum=Number.POSITIVE_INFINITY;const length=path.getTotalLength();for(let index=0;index<=400;index++){const point=path.getPointAtLength(length*index/400);minimum=Math.min(minimum,Math.hypot(point.x-target.x,point.y-target.y));}return minimum;};
+  return{header:box('.auth-entry-chain > header'),weave:box('.auth-entry-weave'),list:box('.auth-entry-chain > ol'),card:box('.weave-revision'),mergeDistance:distanceToPrimary('.weave-node-merge'),endpointDistance:distanceToPrimary('.weave-node-endpoint')};
+ });
+ expect(motifGeometry.header.bottom).toBeLessThanOrEqual(motifGeometry.weave.top);
+ expect(motifGeometry.weave.bottom).toBeLessThanOrEqual(motifGeometry.list.top);
+ expect(motifGeometry.mergeDistance).toBeLessThanOrEqual(2);
+ expect(motifGeometry.endpointDistance).toBeLessThanOrEqual(2);
  const evidenceChain=await page.locator('.auth-entry-chain').boundingBox();
  expect(evidenceChain).not.toBeNull();
  expect(evidenceChain!.y+evidenceChain!.height).toBeLessThanOrEqual(720);
+ for(const width of [1536,1366,1025,768,601]){
+  await page.setViewportSize({width,height:width===768?1024:790});
+  const clearance=await page.evaluate(()=>{
+   const card=document.querySelector('.weave-revision')!.getBoundingClientRect();
+   const path=document.querySelector<SVGPathElement>('.weave-path-primary')!;const svg=path.ownerSVGElement!.getBoundingClientRect();const matrix=path.getScreenCTM()!;const length=path.getTotalLength();let coveredPoints=0;
+   for(let index=0;index<=200;index++){const point=path.getPointAtLength(length*index/200);const screenPoint=new DOMPoint(point.x,point.y).matrixTransform(matrix);const visible=screenPoint.x>=svg.left&&screenPoint.x<=svg.right&&screenPoint.y>=svg.top&&screenPoint.y<=svg.bottom;if(visible&&screenPoint.x>card.left&&screenPoint.x<card.right&&screenPoint.y>card.top&&screenPoint.y<card.bottom)coveredPoints++;}
+   const endpoint=new DOMPoint(760,112).matrixTransform(matrix);const rows=document.querySelector('.auth-entry-chain > ol')!.getBoundingClientRect();const connector=document.querySelector('.weave-mobile-connector')!.getBoundingClientRect();
+   return{stacked:getComputedStyle(document.querySelector('.auth-entry-weave')!).display==='block',coveredPoints,endpointGapX:Math.abs(endpoint.x-card.left),endpointGapY:Math.abs(endpoint.y-(card.top+card.height/2)),svgCardGap:Math.abs(svg.bottom-card.top),connectorCardGap:Math.abs(connector.bottom-card.top),rowRightGap:Math.abs(card.right-rows.right),weaveWidth:document.querySelector('.auth-entry-weave')!.getBoundingClientRect().width};
+  });
+  expect(clearance.coveredPoints,`trace clearance at ${width}px`).toBe(0);
+  expect(clearance.stacked,`motif mode at ${width}px`).toBe(width<=1100);
+  if(width>1100){
+   expect(clearance.endpointGapX,`trace/card x alignment at ${width}px`).toBeLessThanOrEqual(1);
+   expect(clearance.endpointGapY,`trace/card y alignment at ${width}px`).toBeLessThanOrEqual(2);
+  }else{
+   expect(clearance.weaveWidth,`stacked motif width at ${width}px`).toBeLessThanOrEqual(480);
+   expect(clearance.svgCardGap,`stacked svg/card alignment at ${width}px`).toBeLessThanOrEqual(1);
+   expect(clearance.connectorCardGap,`connector/card alignment at ${width}px`).toBeLessThanOrEqual(1);
+  }
+  expect(clearance.rowRightGap,`card/row alignment at ${width}px`).toBeLessThanOrEqual(1);
+ }
  await page.setViewportSize({width:1254,height:790});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1254);
  const chainBox=await page.locator('.auth-entry-chain').boundingBox();
  expect(chainBox).not.toBeNull();expect(chainBox!.x).toBeGreaterThanOrEqual(0);expect(chainBox!.x+chainBox!.width).toBeLessThanOrEqual(1254);
  expect(await page.locator('.landing-hero').evaluate(element=>getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(2);
  expect(chainBox!.y+chainBox!.height).toBeLessThanOrEqual(790);
+ await page.setViewportSize({width:600,height:900});
+ const compactMotifAlignment=await page.evaluate(()=>{
+  const svg=document.querySelector('.auth-entry-weave svg')!.getBoundingClientRect();
+  const card=document.querySelector('.weave-revision')!.getBoundingClientRect();
+  const connector=document.querySelector('.weave-mobile-connector')!.getBoundingClientRect();
+  return{svgRight:svg.right,svgBottom:svg.bottom,cardRight:card.right,cardTop:card.top,connectorBottom:connector.bottom,ratio:svg.width/svg.height};
+ });
+ expect(Math.abs(compactMotifAlignment.svgRight-compactMotifAlignment.cardRight)).toBeLessThanOrEqual(1);
+ expect(Math.abs(compactMotifAlignment.svgBottom-compactMotifAlignment.cardTop)).toBeLessThanOrEqual(1);
+ expect(Math.abs(compactMotifAlignment.connectorBottom-compactMotifAlignment.cardTop)).toBeLessThanOrEqual(1);
+ expect(compactMotifAlignment.ratio).toBeCloseTo(38/11,2);
  await page.setViewportSize({width:390,height:844});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
  await expect(page.locator('html')).toHaveCSS('scroll-padding-top','60px');
+ const mobileMotif=await page.evaluate(()=>{
+  const box=(selector:string)=>{const rect=document.querySelector(selector)!.getBoundingClientRect();return{top:rect.top,bottom:rect.bottom};};
+  return{svg:box('.auth-entry-weave svg'),card:box('.weave-revision'),weave:box('.auth-entry-weave'),list:box('.auth-entry-chain > ol')};
+ });
+ expect(mobileMotif.svg.bottom).toBeLessThanOrEqual(mobileMotif.card.top);
+ expect(mobileMotif.card.bottom).toBeLessThanOrEqual(mobileMotif.weave.bottom);
+ expect(mobileMotif.weave.bottom).toBeLessThanOrEqual(mobileMotif.list.top);
  await page.locator('.auth-entry-trust .auth-entry-primary').focus();
+ await page.keyboard.press('Shift+Tab');
+ await expect(page.locator('.auth-entry-marquee-toggle')).toBeFocused();
+ await page.keyboard.press('Enter');
+ await expect(page.locator('.auth-entry-marquee-toggle')).toHaveText('Resume motion');
+ await page.keyboard.press('Enter');
+ await expect(page.locator('.auth-entry-marquee-toggle')).toHaveText('Pause motion');
  await page.keyboard.press('Shift+Tab');
  await expect(page.locator('.auth-entry-secondary')).toBeFocused();
  const focusedAction=await page.locator('.auth-entry-secondary').boundingBox();
@@ -151,6 +205,26 @@ test('public landing remains accessible and visually stable across target viewpo
  await page.goto('/');
  await page.evaluate(()=>localStorage.setItem('analysis-theme','dark'));
  await page.reload({waitUntil:'networkidle'});
+ await expect(page.locator('.auth-entry-weave')).toHaveScreenshot('landing-provenance-motif.png',{animations:'disabled',maxDiffPixelRatio:.001});
+ await expect(page.locator('.landing-actions .auth-entry-primary')).toHaveScreenshot('landing-github-cta.png',{animations:'disabled',maxDiffPixels:100});
+ await expect(page.locator('.auth-entry-marquee')).toHaveScreenshot('landing-evidence-marquee-reduced.png',{animations:'disabled',maxDiffPixelRatio:.001});
+ await expect(page.locator('.auth-entry-footer .institutional-lockup')).toHaveScreenshot('landing-institutional-lockup-dark.png',{animations:'disabled',maxDiffPixels:500});
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.reload({waitUntil:'networkidle'});
+ await page.waitForTimeout(900);
+ await page.locator('.auth-entry-track').evaluate(element=>{const animation=element.getAnimations()[0];if(!animation)throw new Error('Marquee animation is unavailable.');animation.pause();animation.currentTime=8500;});
+ await expect(page.locator('.auth-entry-marquee')).toHaveScreenshot('landing-evidence-marquee-motion.png',{animations:'allow',maxDiffPixelRatio:.001});
+ await expect(page.locator('.auth-entry-footer .institutional-lockup')).toHaveScreenshot('landing-institutional-lockup-dark-motion.png',{animations:'allow',maxDiffPixels:500});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.evaluate(()=>localStorage.setItem('analysis-theme','light'));
+ await page.reload({waitUntil:'networkidle'});
+ await expect(page.locator('.auth-entry-weave')).toHaveScreenshot('landing-provenance-motif-light.png',{animations:'disabled',maxDiffPixelRatio:.001});
+ await expect(page.locator('.auth-entry-footer .institutional-lockup')).toHaveScreenshot('landing-institutional-lockup-light.png',{animations:'disabled',maxDiffPixels:500});
+ await page.setViewportSize({width:768,height:1024});
+ await page.evaluate(()=>localStorage.setItem('analysis-theme','dark'));
+ await page.reload({waitUntil:'networkidle'});
+ await expect(page.locator('.auth-entry-weave')).toHaveScreenshot('landing-provenance-motif-stacked.png',{animations:'disabled',maxDiffPixelRatio:.001});
+ await page.setViewportSize({width:1536,height:720});
  const accessibility=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
  expect(accessibility.violations).toEqual([]);
 });
@@ -168,12 +242,30 @@ test('public landing controls respond within the interaction budget',async({page
  });
  expect(themeDuration).toBeLessThanOrEqual(100);
  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+ await expect(page.locator('.landing-actions [data-sign-in] .ui-icon')).toHaveCount(1);
  const action=await page.evaluate(()=>{
   const button=document.querySelector<HTMLButtonElement>('.landing-actions [data-sign-in]')!;
-  const started=performance.now();button.click();return{duration:performance.now()-started,disabled:button.disabled};
+  const started=performance.now();button.click();const icon=button.querySelector<SVGElement>('.ui-icon');return{duration:performance.now()-started,disabled:button.disabled,label:button.querySelector('[data-sign-in-label]')?.textContent,iconDisplay:icon?getComputedStyle(icon).display:undefined};
  });
  expect(action.duration).toBeLessThanOrEqual(100);
  expect(action.disabled).toBe(true);
+ expect(action.label).toBe('Signing in…');
+ expect(action.iconDisplay).toBe('none');
+});
+
+test('public marquee pause control supports touch activation',async({browser},testInfo)=>{
+ test.skip(!process.env.TEST_DASHBOARD_ACCESS,'Requires access-test build');
+ const context=await browser.newContext({hasTouch:true,viewport:{width:390,height:844}});
+ try{
+  const page=await context.newPage();
+  await page.goto(String(testInfo.project.use.baseURL));
+  await page.locator('.auth-entry-marquee-toggle').tap();
+  await expect(page.locator('.auth-entry-marquee-toggle')).toHaveText('Resume motion');
+  await expect(page.locator('.auth-entry-marquee-frame')).toHaveAttribute('data-paused','true');
+  await page.locator('.auth-entry-marquee-toggle').tap();
+  await expect(page.locator('.auth-entry-marquee-toggle')).toHaveText('Pause motion');
+  await expect(page.locator('.auth-entry-marquee-frame')).not.toHaveAttribute('data-paused','true');
+ }finally{await context.close();}
 });
 
 test('public landing loads its type system and respects reduced motion',async({page})=>{
@@ -199,30 +291,83 @@ test('public landing loads its type system and respects reduced motion',async({p
  expect(typography.displayLoaded).toBe(true);expect(typography.bodyLoaded).toBe(true);
  expect(typography.evidenceLoaded).toBe(true);
  expect(typography.animation).toBe('auth-rise-in');
+ await expect(page.locator('.auth-entry-track-group')).toHaveCount(2);
+ const marquee=await page.locator('.auth-entry-track').evaluate(element=>{
+  const animation=element.getAnimations()[0];
+  if(!animation)throw new Error('Marquee animation is unavailable.');
+  animation.pause();animation.currentTime=0;const start=getComputedStyle(element).transform;
+  animation.currentTime=1000;const moved=getComputedStyle(element).transform;
+  const groups=[...element.querySelectorAll<HTMLElement>('.auth-entry-track-group')].map(group=>group.getBoundingClientRect().width);
+  const style=getComputedStyle(element);
+  return{name:style.animationName,start,moved,groups,trackWidth:element.getBoundingClientRect().width,lineHeight:parseFloat(style.lineHeight),fontSize:parseFloat(style.fontSize)};
+ });
+ expect(marquee.name).toBe('auth-track-marquee');
+ expect(marquee.start).not.toBe(marquee.moved);
+ expect(Math.abs(marquee.groups[0]-marquee.groups[1])).toBeLessThanOrEqual(.5);
+ expect(Math.abs(marquee.trackWidth-marquee.groups[0]-marquee.groups[1])).toBeLessThanOrEqual(1);
+ expect(marquee.lineHeight/marquee.fontSize).toBeGreaterThanOrEqual(1.15);
+ await page.locator('.auth-entry-marquee').hover();
+ await expect(page.locator('.auth-entry-track')).toHaveCSS('animation-play-state','paused');
+ await page.locator('.auth-entry-marquee-toggle').click();
+ await expect(page.locator('.auth-entry-marquee-toggle')).toHaveText('Resume motion');
+ await expect(page.locator('.auth-entry-marquee-frame')).toHaveAttribute('data-paused','true');
+ await expect(page.locator('.auth-entry-track')).toHaveCSS('animation-play-state','paused');
+ await page.locator('.auth-entry-marquee-toggle').focus();
+ await page.keyboard.press('Enter');
+ await expect(page.locator('.auth-entry-marquee-toggle')).toHaveText('Pause motion');
+ await expect(page.locator('.auth-entry-marquee-frame')).not.toHaveAttribute('data-paused','true');
+ await page.keyboard.press('Space');
+ await expect(page.locator('.auth-entry-marquee-toggle')).toHaveText('Resume motion');
+ await expect(page.locator('.auth-entry-marquee-frame')).toHaveAttribute('data-paused','true');
  await expect(page.locator('.auth-entry-weave .weave-path').first()).toHaveCSS('animation-name','auth-weave-in');
+ const reveal=await page.locator('.weave-path-primary').evaluate(element=>{const animation=element.getAnimations()[0];animation.pause();animation.currentTime=500;const midpoint=getComputedStyle(element).clipPath;animation.currentTime=1000;const complete=getComputedStyle(element).clipPath;return{midpoint,complete};});
+ expect(reveal.midpoint).not.toBe('none');
+ expect(reveal.midpoint).not.toBe(reveal.complete);
+	expect(reveal.complete).toMatch(/inset\(0px 0% 0px 0px\)/);
  await page.locator('#evidence-model').scrollIntoViewIfNeeded();
  await expect(page.locator('#evidence-model')).toHaveAttribute('data-visible','true');
  await page.emulateMedia({reducedMotion:'reduce'});
  await expect.poll(()=>page.locator('.auth-entry-action h1').evaluate(element=>getComputedStyle(element).animationName)).toBe('none');
  await expect.poll(()=>page.locator('.auth-entry-primary').first().evaluate(element=>getComputedStyle(element).transitionDuration)).toBe('0s');
+ await expect(page.locator('.auth-entry-track')).toHaveCSS('animation-name','none');
+ await expect(page.locator('.auth-entry-track-group').nth(1)).toHaveCSS('display','none');
+ await expect(page.locator('.auth-entry-marquee-toggle')).toHaveCSS('display','none');
+ await expect(page.locator('.auth-entry-track-group').first().locator('span').last()).toHaveCSS('display','block');
+ expect(await page.locator('.auth-entry-track-group').first().locator('span').last().evaluate(element=>getComputedStyle(element,'::after').display)).toBe('none');
+ expect(await page.locator('.auth-entry-track').evaluate(element=>{const style=getComputedStyle(element);return parseFloat(style.lineHeight)/parseFloat(style.fontSize);})).toBeGreaterThanOrEqual(1.15);
+ await page.setViewportSize({width:320,height:720});
+ const staticMarquee=await page.locator('.auth-entry-marquee').evaluate(element=>({clientWidth:element.clientWidth,scrollWidth:element.scrollWidth,trackWidth:element.firstElementChild?.getBoundingClientRect().width||0}));
+ expect(staticMarquee.scrollWidth).toBeLessThanOrEqual(staticMarquee.clientWidth);
+ expect(staticMarquee.trackWidth).toBeLessThanOrEqual(staticMarquee.clientWidth);
+ const detailAnimationNames=await page.locator('.weave-path-secondary, .weave-path-tertiary, .weave-node, .weave-revision').evaluateAll(elements=>elements.map(element=>getComputedStyle(element).animationName));
+ expect(detailAnimationNames.length).toBeGreaterThanOrEqual(6);
+ expect(detailAnimationNames.every(name=>name==='none')).toBe(true);
 });
 
 test('public landing honors the saved reduced-motion preference before motion starts',async({page})=>{
  test.skip(!process.env.TEST_DASHBOARD_ACCESS,'Requires access-test build');
  await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.setViewportSize({width:320,height:720});
  await page.addInitScript(()=>localStorage.setItem('analysis-motion','reduced'));
  await page.goto('/');
  await expect(page.locator('html')).toHaveAttribute('data-motion','reduced');
  await expect(page.locator('.auth-entry')).not.toHaveAttribute('data-motion-ready','true');
  await expect(page.locator('.auth-entry-action h1')).toHaveCSS('animation-name','none');
  await expect(page.locator('.auth-entry-primary').first()).toHaveCSS('transition-duration','0s');
- await expect(page.locator('.auth-entry-weave .weave-path').first()).toHaveCSS('stroke-dasharray','none');
+ await expect(page.locator('.auth-entry-weave .weave-path-primary')).toHaveCSS('clip-path','none');
+ await expect(page.locator('.auth-entry-marquee-toggle')).toHaveCSS('display','none');
+ const marquee=await page.locator('.auth-entry-marquee').evaluate(element=>({clientWidth:element.clientWidth,scrollWidth:element.scrollWidth,trackWidth:element.firstElementChild?.getBoundingClientRect().width||0}));
+ expect(marquee.scrollWidth).toBeLessThanOrEqual(marquee.clientWidth);
+ expect(marquee.trackWidth).toBeLessThanOrEqual(marquee.clientWidth);
 });
 
 test('GitHub sign-in presents one stable confirmation state',async({page,context})=>{
  test.skip(!process.env.TEST_DASHBOARD_ACCESS,'Requires access-test build');
+ test.setTimeout(45_000);
  const headers={'Access-Control-Allow-Origin':'http://127.0.0.1:4178','Access-Control-Allow-Headers':'Authorization, Content-Type'};
  let sessionStarted=0,projectsStarted=0,projectsRequests=0;
+ let releaseVerification!:()=>void;
+ const verificationGate=new Promise<void>(resolve=>{releaseVerification=resolve;});
  await context.route('https://launcher.example/**',async route=>{
   const url=new URL(route.request().url());
   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
@@ -234,23 +379,49 @@ test('GitHub sign-in presents one stable confirmation state',async({page,context
   }
   if(url.pathname==='/api/session'){
    sessionStarted=Date.now();
-   await new Promise(resolve=>setTimeout(resolve,800));
+   await verificationGate;
    return route.fulfill({headers,json:{login:'developer'}});
   }
-  if(url.pathname==='/api/projects'){projectsStarted=Date.now();projectsRequests++;await new Promise(resolve=>setTimeout(resolve,800));return route.fulfill({headers,json:{execution_repository:{id:1360051890,full_name:'combustrrr/code-analysis-dashboard'},can_launch:false,can_configure:false,projects:[]}});}
+  if(url.pathname==='/api/projects'){projectsStarted=Date.now();projectsRequests++;await verificationGate;return route.fulfill({headers,json:{execution_repository:{id:1360051890,full_name:'combustrrr/code-analysis-dashboard'},can_launch:false,can_configure:false,projects:[]}});}
   throw new Error(`Unexpected request ${url.pathname}`);
+ });
+ await page.addInitScript(()=>{
+  const nativeSetTimeout=window.setTimeout.bind(window);
+  window.setTimeout=((handler:TimerHandler,milliseconds?:number,...args:unknown[])=>nativeSetTimeout(handler,milliseconds===12_000?60_000:milliseconds,...args)) as typeof window.setTimeout;
  });
  await page.goto('/#/projects');
  await page.locator('.landing-actions').getByRole('button',{name:/Sign in with GitHub/}).click();
  await expect(page.locator('.auth-transition-panel')).toContainText('Confirming GitHub access');
  await expect(page.locator('.auth-transition-panel')).toContainText('opaque, short-lived application session');
+ await expect(page.locator('.auth-transition-header .auth-entry-product')).not.toHaveAttribute('href','/');
+ await expect(page.locator('.auth-transition-footer .institutional-lockup')).not.toHaveAttribute('href','/');
  await expect(page.locator('.auth-transition-steps li')).toHaveCount(3);
  await expect(page.locator('.auth-transition-steps .is-active')).toContainText('Verify access');
  await expect(page.locator('.landing-hero')).toHaveCount(0);
  await expect(page.locator('.auth-transition-panel')).toBeVisible();
  const transitionBox=await page.locator('.auth-transition-panel').boundingBox();
- expect(transitionBox).not.toBeNull();expect(transitionBox!.height).toBeLessThan(400);
+ expect(transitionBox).not.toBeNull();expect(transitionBox!.height).toBeLessThan(650);
+ expect(await page.locator('.auth-transition-panel').evaluate(element=>getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(2);
+ await expect(page.locator('.auth-transition-footer .institutional-lockup img')).toHaveCount(2);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+ await expect(page.locator('.auth-transition')).toHaveScreenshot('auth-transition-desktop-dark.png',{animations:'disabled',maxDiffPixelRatio:.001});
+ const transitionAccessibility=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+ expect(transitionAccessibility.violations).toEqual([]);
+ await page.locator('.auth-transition-header').getByRole('button',{name:'Light'}).click();
+ await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const lightTransitionAccessibility=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+ expect(lightTransitionAccessibility.violations).toEqual([]);
+ await page.locator('.auth-transition-header').getByRole('button',{name:'Dark'}).click();
+ await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
+ await page.setViewportSize({width:390,height:844});
+ await expect(page.locator('.auth-transition-panel')).toBeVisible();
+ expect(await page.locator('.auth-transition-panel').evaluate(element=>getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(1);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+ await expect(page.locator('.auth-transition-footer .institutional-lockup')).toBeVisible();
+ await expect(page.locator('.auth-transition')).toHaveScreenshot('auth-transition-mobile-dark.png',{animations:'disabled',maxDiffPixelRatio:.001});
+ await expect(page.locator('.auth-transition-live i')).toHaveCSS('animation-name','none');
+ releaseVerification();
  await expect(page.getByRole('heading',{name:'Projects'})).toBeVisible();
  expect(Math.abs(sessionStarted-projectsStarted)).toBeLessThan(100);expect(projectsRequests).toBe(1);
 });
@@ -312,12 +483,19 @@ test('cancellation and exchange failures stay on the public shell',async({page,c
   await page.goto('/#/projects');
   await page.locator('.landing-actions').getByRole('button',{name:/Sign in with GitHub/}).click();
   await expect(page.getByText(/needs collaborator access from the repository owner/)).toBeVisible();
+  await expect(page.locator('.auth-transition-message')).toHaveAttribute('role','alert');
+  await expect(page.getByRole('button',{name:'Start sign-in again'})).toBeFocused();
+  const failureAccessibility=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+  expect(failureAccessibility.violations).toEqual([]);
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expect(page.getByRole('heading',{name:'Projects'})).toHaveCount(0);
   await page.getByRole('button',{name:'Start sign-in again'}).click();
   await expect(page.getByText('GitHub sign-in was cancelled. Retry when you are ready.')).toBeVisible();
   await expect(page.getByRole('heading',{name:'Projects'})).toHaveCount(0);
   await page.getByRole('button',{name:'Start sign-in again'}).click();
  await expect(page.getByText('GitHub sign-in was interrupted. Start sign-in again.')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Start sign-in again'})).toBeVisible();
  await expect(page.getByText('private store diagnostic')).toHaveCount(0);
  expect(sessionChecks).toBe(0);expect(reportRequests).toBe(0);
 });
@@ -450,7 +628,7 @@ test('repository deep links open the authenticated workspace with a shared theme
   throw new Error(`Unexpected request ${url.pathname}`);
  });
  await page.goto('/#/projects');
- await expect(page.getByRole('heading',{name:'Security evidence, tied to the exact revision.'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Security evidence—bound to the exact revision.'})).toBeVisible();
  await expect(page.getByLabel('Requested destination')).toContainText('Project register');
  await expect(page.getByText(/repository writes require a separate explicit action/)).toBeVisible();
  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');

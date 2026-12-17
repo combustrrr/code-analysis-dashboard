@@ -35,12 +35,29 @@ download from Exports. Activity has no route or navigation entry. Each project h
 Findings, Coverage, and Exports navigation. The persistent evidence rail keeps repository,
 immutable revision, scanner coverage, publication time, and run state visible.
 Operational detail is consolidated in global Settings. The shell is branded **Code Analysis** with the endorsement
-**IIT Bombay Trust Lab × Mphasis**; dark mode is the default and light mode is fully
+**IIT Bombay Trust Lab × Mphasis**, rendered as two separately sized marks with a neutral divider
+rather than a combined sponsor badge; dark mode is the default and light mode is fully
 supported from the shared token source. The product self-hosts Google Fonts' Instrument Sans
 for product and screen headings and Source Sans 3 for interface copy. IBM Plex Mono remains reserved
-for SHAs, branches, rules, and run identifiers. The public entry uses a non-looping evidence-weave
-path draw, viewport-triggered section reveals, and short control feedback; none delays GitHub
-authorization and all motion is removed by `prefers-reduced-motion`.
+for SHAs, branches, rules, and run identifiers. The public entry contains a neutral
+provenance-convergence trace inside the Evidence Chain: branch lines merge into a compact
+`repository / target / SHA` identity artifact without crossing the hero copy or numbered rows.
+The lower evidence statement uses two identical provenance groups for a seamless bounded
+marquee, with soft edge fades plus hover and keyboard/touch pause controls; reduced-motion users
+receive one fitted static group without a trailing separator instead.
+Its non-looping path draw, viewport-triggered section reveals, and short control feedback do not
+delay GitHub authorization and all motion is removed by `prefers-reduced-motion`.
+The transient GitHub authorization handoff follows the same shell: product identity remains in
+the header, the exact three-step access sequence is shown as an unboxed provenance rail, and the
+separate Trust Lab and Mphasis marks remain in the footer rather than returning to a legacy card.
+Authenticated handoffs use `src/JourneyState.tsx` rather than one-off spinners or generic empty
+widgets. The shared contract covers full-route lazy loading, project and immutable-report
+resolution, tab transitions, findings-page loading, report absence, and Settings diagnostics.
+Its three labels describe only the UI/context handoff, while `loading`, `empty`, and `error` remain
+semantically distinct. The rail becomes horizontal below 768px and all pulse motion is disabled
+for `prefers-reduced-motion` or the workspace reduced-motion preference.
+Rejected lazy chunks and retrievable evidence failures terminate in explicit, keyboard-accessible
+recovery screens instead of blank routes or permanent spinners.
 Large (`>=1280px`), medium (`768-1279px`), and small (`<768px`) profiles use
 deliberate compositions from the same evidence payload. Run Analysis is a route screen rather
 than a desktop dialog. Finding detail replaces the queue with one full-width source-first

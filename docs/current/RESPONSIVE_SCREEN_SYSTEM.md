@@ -36,6 +36,23 @@ controls remain governed by server-derived session and project capabilities.
 | Analysis Status | Show one known request, scanner-lane progress, failure, supersession, or publication. |
 | Settings | Personal preferences plus permission-aware project connection and provenance diagnostics. |
 
+## Journey-state coverage
+
+These are product surfaces, not temporary implementation placeholders. A new user-visible handoff
+must extend one of these contracts instead of introducing a local spinner or generic empty card.
+
+| Journey moment | Current treatment |
+|---|---|
+| Anonymous entry, GitHub redirect, session verification | Public editorial shell and authorization handoff with an exact access sequence. |
+| Authenticated route chunk | Full-route `JourneyState` retaining product identity and the protected destination context; a rejected chunk becomes a neutral, explicit reload state rather than a blank route. |
+| Project register loading or no projects | Section `JourneyState`; empty state explains onboarding without claiming permission. |
+| Project manifest, target, or report resolution | Section `JourneyState` naming the exact context that remains selected. |
+| Findings, Coverage, Exports, progress, and evidence-map chunk handoff | Section `JourneyState` inside the persistent authenticated shell. |
+| Bounded first findings page or PR advisory overlay | Compact `JourneyState` within its established parent screen. |
+| First analysis before publication | Existing analysis-progress state explicitly says no old or empty report is current evidence. |
+| Missing report, export, integration, channel, provenance, or source-preview evidence | Empty or error `JourneyState` with scoped recovery where retry is safe; no prior evidence is silently substituted or described as current. |
+| Revoked or denied access | Authorization error state returns to the public boundary and exposes no project identity. |
+
 The legacy project Overview URL canonicalizes to Findings. Opening a finding replaces the queue
 with one full-width source-first review surface at every size. A durable Runs
 screen is deliberately deferred because the service does not expose a server-side run-list
@@ -59,13 +76,37 @@ as a substitute for authorization.
 ## Evidence-first visual language
 
 - Light mode uses quiet paper and white canvas surfaces. Dark mode uses charcoal tonal steps.
-- Mphasis magenta is reserved for primary actions and current selection, not every label.
+- Mphasis magenta is reserved for authenticated primary actions and current selection, not every
+  label. Anonymous GitHub sign-in is deliberately neutral high-contrast ink so the provider action
+  remains recognizable while the product mark retains magenta.
 - Trust blue identifies source identity and provenance; it does not mean success.
+- Trust Lab and Mphasis are presented as separate institutional marks with independent optical
+  sizing and a neutral divider. They are never flattened into one white sponsor badge; their
+  original proportions and light-theme colors remain intact.
 - Instrument Sans carries product and screen headings, Source Sans 3 carries readable interface
   copy, and IBM Plex Mono carries SHAs, paths, rules, run IDs, timestamps, and evidence labels.
-- Public-entry motion uses one non-looping evidence-weave draw, bounded viewport-triggered section
-  reveals, and short control feedback. It never animates evidence values, blocks authorization, or
-  loops continuously, and is removed completely when the browser requests reduced motion.
+- Public entry uses a contained provenance-convergence trace between the Evidence Chain heading
+  and its first ruled row. Neutral branch lines merge into a compact `repository / target / SHA`
+  identity artifact; the GitHub action remains the sole high-contrast hero action. Its one-time
+  path draw, bounded section reveals, and short control feedback never animate evidence values,
+  block authorization, or loop continuously, and are removed when reduced motion is requested.
+- The lower provenance marquee is the deliberate looping exception: two identical
+  `Repository / Target / Revision / Evidence /` groups translate as one seamless linear track,
+  pause on hover or an explicit keyboard/touch control, remain clipped within a faded viewport,
+  and become one fitted static group without a trailing separator under reduced motion.
+- GitHub redirect, verification, and project-opening states keep the same product header,
+  typography, institutional footer, and responsive spacing. Their ordered three-step handoff is
+  an unboxed evidence rail, not a separate modal or legacy centered-card surface.
+- Authenticated route, project, report, findings, Coverage, Exports, integration, and provenance
+  handoffs share one responsive journey-state contract. Large and medium screens use an editorial
+  copy/rail split; small screens turn the same three steps into a horizontal sequence. Loading,
+  empty, and error states preserve the selected context without substituting old evidence. The
+  surrounding revision surface carries exact identity; transition copy names the context type
+  without repeating private identifiers. These states do not claim backend progress and respect
+  both system and in-product reduced motion.
+- Local data absence inside an already established screen can remain compact. Any absence that
+  replaces a route or primary evidence section must use the journey-state contract with a reason
+  and next action where one is actually available.
 - Flat rules and spacing communicate ownership. Shadows, gradients, glass panels, and card piles
   do not replace information hierarchy.
 - Unknown, partial, failed, superseded, and complete are distinct states. Freshness is `current`

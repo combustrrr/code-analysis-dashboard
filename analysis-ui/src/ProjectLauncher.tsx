@@ -506,7 +506,7 @@ export function ProjectLauncher({
               {
                 key: "source",
                 label: "Project",
-                children: <code>{inventory?.repository || "Loading…"}</code>,
+                children: <code>{inventory?.repository || (error ? "Unavailable" : "Loading…")}</code>,
               },
             ]}
           />

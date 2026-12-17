@@ -2,8 +2,9 @@ import {useEffect,useState,type ReactNode} from 'react';
 import {DashboardApiError,pendingAuthDestination,restoreAuthDestination,useLaunchAuth} from './useLaunchAuth';
 import {applicationEndpoint,setReportSession} from './repositoryReports';
 import {isWorkspaceRoute,routeHash} from './appRoutes';
+import {JourneyState} from './JourneyState';
 
-export function DashboardAccess({children,publicFallback}:{children:(auth?:ReturnType<typeof useLaunchAuth>)=>ReactNode;publicFallback?:(auth:ReturnType<typeof useLaunchAuth>,accessError?:string,accessPending?:boolean,workspaceRequested?:boolean)=>ReactNode}) {
+export function DashboardAccess({children,publicFallback}:{children:(auth?:ReturnType<typeof useLaunchAuth>)=>ReactNode;publicFallback?:(auth:ReturnType<typeof useLaunchAuth>,accessError?:string,accessPending?:boolean,workspaceRequested?:boolean,clearAccessError?:()=>void)=>ReactNode}) {
  const auth=useLaunchAuth(applicationEndpoint);
  // Repository deployments are known to require GitHub access at build time.
  // Start OAuth immediately instead of blocking first paint on a config round trip.
@@ -28,6 +29,7 @@ export function DashboardAccess({children,publicFallback}:{children:(auth?:Retur
  if(!applicationEndpoint)return children(auth.available?auth:undefined);
  if(required===false)return children();
  if(auth.session&&verified===auth.session.token)return <>{children({...auth,signOut:()=>{setReportSession(undefined);setVerified(undefined);auth.signOut();}})}</>;
- if(publicFallback)return <>{publicFallback(auth,error,required===true&&!!auth.session&&verified!==auth.session.token&&!error,workspaceRequested)}</>;
- return <main className="dashboard-access"><section><h1>Code Analysis</h1><p>Sign in with an authorized GitHub account to review configured projects, current reports, and scanner evidence.</p>{(error||auth.error)&&<div className="dashboard-access-error" role="alert"><strong>Dashboard access</strong><span>{error||auth.error}</span></div>}<button type="button" className="landing-button landing-button-primary" disabled={required!==true||auth.pending} onClick={auth.signIn}>{auth.pending?'Signing in...':'Sign in with GitHub'}</button>{required===undefined&&!error&&<p>Checking access configuration...</p>}</section></main>;
+ if(publicFallback)return <>{publicFallback(auth,error,required===true&&!!auth.session&&verified!==auth.session.token&&!error,workspaceRequested,()=>setError(''))}</>;
+ const accessError=error||auth.error;
+ return <JourneyState size="route" eyebrow={accessError?'Access needs attention':auth.pending?'GitHub authorization':'Protected workspace'} title={accessError?'The workspace could not be opened':auth.pending?'Continuing with GitHub':'Establish access before evidence is shown'} description={accessError||'Sign in with an authorized GitHub account to review configured projects, current reports, and scanner evidence.'} mode={accessError?'error':auth.pending||required===undefined?'loading':'ready'} steps={['GitHub','Access','Workspace']} activeStep={0} action={<button type="button" className="landing-button landing-button-primary" disabled={required!==true||auth.pending} onClick={auth.signIn}>{auth.pending?'Signing in…':accessError?'Try sign-in again':'Sign in with GitHub'}</button>} detail={required===undefined&&!accessError?'Checking the access configuration before sign-in is enabled.':undefined}/>;
 }

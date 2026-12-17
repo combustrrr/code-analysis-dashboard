@@ -548,6 +548,7 @@ textarea {
 .workspace-tab-issues,.findings-workspace,.issues-table{overflow-anchor:none}.findings-workspace.split .evidence-panel{scroll-margin-top:96px}.findings-workspace.split .evidence-panel:focus,.findings-workspace.split .evidence-panel:focus-visible{outline:3px solid #67e8d4;outline-offset:4px;box-shadow:0 0 0 7px color-mix(in srgb,#67e8d4 22%,transparent)}
 .application-shell .source-editor{margin-top:14px;border:1px solid #3a4a55;border-radius:10px;background:#07121b;box-shadow:0 18px 42px rgba(0,0,0,.2);overflow:hidden}.application-shell .source-editor>header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;min-height:42px;padding:0 14px;border-bottom:1px solid #344550;background:#111e28;color:#c8d4da}.application-shell .source-editor>header>div{display:flex;gap:6px}.application-shell .source-editor>header i{width:8px;height:8px;border-radius:50%;background:#52636e}.application-shell .source-editor>header i:first-child{background:#d91668}.application-shell .source-editor>header i:nth-child(2){background:#d89a3d}.application-shell .source-editor>header i:nth-child(3){background:#28b8d3}.application-shell .source-editor>header code{overflow:hidden;color:#dfe9ed;font-size:11px;text-overflow:ellipsis;white-space:nowrap}.application-shell .source-editor>header span{color:#9eafb8;font:10px "IBM Plex Mono",monospace;white-space:nowrap}.application-shell .source-editor .source{margin:0;border:0;border-radius:0;background:transparent}.application-shell .source-editor .source .highlight{background:linear-gradient(90deg,rgba(217,22,104,.2),rgba(217,22,104,.055));border-left-color:#d91668}.application-shell .source-editor .source .highlight span{color:#ff9bc0}
 .application-shell .relationships{margin-top:30px}.application-shell .relation{padding-block:16px}.application-shell .related-finding{border-radius:7px}.application-shell .related-finding:hover{background:var(--workspace-panel-raised)}
+.application-shell .relationship-empty{margin-top:16px;padding:18px 0;border-block:1px solid var(--workspace-line)}.application-shell .relationship-empty strong{font-family:"Instrument Sans",sans-serif}.application-shell .relationship-empty p{max-width:680px;margin:6px 0 0}
 @media(max-width:1050px){.application-shell .issues-heading{grid-template-columns:1fr}.application-shell .filters{grid-template-columns:1fr 1fr}.application-shell .filters .ant-input-affix-wrapper{grid-column:1/-1}}
 @media(max-width:700px){.application-shell .issues-heading{padding:20px 17px}.application-shell .filters{display:flex}.application-shell .source-editor>header{grid-template-columns:auto minmax(0,1fr)}.application-shell .source-editor>header span{display:none}.application-shell .findings-workspace.split .pane-heading{position:static}}
 .coverage-group{margin-top:28px}.coverage-group-heading{display:flex;align-items:baseline;justify-content:space-between;padding-bottom:10px;border-bottom:1px solid var(--workspace-line)}.coverage-group-heading h3{margin:0;font-family:"Instrument Sans",sans-serif;font-size:17px}.coverage-group-heading span{color:var(--workspace-muted);font-size:12px}.coverage-card-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}.coverage-card{min-height:180px;padding:18px;border:1px solid var(--workspace-line);border-radius:8px;background:var(--workspace-panel);contain:layout paint style}.coverage-card>div:first-child{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.coverage-card dl{display:grid;grid-template-columns:1fr 1fr;margin:18px 0}.coverage-card dt{color:var(--workspace-muted);font-size:10px;text-transform:uppercase;letter-spacing:.08em}.coverage-card dd{margin:4px 0 0;font-weight:650}.coverage-card details{padding-top:12px;border-top:1px solid var(--workspace-line)}.coverage-card summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}.coverage-card details p{margin:8px 0}.coverage-card code{overflow-wrap:anywhere}
@@ -555,7 +556,6 @@ textarea {
 @media(max-width:700px){.analysis-progress-banner{position:static;align-items:flex-start;flex-direction:column}.analysis-progress-banner .ant-btn{width:100%}}
 @media(max-width:800px){.coverage-card-grid{grid-template-columns:1fr}}
 .background-run-poller{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;visibility:hidden!important}
-.workspace-tab-loading{min-height:max(100vh,1200px);padding:32px;color:var(--text-secondary)}
 
 /* Mobile workspace: preserve evidence hierarchy without squeezing desktop grids. */
 @media(max-width:700px){
@@ -625,7 +625,6 @@ textarea {
  .application-shell .ant-drawer-body .source-editor,.application-shell .ant-drawer-body .source{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
  .application-shell .ant-drawer-body .source{overflow-x:auto;overscroll-behavior-x:contain}
  .application-shell .ant-drawer-body .origin{overflow-wrap:anywhere}
- .workspace-tab-loading{min-height:50vh;padding:20px 4px}
 }
 
 /* Ant Design applies the modal class to its full-screen root. Keep that root fluid
@@ -753,22 +752,6 @@ textarea {
   min-height: calc(100vh - 78px);
 }
 
-.workspace-project-skeleton {
-  display: grid;
-  gap: 18px;
-  padding-top: 22px;
-}
-
-.workspace-project-skeleton i {
-  display: block;
-  min-height: 96px;
-  border: 1px solid var(--workspace-line);
-  border-radius: 10px;
-  background: var(--workspace-panel-raised);
-}
-
-.workspace-project-skeleton i:first-child { min-height: 150px; }
-.workspace-project-skeleton i:last-child { min-height: 320px; }
 .branch-pr-selector{display:flex;align-items:center;gap:.75rem;margin:0 0 1rem;padding:.75rem 1rem;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
 .branch-pr-selector label{font-weight:700;white-space:nowrap}.branch-pr-selector .ant-select{min-width:min(34rem,70vw)}
 @media(max-width:640px){.branch-pr-selector{align-items:stretch;flex-direction:column}.branch-pr-selector .ant-select{min-width:0;width:100%}}

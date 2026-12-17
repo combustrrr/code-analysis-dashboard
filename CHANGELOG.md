@@ -62,8 +62,20 @@ uses Semantic Versioning.
   use dedicated route compositions, mutation actions follow server capabilities, and the
   anonymous sign-in surface uses one GitHub action and an unboxed evidence chain without
   exposing configured repository identity or report data. Its self-hosted Instrument Sans and
-  Source Sans 3 type system, evidence-weave visual narrative, and bounded entrance/section motion
-  stay within the landing performance budget and disable completely for reduced-motion users.
+  Source Sans 3 type system, contained provenance-convergence visual, neutral GitHub action, and
+  bounded entrance/section motion stay within the landing performance budget and disable
+  completely for reduced-motion users.
+- Restored the separately sized Trust Lab and Mphasis institutional marks from the deferred UI
+  study, using a transparent divided lockup and theme-aware rendering instead of a combined
+  white badge.
+- Replaced the clipped static provenance words with a seamless duplicated marquee, including
+  faded edges, hover plus keyboard/touch pause controls, responsive sizing, and a fitted
+  reduced-motion fallback.
+- Rebuilt the GitHub authorization transition as the same responsive editorial shell, replacing
+  its legacy teal card with an unboxed identity handoff and ordered access-provenance rail.
+- Replaced authenticated route, project, evidence, findings, report, and Settings transition
+  placeholders with one responsive journey-state system that distinguishes loading, empty, and
+  unavailable evidence without inventing backend progress, including reduced-motion behavior.
 - Published `repo_profile.json` and the browser-safe versioned scanner-portfolio
   projection with Coverage documents, and replaced the hidden issue-detail focus style
   with a high-contrast visible focus indicator.

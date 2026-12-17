@@ -33,11 +33,24 @@ if (needsApplication) {
   };
   setAppearance(appearance);
   document.querySelectorAll<HTMLButtonElement>('[data-theme-value]').forEach(button => button.addEventListener('click', () => setAppearance(button.dataset.themeValue === 'light' ? 'light' : 'dark')));
+  document.querySelectorAll<HTMLButtonElement>('[data-marquee-toggle]').forEach(button => button.addEventListener('click', () => {
+    const frame=button.closest<HTMLElement>('.auth-entry-marquee-frame');
+    const paused=frame?.dataset.paused!=='true';
+    if(frame)frame.dataset.paused=String(paused);
+    button.textContent=paused?'Resume motion':'Pause motion';
+  }));
   const endpoint = (() => { try { const value = new URL(import.meta.env.VITE_LAUNCH_ENDPOINT || ''); return value.protocol === 'https:' && value.pathname === '/' && !value.search && !value.hash && !value.username && !value.password ? value.origin : undefined; } catch { return undefined; } })();
   const status = document.querySelector<HTMLElement>('.landing-status');
   const actions = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-sign-in]'));
   const announce = (message: string, error = false) => { if (!status) return; status.className = `landing-status${error ? ' landing-error' : ''}`; status.setAttribute('role', error ? 'alert' : 'status'); status.textContent = message; };
-  const setPending = (pending: boolean) => actions.forEach(action => { action.disabled = pending || !endpoint; action.textContent = pending ? 'Opening GitHub…' : 'Sign in with GitHub'; });
+  const setPending = (pending: boolean) => actions.forEach(action => {
+    action.disabled = pending || !endpoint;
+    const label = action.querySelector<HTMLElement>('[data-sign-in-label]');
+    action.querySelector<SVGElement>('.ui-icon')?.toggleAttribute('hidden',pending);
+    const text = pending ? 'Signing in…' : action.dataset.idleLabel || 'Sign in with GitHub';
+    if (label) label.textContent = text;
+    else action.textContent = text;
+  });
   setPending(false);
   if (!endpoint) announce('GitHub sign-in is temporarily unavailable. Try again shortly.', true);
   const signIn = async () => {

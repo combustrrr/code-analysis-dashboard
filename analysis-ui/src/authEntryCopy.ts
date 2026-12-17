@@ -1,15 +1,17 @@
-export const AUTH_ENTRY_TITLE='Security evidence, tied to the exact revision.';
-export const AUTH_ENTRY_DESCRIPTION='Review scanner findings with repository, target, and provenance intact. GitHub access is checked before any private project identity or report data is shown.';
+export const AUTH_ENTRY_TITLE='Security evidence—bound to the exact revision.';
+export const AUTH_ENTRY_DESCRIPTION='GitHub verifies access before the workbench reveals a private repository or report. Every finding keeps its target, revision, and provenance attached.';
+export const AUTH_ENTRY_PRIMARY_ACTION='Sign in with GitHub';
 export const AUTH_ENTRY_SCOPE='Read-only analysis by default · repository writes require a separate explicit action';
 export const AUTH_ENTRY_BOUNDARIES=[
  ['Identity confirmed','GitHub confirms the account presented to the service.'],
  ['Repository authorized','Access is limited to reviewed or admitted repositories allowed by current permissions.'],
- ['Target fixed','A selected branch, pull request, or commit is resolved to one exact revision.'],
+ ['Revision pinned','A selected branch, pull request, or commit is resolved to one exact revision.'],
  ['Evidence loaded','Findings retain available rule and source details; Coverage records anything incomplete.'],
 ] as const;
 export const AUTH_ENTRY_DENIAL='Access can still be denied after GitHub sign-in when the installation, repository, or requested role is unavailable.';
 export const AUTH_ENTRY_STORY_TITLE='Every finding should lead back to one exact source.';
 export const AUTH_ENTRY_STORY_DESCRIPTION='The workbench keeps repository access, target identity, scanner evidence, and incomplete coverage connected—so review starts with facts instead of reconstructed context.';
+export const AUTH_ENTRY_TRACK=['Repository','Target','Revision','Evidence'] as const;
 export const AUTH_ENTRY_PATHS=[
  {
   number:'01',

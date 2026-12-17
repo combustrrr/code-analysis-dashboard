@@ -29,6 +29,16 @@ test.describe('production shell',()=>{
   expect(geometry.height).toBeGreaterThanOrEqual(700);
   expect(geometry.icons.length).toBeGreaterThan(0);
   expect(Math.max(...geometry.icons)).toBeLessThanOrEqual(20);
+  const darkBrand=await page.locator('.shell-brand').evaluate(element=>({
+   opacity:getComputedStyle(element).opacity,
+   imageHeights:[...element.querySelectorAll('img')].map(image=>image.getBoundingClientRect().height),
+   blendModes:[...element.querySelectorAll('img')].map(image=>getComputedStyle(image).mixBlendMode),
+  }));
+  expect(darkBrand).toEqual({opacity:'1',imageHeights:[27,31],blendModes:['screen','screen']});
+  await expect(page.locator('.shell-brand')).toHaveScreenshot('authenticated-institutional-lockup-dark.png',{animations:'disabled',maxDiffPixelRatio:.001});
+  await page.evaluate(()=>document.documentElement.dataset.theme='light');
+  await expect(page.locator('.shell-brand')).toHaveScreenshot('authenticated-institutional-lockup-light.png',{animations:'disabled',maxDiffPixelRatio:.001});
+  await expect(page.locator('.shell-brand img').first()).toHaveCSS('mix-blend-mode','multiply');
  });
 
  test('collapsed evidence spine remains understandable and scrollable on short screens',async({page})=>{
@@ -199,10 +209,35 @@ test.describe('production shell',()=>{
   await expect(page.getByText('No report available yet. Run analysis to publish the first report.')).toHaveCount(0);
   await page.getByRole('button',{name:'Refresh results'}).click();
   await expect(page.getByText('Evidence summary unavailable')).toBeVisible();
-  await expect(page.getByLabel('Loading project evidence')).toHaveCount(0);
+  await expect(page.locator('.journey-state-loading')).toHaveCount(0);
   await page.locator('.shell-links').getByRole('link',{name:'Coverage'}).click();
   await expect(page.getByRole('heading',{name:'Analysis channels'})).toBeVisible();
   await expect(page.getByText('Evidence summary unavailable')).toHaveCount(0);
+ });
+
+ test('coverage failure retries instead of returning to a permanent loading state',async({page})=>{
+   let attempts=0,indexRequests=0;
+   await page.route('**/data/index.json',async route=>{
+    indexRequests++;
+    if(indexRequests===2)await new Promise(resolve=>setTimeout(resolve,150));
+    return route.fallback();
+   });
+  await page.route('**/data/reports/retained/coverage.json',async route=>{
+   attempts++;
+    if(attempts<=2)return route.fulfill({status:503,contentType:'application/json',body:'{"error":"temporary coverage failure"}'});
+   return route.fallback();
+  });
+  await page.goto(PROJECT+'/coverage');
+   await expect(page.getByText('Coverage unavailable')).toBeVisible();
+  await page.getByRole('button',{name:'Refresh results'}).click();
+   await expect(page.getByRole('button',{name:'Refresh results'})).toBeVisible();
+   await expect(page.getByText('Coverage unavailable')).toBeVisible();
+   await expect(page.locator('.journey-state-loading')).toHaveCount(0);
+   await page.getByRole('button',{name:'Refresh results'}).click();
+  await expect(page.getByRole('heading',{name:'Analysis channels'})).toBeVisible();
+   await expect(page.getByText('Coverage unavailable')).toHaveCount(0);
+  await expect(page.locator('.journey-state-loading')).toHaveCount(0);
+   expect(attempts).toBeGreaterThanOrEqual(3);
  });
 
  test('page-zero retry survives a tab round trip without publishing a partial catalog',async({page})=>{
@@ -389,6 +424,46 @@ test.describe('production shell',()=>{
   await expect(page.locator('.findings-workspace.split')).toHaveCount(0);
   await expect(page.locator('.evidence-panel')).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
+ });
+
+ test('finding detail distinguishes a missing record from a failed evidence request',async({page})=>{
+  await page.setViewportSize({width:1024,height:900});
+  await page.route('**/data/reports/retained/finding-locators/*.json',route=>route.fulfill({json:[]}));
+  await page.goto(PROJECT+'/issues');
+  await page.locator('.issue-link').first().click();
+  await expect(page.getByRole('heading',{name:'This finding is not in the selected report'})).toBeVisible();
+  await expect(page.locator('.journey-state-empty')).toBeVisible();
+  await page.unroute('**/data/reports/retained/finding-locators/*.json');
+  await page.route('**/data/reports/retained/finding-locators/*.json',route=>route.fulfill({status:503,body:'unavailable'}));
+  await page.getByRole('button',{name:'Back to findings'}).click();
+  await page.locator('.issue-link').first().click();
+  await expect(page.getByRole('heading',{name:'The finding could not be retrieved'})).toBeVisible();
+  await expect(page.locator('.journey-state-error')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Retry finding'})).toBeVisible();
+ });
+
+ test('finding source preview failure remains explicit and retryable',async({page})=>{
+  await page.setViewportSize({width:1024,height:900});
+  let attempts=0,signalSource!:()=>void,releaseSource!:()=>void;
+  const sourceStarted=new Promise<void>(resolve=>{signalSource=resolve;}),sourceGate=new Promise<void>(resolve=>{releaseSource=resolve;});
+  await page.route('**/data/reports/retained/sources/fixture.json',async route=>{
+   attempts++;
+   if(attempts===1){signalSource();await sourceGate;return route.fulfill({status:503,body:'source temporarily unavailable'});}
+   return route.fallback();
+  });
+  await page.goto(PROJECT+'/issues');
+  await page.locator('.issue-link').first().click();
+  await sourceStarted;
+  await expect(page.getByRole('heading',{name:'Retrieving the retained source preview'})).toBeVisible();
+  await expect(page.getByText('Source preview was not retained for this finding.')).toHaveCount(0);
+  releaseSource();
+  await expect(page.getByText('Source preview could not be retrieved')).toBeVisible();
+  await page.getByRole('button',{name:'Retry source preview'}).click();
+  await expect(page.getByRole('heading',{name:'Code at the reported location'})).toBeFocused();
+  await expect(page.getByRole('heading',{name:'Loading the selected finding'})).toHaveCount(0);
+  await expect(page.getByLabel(/Read-only source context/)).toBeVisible();
+  await expect(page.getByText('Source preview could not be retrieved')).toHaveCount(0);
+  expect(attempts).toBe(2);
  });
 
  test('findings default remains bounded from large canvas to small screen',async({page})=>{

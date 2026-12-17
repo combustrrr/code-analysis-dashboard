@@ -102,12 +102,20 @@ desktop the spine is a 248px left rail; on tablet it becomes a 72px icon rail pl
 compact identity surface; on mobile it becomes a 64px bottom navigation with a concise
 target header.
 
+The anonymous entry uses one related **Provenance Convergence** illustration: three quiet
+revision traces merge into a pinned identity line and a compact `repository / target / SHA`
+artifact. It is contained between the Evidence Chain heading and its first ruled row, uses
+neutral ink and trust blue rather than action magenta, and disappears as motion when reduced
+motion is requested. It is a product-specific diagram, not ambient cyber decoration.
+
 # 3. Color roles
 
 - Light mode is the default: Paper behind a white Canvas, near-black Ink, and crisp Rule
   lines. It should feel calm and subtle, never washed out.
-- Mphasis Magenta is reserved for the primary decision or action on a screen, selected
-  navigation, and the Evidence Spine marker. Do not use it for every chart or heading.
+- Mphasis Magenta is reserved for the primary decision or action on an authenticated screen,
+  selected navigation, and the Evidence Spine marker. The anonymous GitHub sign-in is the sole
+  deliberate exception: it uses neutral high-contrast ink so the GitHub identity action remains
+  recognizable while magenta marks the product. Do not use magenta for every chart or heading.
 - Trust Blue identifies verified source identity, immutable evidence, links, and
   provenance. It must not be confused with success.
 - Severity colors appear only beside actual severity evidence and always include text.
@@ -136,6 +144,24 @@ target header.
 
 # 6. Shared component grammar
 
+- **Institutional endorsement:** Trust Lab and Mphasis remain two optically independent marks,
+  separated by one quiet rule rather than enclosed in a combined badge. Preserve each source
+  asset's aspect ratio; Trust Lab is the compact research mark and Mphasis the wider wordmark.
+  Dark mode uses the reviewed screen blend from the deferred UI study, while light mode retains
+  the original brand colors.
+- **Evidence marquee:** repository, target, revision, and evidence form one continuously moving
+  provenance line using two identical groups and soft edge fades. The loop moves linearly, pauses
+  on hover or through a visible keyboard/touch control, never changes evidence state, and
+  collapses to one fully readable static group without a trailing separator when reduced motion
+  is requested.
+- **Authorization handoff:** the transient GitHub redirect, verification, and project-opening
+  states reuse the public product header and institutional footer. They remain unboxed and show
+  one ordered provenance rail rather than falling back to a centered modal-style card.
+- **Journey states:** every full-route or section handoff uses the same unboxed three-step rail,
+  plain-language title, and evidence-safe explanation. Loading, empty, unavailable, and failed
+  are visually and semantically distinct; labels describe UI handoff only and never manufacture
+  scanner or publication progress. Compact in-component absence may remain local, but a route or
+  primary section must never collapse to a spinner, generic diamond, or unexplained blank canvas.
 - **Evidence Spine:** brand lockup, Projects, Findings, Coverage, Exports, then Run
   analysis and Settings separated below. The selected item uses a 3px magenta edge and a
   quiet tinted surface. The adjacent Revision Identity surface is the only canonical

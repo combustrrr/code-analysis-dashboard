@@ -132,11 +132,6 @@
   justify-content: flex-start;
   padding: 8px 24px;
   border-bottom: 1px solid var(--workspace-line);
-  opacity: .86;
-}
-
-.shell-brand img {
-  max-height: 22px;
 }
 
 .shell-context {
