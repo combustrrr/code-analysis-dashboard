@@ -140,8 +140,14 @@ class ScannerAccessTests(unittest.TestCase):
         coordinator = yaml.safe_load(Path('.github/workflows/code-analysis-coordinator.yml').read_text())
         self.assertEqual(coordinator['jobs']['vendor']['secrets']['SECURITY_POSTURE_TOKEN'],
                          '${{ secrets.SECURITY_POSTURE_TOKEN }}')
-        self.assertIn("contains(fromJSON(inputs.target).execution_channels, 'snyk')", workflow['jobs']['snyk']['if'])
-        self.assertIn('false', workflow['jobs']['snyk']['if'])
+        expected_snyk_gate = "${{ false && contains(fromJSON(inputs.target).execution_channels, 'snyk') }}"
+        self.assertEqual(workflow['jobs']['snyk']['if'], expected_snyk_gate)
+        template = yaml.safe_load(Path('config/code-analysis/workflow-templates/reusable-vendor.yml').read_text())
+        self.assertEqual(template['jobs']['snyk']['if'], expected_snyk_gate)
+        workflow_secrets = workflow.get('on', workflow.get(True))['workflow_call']['secrets']
+        self.assertNotIn('SNYK_TOKEN', workflow_secrets)
+        self.assertEqual(workflow['jobs']['snyk']['env']['SNYK_TOKEN'], '')
+        self.assertNotIn('SNYK_TOKEN', coordinator['jobs']['vendor']['secrets'])
         self.assertIn("contains(fromJSON(inputs.target).execution_channels, 'sonarqube-cloud')", workflow['jobs']['sonar']['if'])
         self.assertIn("contains(fromJSON(inputs.target).execution_channels, 'coderabbit-ai-advisory')", workflow['jobs']['coderabbit']['if'])
         snapshot = workflow['jobs']['source-snapshot']
