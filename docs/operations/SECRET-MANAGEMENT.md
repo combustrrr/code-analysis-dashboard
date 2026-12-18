@@ -141,7 +141,10 @@ canonical-scope duplicate enforcement are tracked in
 
 ### Scanner and vendor tokens
 
-- `SNYK_TOKEN`, `SONAR_TOKEN`, `SONAR_API_TOKEN`, `SCANNER_UPDATE_TOKEN` — rotate at the provider,
+- `SNYK_TOKEN` is inactive and withheld from every workflow while the fail-closed
+  security quarantine in issue #291 remains active. Revoke any retained provider token;
+  do not configure a replacement until a reviewed quarantine clearance restores the lane.
+- `SONAR_TOKEN`, `SONAR_API_TOKEN`, `SCANNER_UPDATE_TOKEN` — rotate at the provider,
   then update the GitHub repository secret. `SONAR_API_TOKEN` also serves the protected
   manual Sonar project-governance workflow; it requires project administration only for
   the configured dashboard project and is never exposed to a source-executing job.

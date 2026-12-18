@@ -148,6 +148,10 @@ class ScannerAccessTests(unittest.TestCase):
         self.assertNotIn('SNYK_TOKEN', workflow_secrets)
         self.assertEqual(workflow['jobs']['snyk']['env']['SNYK_TOKEN'], '')
         self.assertNotIn('SNYK_TOKEN', coordinator['jobs']['vendor']['secrets'])
+        secret_manifest = json.loads(Path('config/secret-manifest-v1.json').read_text())
+        snyk_secret = next(row for row in secret_manifest['secrets'] if row['name'] == 'SNYK_TOKEN')
+        self.assertIn('withheld from all workflows', snyk_secret['consumers'][0])
+        self.assertIn('Inactive while quarantined', snyk_secret['required_scope'])
         self.assertIn("contains(fromJSON(inputs.target).execution_channels, 'sonarqube-cloud')", workflow['jobs']['sonar']['if'])
         self.assertIn("contains(fromJSON(inputs.target).execution_channels, 'coderabbit-ai-advisory')", workflow['jobs']['coderabbit']['if'])
         snapshot = workflow['jobs']['source-snapshot']

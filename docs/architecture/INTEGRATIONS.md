@@ -212,8 +212,8 @@ compatible but contains project-specific commands; copying it is not generic sup
 Portable launches invoke `reusable-vendor.yml` before source report assembly. The
 vendor jobs receive only the exact target checkout and configured GitHub Environment
 secrets; source scanner jobs receive none of these values and vendor jobs receive
-no R2/publication credentials. Configure `SNYK_TOKEN`, a scoped organization
-`SONAR_TOKEN` for project creation/analysis, and a Sonar user personal access token as
+no R2/publication credentials. Configure a scoped organization `SONAR_TOKEN` for
+project creation/analysis and a Sonar user personal access token as
 `SONAR_API_TOKEN` for bounded native issue reads. The user represented by
 `SONAR_API_TOKEN` must have Browse permission on the trusted project; an organization
 analysis token is not a substitute and Sonar returns HTTP 403. For a missing trusted
@@ -225,7 +225,8 @@ explicit `NOT_CONFIGURED` evidence. Snyk is currently `NOT_AVAILABLE` under the
 fail-closed security quarantine tracked in
 [issue #291](https://github.com/combustrrr/code-analysis-dashboard/issues/291), so its job cannot receive the
 token or publish fresh SARIF until a patched stable CLI clears the quarantine. When
-available, Snyk SARIF and Sonar native issue exports are uploaded as run-scoped
+available after that reviewed clearance, configure `SNYK_TOKEN`; Snyk SARIF and Sonar
+native issue exports are uploaded as run-scoped
 artifacts and included by normal report assembly.
 
 From the analysis-host template checkout, generate coordinated overlays:
