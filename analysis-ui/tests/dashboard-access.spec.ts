@@ -447,8 +447,18 @@ test('cancellation and exchange failures stay on the public shell',async({page,c
   await expect(page.getByText(/needs collaborator access from the repository owner/)).toBeVisible();
   await expect(page.locator('.auth-transition-message')).toHaveAttribute('role','alert');
   await expect(page.getByRole('button',{name:'Start sign-in again'})).toBeFocused();
+  // CI can reach this state while the entry motion is still in flight. Keep the
+  // audit deterministic and prove text remains compliant at mid-animation.
+  const frozenEntryMotion=await page.locator('.auth-entry-kicker').evaluate(element=>{
+   const animation=element.getAnimations().find(candidate=>(candidate as CSSAnimation).animationName==='auth-rise-in');
+   if(!animation)throw new Error('Expected auth-rise-in animation on the authorization kicker.');
+   animation.pause();animation.currentTime=260;
+   return{currentTime:Number(animation.currentTime),playState:animation.playState,opacity:getComputedStyle(element).opacity};
+  });
+  expect(frozenEntryMotion).toEqual({currentTime:260,playState:'paused',opacity:'1'});
   const failureAccessibility=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
   expect(failureAccessibility.violations).toEqual([]);
+  await page.locator('.auth-entry-kicker').evaluate(element=>element.getAnimations().forEach(animation=>animation.play()));
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expect(page.getByRole('heading',{name:'Projects'})).toHaveCount(0);
