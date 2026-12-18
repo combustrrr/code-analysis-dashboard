@@ -463,17 +463,17 @@ export default function CoverageTab({
       );
       setNotice(
         operation === "revoke"
-          ? "The scanner key was revoked."
+          ? "The provider key was revoked."
           : operation === "rotate"
-            ? "The scanner key was rotated."
-            : "The scanner key was stored in its isolated slot.",
+            ? "The provider key was rotated."
+            : "The provider key was stored in this scanner's isolated slot.",
       );
     } catch (reason) {
       if (governanceScopeRef.current !== governanceScope) return;
       setNotice(
         reason instanceof Error
           ? reason.message
-          : "The vault operation failed closed.",
+          : "The key operation could not be confirmed. Check the key status before trying again.",
       );
     } finally {
       credential = "";
@@ -486,8 +486,8 @@ export default function CoverageTab({
         <Alert
           type="warning"
           showIcon
-          title="Four-bucket inventory is unavailable for this older report"
-          description="Run a fresh analysis to publish the catalog and immutable repository profile required by scanner applicability routing."
+          title="Scanner inventory is unavailable for this older report"
+          description="Run a new analysis to include the catalog and repository profile used to determine scanner applicability."
         />
         <ChannelEvidence channels={report.channels} />
       </section>
@@ -497,21 +497,21 @@ export default function CoverageTab({
       <header className="report-workspace-heading">
         <div>
           <span className="eyebrow">SCANNER COVERAGE</span>
-          <h2>Enterprise scanner inventory</h2>
+          <h2>Scanner catalog</h2>
           <p>
             {report.scanner_portfolio.proposal_count + report.scanner_portfolio.platform_count}{" "}
             catalog entries describe tools and platform adapters. This report
-            has {report.channels.length} execution channels; a channel may cover
-            multiple catalog entries. Eligibility comes from catalog metadata
-            and this report&apos;s immutable repo profile.
+            has {report.channels.length} execution channels, and one channel may
+            cover several tools. Applicability is based on the catalog and the
+            repository profile saved with this report.
           </p>
         </div>
       </header>
       <Alert
         showIcon
         type="info"
-        title="Scope & disclaimer"
-        description="Coverage does not guarantee that the code is secure, compliant, or defect-free. Advisory findings are non-authoritative. Active means applicable and automatically selected or configured; each card separately reports whether the latest execution evidence is complete or needs attention."
+        title="How to read this coverage"
+        description="Scanner coverage does not guarantee that the code is secure, compliant, or free of defects. AI findings are advisory. Active tools are applicable and selected automatically or already configured. Each card shows whether its latest run completed or needs attention."
       />
       {report.analysis_plan?.policy && (
         <section
@@ -704,7 +704,7 @@ export default function CoverageTab({
                             <dd>
                               {tool.upstream_url ? (
                                 <a href={tool.upstream_url} target="_blank" rel="noreferrer" title={tool.attribution_notice}>
-                                  Project and attribution
+                                  View project and attribution
                                 </a>
                               ) : "Unavailable"}
                             </dd>
@@ -765,13 +765,13 @@ export default function CoverageTab({
                                 setNotice("");
                               }}
                             >
-                              Manage isolated key
+                              Manage provider key
                             </Button>
                           )}
                         {tool.bucket === "ready" &&
                           tool.setup_mode === "repo_config_required" && (
                             <Button onClick={() => setSetupId(tool.tool_id)}>
-                              Open setup helper
+                              Open setup guide
                             </Button>
                           )}
                       </article>
@@ -804,7 +804,7 @@ export default function CoverageTab({
       <Modal
         open={Boolean(managed)}
         title={
-          managed ? `${managed.tool} · isolated BYOK slot` : "AI key setup"
+          managed ? `${managed.tool} · isolated provider-key slot` : "AI key setup"
         }
         onCancel={busy ? undefined : () => setManageId("")}
         footer={null}
@@ -814,8 +814,8 @@ export default function CoverageTab({
           <Alert
             type="warning"
             showIcon
-            title="Key custody boundary"
-            description="The key is sent only to the authenticated Worker vault operation. It is never returned, persisted in dashboard storage, or placed in a scan job."
+            title="How your provider key is handled"
+            description="The key is stored in the credential vault and is available only to the server-side governed AI broker for this scanner. It is never returned to or stored in the browser, and it is never exposed to source-executing jobs."
           />
           {notice && <p role="status">{notice}</p>}
           {managed && governance[managed.tool_id] && (
@@ -882,8 +882,8 @@ export default function CoverageTab({
               required
             />
             <small>
-              The entry is cleared immediately after submission. Only masked
-              metadata returns.
+              This field is cleared after submission. The service returns only
+              masked key details.
             </small>
             <button
               className="ant-btn ant-btn-primary"
@@ -918,7 +918,7 @@ export default function CoverageTab({
       <Modal
         open={Boolean(setup && setupGuide)}
         title={
-          setup ? `${setup.tool} · repository setup helper` : "Scanner setup"
+          setup ? `${setup.tool} · repository setup guide` : "Scanner setup"
         }
         onCancel={() => setSetupId("")}
         footer={<Button onClick={() => setSetupId("")}>Close</Button>}
@@ -929,7 +929,7 @@ export default function CoverageTab({
               <Alert
                 type="info"
                 showIcon
-                title="Prefilled from repo_profile.json"
+                title="Suggested from the repository profile"
                 description={setupGuide.notice}
               />
               <dl>
@@ -964,7 +964,7 @@ export default function CoverageTab({
                   )
                 }
               >
-                Copy reviewed helper
+                Copy setup details
               </Button>
             </>
           )}

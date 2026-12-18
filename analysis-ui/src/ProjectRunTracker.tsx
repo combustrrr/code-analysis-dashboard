@@ -127,10 +127,10 @@ export function ProjectRunTracker({ auth, request, onDismiss, onOpenReport, onPh
   const type = phase === 'published' || phase === 'reused' ? 'success' : phase === 'failed' || phase === 'cancelled_cutover' ? 'error' : phase === 'superseded' ? 'warning' : 'info';
   const title = phase ? phaseCopy[phase] || 'Analysis in progress' : error ? 'Could not refresh the analysis status' : auth.session ? 'Checking analysis status…' : 'Sign in to resume tracking this analysis';
   const previousReportNote = phase === 'published' || phase === 'reused'
-    ? `Results are ready${activity?.analyzed_sha ? ` for commit ${activity.analyzed_sha.slice(0, 12)}` : ''}${activity?.failed_channels?.length ? ` with ${activity.failed_channels.length} scanner limitation${activity.failed_channels.length===1?'':'s'}` : activity?.completeness==='partial' ? ' with incomplete scanner evidence' : ''}. Opening the report now.`
+    ? `The report is ready${activity?.analyzed_sha ? ` for commit ${activity.analyzed_sha.slice(0, 12)}` : ''}${activity?.failed_channels?.length ? ` with ${activity.failed_channels.length} scanner limitation${activity.failed_channels.length===1?'':'s'}` : activity?.completeness==='partial' ? ' with incomplete scanner results' : ''}. Opening it now.`
     : request.previousReport && request.previousAnalyzedSha
     ? `The currently displayed report is for ${request.previousTargetLabel || 'the previously selected target'}${request.previousAnalyzedSha ? ` at commit ${request.previousAnalyzedSha.slice(0, 12)}` : ''}${request.previousGeneratedAt ? `, published ${new Date(request.previousGeneratedAt).toLocaleString()}` : ''}. It will remain visible until this request publishes.`
-    : 'This project has no reviewable report yet. The first report will open here after publication.';
+    : 'This project has no report yet. The first report will open here when it is ready.';
   const hasPreviousReport=Boolean(request.previousReport&&request.previousAnalyzedSha);
   const elapsedMinutes=Math.max(0,Math.floor((now-new Date(request.submittedAt).getTime())/60000));
   const progress=activity?.channel_progress||request.channel_progress||[];
@@ -152,10 +152,10 @@ export function ProjectRunTracker({ auth, request, onDismiss, onOpenReport, onPh
       </div>
       <Progress percent={percent} status={type==='error'?'exception':type==='success'?'success':'active'} showInfo={progress.length>0} />
       {progress.length>0&&<div className="analysis-progress-summary"><strong>{finished} of {progress.length} checks complete</strong>{activeChannels.length>0&&<span>Analysis is in progress.</span>}</div>}
-      {!terminal&&progress.length===0&&<div className="analysis-progress-summary"><strong>Scanner jobs are starting</strong><span>Channel progress will appear after the workflow reports its first result.</span></div>}
+      {!terminal&&progress.length===0&&<div className="analysis-progress-summary"><strong>Scanner jobs are starting</strong><span>Progress will appear after the workflow reports its first scanner result.</span></div>}
       <p>{primaryIssue || previousReportNote}</p>
-      {!terminal&&<p className="analysis-time-note">{hasPreviousReport?'You can keep reviewing the published report or leave this page.':'You can leave this page while analysis continues.'} {autoOpenOnPublished?'The verified result will open here after publication.':'The displayed report remains unchanged until you open the verified result.'}</p>}
-      {error && <p>The latest analysis status is unknown. The last verified state remains visible; refresh to check again without starting another analysis.</p>}
+      {!terminal&&<p className="analysis-time-note">{hasPreviousReport?'You can keep reviewing the current report or leave this page.':'You can leave this page while the analysis continues.'} {autoOpenOnPublished?'The new report will open here when it is ready.':'The current report remains unchanged until you open the new one.'}</p>}
+      {error && <p>We could not retrieve the latest status. The last confirmed state remains visible. Refreshing will not start another analysis.</p>}
       <div className="run-tracker-actions">
         {publishedTargetId && <Button size="small" type="primary" onClick={() => onOpenReport(publishedTargetId)}>Open report</Button>}
         {!terminal && auth.session && <Button size="small" loading={checking} onClick={() => setRetry(value => value + 1)}>Refresh</Button>}

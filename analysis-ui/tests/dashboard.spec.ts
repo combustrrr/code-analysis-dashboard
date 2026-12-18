@@ -685,7 +685,7 @@ test.describe('production shell',()=>{
  test('coverage keeps scanner outcomes separate from downloadable reports',async({page})=>{
   await page.goto(PROJECT+'/coverage');
   await expect(page.getByRole('heading',{level:1,name:/Code Analysis workspace/})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Enterprise scanner inventory'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Scanner catalog'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Analysis channels'})).toBeVisible();
   await expect(page.locator('.channel-evidence-inventory .coverage-card')).toHaveCount(0);
   await page.getByRole('button',{name:/Unavailable \(2\)/}).click();
@@ -716,8 +716,8 @@ test.describe('production shell',()=>{
   await roadmapSummary.focus();
   await page.keyboard.press('Enter');
   await expect(buckets.nth(3)).toHaveJSProperty('open',true);
-  await page.getByRole('button',{name:'Open setup helper'}).first().click();
-  const setupDialog=page.getByRole('dialog',{name:/repository setup helper/});
+  await page.getByRole('button',{name:'Open setup guide'}).first().click();
+  const setupDialog=page.getByRole('dialog',{name:/repository setup guide/});
   await expect(setupDialog.getByText('http://127.0.0.1:4173/',{exact:true})).toBeVisible();
   await expect(setupDialog.getByText(/--host 127\.0\.0\.1 --port 4173/)).toBeVisible();
   await setupDialog.locator('.ant-modal-footer').getByRole('button',{name:'Close'}).click();
@@ -758,10 +758,10 @@ test.describe('production shell',()=>{
   await page.route('**/data/reports/retained/threat-report.json',route=>route.fulfill({json:{schema_version:'threat-report-v1',report_id:'report-fixture',analysis_id:'analysis-fixture',immutable:true,source_repository:'combustrrr/Agentic-Kibana',ref:'Testing',target_sha:'2c38720d0b6814383779b701345b0c286b7c5f77',generated_at:'2026-09-07T00:00:00Z',guidance_catalog_version:'fixture',generator_version:'fixture',status:'partial',limitations:['Fixture limitation'],coverage:{status:'partial',expected_channels:['semgrep','atheris'],available_channels:['semgrep'],incomplete_channels:['atheris'],positioning_statement:'Fixture evidence.',channel_matrix:[]},metrics:{findings_total:1,findings_by_category:{security:1},findings_by_severity:{HIGH:1},advisories_total:0,guidance_matched:1,guidance_fallback:0},findings:[{finding_id:'finding-1',category:'security',severity:'HIGH',evidence_sources:['semgrep'],guidance_source:'catalog',guidance_match:'fixture',title:'Fixture issue',explanation:'Fixture explanation',impact:'Fixture impact',remediation_steps:['Fixture remediation'],references:[],message:'Fixture scanner message',file:'src/example.ts',line:12,rule:'fixture-rule',scanners:['semgrep']}]}}));
   await page.route('**/data/reports/retained/threat-report.md',route=>route.fulfill({body:'# Fixture report',contentType:'text/markdown'}));
   await page.goto(PROJECT+'/report');
-  await expect(page.getByRole('heading',{name:'Downloadable reports'})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Complete issues report'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Download reports'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Complete findings report'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Download complete PDF'})).toBeVisible();
-  await expect(page.getByText('Build a filtered issues report',{exact:true})).toBeVisible();
+  await expect(page.getByText('Create a filtered findings report',{exact:true})).toBeVisible();
   await expectAxeClean(page);
   await page.locator('.report-export-filters .path-multi-picker summary').first().click();
   await page.getByLabel('Report severities options').getByRole('option',{name:'HIGH'}).click();
@@ -793,7 +793,7 @@ test.describe('production shell',()=>{
   await expectAxeClean(page);
 
   await page.goto(PROJECT+'/report');
-  await expect(page.getByRole('heading',{name:'Downloadable reports'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Download reports'})).toBeVisible();
   await expectAxeClean(page);
 
   await page.setViewportSize({width:390,height:844});

@@ -40,7 +40,7 @@ export function JourneyState({
   >
     {size==='route'&&<div className="journey-state-announcement" role={role} aria-label={label}>{title}. {description}</div>}
     {size==='route'&&<header className="journey-state-brand">
-      <span aria-hidden="true">CA</span><div><strong>Code Analysis</strong><small>Evidence workbench</small></div>
+      <span aria-hidden="true">CA</span><div><strong>Code Analysis</strong><small>Security review workspace</small></div>
     </header>}
     <div className="journey-state-layout">
       <div className="journey-state-copy">
@@ -50,7 +50,7 @@ export function JourneyState({
         {detail&&<div className="journey-state-detail">{detail}</div>}
         {action&&<div className="journey-state-action">{action}</div>}
       </div>
-      <ol className="journey-state-rail" aria-label="Current handoff">
+      <ol className="journey-state-rail" aria-label="Current progress">
         {steps.map((step,index)=><li
           key={step}
           className={index<activeStep?'is-complete':index===activeStep?'is-current':'is-next'}

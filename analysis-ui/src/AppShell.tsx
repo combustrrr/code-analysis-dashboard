@@ -34,14 +34,14 @@ export function AppShell({auth,children,status,canRun}:{auth?:Auth;children:Reac
  const projectId=route.kind==='project'||route.kind==='project-run'||route.kind==='project-progress'?route.projectId:route.kind==='settings'?route.projectId:undefined;
  const selectedProject=auth?.session?.registry?.projects.find(project=>String(project.id)===projectId);
  const repository=selectedProject?.source_repository;
- const repositoryName=repository||'Evidence workbench';
+ const repositoryName=repository||'Code Analysis';
  const activeView=route.kind==='project'?route.view:route.kind==='project-run'||route.kind==='project-progress'?'run':undefined;
  const canWrite=canRun??auth?.session?.capabilities?.write===true;
  const target=route.kind==='project'||route.kind==='project-run'||route.kind==='project-progress'||route.kind==='settings'?route.target:undefined;
  const projectHref=(view:ProjectView)=>projectId?routeHash({kind:'project',projectId,target,view}):routeHash({kind:'projects'});
  const follow=(destination:string,after?:()=>void)=>(event:ReactMouseEvent<HTMLAnchorElement>)=>{if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();after?.();navigateAppHash(destination);};
  const projectNavigation=projectId&&<>
-  <span className="shell-nav-label">Review evidence</span>
+  <span className="shell-nav-label">Project review</span>
   {projectViews.map(item=>{const destination=projectHref(item.key);return <a key={item.key} aria-label={item.label} title={item.label} className={activeView===item.key?'active':''} aria-current={activeView===item.key?'page':undefined} href={destination} onClick={follow(destination)}>{item.icon}<span>{item.label}</span></a>})}
  </>;
  useEffect(()=>{
@@ -66,8 +66,8 @@ export function AppShell({auth,children,status,canRun}:{auth?:Auth;children:Reac
  const closeMobileMenu=()=>setMobileMenuOpen(false);
  const signOut=()=>{message.destroy();auth?.signOut();};
  return <div className={`application-shell${route.kind==='projects'?' projects-shell':''}`}>
-  <aside className="shell-header" aria-label="Evidence workbench">
-   <div className="shell-product"><i aria-hidden="true"/><span><strong>Evidence Workbench</strong><small>AppSec case file</small></span></div>
+  <aside className="shell-header" aria-label="Security review workspace">
+   <div className="shell-product"><i aria-hidden="true"/><span><strong>Code Analysis</strong><small>Findings and coverage</small></span></div>
     <InstitutionalMarks className="shell-brand"/>
    <nav className="shell-links" aria-label="Workspace navigation">
     <a aria-label="Projects" title="Projects" className={route.kind==='projects'?'active':''} aria-current={route.kind==='projects'?'page':undefined} href={routeHash({kind:'projects'})} onClick={follow(routeHash({kind:'projects'}))}><FolderOpenOutlined/><span>Projects</span></a>
@@ -78,7 +78,7 @@ export function AppShell({auth,children,status,canRun}:{auth?:Auth;children:Reac
    </nav>
    <div className="shell-actions"><span className="shell-user"><UserOutlined/><span>{auth?.session?.login||`${configuredProjects??0} projects`}</span></span>{auth?.session&&<button type="button" className="shell-native-button" aria-label="Sign out" title="Sign out" onClick={signOut}><LogoutOutlined/><span>Sign out</span></button>}</div>
   </aside>
-  <header className="shell-mobile-target"><i aria-hidden="true"/><strong>{repositoryName}</strong><span>{projectId?(activeView==='run'?'Run':projectViews.find(item=>item.key===activeView)?.shortLabel||'Evidence'):'Projects'}</span></header>
+  <header className="shell-mobile-target"><i aria-hidden="true"/><strong>{repositoryName}</strong><span>{projectId?(activeView==='run'?'Run':projectViews.find(item=>item.key===activeView)?.shortLabel||'Workspace'):'Projects'}</span></header>
   {status&&<div className="shell-status">{status}</div>}
   {children}
   <nav className={`shell-mobile-nav${projectId?'':' shell-mobile-nav-global'}`} aria-label={projectId?'Project navigation':'Workspace navigation'}>{projectId?mobileProjectViews.map(item=>{const destination=projectHref(item.key);return <a key={item.key} onClick={follow(destination,closeMobileMenu)} className={activeView===item.key?'active':''} aria-current={activeView===item.key?'page':undefined} href={destination}>{item.icon}<span>{item.shortLabel}</span></a>}):<><a onClick={follow(routeHash({kind:'projects'}),closeMobileMenu)} className={route.kind==='projects'?'active':''} aria-current={route.kind==='projects'?'page':undefined} href={routeHash({kind:'projects'})}><FolderOpenOutlined/><span>Projects</span></a><a onClick={follow(routeHash({kind:'settings',section:'overview'}),closeMobileMenu)} className={route.kind==='settings'?'active':''} aria-current={route.kind==='settings'?'page':undefined} href={routeHash({kind:'settings',section:'overview'})}><SettingOutlined/><span>Settings</span></a></>}<button ref={mobileMoreButtonRef} type="button" className={mobileMenuOpen||activeView==='report'?'active':''} aria-expanded={mobileMenuOpen} aria-controls="mobile-workspace-menu" aria-label={activeView==='report'?'More workspace destinations, Exports selected':'More workspace destinations'} onClick={()=>setMobileMenuOpen(value=>{if(!value)message.destroy();return!value;})}><span className="shell-more-glyph" aria-hidden="true">•••</span><span>More</span></button></nav>

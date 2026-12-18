@@ -9,14 +9,15 @@ describe('landing shell',()=>{
  it('keeps project identity and evidence private before authorization',()=>{
   const html=landingShell();
   expect(html).toContain(AUTH_ENTRY_TITLE);
-  expect(html).toContain('before the workbench reveals a private repository or report');
+  expect(html).toContain('Sign in with GitHub to review private repositories and reports');
   expect(html).not.toContain('Agentic Kibana');
   expect(html).not.toContain('trusted repositories');
  });
  it('uses the shared authorization copy contract',()=>{
   const html=landingShell();
   for(const value of [AUTH_ENTRY_TITLE,AUTH_ENTRY_DESCRIPTION,AUTH_ENTRY_PRIMARY_ACTION,AUTH_ENTRY_SCOPE,AUTH_ENTRY_STORY_TITLE,AUTH_ENTRY_STORY_DESCRIPTION,AUTH_ENTRY_TRUST_TITLE,AUTH_ENTRY_TRUST_DESCRIPTION,...AUTH_ENTRY_PATHS.flatMap(path=>Object.values(path)),...AUTH_ENTRY_TRACK])expect(html).toContain(value);
-  expect(html.match(new RegExp(AUTH_ENTRY_PRIMARY_ACTION,'g'))).toHaveLength(4);
+  expect(html.match(new RegExp(`data-idle-label="${AUTH_ENTRY_PRIMARY_ACTION}"`,'g'))).toHaveLength(2);
+  expect(html.match(new RegExp(`data-sign-in-label>${AUTH_ENTRY_PRIMARY_ACTION}<`,'g'))).toHaveLength(2);
  });
  it('uses two identical groups for a seamless decorative marquee',()=>{
   const staticHtml=landingShell();
@@ -48,7 +49,7 @@ describe('landing shell',()=>{
   const html=landingShell();
   expect(html).toContain('data-sign-in-label');
   expect(html.match(/class="ui-icon"/g)).toHaveLength(2);
-  expect(html).toContain('Two review paths.<br>One canonical record.');
+  expect(html).toContain('Two types of analysis.<br>One report.');
   expect(html.match(/class="auth-entry-path-copy"/g)).toHaveLength(2);
   expect(html).toContain('data-reveal');
  });

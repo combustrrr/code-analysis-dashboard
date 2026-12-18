@@ -62,8 +62,8 @@ function retainedProjectView(tab:string):ProjectView{return(['overview','issues'
 function date(s?: string) { return s ? new Date(s).toLocaleString() : 'Unavailable'; }
 const colors: Record<string, string> = { CRITICAL: 'red', HIGH: 'volcano', MEDIUM: 'gold', LOW: 'blue', INFO: 'default', current: 'green', partial: 'orange', failed: 'red', scanning: 'blue', COMPLETED: 'green', CONFIGURED_COMPLETE: 'green', POLICY_FINDINGS: 'orange', NOT_AVAILABLE: 'orange', FAILED: 'red' };
 function Badge({ value }: { value: string }) { return <Tag className={`status-tag status-${value}`} color={colors[value]}>{states[value] || value.replaceAll('_', ' ')}</Tag>; }
-function WorkspaceTransition({title,description='The current project and immutable target remain selected while this view loads.',steps=['Project','Evidence','View'],activeStep=1,size='section',headingLevel}:{title:string;description?:string;steps?:readonly [string,string,string];activeStep?:0|1|2;size?:'section'|'compact';headingLevel?:1|2|3}){
- return <JourneyState eyebrow="Opening evidence" title={title} description={description} steps={steps} activeStep={activeStep} size={size} headingLevel={headingLevel}/>;
+function WorkspaceTransition({title,description='The selected project and revision remain unchanged while this view loads.',steps=['Project','Report','View'],activeStep=1,size='section',headingLevel}:{title:string;description?:string;steps?:readonly [string,string,string];activeStep?:0|1|2;size?:'section'|'compact';headingLevel?:1|2|3}){
+ return <JourneyState eyebrow="Opening report" title={title} description={description} steps={steps} activeStep={activeStep} size={size} headingLevel={headingLevel}/>;
 }
 function directoryOf(file: string) { return file.includes('/') ? file.slice(0, file.lastIndexOf('/')) : '(root)'; }
 function filterValues(value?:string|string[]) { return Array.isArray(value)?value:value?[value]:[]; }
