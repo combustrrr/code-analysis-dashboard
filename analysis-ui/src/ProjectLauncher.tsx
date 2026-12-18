@@ -433,7 +433,7 @@ export function ProjectLauncher({
                   If there is no previous run, use{" "}
                   <code>{preferredBranch || "the preferred branch"}</code>.
                 </small>
-                <b>All scanners</b>
+                <b>All applicable scanners</b>
               </span>
             </button>
             <button type="button" onClick={() => setMode("configure")}>
@@ -626,7 +626,7 @@ export function ProjectLauncher({
                 <div>
                   <h3>Choose scanners</h3>
                   <p>
-                    Repository detection and project overrides are applied first.
+                    Repository detection and reviewed project overrides are applied first.
                     Organization guardrails are applied last and cannot be overridden.
                   </p>
                 </div>
@@ -979,7 +979,7 @@ export function ProjectLauncher({
                   },
                   {
                     key: "coverage",
-                    label: "Phase 2A coverage",
+                    label: "Scanner coverage",
                     children: `${channels.length} selected channels`,
                   },
                   {

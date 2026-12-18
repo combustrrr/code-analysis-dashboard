@@ -50,7 +50,7 @@ export function LandingPage({auth,onStart,onClearAccessError,accessError,accessP
     <span className="auth-entry-kicker">Secure access through GitHub</span>
     <h1 id="auth-entry-title">{AUTH_ENTRY_TITLE}</h1>
     <p>{AUTH_ENTRY_DESCRIPTION}</p>
-    {destination&&<div className="auth-entry-destination" aria-label="Requested destination"><span>Continue to</span><strong>{destination}</strong><small>We will return you here after GitHub verifies access.</small></div>}
+    {destination&&<div className="auth-entry-destination" aria-label="Requested destination"><span>Continue to</span><strong>{destination}</strong><small>This destination opens only after GitHub confirms access.</small></div>}
     <div className="landing-actions"><button type="button" className="auth-entry-primary" onClick={primaryAction} disabled={disabled}>{showGithubIcon&&<GithubProviderIcon/>}{primaryLabel}</button><a className="auth-entry-secondary" href="#product-tour" onClick={scrollTo('product-tour')}>See how reports work</a></div>
     <span className="auth-entry-scope">{AUTH_ENTRY_SCOPE}</span>
     {workspaceRequested&&!accessError&&!auth.pending&&<p className="auth-entry-status" aria-live="polite">{accessPending?'Checking your access…':'Sign in to continue.'}</p>}
@@ -66,7 +66,7 @@ export function LandingPage({auth,onStart,onClearAccessError,accessError,accessP
    <header data-reveal><span>One review record</span><h2 id="review-paths-title">Two types of analysis.<br/>One report.</h2><p>Automated scanners and AI advice serve different purposes. The report labels each clearly and ties both to the same revision.</p></header>
    <div className="auth-entry-path-grid">{AUTH_ENTRY_PATHS.map(path=><article key={path.number} data-reveal><div className="auth-entry-path-visual" aria-hidden="true"><span/><i/><i/><i/></div><div className="auth-entry-path-copy"><span className="auth-entry-path-number">{path.number}</span><div><small>{path.eyebrow}</small><h3>{path.title}</h3><p>{path.description}</p></div></div></article>)}</div>
   </section>
-  <section className="auth-entry-trust" data-reveal aria-labelledby="trust-title"><span>Honest coverage</span><div><h2 id="trust-title">{AUTH_ENTRY_TRUST_TITLE}</h2><p>{AUTH_ENTRY_TRUST_DESCRIPTION}</p><button type="button" className="auth-entry-primary" onClick={primaryAction} disabled={disabled}>{showGithubIcon&&<GithubProviderIcon/>}{primaryLabel}</button></div></section>
+  <section className="auth-entry-trust" data-reveal aria-labelledby="trust-title"><span>Coverage limits</span><div><h2 id="trust-title">{AUTH_ENTRY_TRUST_TITLE}</h2><p>{AUTH_ENTRY_TRUST_DESCRIPTION}</p><button type="button" className="auth-entry-primary" onClick={primaryAction} disabled={disabled}>{showGithubIcon&&<GithubProviderIcon/>}{primaryLabel}</button></div></section>
   <footer className="auth-entry-footer"><InstitutionalMarks className="auth-entry-institutions"/><div className="auth-entry-credits"><span>Findings are scanner observations, not confirmed defects.</span></div></footer>
  </main>;
 }

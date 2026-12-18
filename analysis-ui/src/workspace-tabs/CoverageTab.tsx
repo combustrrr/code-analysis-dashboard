@@ -466,14 +466,14 @@ export default function CoverageTab({
           ? "The scanner key was revoked."
           : operation === "rotate"
             ? "The scanner key was rotated."
-            : "The scanner key was stored in its isolated slot.",
+            : "The provider key was stored in this scanner's isolated slot.",
       );
     } catch (reason) {
       if (governanceScopeRef.current !== governanceScope) return;
       setNotice(
         reason instanceof Error
           ? reason.message
-          : "The vault operation failed closed.",
+          : "The credential vault rejected the request. No key change was applied.",
       );
     } finally {
       credential = "";
@@ -519,7 +519,7 @@ export default function CoverageTab({
           aria-label="Scanner policy overrides"
         >
           <span className="eyebrow">POLICY RESOLUTION</span>
-          <h3>Project overrides and organization rules</h3>
+          <h3>Repository overrides and organization guardrails</h3>
           <p>
             {report.analysis_plan.policy.source.state === "valid"
               ? `.code-analysis.yml was evaluated on ${report.analysis_plan.policy.evaluation_date}.`
@@ -804,7 +804,7 @@ export default function CoverageTab({
       <Modal
         open={Boolean(managed)}
         title={
-          managed ? `${managed.tool} · isolated BYOK slot` : "AI key setup"
+          managed ? `${managed.tool} · isolated provider-key slot` : "AI key setup"
         }
         onCancel={busy ? undefined : () => setManageId("")}
         footer={null}
@@ -815,7 +815,7 @@ export default function CoverageTab({
             type="warning"
             showIcon
             title="How your provider key is handled"
-            description="The key is sent only to the authenticated credential vault. It is never returned to the browser, stored in dashboard data, or passed to a source-scanning job."
+            description="The key is stored in the credential vault and is available only to the server-side governed AI broker for this scanner. It is never returned to the browser or exposed to source-executing jobs."
           />
           {notice && <p role="status">{notice}</p>}
           {managed && governance[managed.tool_id] && (

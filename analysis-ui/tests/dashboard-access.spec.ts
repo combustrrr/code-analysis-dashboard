@@ -357,7 +357,7 @@ test('GitHub sign-in presents one stable confirmation state',async({page,context
  await page.goto('/#/projects');
  await page.locator('.landing-actions').getByRole('button',{name:/Sign in with GitHub/}).click();
  await expect(page.locator('.auth-transition-panel')).toContainText('Confirming your GitHub account');
- await expect(page.locator('.auth-transition-panel')).toContainText('opaque, short-lived session');
+ await expect(page.locator('.auth-transition-panel')).toContainText('opaque, short-lived application session');
  await expect(page.locator('.auth-transition-header .auth-entry-product')).not.toHaveAttribute('href','/');
  await expect(page.locator('.auth-transition-footer .institutional-marks')).not.toHaveAttribute('href');
  await expect(page.locator('.auth-transition-steps li')).toHaveCount(3);
@@ -469,7 +469,7 @@ test('cancellation and exchange failures stay on the public shell',async({page,c
   await expect(page.getByText('GitHub sign-in was cancelled. Retry when you are ready.')).toBeVisible();
   await expect(page.getByRole('heading',{name:'Projects'})).toHaveCount(0);
   await page.getByRole('button',{name:'Sign in again'}).click();
- await expect(page.getByText('GitHub sign-in was interrupted. Start sign-in again.')).toBeVisible();
+ await expect(page.getByText('GitHub sign-in was interrupted. Sign in again.')).toBeVisible();
   await expect(page.getByRole('button',{name:'Sign in again'})).toBeVisible();
  await expect(page.getByText('private store diagnostic')).toHaveCount(0);
  expect(sessionChecks).toBe(0);expect(reportRequests).toBe(0);
@@ -882,7 +882,7 @@ test('authorized user follows one repository project from selection through publ
     await expect(page.locator('.project-record')).toHaveCount(2);
     const cardGeometry=await page.locator('.project-record').evaluateAll(cards=>cards.map(card=>{const title=card.querySelector('h2')!.getBoundingClientRect(),state=card.querySelector('.project-state')!.getBoundingClientRect();return{height:card.getBoundingClientRect().height,overlap:!(title.right<=state.left||title.left>=state.right||title.bottom<=state.top||title.top>=state.bottom),overflow:card.scrollWidth>card.clientWidth};}));
     expect(cardGeometry.every(card=>!card.overlap&&!card.overflow&&card.height<680)).toBe(true);
-    await expect(page.getByText('Read-only repository')).toHaveCount(1);
+    await expect(page.getByText('Read-only access')).toHaveCount(1);
     await expect(page.getByText('Connected repository')).toHaveCount(1);
     const connected=page.locator('.project-record').filter({hasText:execution});
     await expect(connected).toContainText('Needs attention');
@@ -956,7 +956,7 @@ test('authorized user follows one repository project from selection through publ
   await page.keyboard.type(aiSecret);
   await expect(keyInput).toBeFocused();
   await page.getByRole('button',{name:'Set key'}).click();
-  await expect(page.getByText('The scanner key was stored in its isolated slot.')).toBeVisible();
+  await expect(page.getByText("The provider key was stored in this scanner's isolated slot.")).toBeVisible();
   await expect(page.getByRole('dialog').getByText('****************cret',{exact:true})).toBeVisible();
   await expect(keyInput).toHaveValue('');
   expect(await page.locator('body').textContent()).not.toContain(aiSecret);

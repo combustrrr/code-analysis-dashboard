@@ -37,12 +37,12 @@ export function AuthTransition({auth,accessError,accessPending=false,onClearAcce
     {!failed&&<div className="auth-transition-live"><i aria-hidden="true"/><span>{steps[active][1]}</span></div>}
     {failed&&<button ref={retryButton} type="button" className="auth-entry-primary" onClick={retry}>{canRetrySession?'Check access again':'Sign in again'}</button>}
    </article>
-   <aside className="auth-transition-progress" aria-label="Sign-in progress">
+   <aside className="auth-transition-progress" aria-label="Sign-in status">
     <header><span>Sign-in progress</span><strong>Your credentials stay with GitHub.</strong></header>
     {!failed&&<ol className="auth-transition-steps" aria-label="Sign-in progress">{steps.map(([step,detail],index)=><li key={step} className={index<active?'is-complete':index===active?'is-active':''} aria-current={index===active?'step':undefined}><i aria-hidden="true">{index<active?'✓':String(index+1).padStart(2,'0')}</i><div><strong>{step}</strong><span>{detail}</span></div></li>)}</ol>}
-    <p className="auth-transition-note"><span aria-hidden="true">◇</span><small>We receive an opaque, short-lived session. We never receive your GitHub credentials.</small></p>
+    <p className="auth-transition-note"><span aria-hidden="true">◇</span><small>GitHub handles sign-in. This page receives only an opaque, short-lived application session.</small></p>
    </aside>
   </section>
-  <footer className="auth-entry-footer auth-transition-footer"><InstitutionalMarks className="auth-entry-institutions"/><span>Private repository reports remain hidden until access is verified.</span></footer>
+  <footer className="auth-entry-footer auth-transition-footer"><InstitutionalMarks className="auth-entry-institutions"/><span>Reports remain hidden until access is verified.</span></footer>
  </main>;
 }

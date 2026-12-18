@@ -19,5 +19,5 @@ export const AUTH_ENTRY_PATHS=[
   description:'AI advice is schema-validated, subject to spending limits, and clearly separated from deterministic findings.',
  },
 ] as const;
-export const AUTH_ENTRY_TRUST_TITLE='See what was checked and what was missed.';
+export const AUTH_ENTRY_TRUST_TITLE='See what was checked and what was not.';
 export const AUTH_ENTRY_TRUST_DESCRIPTION='Reports show skipped scanners, access limits, unavailable results, and other coverage gaps. A completed report is not a guarantee that the code is secure.';
