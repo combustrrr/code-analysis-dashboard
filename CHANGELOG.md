@@ -37,6 +37,9 @@ uses Semantic Versioning.
 
 ### Security
 
+- Upgraded Schemathesis to 4.36.3 and its hash-locked pytest runtime to 9.2.0. Snyk remains
+  pinned to the latest stable 1.1309.1 release but is now fail-closed because that upstream
+  bundle retains vulnerable semver 7.5.2; no unsupported transitive override is used.
 - External SARIF ingestion rejects malformed schemas, mixed scan identities, path
   traversal, oversized or digest-mismatched artifacts, while connector validation rejects
   command fields, mutable runtimes, cross-scanner vault slots, and unreviewed egress.

@@ -121,7 +121,7 @@ class ScannerCatalogTests(unittest.TestCase):
 
     def test_security_quarantined_scanners_fail_closed_even_when_capable(self):
         contracts = contract_by_channel()
-        expected = {'checkov', 'semgrep', 'owasp-js'}
+        expected = {'checkov', 'semgrep', 'owasp-js', 'snyk'}
         observed = {channel for channel, contract in contracts.items()
                     if security_quarantine_reason(contract)}
         self.assertEqual(observed, expected)

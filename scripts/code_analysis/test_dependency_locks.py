@@ -7,6 +7,8 @@ from scripts.code_analysis.dependency_locks import (
     validate_all_locks,
 )
 from scripts.code_analysis.npm_locks import (
+    SNYK_BUNDLED_SEMVER,
+    SNYK_BUNDLED_SEMVER_PATH,
     SNYK_INTEGRITY,
     SNYK_VERSION,
     snyk_install_command,
@@ -40,6 +42,10 @@ class DependencyLockTests(unittest.TestCase):
         lock = validate_snyk_lock()
         self.assertEqual(lock["packages"]["node_modules/snyk"]["version"], SNYK_VERSION)
         self.assertEqual(lock["packages"]["node_modules/snyk"]["integrity"], SNYK_INTEGRITY)
+        self.assertEqual(
+            lock["packages"][SNYK_BUNDLED_SEMVER_PATH]["version"],
+            SNYK_BUNDLED_SEMVER,
+        )
         command = snyk_install_command("$GITHUB_WORKSPACE/.analysis-tooling")
         self.assertIn("npm ci --ignore-scripts --no-audit --no-fund", command)
         self.assertIn(".analysis-tooling/.ci/npm-locks/snyk-cli", command)
@@ -50,7 +56,7 @@ class DependencyLockTests(unittest.TestCase):
             "checkov-py311.txt": "checkov==3.4.15",
             "njsscan-py311.txt": "njsscan==1.0.2",
             "semgrep-py311.txt": "semgrep==1.189.0",
-            "schemathesis-py311.txt": "schemathesis==4.36.0",
+            "schemathesis-py311.txt": "schemathesis==4.36.3",
         }
         for name, pin in expected.items():
             with self.subTest(lock=name):
@@ -59,3 +65,4 @@ class DependencyLockTests(unittest.TestCase):
                 self.assertIn("--hash=sha256:", content)
         schemathesis = Path(".ci/python-locks/schemathesis-py311.txt").read_text(encoding="utf-8")
         self.assertNotIn("\nstarlette==", schemathesis)
+        self.assertIn("\npytest==9.2.0", schemathesis)

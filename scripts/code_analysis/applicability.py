@@ -135,9 +135,13 @@ def selection(config: dict, source: Path, requested_channels: list[str] | None =
                 if channel not in requested and channel in enabled:
                     excluded[channel] = {'status':'NOT_SELECTED','reason':'Not selected for this request'}
                 else:
+                    reason = absent.get(job) if active else deferred[channel]
                     excluded[channel] = {
-                        'status': 'NOT_APPLICABLE' if active else 'DEFERRED',
-                        'reason': absent.get(job) if active else deferred[channel],
+                        'status': ('NOT_AVAILABLE'
+                                   if active and isinstance(reason, str)
+                                   and reason.startswith('Security quarantine (fail closed):')
+                                   else 'NOT_APPLICABLE' if active else 'DEFERRED'),
+                        'reason': reason,
                     }
     workflow_directory = source / '.github/workflows'
     if ('github-actions-security' in requested and

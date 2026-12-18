@@ -376,7 +376,7 @@
                 "-m",
                 "pip",
                 "install",
-                "schemathesis==4.36.0",
+                "schemathesis==4.36.3",
                 "httpx==0.29.0"
               ]
             ],

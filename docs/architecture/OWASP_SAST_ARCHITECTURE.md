@@ -41,7 +41,7 @@ We are designing a **Hybrid Triage System** (planned):
 ## 4. Software Composition Analysis (SCA)
 
 Analyzing custom code is only half the battle. OWASP highlights the critical risk of vulnerable dependencies. 
-*   **Implementation:** The pipeline includes dedicated SCA channels (`snyk`, `osv`, `trivy`) that resolve dependency graphs for Python (`requirements.txt`), Node.js (`package-lock.json`), and others.
+*   **Implementation:** The pipeline includes dedicated SCA channels (`snyk`, `osv`, `trivy`) that resolve dependency graphs for Python (`requirements.txt`), Node.js (`package-lock.json`), and others. Snyk is currently `NOT_AVAILABLE` under the fail-closed security quarantine tracked in [issue #291](https://github.com/combustrrr/code-analysis-dashboard/issues/291); OSV and Trivy remain active.
 *   **Dashboard View (planned):** A future unified "Supply Chain" view could render the transitive dependency graph and highlight paths to vulnerable libraries.
 
 ## 5. Compliance and SLAs

@@ -16,6 +16,8 @@ from scripts.code_analysis.executable_surface import runtime_status
 from scripts.code_analysis.hosted import target
 from scripts.code_analysis.scan_identity import build as build_scan_identity, validate as validate_scan_identity
 from scripts.code_analysis.scanner_catalog import (
+    contract_by_channel,
+    security_quarantine_reason,
     validate_identity as validate_scanner_catalog,
 )
 
@@ -210,6 +212,12 @@ def scanner_target(claim: dict) -> dict:
             or not all(isinstance(channel, str) and channel
                        for channel in intent["requested_channels"])):
         reject("invalid_field", "intent.requested_channels")
+    contracts = contract_by_channel()
+    if any(
+        channel in contracts and security_quarantine_reason(contracts[channel]) is not None
+        for channel in intent["requested_channels"]
+    ):
+        reject("security_quarantine", "intent.requested_channels")
     selected = sorted(row["id"] for row in lanes if row["selected"])
     if selected != intent["requested_channels"]:
         reject("identity_mismatch", "intent.requested_channels")

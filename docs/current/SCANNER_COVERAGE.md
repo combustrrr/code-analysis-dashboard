@@ -82,12 +82,13 @@ an exact `composer.lock` capability. RuboCop is selected for `language:ruby`, wh
 bundler-audit additionally requires `Gemfile.lock`. cppcheck is selected for
 `language:c-cpp`.
 
-Three catalogued channels currently fail closed for upstream dependency security:
+Four catalogued channels currently fail closed for upstream dependency security:
 Checkov 3.4.15 (`ecdsa` has no patched release and its resolved Soup Sieve line remains
 below high-severity fixes), Semgrep 1.189.0 (`mcp==1.29.0`, below 1.30.0), and njsscan
-1.0.2 (`semgrep==1.172.0`, retaining critical PyJWT and high MCP constraints). They stay
+1.0.2 (`semgrep==1.172.0`, retaining critical PyJWT and high MCP constraints), plus Snyk
+CLI 1.1309.1 (bundled `semver==7.5.2`, below 7.8.6). They stay
 visible as `NOT_AVAILABLE` with the catalogued reason, are excluded from onboarding and
-launch defaults, and cannot execute through canonical requests. Schemathesis 4.36.0 is
+launch defaults, and cannot execute through canonical requests. Schemathesis 4.36.3 is
 not quarantined: its patched lock and version-4 CLI contract are active for applicable
 OpenAPI targets. Issue #291 tracks removal of each quarantine after a compatible upstream
 release; no forced transitive override is treated as a remediation.
@@ -126,7 +127,8 @@ the selected Git revision alongside Gitleaks, detect-secrets, and Secretlint.
 git-secrets runs the built-in AWS patterns. Nosey Parker applies its own bundled
 rules in the hosted Linux workflow. Both retain locations without matched values.
 npm audit checks npm lockfiles
-against the public registry alongside OSV, Trivy, and Snyk. KubeLinter,
+against the public registry alongside OSV and Trivy. Snyk remains visible as
+`NOT_AVAILABLE` while its issue #291 security quarantine is active. KubeLinter,
 kube-score, Polaris, and Conftest check local Kubernetes YAML alongside Checkov and Trivy.
 Conftest checks privileged containers and host IPC or PID access with reviewed Rego rules.
 Pluto adds Kubernetes API
