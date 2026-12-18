@@ -463,9 +463,9 @@ export default function CoverageTab({
       );
       setNotice(
         operation === "revoke"
-          ? "The scanner key was revoked."
+          ? "The provider key was revoked."
           : operation === "rotate"
-            ? "The scanner key was rotated."
+            ? "The provider key was rotated."
             : "The provider key was stored in this scanner's isolated slot.",
       );
     } catch (reason) {
@@ -473,7 +473,7 @@ export default function CoverageTab({
       setNotice(
         reason instanceof Error
           ? reason.message
-          : "The credential vault rejected the request. No key change was applied.",
+          : "The key operation could not be confirmed. Check the key status before trying again.",
       );
     } finally {
       credential = "";
@@ -815,7 +815,7 @@ export default function CoverageTab({
             type="warning"
             showIcon
             title="How your provider key is handled"
-            description="The key is stored in the credential vault and is available only to the server-side governed AI broker for this scanner. It is never returned to the browser or exposed to source-executing jobs."
+            description="The key is stored in the credential vault and is available only to the server-side governed AI broker for this scanner. It is never returned to or stored in the browser, and it is never exposed to source-executing jobs."
           />
           {notice && <p role="status">{notice}</p>}
           {managed && governance[managed.tool_id] && (

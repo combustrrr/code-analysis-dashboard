@@ -419,7 +419,7 @@ export function ProjectLauncher({
             <span className="eyebrow">RUN ANALYSIS</span>
             <h2>Choose how to run the analysis</h2>
             <p>
-              Repeat your last analysis with all applicable scanners, or choose
+              Repeat your last analysis with the default scanners, or choose
               a branch, pull request, commit, and scanner set.
             </p>
           </header>
@@ -433,7 +433,7 @@ export function ProjectLauncher({
                   If there is no previous run, use{" "}
                   <code>{preferredBranch || "the preferred branch"}</code>.
                 </small>
-                <b>All applicable scanners</b>
+                <b>Default scanners</b>
               </span>
             </button>
             <button type="button" onClick={() => setMode("configure")}>
@@ -952,7 +952,7 @@ export function ProjectLauncher({
                 type="success"
                 showIcon
                 title="Ready to analyze"
-                description="The revision and scanner set are fixed. Start the analysis when you are ready."
+                description="The revision is fixed. Review the selected scanners, then start the analysis when you are ready."
               />
               <Descriptions
                 size="small"

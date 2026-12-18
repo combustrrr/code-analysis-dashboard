@@ -1,7 +1,7 @@
 export const AUTH_ENTRY_TITLE='Security findings tied to the exact revision.';
 export const AUTH_ENTRY_DESCRIPTION='Sign in with GitHub to review private repositories and reports. Each finding includes its target, revision, and source.';
 export const AUTH_ENTRY_PRIMARY_ACTION='Sign in with GitHub';
-export const AUTH_ENTRY_SCOPE='Read-only by default. Repository changes require explicit approval.';
+export const AUTH_ENTRY_SCOPE='Read-only analysis by default. Repository changes require a separate explicit action.';
 export const AUTH_ENTRY_STORY_TITLE='Trace every finding to the code that produced it.';
 export const AUTH_ENTRY_STORY_DESCRIPTION='Each report keeps the repository, revision, scanner, and coverage status together, so reviewers can verify the source without rebuilding the context.';
 export const AUTH_ENTRY_TRACK=['Repository','Target','Revision','Evidence'] as const;

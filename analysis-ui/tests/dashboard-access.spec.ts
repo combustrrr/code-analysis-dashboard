@@ -99,7 +99,7 @@ test('public welcome page explains the evidence workflow at desktop and mobile w
  await expect(page.locator('body')).not.toContainText('Woven by Toyota');
  await expect(page.locator('body')).not.toContainText('Google Fonts');
  await expect(page.getByText('Findings are scanner observations, not confirmed defects.')).toBeVisible();
- await expect(page.getByText(/Repository changes require explicit approval/)).toBeVisible();
+ await expect(page.getByText(/Repository changes require a separate explicit action/)).toBeVisible();
  await expect(page.getByRole('button',{name:'Sign in with GitHub'})).toHaveCount(2);
  await expect(page.locator('.landing-actions').getByRole('button',{name:'Sign in with GitHub'})).toBeEnabled();
  const themeTargets=await page.locator('.appearance-toggle button').evaluateAll(buttons=>buttons.map(button=>({width:button.getBoundingClientRect().width,height:button.getBoundingClientRect().height})));
@@ -605,7 +605,7 @@ test('repository deep links open the authenticated workspace with a shared theme
  await page.goto('/#/projects');
  await expect(page.getByRole('heading',{name:'Security findings tied to the exact revision.'})).toBeVisible();
  await expect(page.getByLabel('Requested destination')).toContainText('Projects');
- await expect(page.getByText(/Repository changes require explicit approval/)).toBeVisible();
+ await expect(page.getByText(/Repository changes require a separate explicit action/)).toBeVisible();
  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
  await page.getByText('Light',{exact:true}).click();
  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
@@ -882,7 +882,7 @@ test('authorized user follows one repository project from selection through publ
     await expect(page.locator('.project-record')).toHaveCount(2);
     const cardGeometry=await page.locator('.project-record').evaluateAll(cards=>cards.map(card=>{const title=card.querySelector('h2')!.getBoundingClientRect(),state=card.querySelector('.project-state')!.getBoundingClientRect();return{height:card.getBoundingClientRect().height,overlap:!(title.right<=state.left||title.left>=state.right||title.bottom<=state.top||title.top>=state.bottom),overflow:card.scrollWidth>card.clientWidth};}));
     expect(cardGeometry.every(card=>!card.overlap&&!card.overflow&&card.height<680)).toBe(true);
-    await expect(page.getByText('Read-only access')).toHaveCount(1);
+    await expect(page.getByText('Observed repository')).toHaveCount(1);
     await expect(page.getByText('Connected repository')).toHaveCount(1);
     const connected=page.locator('.project-record').filter({hasText:execution});
     await expect(connected).toContainText('Needs attention');
@@ -931,7 +931,7 @@ test('authorized user follows one repository project from selection through publ
   expect(launches).toBe(0);
   await page.getByRole('link',{name:'Run analysis'}).click();
   await page.getByRole('button',{name:/Fast analysis/}).click();
-  await page.getByRole('button',{name:'Run all applicable scanners'}).click();
+  await page.getByRole('button',{name:'Run default scanners'}).click();
  await expect(page.locator('.analysis-progress-banner')).toContainText('ANALYSIS IN PROGRESS');
  await expect(page.getByRole('heading',{name:'Building the first reviewable report'})).toBeVisible();
  await expect(page.getByText('No empty or previous report is being presented as current evidence.')).toBeVisible();

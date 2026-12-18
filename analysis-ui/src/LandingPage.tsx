@@ -55,7 +55,7 @@ export function LandingPage({auth,onStart,onClearAccessError,accessError,accessP
     <span className="auth-entry-scope">{AUTH_ENTRY_SCOPE}</span>
     {workspaceRequested&&!accessError&&!auth.pending&&<p className="auth-entry-status" aria-live="polite">{accessPending?'Checking your access…':'Sign in to continue.'}</p>}
     {!auth.available&&!auth.error&&<p className="auth-entry-status" aria-live="polite">GitHub sign-in is temporarily unavailable. Try again shortly.</p>}
-    {(accessError||auth.error)&&!auth.pending&&<div className="auth-entry-error" role="alert"><strong>We could not verify your access</strong><span>{accessError||auth.error}</span><button type="button" onClick={retry}>{canRetrySession?'Check access again':'Sign in again'}</button></div>}
+    {(accessError||auth.error)&&!auth.pending&&<div className="auth-entry-error" role="alert"><strong>We could not open your workspace</strong><span>{accessError||auth.error}</span><button type="button" onClick={retry}>{canRetrySession?'Check access again':'Sign in again'}</button></div>}
    </article>
   </section>
   <section className="auth-entry-statement" id="product-tour" data-reveal aria-labelledby="product-tour-title">

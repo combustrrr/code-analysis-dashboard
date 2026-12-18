@@ -37,7 +37,7 @@ for immutable identifiers.
 3. **Review selection** resolves the branch/PR/SHA server-side and displays the full
    immutable SHA, fork head and base provenance where applicable, selected channels,
    readiness, matching cached evidence, and the GitHub Actions/vendor usage caveat. No
-   work starts until **Confirm and start analysis**. A moved branch or PR invalidates
+   work starts until **Start analysis**. A moved branch or PR invalidates
    the preview; refresh it rather than silently retargeting. **Run again** explicitly
    forces selected channels instead of reusing matching evidence.
 4. Follow request, producer, and per-channel progress through **Preparing**, **Analyzing**,

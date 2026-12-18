@@ -78,7 +78,7 @@ export function ThreatReport({ reportPath, targetSha }: { reportPath: string; ta
     {report.coverage.incomplete_channels.length > 0 && <Alert showIcon type="warning" title="Some scanners did not complete" description="The PDF lists unavailable scanner results separately instead of counting them as zero findings." />}
     <Card className="report-download-card">
       <div className="report-download-main">
-        <div><span className="eyebrow">FINDINGS REPORT · PDF</span><h3>Complete findings report</h3><p>Download all {report.findings.length.toLocaleString()} findings with their source locations, scanners, remediation guidance, coverage limits, and revision details.</p></div>
+        <div><span className="eyebrow">FINDINGS REPORT · PDF</span><h3>Complete findings report</h3><p>Download all {report.findings.length.toLocaleString()} retained findings with their source locations, scanners, remediation guidance, coverage limits, and revision details.</p></div>
         <Space><Button type="primary" icon={<FilePdfOutlined />} loading={exporting} onClick={()=>exportPdf('complete')}>{exporting ? `Building PDF ${exportProgress}%` : 'Download complete PDF'}</Button>{exporting&&<Button onClick={cancelPdf}>Cancel</Button>}</Space>
       </div>
       <dl className="report-download-facts">
