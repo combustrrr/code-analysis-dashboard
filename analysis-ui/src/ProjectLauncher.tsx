@@ -173,7 +173,16 @@ export function ProjectLauncher({
   const key = useRef("");
   useEffect(() => {
     const returnToReport = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) close();
+      if (event.key !== "Escape" || busy || event.defaultPrevented) return;
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest(
+          'input, select, textarea, [role="combobox"], [role="listbox"], [aria-expanded="true"], .ant-select-dropdown',
+        )
+      )
+        return;
+      close();
     };
     window.addEventListener("keydown", returnToReport);
     return () => window.removeEventListener("keydown", returnToReport);

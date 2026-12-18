@@ -124,8 +124,10 @@ export function WorkspaceApp({viewerAuth}:{viewerAuth?:ReturnType<typeof useLaun
    const indexSelectionRef=useRef('');
    const [storedIndex, setStoredIndex] = useState<Index>();
    const candidateIndex=indexSelectionRef.current===indexSelectionKey?storedIndex:undefined;
-   const index=!r.target&&candidateIndex?.scan_identity?.key&&candidateIndex.preferred_scan_key&&candidateIndex.scan_identity.key!==candidateIndex.preferred_scan_key?undefined:candidateIndex;
+   const indexIdentityMismatch=!!(!r.target&&candidateIndex?.scan_identity?.key&&candidateIndex.preferred_scan_key&&candidateIndex.scan_identity.key!==candidateIndex.preferred_scan_key);
+   const index=indexIdentityMismatch?undefined:candidateIndex;
    const [error, setError] = useState(''); const [overviewError,setOverviewError]=useState('');
+   const manifestError=indexIdentityMismatch?'The published report identity does not match the preferred canonical scan identity. Refresh results after publication is reconciled.':error;
    const [currentOverlay,setCurrentOverlay]=useState<PrOverlay>(); const [overlayError,setOverlayError]=useState('');
    const refreshSequence = useRef(0);
    const [report, setReport] = useState<Report>(); const [coverageError,setCoverageError]=useState(''); const [overview,setOverview]=useState<ProjectOverview>(); const [findings, setFindings] = useState<Finding[]>([]); const findingsRef=useRef(findings);findingsRef.current=findings; const [detail, setDetail] = useState<Detail>(); const [source, setSource] = useState<string[]>([]);const [detailStatus,setDetailStatus]=useState<DetailStatus>('idle'),[detailError,setDetailError]=useState(''),[sourceError,setSourceError]=useState(''),[detailRetry,setDetailRetry]=useState(0),[sourceRetry,setSourceRetry]=useState(0);
@@ -230,7 +232,7 @@ export function WorkspaceApp({viewerAuth}:{viewerAuth?:ReturnType<typeof useLaun
    useEffect(() => { setDetail(undefined); setSource([]);setDetailError('');setSourceError(''); if (!r.issue || !target?.report){setDetailStatus('idle');return;} const c = new AbortController();setDetailStatus('loading');
      const load=async()=>{const suffix=r.issue.includes(':')?r.issue.slice(r.issue.lastIndexOf(':')+1):r.issue;const bucket=/^[0-9a-f]/i.test(suffix)?suffix[0].toLowerCase():'other';const locators=await json<FindingLocator[]>(`data/${target.report}/finding-locators/${bucket}.json`,c.signal);const detailPage=locators.find(row=>row.id===r.issue)?.detail_page;if(detailPage===undefined){setDetailStatus('not-found');return;}const rows=await json<Detail[]>(`data/${target.report}/details/${detailPage}.json`,c.signal);const d=rows.find(row=>row.id===r.issue);if(!d)throw new Error('The finding locator points to evidence that is missing from the verified report.');setDetail(d);setDetailStatus(d.source?'loading':'ready');};
      load().catch((e:Error) => { if (e.name !== 'AbortError'){setDetailError(e.message||'Finding evidence is unavailable.');setDetailStatus('error');} }); return () => c.abort();
-   }, [r.issue, findings, target?.report,detailRetry]);
+   }, [r.issue, target?.report,detailRetry]);
    useEffect(()=>{if(!detail||!target?.report){setSource([]);setSourceError('');return}if(!detail.source){setSource([]);setSourceError('');setDetailStatus('ready');return}const c=new AbortController();setSource([]);setSourceError('');setDetailStatus('loading');json<string[]>(`data/${target.report}/${detail.source}`,c.signal).then(value=>{setSource(value);setDetailStatus('ready')}).catch(reason=>{if(reason instanceof Error&&reason.name==='AbortError')return;setSourceError(reason instanceof Error?reason.message:'The source preview is temporarily unavailable.');setDetailStatus('ready')});return()=>c.abort();},[detail,target?.report,sourceRetry]);
   const locationOf=(finding:Finding)=>finding.file&&finding.line>0?`${finding.file}#L${finding.line}`:'';
   const lexical=(left:string,right:string)=>left.localeCompare(right);
@@ -333,16 +335,16 @@ export function WorkspaceApp({viewerAuth}:{viewerAuth?:ReturnType<typeof useLaun
       if(r.tab==='settings')return <ConfigProvider><AppShell auth={viewerAuth} canRun={hostAccess.can_launch}><Settings auth={launchAuth} onRun={projectId=>navigateAppHash(routeHash({kind:'project-run',projectId,target:r.target||undefined}))}/></AppShell></ConfigProvider>;
       return null;
     }
-    const awaitingManifest=!index&&!error;
-    const awaitingExplicitScan=hasExplicitScanIdentity&&index?.scan_identity?.key!==r.target&&!error;
+    const awaitingManifest=!index&&!manifestError;
+    const awaitingExplicitScan=hasExplicitScanIdentity&&index?.scan_identity?.key!==r.target&&!manifestError;
     const tabEvidenceError=r.tab==='coverage'?coverageError:'';
-    const awaitingTabEvidence=!!index&&!!target?.report&&!error&&!overviewError&&!tabEvidenceError&&(
+    const awaitingTabEvidence=!!index&&!!target?.report&&!manifestError&&!overviewError&&!tabEvidenceError&&(
       (r.tab==='coverage'&&!report)||
       (r.tab==='overview'&&!overview)||
       (['issues','report','run'].includes(r.tab)&&!workspaceReport)
     );
     const awaitingSelectedReport=awaitingExplicitScan||(hasExplicitScanIdentity&&awaitingTabEvidence);
-    const evidenceFailure=overviewError||tabEvidenceError||(!isNoCurrentReportError(error)?error:'')||index?.discovery_error||index?.publication_error||target?.error||'';
+    const evidenceFailure=overviewError||tabEvidenceError||(!isNoCurrentReportError(manifestError)?manifestError:'')||index?.discovery_error||index?.publication_error||target?.error||'';
     if(awaitingManifest)return <ConfigProvider><AppShell auth={viewerAuth} canRun={mayLaunch}><main className="project-workspace project-workspace-loading"><JourneyState headingLevel={1} eyebrow="Resolving project" title="Establishing the evidence context" description="The project manifest and selected target are being matched before any report is presented." steps={['Project','Target','Evidence']} activeStep={1}/></main></AppShell></ConfigProvider>;
     if(awaitingSelectedReport&&r.tab==='run')return <ConfigProvider><AppShell auth={viewerAuth} canRun={mayLaunch}><main className="project-workspace project-workspace-loading"><JourneyState headingLevel={1} label="Loading selected report" eyebrow="Resolving revision" title="Opening the selected report" description="The canonical scan identity remains selected while its immutable report is retrieved." steps={['Target','Report','View']} activeStep={1}/></main></AppShell></ConfigProvider>;
     if(awaitingTabEvidence&&!awaitingSelectedReport)return <ConfigProvider><AppShell auth={viewerAuth} canRun={mayLaunch}><main className="project-workspace project-workspace-loading"><JourneyState headingLevel={1} eyebrow="Opening evidence" title="Preparing the project view" description="The verified project remains selected while its current evidence context is assembled." steps={['Project','Evidence','View']} activeStep={1}/></main></AppShell></ConfigProvider>;
@@ -364,8 +366,8 @@ export function WorkspaceApp({viewerAuth}:{viewerAuth?:ReturnType<typeof useLaun
          <p><strong>{index.current_overlay.pr_context.head_repository}:{index.current_overlay.pr_context.head_branch}</strong> at <code>{index.current_overlay.head_sha}</code> against <strong>{index.current_overlay.pr_context.base_repository}:{index.current_overlay.pr_context.base_branch}</strong> at <code>{index.current_overlay.pr_context.base_sha}</code>{index.current_overlay.pr_context.draft?' · draft PR':''}</p>
          {overlayError?<Alert type="warning" showIcon title="PR overlay details unavailable" description={overlayError}/>:currentOverlay?<><p>{currentOverlay.advisories.length} advisory finding{currentOverlay.advisories.length===1?'':'s'} · checked {date(currentOverlay.checked_at)}</p>{currentOverlay.advisories.length>0&&<ul className="pr-overlay-advisories">{currentOverlay.advisories.map((advisory,index)=><li key={advisory.stable_id||index}><Tag color={colors[advisory.severity||'']}>{advisory.severity||'Advisory'}</Tag><strong>{advisory.message||advisory.title||'CodeRabbit advisory'}</strong>{(advisory.file||advisory.start_line)&&<small>{advisory.file||'Source location'}{advisory.start_line?`:${advisory.start_line}`:''}</small>}</li>)}</ul>}</>:<WorkspaceTransition size="compact" headingLevel={3} title="Loading the PR overlay" description="The pull request identity is fixed while its advisory evidence is retrieved." steps={['Pull request','Advisories','Overlay']}/>}
        </section>}
-       {(error || overviewError || tabEvidenceError || index?.discovery_error || index?.publication_error || target?.error) && (() => {
-        const desc = tabEvidenceError || error || overviewError || index?.discovery_error || index?.publication_error || target?.error || '';
+       {(manifestError || overviewError || tabEvidenceError || index?.discovery_error || index?.publication_error || target?.error) && (() => {
+        const desc = tabEvidenceError || manifestError || overviewError || index?.discovery_error || index?.publication_error || target?.error || '';
         const isNoCurrent = isNoCurrentReportError(desc);
         const isRepositoryUnavailable = !!applicationEndpoint && isRepositoryAvailabilityError(desc);
          const guidance=tabEvidenceError?(report?'The latest coverage refresh failed. The last successfully loaded coverage remains visible for this selected revision. Refresh results to retry.':'The selected scanner coverage could not be loaded. Refresh results to retry without changing the selected revision.'):overviewError?'The published report exists, but its summary could not be loaded. Refresh results to retry without changing the selected revision.':isRepositoryUnavailable?(r.repository||'This repository')+' is no longer available in this workspace.':isNoCurrent?'Run analysis to create the first report for this project.':plainAnalysisIssue(desc);

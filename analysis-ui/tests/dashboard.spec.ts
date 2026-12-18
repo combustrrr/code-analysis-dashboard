@@ -115,6 +115,15 @@ test.describe('production shell',()=>{
   expect(revisionRows).toBe(1);
  });
 
+ test('canonical index identity mismatches fail closed instead of loading forever',async({page})=>{
+  await page.route('**/data/index.json',route=>route.fulfill({json:{schema_version:'dashboard-index-v1',checked_at:'2026-12-18T00:00:00Z',preferred_branch:'main',analysis_repository:'combustrrr/code-analysis-dashboard',source_repository:'combustrrr/Agentic-Kibana',preferred_scan_key:'a'.repeat(64),scan_identity:{key:'b'.repeat(64)},targets:[]}}));
+  await page.goto(PROJECT+'/issues');
+  await expect(page.getByText('Report needs attention')).toBeVisible();
+  await page.getByText('Technical details').click();
+  await expect(page.getByText('The published report identity does not match the preferred canonical scan identity.')).toBeVisible();
+  await expect(page.getByText('Establishing the evidence context')).toHaveCount(0);
+ });
+
  test('issues support search, grouping, advanced filters, and evidence',async({page})=>{
   await page.goto(PROJECT+'/issues');
   await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
@@ -157,6 +166,29 @@ test.describe('production shell',()=>{
   await expect(page.getByRole('link',{name:'Open code on GitHub'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Code at the reported location'})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Why this was reported'})).toBeVisible();
+ });
+
+ test('background catalog completion does not refetch open finding evidence',async({page})=>{
+  let releasePage!:()=>void;
+  let pageStartedResolve!:()=>void;
+  const pageStarted=new Promise<void>(resolve=>{pageStartedResolve=resolve;});
+  const pageGate=new Promise<void>(resolve=>{releasePage=resolve;});
+  let detailRequests=0;
+  await page.route('**/*',async route=>{
+   const url=decodeURIComponent(route.request().url());
+   if(url.includes('/findings-pages/1.json')){pageStartedResolve();await pageGate;return route.continue();}
+   if(url.includes('/details/'))detailRequests+=1;
+   return route.continue();
+  });
+  await page.goto(PROJECT+'/issues');
+  await page.getByRole('button',{name:'Load complete catalog'}).click();
+  await pageStarted;
+  await page.locator('.issue-link').first().click();
+  await expect(page.getByRole('button',{name:'Back to findings'})).toBeVisible();
+  releasePage();
+  await expect.poll(()=>detailRequests).toBe(1);
+  await page.waitForTimeout(250);
+  expect(detailRequests).toBe(1);
  });
 
  test('multi-word finding search retains spaces while synchronizing the URL',async({page})=>{
@@ -863,6 +895,10 @@ test.describe('production shell',()=>{
   await expect(page.getByRole('button',{name:'Choose a branch or pull request instead'})).toBeVisible();
   await page.getByRole('button',{name:'Choose a branch or pull request instead'}).click();
   await expect(page.getByRole('radiogroup',{name:'Revision type'})).toBeVisible();
+  await page.getByRole('combobox',{name:'Revision'}).focus();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/#\/projects\/1278177697\/run$/);
+  await page.evaluate(()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();});
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/#\/projects\/1278177697\/issues$/);
   await page.goto(`${PROJECT}/issues?target=fixture-target`);
