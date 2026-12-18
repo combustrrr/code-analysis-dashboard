@@ -462,8 +462,9 @@ the preferred-branch report. Existing baseline findings do not block. The Worker
 write authority only after it revalidates the repository scope, same-repository PR, and
 exact head/base SHAs; scanner jobs never receive comment, Checks, or SARIF credentials.
 Missing baseline evidence remains explicit and blocks only when enforcement is enabled.
-Every normalized row begins as an observation. Source classification and the strict
-evidence-state history stay attached through report shards and exports. Reviewed
+Every normalized row begins as an observation. Source classification, the strict
+evidence-state history, and a separate current scanner-support projection stay attached
+through report shards and exports. Reviewed
 repository triage decisions are projected only through an authorized, digest-bound state
 transition bound to the current SHA and explicit scope; malformed, expired, legacy, or
 other-revision decisions cannot become current evidence. The shared gate

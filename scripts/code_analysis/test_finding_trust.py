@@ -69,7 +69,11 @@ class FindingTrustTests(unittest.TestCase):
         self.assertEqual(classify_source("tests/security_canary/token.txt"), "security_canary")
         self.assertEqual(classify_source("src/scanner_benchmark/seeded/runtime.py"), "production_source")
         self.assertEqual(classify_source("src/security_canary/runtime.py"), "production_source")
-        self.assertEqual(classify_source("dist/app.js"), "generated_source")
+        self.assertEqual(classify_source("dist/app.js"), "unknown")
+        self.assertEqual(classify_source("build/handwritten.py"), "unknown")
+        self.assertEqual(classify_source("coverage/runtime.py"), "unknown")
+        self.assertEqual(classify_source("node_modules/pkg/index.js"), "generated_source")
+        self.assertEqual(classify_source(".next/server/app.js"), "generated_source")
         self.assertEqual(classify_source("src/build/pipeline.py"), "production_source")
         self.assertEqual(classify_source("src/app.spec.ts"), "test_source")
         self.assertEqual(classify_source("src/__mocks__/client.ts"), "test_source")
@@ -205,6 +209,10 @@ class FindingTrustTests(unittest.TestCase):
         foreign["transition_history"][-1]["source_identity"]["repository"] = "evil/other"
         with self.assertRaisesRegex(FindingTrustError, "cross repository"):
             validate_trust(foreign)
+        cross_support = observed()
+        cross_support["current_support"]["source_identity"]["repository"] = "evil/other"
+        with self.assertRaisesRegex(FindingTrustError, "latest immutable source identity"):
+            validate_trust(cross_support)
 
     def test_direct_validation_rejects_inconsistent_gate_metadata(self):
         inconsistent = observed()

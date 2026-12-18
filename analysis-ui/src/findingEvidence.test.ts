@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {effectiveFindingEvidenceState,findingEvidenceEvaluationTime,legacyFindingEvidence,normalizeFindingEvidence} from './findingEvidence';
 
-const valid=()=>({schema_version:'finding-evidence-state-v1',state:'observed',source_classification:'production_source',gate_candidate:true,gate_reasons:['candidate'],transition_history:[{from_state:null,to_state:'observed',actor:'system:canonicalizer',occurred_at:'2026-12-18T00:00:00Z',reason:'Scanner observation.',expires_at:null,authorization:{kind:'system',evidence_ref:null},source_identity:{repository:'owner/repo',branch_name:'main',pr_number:null,head_sha:'a'.repeat(40),workflow_run_id:1,workflow_run_attempt:1},scanner_identity:{scanner_families:['Semgrep'],scanner_versions:['1.0'],tooling_sha:'b'.repeat(40),profile_digest:'c'.repeat(64)},policy_identity:{policy_digest:'d'.repeat(64)},supporting_evidence_refs:['obs:1']} ]});
+const valid=()=>{const support={source_identity:{repository:'owner/repo',branch_name:'main',pr_number:null,head_sha:'a'.repeat(40),workflow_run_id:1,workflow_run_attempt:1},scanner_identity:{scanner_families:['Semgrep'],scanner_versions:['1.0'],tooling_sha:'b'.repeat(40),profile_digest:'c'.repeat(64)},policy_identity:{policy_digest:'d'.repeat(64)},supporting_evidence_refs:['obs:1']};return{schema_version:'finding-evidence-state-v1',state:'observed',source_classification:'production_source',gate_candidate:true,gate_reasons:['candidate'],current_support:structuredClone(support),transition_history:[{from_state:null,to_state:'observed',actor:'system:canonicalizer',occurred_at:'2026-12-18T00:00:00Z',reason:'Scanner observation.',expires_at:null,authorization:{kind:'system',evidence_ref:null},...support}]};};
 
 describe('finding evidence reader',()=>{
  it('accepts a continuous strict observation',()=>expect(normalizeFindingEvidence(valid(),'id').state).toBe('observed'));
@@ -23,6 +23,8 @@ describe('finding evidence reader',()=>{
   expect(normalizeFindingEvidence(longBranch,'id').state).toBe('incomplete');
   const duplicateRefs=valid();duplicateRefs.transition_history[0].supporting_evidence_refs=['scan:1','scan:1'];
   expect(normalizeFindingEvidence(duplicateRefs,'id').state).toBe('incomplete');
+  const crossSupport=valid();crossSupport.current_support.source_identity.repository='evil/other';
+  expect(normalizeFindingEvidence(crossSupport,'id').state).toBe('incomplete');
   const longReason=valid();longReason.transition_history[0].reason='x'.repeat(2001);
   expect(normalizeFindingEvidence(longReason,'id').state).toBe('incomplete');
   expect(findingEvidenceEvaluationTime('2026-12-18T00:00:00')).toBe(Number.POSITIVE_INFINITY);

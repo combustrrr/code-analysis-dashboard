@@ -6,11 +6,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from copy import deepcopy
 from pathlib import Path
 from unittest.mock import patch
 
 from scripts.code_analysis.generate_reusable_workflows import reusable_onboarding, reusable_source, reusable_vendor
-from scripts.code_analysis.finding_trust import initial_trust
+from scripts.code_analysis.finding_trust import apply_review_decision, initial_trust
 from scripts.code_analysis.native_feedback import publish, sarif
 from scripts.code_analysis.repository_service import build_pr_diff_documents, report_publication
 from scripts.code_analysis.scan_identity import build as build_scan_identity
@@ -705,9 +706,11 @@ class PublicationCompletenessTests(unittest.TestCase):
         collision_row=collision['snapshot.json']['canonical_findings'][0]
         self.assertEqual(collision_row['observation_ids'],['old-b','new-s'])
         self.assertEqual(collision_row['supporting_scanner_families'],['Bandit','Semgrep'])
-        self.assertEqual(collision_row['evidence']['transition_history'][-1]['scanner_identity']['scanner_families'],['Semgrep'])
-        self.assertEqual(collision_row['evidence']['transition_history'][-1]['scanner_identity']['scanner_versions'],['2.0'])
-        self.assertEqual(collision_row['evidence']['transition_history'][-1]['supporting_evidence_refs'],['new-s'])
+        self.assertEqual(collision_row['evidence']['transition_history'][-1]['scanner_identity']['scanner_families'],['Bandit'])
+        current_support=collision_row['evidence']['current_support']
+        self.assertEqual(current_support['scanner_identity']['scanner_families'],['Bandit','Semgrep'])
+        self.assertEqual(current_support['scanner_identity']['scanner_versions'],['1.0','2.0'])
+        self.assertEqual(current_support['supporting_evidence_refs'],['new-s','old-b'])
         self.assertTrue(collision['findings.json'][0]['evidence_reused'])
         retained_finding=finding('retained-finding','Semgrep','old-s')
         retained_finding['observation_ids']=['old-s','old-b']
@@ -721,11 +724,15 @@ class PublicationCompletenessTests(unittest.TestCase):
         retained,_=merge_channel_documents(documents(retained_old,[]),documents(empty_rerun,[]),['semgrep'])
         retained_row=retained['snapshot.json']['canonical_findings'][0]
         retained_latest=retained_row['evidence']['transition_history'][-1]
+        retained_support=retained_row['evidence']['current_support']
         self.assertEqual(retained_row['observation_ids'],['old-b'])
         self.assertEqual(retained_row['supporting_scanner_families'],['Bandit'])
         self.assertEqual(retained_latest['scanner_identity']['scanner_families'],['Bandit','Semgrep'])
         self.assertEqual(retained_latest['scanner_identity']['scanner_versions'],['bandit-1','semgrep-1'])
         self.assertEqual(retained_latest['supporting_evidence_refs'],['old-b','old-s'])
+        self.assertEqual(retained_support['scanner_identity']['scanner_families'],['Bandit'])
+        self.assertEqual(retained_support['scanner_identity']['scanner_versions'],[])
+        self.assertEqual(retained_support['supporting_evidence_refs'],['old-b'])
         self.assertTrue(retained['findings.json'][0]['evidence_reused'])
         many_ids=[f'obs-v1:{index:064x}' for index in range(101)]
         many_identity='sid-v1:'+'7'*64
@@ -746,10 +753,37 @@ class PublicationCompletenessTests(unittest.TestCase):
             documents(old_snapshot,[]),documents(many_new,[]),['semgrep'])
         many_row=next(row for row in many_merged['snapshot.json']['canonical_findings']
                       if row['stable_id']==many_identity)
-        many_refs=many_row['evidence']['transition_history'][-1]['supporting_evidence_refs']
+        many_refs=many_row['evidence']['current_support']['supporting_evidence_refs']
         self.assertEqual(len(many_row['observation_ids']),101)
         self.assertEqual(len(many_refs),100)
         self.assertRegex(many_refs[-1],r'^observation-set:sha256:[0-9a-f]{64}:count:101$')
+        reviewed_old=deepcopy(old_collision_finding)
+        reviewed_old['evidence']=apply_review_decision(
+            reviewed_old['evidence'],
+            {'stable_id':'same-finding','status':'CONFIRMED','effective_status':'CONFIRMED',
+             'reviewed_by':'security-lead:7','reviewed_at':'2026-12-17T00:00:00Z',
+             'rationale':'Validated reachability.','source_sha':'a'*40,
+             'scope':'Exact stable finding and source revision.','impact':'Production data exposure.'},
+            applied_at='2026-12-18T00:00:00Z')
+        immutable_history=deepcopy(reviewed_old['evidence']['transition_history'])
+        reviewed_collision,_=merge_channel_documents(
+            documents({**collision_old,'canonical_findings':[reviewed_old]},[]),
+            documents(collision_new,[]),['semgrep'])
+        reviewed_evidence=reviewed_collision['snapshot.json']['canonical_findings'][0]['evidence']
+        self.assertEqual(reviewed_evidence['state'],'confirmed')
+        self.assertEqual(reviewed_evidence['transition_history'],immutable_history)
+        self.assertEqual(reviewed_evidence['current_support']['scanner_identity']['scanner_families'],
+                         ['Bandit','Semgrep'])
+        malformed=deepcopy(retained_finding)
+        malformed['evidence']={'schema_version':'finding-evidence-state-v1'}
+        recovered,_=merge_channel_documents(
+            documents({**retained_old,'canonical_findings':[malformed]},[]),
+            documents(empty_rerun,[]),['semgrep'])
+        recovered_snapshot=recovered['snapshot.json']['canonical_findings'][0]
+        recovered_row=recovered['findings.json'][0]
+        self.assertEqual(recovered_snapshot['evidence']['state'],'incomplete')
+        self.assertEqual(recovered_row['evidence']['state'],'incomplete')
+        self.assertFalse(recovered_row['evidence']['gate_candidate'])
         not_applicable={**new_snapshot,
                         'analysis_channels':[channel('semgrep','Semgrep','NOT_APPLICABLE',None),
                                              channel('bandit','Bandit','NOT_SELECTED',None)],

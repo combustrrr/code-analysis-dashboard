@@ -17,7 +17,7 @@ incomplete or unverified record appear more authoritative than its retained evid
 
 Every newly canonicalized scanner row carries strict `finding-evidence-state-v1`
 metadata. Its initial state is `observed`. The contract records source classification,
-gate candidacy, gate reasons, and a continuous transition history with actor, time,
+gate candidacy, gate reasons, current scanner support, and a continuous transition history with actor, time,
 reason, exact source identity, scanner and tooling identity, policy identity, expiry, and
 supporting evidence references. Review transitions also retain an authorization evidence
 reference. Unknown fields, illegal transitions, discontinuous or non-monotonic history,
@@ -73,9 +73,12 @@ a deterministic gate candidate. A future promotion contract would require a sepa
 schema version, and deterministic reproduction identity.
 
 Same-revision channel reconciliation keeps transition history immutable. Current supporting
-observations and scanner families are projected by the canonical finding row, while
-`evidence_reused` discloses retained same-revision support; the reconciler does not rewrite a
-reviewer-authorized transition after the fact.
+observations, scanner families, and exact producer provenance are projected separately in
+`current_support`, while `evidence_reused` discloses retained same-revision support. The
+reconciler does not rewrite or discard a reviewer-authorized transition after the fact.
+When a replaced scanner no longer supports a retained row, its observation references and
+family are removed from `current_support`. Malformed retained metadata is converted to an
+explicit historical `incomplete` state instead of aborting the other valid channel evidence.
 
 ## Alternatives considered
 

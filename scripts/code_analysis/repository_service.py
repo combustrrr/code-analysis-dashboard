@@ -7,6 +7,7 @@ import json
 import os
 import re
 import tempfile
+from copy import deepcopy
 from pathlib import Path
 from urllib.parse import quote
 
@@ -14,7 +15,15 @@ from scripts.code_analysis import github_service as github
 from scripts.code_analysis import release_manifest
 from scripts.code_analysis.applicability import GROUPS as SCANNER_GROUPS
 from scripts.code_analysis.audit_bundle import build_audit_bundle
-from scripts.code_analysis.finding_trust import effective_state, evaluation_time, trust_for_read
+from scripts.code_analysis.finding_trust import (
+    FindingTrustError,
+    bounded_observation_evidence_refs,
+    effective_state,
+    evaluation_time,
+    historical_incomplete_trust,
+    trust_for_read,
+    validate_trust,
+)
 from scripts.code_analysis.hosted import accept, analysis_key, now, reconcile
 from scripts.code_analysis.project_overview import build_project_overview
 from scripts.code_analysis.pr_diff_ratchet import build_ratchet, exit_code as ratchet_exit_code
@@ -387,6 +396,42 @@ def merge_channel_documents(previous, incoming, selected_channels):
     observations_by_id = {row['observation_id']:row for row in [*old_observations,*new_observations]}
     reused_evidence_ids = set()
 
+    def readable_evidence(row):
+        try:
+            return deepcopy(trust_for_read(row)), True
+        except FindingTrustError:
+            identity = str(row.get('stable_id') or row.get('id') or 'historical-row')
+            return historical_incomplete_trust(identity, row.get('file')), False
+
+    def reconciled_evidence(base_row, current_row, merged_row):
+        base, base_valid = readable_evidence(base_row)
+        current, current_valid = readable_evidence(current_row) if current_row is not None else (base, base_valid)
+        value = deepcopy(base if base_valid or not current_valid else current)
+        support_basis = current if current_valid else value
+        families = sorted(set(merged_row.get('supporting_scanner_families', []))) or ['Unknown']
+        versions = set()
+        for candidate, valid in ((base, base_valid), (current, current_valid)):
+            if not valid:
+                continue
+            scanner = candidate['current_support']['scanner_identity']
+            if set(scanner['scanner_families']).issubset(families):
+                versions.update(scanner['scanner_versions'])
+        support = support_basis['current_support']
+        value['current_support'] = {
+            'source_identity': deepcopy(support['source_identity']),
+            'scanner_identity': {
+                'scanner_families': families,
+                'scanner_versions': sorted(versions),
+                'tooling_sha': support['scanner_identity']['tooling_sha'],
+                'profile_digest': support['scanner_identity']['profile_digest'],
+            },
+            'policy_identity': deepcopy(support['policy_identity']),
+            'supporting_evidence_refs': bounded_observation_evidence_refs(
+                merged_row.get('observation_ids', []),
+                str(merged_row.get('stable_id') or merged_row.get('id') or 'historical-row')),
+        }
+        return validate_trust(value)
+
     def merge_findings(field):
         combined = {}
         for finding in old_snapshot.get(field, []):
@@ -396,6 +441,7 @@ def merge_channel_documents(previous, incoming, selected_channels):
             row['supporting_scanner_families'] = [value for value in row.get('supporting_scanner_families', []) if value not in replaced_families]
             if row['observation_ids'] or row['supporting_scanner_families']:
                 retained_identity = row.get('stable_id',row.get('id'))
+                row['evidence'] = reconciled_evidence(finding, None, row)
                 combined[retained_identity] = row
                 reused_evidence_ids.add(retained_identity)
         for finding in new_snapshot.get(field, []):
@@ -404,20 +450,22 @@ def merge_channel_documents(previous, incoming, selected_channels):
             identity = finding.get('stable_id',finding.get('id'))
             prior = combined.get(identity)
             if prior:
-                # The rerun owns the current transition while unchanged sibling
-                # observations remain valid for this exact revision. Extend the new
-                # transition's retained references instead of attaching new evidence
-                # to the older transition or dropping corroborating scanners.
+                # Preserve the prior lifecycle and reviewer decisions byte-for-byte.
+                # Current scanner support is a separate projection that may change
+                # during same-revision lane reconciliation.
                 row = dict(finding)
                 row['observation_ids'] = list(dict.fromkeys([
                     *prior.get('observation_ids', []), *finding.get('observation_ids', [])]))
                 row['supporting_scanner_families'] = list(dict.fromkeys([
                     *prior.get('supporting_scanner_families', []),
                     *finding.get('supporting_scanner_families', [])]))
+                row['evidence'] = reconciled_evidence(prior, finding, row)
                 combined[identity] = row
                 reused_evidence_ids.add(identity)
             else:
-                combined[identity] = dict(finding)
+                row = dict(finding)
+                row['evidence'] = reconciled_evidence(finding, None, row)
+                combined[identity] = row
                 reused_evidence_ids.discard(identity)
         return list(combined.values())
 
@@ -499,8 +547,12 @@ def merge_channel_documents(previous, incoming, selected_channels):
     gate_candidate_count=0
     evidence_as_of=evaluation_time({**old_report,**new_report})
     for finding in findings:
-        evidence=trust_for_read(finding)
+        try:
+            evidence=trust_for_read(finding)
+        except FindingTrustError:
+            evidence=historical_incomplete_trust(finding['id'],finding.get('file'))
         finding['evidence']=evidence
+        details[finding['id']]['evidence']=evidence
         state=effective_state(evidence,now=evidence_as_of)
         classification=str(evidence.get('source_classification') or 'unknown')
         evidence_state_counts[state]=evidence_state_counts.get(state,0)+1

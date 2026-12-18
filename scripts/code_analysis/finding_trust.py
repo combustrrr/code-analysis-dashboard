@@ -60,6 +60,7 @@ def validate_trust(value: object) -> dict[str, Any]:
         location = ".".join(str(item) for item in error.absolute_path) or "<root>"
         raise FindingTrustError(f"finding trust metadata is invalid at {location}: {error.message}")
     history = value["transition_history"]
+    current_support = value["current_support"]
     if history[-1]["to_state"] != value["state"]:
         raise FindingTrustError("finding trust state does not match the latest transition")
     previous_time: datetime | None = None
@@ -112,6 +113,11 @@ def validate_trust(value: object) -> dict[str, Any]:
                 raise FindingTrustError("accepted-risk expiry must be later than the decision")
         elif expiry is not None:
             raise FindingTrustError("only accepted-risk transitions may carry an expiry")
+    latest_source = history[-1]["source_identity"]
+    support_source = current_support["source_identity"]
+    immutable_identity = ("repository", "branch_name", "pr_number", "head_sha")
+    if any(support_source[key] != latest_source[key] for key in immutable_identity):
+        raise FindingTrustError("current support cannot cross the latest immutable source identity")
     reasons = value["gate_reasons"]
     classification = value["source_classification"]
     if value["gate_candidate"]:
@@ -119,6 +125,8 @@ def validate_trust(value: object) -> dict[str, Any]:
             raise FindingTrustError("gate candidates require production source and the candidate reason")
         if not _has_exact_provenance(history[-1]):
             raise FindingTrustError("gate candidates require exact scan provenance")
+        if not _has_exact_provenance(current_support):
+            raise FindingTrustError("gate candidates require exact current support provenance")
     elif "candidate" in reasons:
         raise FindingTrustError("non-candidates cannot carry the candidate reason")
     if classification == "unknown" and "unknown_source_classification" not in reasons:
@@ -194,8 +202,14 @@ def classify_source(path: object, *, evidence_source: object = None) -> str:
         return "test_source"
     if any(part in {"vendor", "third_party", "third-party"} for part in parts):
         return "third_party_artifact"
-    generated_roots = {"dist", "build", "coverage", "node_modules", ".next", ".nuxt"}
-    if parts[0] in generated_roots or any(part in {"node_modules", ".next", ".nuxt"} for part in parts):
+    # Ecosystem-owned output directories are deterministic. Generic root names
+    # such as build/, dist/, and coverage/ can contain handwritten source in
+    # arbitrary repositories, so treating those as generated without profile
+    # evidence would create a false-negative gate bypass.
+    if parts[0] in {"build", "dist", "coverage"}:
+        return "unknown"
+    if parts[0] in {"node_modules", ".next", ".nuxt"} or any(
+            part in {"node_modules", ".next", ".nuxt"} for part in parts):
         return "generated_source"
     if str(evidence_source or "").upper() == "EXTERNAL_SARIF":
         return "third_party_artifact"
@@ -258,12 +272,36 @@ def initial_trust(*, finding_id: str, repository: str, path: object,
     timestamp = str(run.get("generated_at") or datetime.now(UTC).isoformat())
     pr_number = run.get("pr_number")
     run_attempt = run.get("workflow_run_attempt")
+    source_identity = {
+        "repository": repository,
+        "branch_name": str(run.get("branch") or "unknown")[:255],
+        "pr_number": pr_number if isinstance(pr_number, int) and not isinstance(pr_number, bool) and pr_number > 0 else None,
+        "head_sha": str(run.get("commit_sha") or "unknown")[:40],
+        "workflow_run_id": _run_number(run.get("workflow_run_id")),
+        "workflow_run_attempt": run_attempt if isinstance(run_attempt, int) and not isinstance(run_attempt, bool) and run_attempt > 0 else None,
+    }
+    scanner_identity = {
+        "scanner_families": sorted(set(scanner_families)),
+        "scanner_versions": sorted(set(scanner_versions)),
+        "tooling_sha": run.get("tooling_sha") if re.fullmatch(r"[0-9a-f]{40}", str(run.get("tooling_sha") or "")) else None,
+        "profile_digest": run.get("profile_digest") if re.fullmatch(r"[0-9a-f]{64}", str(run.get("profile_digest") or "")) else None,
+    }
+    policy_identity = {
+        "policy_digest": run.get("policy_digest") if re.fullmatch(r"[0-9a-f]{64}", str(run.get("policy_digest") or "")) else None,
+    }
+    evidence_refs = bounded_observation_evidence_refs(observation_ids, finding_id)
     trust = {
         "schema_version": SCHEMA_VERSION,
         "state": "observed",
         "source_classification": classification,
         "gate_candidate": candidate,
         "gate_reasons": reasons,
+        "current_support": {
+            "source_identity": deepcopy(source_identity),
+            "scanner_identity": deepcopy(scanner_identity),
+            "policy_identity": deepcopy(policy_identity),
+            "supporting_evidence_refs": list(evidence_refs),
+        },
         "transition_history": [{
             "from_state": None,
             "to_state": "observed",
@@ -272,25 +310,10 @@ def initial_trust(*, finding_id: str, repository: str, path: object,
             "reason": "Scanner output was normalized as a canonical observation; independent validation has not occurred.",
             "expires_at": None,
             "authorization": {"kind": "system", "evidence_ref": None},
-            "source_identity": {
-                "repository": repository,
-                "branch_name": str(run.get("branch") or "unknown")[:255],
-                "pr_number": pr_number if isinstance(pr_number, int) and not isinstance(pr_number, bool) and pr_number > 0 else None,
-                "head_sha": str(run.get("commit_sha") or "unknown")[:40],
-                "workflow_run_id": _run_number(run.get("workflow_run_id")),
-                "workflow_run_attempt": run_attempt if isinstance(run_attempt, int) and not isinstance(run_attempt, bool) and run_attempt > 0 else None,
-            },
-            "scanner_identity": {
-                "scanner_families": sorted(set(scanner_families)),
-                "scanner_versions": sorted(set(scanner_versions)),
-                "tooling_sha": run.get("tooling_sha") if re.fullmatch(r"[0-9a-f]{40}", str(run.get("tooling_sha") or "")) else None,
-                "profile_digest": run.get("profile_digest") if re.fullmatch(r"[0-9a-f]{64}", str(run.get("profile_digest") or "")) else None,
-            },
-            "policy_identity": {
-                "policy_digest": run.get("policy_digest") if re.fullmatch(r"[0-9a-f]{64}", str(run.get("policy_digest") or "")) else None,
-            },
-            "supporting_evidence_refs": bounded_observation_evidence_refs(
-                observation_ids, finding_id),
+            "source_identity": source_identity,
+            "scanner_identity": scanner_identity,
+            "policy_identity": policy_identity,
+            "supporting_evidence_refs": evidence_refs,
         }],
     }
     return validate_trust(trust)
@@ -311,6 +334,14 @@ def historical_incomplete_trust(finding_id: str, path: object = "") -> dict[str,
         "source_classification": classification,
         "gate_candidate": False,
         "gate_reasons": reasons,
+        "current_support": {
+            "source_identity": {"repository": "unknown/unknown", "branch_name": "unknown", "pr_number": None,
+                                "head_sha": "unknown", "workflow_run_id": None, "workflow_run_attempt": None},
+            "scanner_identity": {"scanner_families": ["Unknown"], "scanner_versions": [],
+                                  "tooling_sha": None, "profile_digest": None},
+            "policy_identity": {"policy_digest": None},
+            "supporting_evidence_refs": [finding_id or "historical-row"],
+        },
         "transition_history": [{
             "from_state": None,
             "to_state": "incomplete",
@@ -435,6 +466,13 @@ def transition(trust: dict[str, Any], *, to_state: str, actor: str, occurred_at:
         "policy_identity": policy_identity,
         "supporting_evidence_refs": sorted(set(supporting_evidence_refs)),
     })
+    if to_state not in REVIEW_STATES:
+        current["current_support"] = {
+            "source_identity": deepcopy(source_identity),
+            "scanner_identity": deepcopy(scanner_identity),
+            "policy_identity": deepcopy(policy_identity),
+            "supporting_evidence_refs": sorted(set(supporting_evidence_refs)),
+        }
     return validate_trust(current)
 
 
@@ -475,7 +513,7 @@ def gate_eligibility(row: dict[str, Any], *, report_complete: bool, exact_source
     except FindingTrustError:
         trust = historical_incomplete_trust(str(row.get("id") or row.get("stable_id") or "historical-row"), row.get("file"))
     state = effective_state(trust, now=as_of)
-    latest = trust["transition_history"][-1]
+    current_support = trust["current_support"]
     reasons: list[str] = []
     if not report_complete:
         reasons.append("report_incomplete")
@@ -494,8 +532,8 @@ def gate_eligibility(row: dict[str, Any], *, report_complete: bool, exact_source
     if not required_identity.issubset(expected_identity):
         reasons.append("finding_expected_identity_incomplete")
     if expected_identity:
-        source = latest["source_identity"]
-        scanner = latest["scanner_identity"]
+        source = current_support["source_identity"]
+        scanner = current_support["scanner_identity"]
         expected_pr = expected_identity.get("pr_number")
         expected_pr = expected_pr if isinstance(expected_pr, int) and expected_pr > 0 else None
         immutable_source_matches = (
@@ -513,7 +551,7 @@ def gate_eligibility(row: dict[str, Any], *, report_complete: bool, exact_source
             reasons.append("finding_tooling_identity_mismatch")
         if scanner["profile_digest"] != expected_identity.get("profile_digest"):
             reasons.append("finding_profile_identity_mismatch")
-        policy = latest["policy_identity"]
+        policy = current_support["policy_identity"]
         if policy["policy_digest"] != expected_identity.get("policy_digest"):
             reasons.append("finding_policy_identity_mismatch")
     if trust["source_classification"] != "production_source":

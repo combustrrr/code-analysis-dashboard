@@ -40,7 +40,8 @@ fail closed on unknown fields. See [AI evidence and egress](../../docs/architect
 
 `finding-evidence-state-v1` is the strict lifecycle contract for canonical scanner
 observations. New rows begin as `observed`, never `confirmed`. The contract preserves
-source classification, gate candidacy, and auditable state transitions. Historical rows
+source classification, gate candidacy, immutable auditable state transitions, and a
+separate `current_support` projection for reconciled scanner evidence. Historical rows
 without this metadata are rendered `incomplete` and cannot satisfy enforcement. Malformed
 current metadata fails closed, and authorized review transitions retain a digest-bound
 reference to the applicable `triage-registry.json` decision. Projection additionally

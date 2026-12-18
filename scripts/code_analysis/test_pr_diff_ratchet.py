@@ -139,8 +139,8 @@ class PrDiffRatchetTests(unittest.TestCase):
 
     def test_stale_per_finding_identity_makes_enforcing_gate_incomplete(self):
         stale = finding("8", severity="CRITICAL")
-        stale["evidence"]["transition_history"][-1]["source_identity"]["workflow_run_id"] = 999
-        stale["evidence"]["transition_history"][-1]["source_identity"]["workflow_run_attempt"] = 2
+        stale["evidence"]["current_support"]["source_identity"]["workflow_run_id"] = 999
+        stale["evidence"]["current_support"]["source_identity"]["workflow_run_attempt"] = 2
         document, _ = build_ratchet(
             current_findings=[stale], baseline_findings=[], identity=identity(),
             baseline_scan_key="e" * 64, mode="enforcing")
@@ -153,8 +153,8 @@ class PrDiffRatchetTests(unittest.TestCase):
 
     def test_same_revision_reused_evidence_keeps_exact_producer_identity(self):
         reused = finding("6", severity="HIGH")
-        reused["evidence"]["transition_history"][-1]["source_identity"]["workflow_run_id"] = 99
-        reused["evidence"]["transition_history"][-1]["source_identity"]["workflow_run_attempt"] = 3
+        reused["evidence"]["current_support"]["source_identity"]["workflow_run_id"] = 99
+        reused["evidence"]["current_support"]["source_identity"]["workflow_run_attempt"] = 3
         reused["evidence_reused"] = True
         document, _ = build_ratchet(
             current_findings=[reused], baseline_findings=[], identity=identity(),
@@ -163,7 +163,7 @@ class PrDiffRatchetTests(unittest.TestCase):
         self.assertEqual(document["evidence_state"], "complete")
         self.assertEqual(document["summary"]["blocking"], 1)
         self.assertTrue(row["gate_eligibility"]["reused_evidence"])
-        self.assertEqual(row["evidence"]["transition_history"][-1]["source_identity"]["workflow_run_id"], 99)
+        self.assertEqual(row["evidence"]["current_support"]["source_identity"]["workflow_run_id"], 99)
 
     def test_feedback_wire_contract_strips_internal_unknown_bucket(self):
         document, sarif = build_ratchet(
