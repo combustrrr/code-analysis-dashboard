@@ -34,6 +34,10 @@ def valid_upstream_url(value: object) -> bool:
     if not isinstance(value, str) or not value.strip():
         return False
     parsed = urlsplit(value)
+    try:
+        parsed.port
+    except ValueError:
+        return False
     return (
         parsed.scheme == "https"
         and bool(parsed.hostname)
