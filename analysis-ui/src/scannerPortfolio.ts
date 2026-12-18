@@ -1,4 +1,5 @@
 import { isCompleteChannelStatus } from "./channelStatusContract";
+import { safeHttpsUrl } from "./safeUrls";
 
 export type EngineType = "deterministic" | "agentic_ai" | "hybrid";
 export type SetupMode =
@@ -153,18 +154,6 @@ const directCapability = (capability: string) =>
   !capability.startsWith("configured:") &&
   !capability.startsWith("review:") &&
   !capability.startsWith("discovery:");
-
-export function safeExternalUrl(value?: string) {
-  if (!value) return undefined;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === "https:" && !parsed.username && !parsed.password
-      ? parsed.href
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 export function domainGroup(tool: PortfolioTool) {
   return tool.engine_type === "agentic_ai" || tool.engine_type === "hybrid"
@@ -338,7 +327,7 @@ export function classifyPortfolio(
   return portfolio.tools
     .map((tool) => {
       const match = applicability(tool, profile),
-        upstream_url = safeExternalUrl(tool.upstream_url),
+        upstream_url = safeHttpsUrl(tool.upstream_url),
         configured = channelConfigured(tool, channels),
         completeEvidence = channelHasCompleteEvidence(tool, channels),
         executionChannel = tool.channel

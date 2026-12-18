@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from copy import deepcopy
 from datetime import date
 from pathlib import Path
 
@@ -264,6 +265,44 @@ class ReleaseGovernanceTests(unittest.TestCase):
         from scripts.code_analysis.audit_workflows import audit_supply_chain_workflows
 
         self.assertEqual(audit_supply_chain_workflows(), [])
+
+    def test_threat_report_workflow_guards_reject_each_regression(self):
+        from scripts.code_analysis.audit_workflows import audit_report_workflow_guards
+
+        release = {"jobs": {"build": {"steps": [{"uses": "actions/setup-node@sha", "with": {"node-version": "22"}}]}}}
+        maintenance = {"jobs": {"evaluate": {"if": (
+            "github.event_name != 'workflow_run' || "
+            "(github.event.workflow_run.head_repository.full_name == github.repository && "
+            "github.event.workflow_run.head_branch == github.event.repository.default_branch)"
+        )}}}
+        claude_review = {"jobs": {
+            "automatic-review": {"if": (
+                "github.event_name == 'pull_request' && "
+                "github.event.pull_request.head.repo.full_name == github.repository"
+            )},
+            "comment-response": {"if": "github.event.comment.author_association == 'OWNER'"},
+        }}
+        self.assertEqual(audit_report_workflow_guards(release, maintenance, claude_review), [])
+
+        cache_regression = deepcopy(release)
+        cache_regression["jobs"]["build"]["steps"][0]["with"]["cache"] = "npm"
+        self.assertTrue(any("mutable package-manager cache" in error for error in
+                            audit_report_workflow_guards(cache_regression, maintenance, claude_review)))
+
+        trigger_regression = deepcopy(maintenance)
+        trigger_regression["jobs"]["evaluate"]["if"] = "github.event_name == 'workflow_run'"
+        self.assertTrue(any("default-branch runs" in error for error in
+                            audit_report_workflow_guards(release, trigger_regression, claude_review)))
+
+        fork_regression = deepcopy(claude_review)
+        fork_regression["jobs"]["automatic-review"]["if"] = "github.event_name == 'pull_request'"
+        self.assertTrue(any("reject fork pull requests" in error for error in
+                            audit_report_workflow_guards(release, maintenance, fork_regression)))
+
+        comment_regression = deepcopy(claude_review)
+        comment_regression["jobs"]["comment-response"]["if"] = "contains(github.event.comment.body, '@claude')"
+        self.assertTrue(any("trusted author association" in error for error in
+                            audit_report_workflow_guards(release, maintenance, comment_regression)))
 
 
 if __name__ == "__main__":

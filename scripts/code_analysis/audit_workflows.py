@@ -179,6 +179,46 @@ def audit_source_credentials(relative: str, document: dict[str, Any]) -> list[st
     return errors
 
 
+def audit_report_workflow_guards(
+    release: dict[str, Any], maintenance: dict[str, Any], claude_review: dict[str, Any]
+) -> list[str]:
+    """Enforce the workflow guards added during threat-report reconciliation."""
+    errors: list[str] = []
+    build = ((release.get("jobs") or {}).get("build") or {})
+    if any(
+        step.get("with", {}).get("cache")
+        for step in build.get("steps", [])
+        if isinstance(step, dict)
+    ):
+        errors.append(
+            ".github/workflows/release.yml: credentialless release builds must not restore a mutable package-manager cache"
+        )
+    maintenance_condition = str(
+        ((maintenance.get("jobs") or {}).get("evaluate") or {}).get("if", "")
+    )
+    for fragment in (
+        "head_repository.full_name == github.repository",
+        "head_branch == github.event.repository.default_branch",
+    ):
+        if fragment not in maintenance_condition:
+            errors.append(
+                ".github/workflows/maintenance-health.yml: workflow_run must be restricted to default-branch runs from this repository"
+            )
+            break
+    claude_jobs = claude_review.get("jobs") or {}
+    automatic_condition = str((claude_jobs.get("automatic-review") or {}).get("if", ""))
+    if "pull_request.head.repo.full_name == github.repository" not in automatic_condition:
+        errors.append(
+            ".github/workflows/claude-review.yml: secret-backed automatic review must reject fork pull requests"
+        )
+    comment_condition = str((claude_jobs.get("comment-response") or {}).get("if", ""))
+    if "comment.author_association" not in comment_condition:
+        errors.append(
+            ".github/workflows/claude-review.yml: comment-triggered review must require a trusted author association"
+        )
+    return errors
+
+
 def audit_supply_chain_workflows() -> list[str]:
     """Keep release writes isolated from builds and enforce governance gates."""
     errors: list[str] = []
@@ -233,14 +273,6 @@ def audit_supply_chain_workflows() -> list[str]:
             errors.append(
                 ".github/workflows/release.yml: build must not receive repository secrets"
             )
-        if any(
-            step.get("with", {}).get("cache")
-            for step in build.get("steps", [])
-            if isinstance(step, dict)
-        ):
-            errors.append(
-                ".github/workflows/release.yml: credentialless release builds must not restore a mutable package-manager cache"
-            )
         attest = release_jobs["attest"]
         publish = release_jobs["publish"]
         consumer = release_jobs["consumer-acceptance"]
@@ -283,29 +315,7 @@ def audit_supply_chain_workflows() -> list[str]:
                 errors.append(
                     f".github/workflows/release.yml: {job_name} must fail closed without the configured environment"
                 )
-    maintenance_condition = str(
-        ((maintenance.get("jobs") or {}).get("evaluate") or {}).get("if", "")
-    )
-    for fragment in (
-        "head_repository.full_name == github.repository",
-        "head_branch == github.event.repository.default_branch",
-    ):
-        if fragment not in maintenance_condition:
-            errors.append(
-                ".github/workflows/maintenance-health.yml: workflow_run must be restricted to default-branch runs from this repository"
-            )
-            break
-    claude_jobs = claude_review.get("jobs") or {}
-    automatic_condition = str((claude_jobs.get("automatic-review") or {}).get("if", ""))
-    if "pull_request.head.repo.full_name == github.repository" not in automatic_condition:
-        errors.append(
-            ".github/workflows/claude-review.yml: secret-backed automatic review must reject fork pull requests"
-        )
-    comment_condition = str((claude_jobs.get("comment-response") or {}).get("if", ""))
-    if "comment.author_association" not in comment_condition:
-        errors.append(
-            ".github/workflows/claude-review.yml: comment-triggered review must require a trusted author association"
-        )
+    errors.extend(audit_report_workflow_guards(release, maintenance, claude_review))
     if dependency.get("permissions") != {"contents": "read"}:
         errors.append(
             ".github/workflows/dependency-review.yml: dependency review must be read-only"

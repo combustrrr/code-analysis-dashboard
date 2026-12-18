@@ -1,5 +1,6 @@
 import {describe,expect,it} from 'vitest';
-import {classifyPortfolio,deriveRepoSetup,safeExternalUrl,type RepoProfile,type ScannerPortfolio} from './scannerPortfolio';
+import {classifyPortfolio,deriveRepoSetup,type RepoProfile,type ScannerPortfolio} from './scannerPortfolio';
+import {safeHttpsUrl} from './safeUrls';
 
 const profile:RepoProfile={languages:[{name:'typescript',byte_ratio_ppm:1000000}],package_managers:[{name:'npm',manifests:['package.json']}],frameworks:[{name:'Vite',evidence:['package.json']}],infrastructure:{dockerfiles:[],compose:[],kubernetes:[],terraform:[],cloudformation:[],helm:[]},capabilities:['repository','language:typescript','language:javascript-typescript','build:npm','surface:ui','configured:frontend-profile']};
 const base={kind:'deterministic_scanner',usage_tier:'free_oss' as const,license_spdx:'MIT',upstream_url:'https://example.test',attribution_notice:'fixture'};
@@ -87,9 +88,9 @@ describe('scanner portfolio classifier',()=>{
  });
 
  it('drops unsafe upstream navigation values from untrusted portfolio payloads',()=>{
-  expect(safeExternalUrl('https://example.test/tool')).toBe('https://example.test/tool');
-  expect(safeExternalUrl('javascript:alert(1)')).toBeUndefined();
-  expect(safeExternalUrl('https://user:secret@example.test/tool')).toBeUndefined();
+  expect(safeHttpsUrl('https://example.test/tool')).toBe('https://example.test/tool');
+  expect(safeHttpsUrl('javascript:alert(1)')).toBeUndefined();
+  expect(safeHttpsUrl('https://user:secret@example.test/tool')).toBeUndefined();
   const unsafe={...portfolio,tools:portfolio.tools.map((tool,index)=>index?tool:{...tool,upstream_url:'javascript:alert(1)'})};
   expect(classifyPortfolio(unsafe,profile).find(row=>row.tool_id==='universal')?.upstream_url).toBeUndefined();
  });
