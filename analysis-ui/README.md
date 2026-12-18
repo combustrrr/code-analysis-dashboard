@@ -49,11 +49,14 @@ marquee, with soft edge fades plus hover and keyboard/touch pause controls; redu
 receive one fitted static group without a trailing separator instead.
 Its bounded marquee, viewport-triggered section reveals, and short control feedback do not
 delay GitHub authorization and all motion is removed by `prefers-reduced-motion`.
-The footer identifies [Woven by Toyota](https://woven.toyota/en/) as a visual reference for calm
-editorial pacing and restrained motion, with an explicit inspiration-only disclaimer. No Woven
-assets or implementation are copied and no affiliation is implied. It also credits
-[Google Fonts](https://fonts.google.com/) as the source of the self-hosted typefaces. Trust Lab and
-Mphasis remain separately labelled institutional contributors rather than design references.
+Repository documentation records [Woven by Toyota](https://woven.toyota/en/) as a visual reference
+for calm editorial pacing and restrained motion. No Woven assets or implementation are copied and
+no affiliation is implied. [Google Fonts](https://fonts.google.com/) is also recorded here as the
+upstream typeface catalog for self-hosted Instrument Sans, Source Sans 3, and IBM Plex Mono; their
+lockfile-pinned `@fontsource` packages retain OFL-1.1 licence files. These design and type references
+intentionally stay out of the public product chrome so users cannot mistake inspiration credit for
+product affiliation. Trust Lab and Mphasis remain separately labelled institutional contributors in
+the footer.
 The transient GitHub authorization handoff follows the same shell: product identity remains in
 the header, the exact three-step access sequence is shown as an unboxed provenance rail, and the
 separate, non-navigational Trust Lab and Mphasis marks remain in the footer rather than returning to a legacy card.

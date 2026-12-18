@@ -52,12 +52,12 @@ describe('landing shell',()=>{
   expect(html.match(/class="auth-entry-path-copy"/g)).toHaveLength(2);
   expect(html).toContain('data-reveal');
  });
- it('credits external visual and type references without implying affiliation',()=>{
+ it('keeps design references in repository documentation rather than public product chrome',()=>{
   const html=landingShell();
-  expect(html).toContain('href="https://woven.toyota/en/"');
-  expect(html).toContain('Woven by Toyota');
-  expect(html).toContain('(inspiration only)');
-  expect(html).toContain('href="https://fonts.google.com/"');
-  expect(html).toContain('Google Fonts');
+  expect(html).not.toContain('woven.toyota');
+  expect(html).not.toContain('Woven by Toyota');
+  expect(html).not.toContain('fonts.google.com');
+  expect(html).not.toContain('Google Fonts');
+  expect(html).toContain('Findings are scanner observations, not confirmed defects.');
  });
 });

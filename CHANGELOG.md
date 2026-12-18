@@ -57,6 +57,8 @@ uses Semantic Versioning.
 
 ### Changed
 
+- Moved Woven design-inspiration and Google Fonts source credits from the public landing footer to
+  repository documentation so visitors cannot mistake those references for product affiliations.
 - Made Overview, Findings, Coverage, and Exports distinct canonical project routes with coherent
   browser Back/Forward behavior, non-looping finding-detail returns, and an explicit bare project
   URL canonicalization to Findings.

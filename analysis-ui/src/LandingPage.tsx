@@ -67,6 +67,6 @@ export function LandingPage({auth,onStart,onClearAccessError,accessError,accessP
    <div className="auth-entry-path-grid">{AUTH_ENTRY_PATHS.map(path=><article key={path.number} data-reveal><div className="auth-entry-path-visual" aria-hidden="true"><span/><i/><i/><i/></div><div className="auth-entry-path-copy"><span className="auth-entry-path-number">{path.number}</span><div><small>{path.eyebrow}</small><h3>{path.title}</h3><p>{path.description}</p></div></div></article>)}</div>
   </section>
   <section className="auth-entry-trust" data-reveal aria-labelledby="trust-title"><span>Evidence before assurance</span><div><h2 id="trust-title">{AUTH_ENTRY_TRUST_TITLE}</h2><p>{AUTH_ENTRY_TRUST_DESCRIPTION}</p><button type="button" className="auth-entry-primary" onClick={primaryAction} disabled={disabled}>{showGithubIcon&&<GithubProviderIcon/>}{primaryLabel}</button></div></section>
-  <footer className="auth-entry-footer"><InstitutionalMarks className="auth-entry-institutions"/><div className="auth-entry-credits"><span>Findings are scanner observations, not confirmed defects.</span><span>Visual reference: <a href="https://woven.toyota/en/" target="_blank" rel="noreferrer">Woven by Toyota</a> (inspiration only) · Typefaces via <a href="https://fonts.google.com/" target="_blank" rel="noreferrer">Google Fonts</a></span></div></footer>
+  <footer className="auth-entry-footer"><InstitutionalMarks className="auth-entry-institutions"/><div className="auth-entry-credits"><span>Findings are scanner observations, not confirmed defects.</span></div></footer>
  </main>;
 }
