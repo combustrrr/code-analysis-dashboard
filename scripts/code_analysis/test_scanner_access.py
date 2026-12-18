@@ -141,6 +141,7 @@ class ScannerAccessTests(unittest.TestCase):
         self.assertEqual(coordinator['jobs']['vendor']['secrets']['SECURITY_POSTURE_TOKEN'],
                          '${{ secrets.SECURITY_POSTURE_TOKEN }}')
         self.assertIn("contains(fromJSON(inputs.target).execution_channels, 'snyk')", workflow['jobs']['snyk']['if'])
+        self.assertIn('false', workflow['jobs']['snyk']['if'])
         self.assertIn("contains(fromJSON(inputs.target).execution_channels, 'sonarqube-cloud')", workflow['jobs']['sonar']['if'])
         self.assertIn("contains(fromJSON(inputs.target).execution_channels, 'coderabbit-ai-advisory')", workflow['jobs']['coderabbit']['if'])
         snapshot = workflow['jobs']['source-snapshot']

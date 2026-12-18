@@ -157,6 +157,17 @@ class QueueContractTests(unittest.TestCase):
         self.assertEqual(row["sonar_analysis_mode"], "ci_exact_revision")
         self.assertEqual(row["sonar_main_branch"], "Testing")
 
+    def test_security_quarantined_channel_is_rejected_before_execution(self):
+        claim = self.intent()
+        claim["intent"]["requested_channels"] = ["gitleaks", "snyk"]
+        claim["claimed_channels"] = ["gitleaks", "snyk"]
+
+        with self.assertRaises(QueueContractValidationError) as raised:
+            scanner_target(claim)
+
+        self.assertEqual(raised.exception.code, "security_quarantine")
+        self.assertEqual(raised.exception.field, "intent.requested_channels")
+
     def test_pr_claim_preserves_canonical_pr_identity_while_checkout_is_pinned(self):
         claim = self.intent()
         intent = claim['intent']

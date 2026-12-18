@@ -167,7 +167,9 @@ jobs:
           retention-days: 1
 
   snyk:
-    if: ${{ contains(fromJSON(inputs.target).execution_channels, 'snyk') }}
+    # Defense in depth: the queue contract also rejects security-quarantined channels.
+    # Keep this credential-bearing lane impossible to start until the catalog quarantine is removed.
+    if: ${{ false && contains(fromJSON(inputs.target).execution_channels, 'snyk') }}
     name: Isolated Snyk evidence
     runs-on: ubuntu-24.04
     timeout-minutes: 30

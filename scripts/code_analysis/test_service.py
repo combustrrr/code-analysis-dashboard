@@ -841,6 +841,8 @@ class MonitoringTests(unittest.TestCase):
 
     def test_security_expansion_is_structured_and_runtime_lanes_stay_isolated(self):
         dependency=Path("config/code-analysis/workflow-templates/03-dependency-security.yml").read_text(encoding="utf-8")
+        snyk=dependency.split("  snyk:",1)[1].split("  osv-scanner:",1)[0]
+        self.assertIn("if: ${{ false }}",snyk)
         for marker in ("shipping-image-security:","workflow-security-posture:",
                        "backend.cdx.json","webui.spdx.json",
                        "secret_scanning_push_protection","shipping-image-provenance.intoto.json"):
