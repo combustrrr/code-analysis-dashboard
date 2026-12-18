@@ -33,14 +33,18 @@ def valid_upstream_url(value: object) -> bool:
     """Accept only credential-free HTTPS attribution URLs with a host."""
     if not isinstance(value, str) or not value.strip():
         return False
-    parsed = urlsplit(value)
+    candidate = value.strip()
+    if not re.match(r"^https://[^/]", candidate, re.IGNORECASE):
+        return False
     try:
+        parsed = urlsplit(candidate)
         parsed.port
     except ValueError:
         return False
     return (
         parsed.scheme == "https"
         and bool(parsed.hostname)
+        and not re.search(r"\s", parsed.hostname or "")
         and parsed.username is None
         and parsed.password is None
     )
