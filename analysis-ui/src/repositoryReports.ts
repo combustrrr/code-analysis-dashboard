@@ -30,7 +30,7 @@ export async function reportFetch(path:string,init:RequestInit={}) {
  }
  return response;
 }
-function selection() {const route=parseAppRoute();return 'projectId' in route&&route.kind!=='settings'?{repository:import.meta.env.VITE_DEFAULT_EXECUTION_REPOSITORY||'combustrrr/code-analysis-dashboard',project:route.projectId,target:route.kind==='project'?route.target||null:null,view:route.kind==='project'?route.view:null}:{repository:null,project:null,target:null,view:null};}
+function selection() {const route=parseAppRoute();return 'projectId' in route&&route.kind!=='settings'?{repository:import.meta.env.VITE_DEFAULT_EXECUTION_REPOSITORY||'combustrrr/code-analysis-dashboard',project:route.projectId,target:route.target||null,view:route.kind==='project'?route.view:route.kind==='project-run'?'run':'progress'}:{repository:null,project:null,target:null,view:null};}
 export function hasRepositorySelection() {const s=selection();return !!(applicationEndpoint&&s.repository&&s.project);}
 async function response(path:string,signal?:AbortSignal) {
  const r=await reportFetch(path,{signal});if(!r.ok){let payload:{error?:string;code?:string}={};try{payload=await r.json();}catch{}const error=new Error(payload.error||'Report unavailable.') as Error & {status?:number;code?:string};error.status=r.status;error.code=payload.code;throw error;}return r;
@@ -46,9 +46,13 @@ export async function repositoryJson<T>(path:string,signal?:AbortSignal):Promise
    const projectQuery=new URLSearchParams({repository:repository!,project_id:project!});
    const indexKey=projectQuery.toString();let indexEntry=indexes.get(indexKey);
    if(!indexEntry||Date.now()-indexEntry.at>MANIFEST_CACHE_MS){
-    signal?.throwIfAborted();let request=indexRequests.get(indexKey);const started=cacheGeneration;
+    signal?.throwIfAborted();
+    const routed=/^[a-f0-9]{64}$/.test(selectedRoute.target||'')?selectedRoute.target!:null;
+    const initialDocument=selectedRoute.view==='coverage'?'coverage.json':['overview','issues','report'].includes(selectedRoute.view||'')?'project-overview.json':null;
+    const bootstrapRequestKey=`${indexKey}|${routed||''}|${initialDocument||''}`;
+    let request=indexRequests.get(bootstrapRequestKey);const started=cacheGeneration;
     if(!request){request=(async()=>{
-      const bootstrapQuery=new URLSearchParams(projectQuery),routed=/^[a-f0-9]{64}$/.test(selectedRoute.target||'')?selectedRoute.target!:null,initialDocument=selectedRoute.view==='coverage'?'coverage.json':['overview','issues','report'].includes(selectedRoute.view||'')?'project-overview.json':null;
+      const bootstrapQuery=new URLSearchParams(projectQuery);
       if(routed)bootstrapQuery.set('scan_key',routed);if(initialDocument)bootstrapQuery.set('initial_document',initialDocument);
       const bundle=await (await response(base+'report-bootstrap?'+bootstrapQuery,signal)).json() as ReportBootstrap;
       if(bundle.schema_version!=='report-bootstrap-v1'||bundle.index?.schema_version!=='analysis-scan-index-v1'||!Array.isArray(bundle.index.available_scans))throw new Error('Report bootstrap is incompatible.');
@@ -70,7 +74,7 @@ export async function repositoryJson<T>(path:string,signal?:AbortSignal):Promise
         }
       }
       return bundle.index;
-    })();indexRequests.set(indexKey,request);request.finally(()=>{if(indexRequests.get(indexKey)===request)indexRequests.delete(indexKey);}).catch(()=>{});}
+    })();indexRequests.set(bootstrapRequestKey,request);request.finally(()=>{if(indexRequests.get(bootstrapRequestKey)===request)indexRequests.delete(bootstrapRequestKey);}).catch(()=>{});}
     const value=await request;signal?.throwIfAborted();if(value.schema_version!=='analysis-scan-index-v1'||!Array.isArray(value.available_scans))throw new Error('Scan index is incompatible.');indexEntry={at:Date.now(),value};if(started===cacheGeneration)indexes.set(indexKey,indexEntry);
    }
    const routedScanKey=/^[a-f0-9]{64}$/.test(selectedRoute.target||'')?selectedRoute.target!:null;
@@ -111,6 +115,7 @@ export async function repositoryJson<T>(path:string,signal?:AbortSignal):Promise
   if(shards.size>4)shards.delete(shards.keys().next().value!);
  }
  const documents=await promise;
+ signal?.throwIfAborted();
  if(!(document in documents))throw new Error('Report document missing from verified asset.');
  return documents[document] as T;
 }

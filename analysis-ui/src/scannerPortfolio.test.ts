@@ -31,6 +31,15 @@ describe('scanner portfolio classifier',()=>{
   expect(complete).toMatchObject({bucket:'active'});
  });
 
+ it('describes zero-config setup and selection blockers without prescribing a blind retry',()=>{
+  const setup=classifyPortfolio(portfolio,profile,[{id:'universal',status:'SETUP_REQUIRED',selectable:false}]).find(row=>row.tool_id==='universal');
+  const skipped=classifyPortfolio(portfolio,profile,[{id:'universal',status:'NOT_SELECTED',selectable:false}]).find(row=>row.tool_id==='universal');
+  expect(setup).toMatchObject({bucket:'active'});
+  expect(setup?.reason).toContain('setup or permission evidence is blocking it');
+  expect(skipped).toMatchObject({bucket:'active'});
+  expect(skipped?.reason).toContain('not executed; review the selection and applicability evidence');
+ });
+
  it('routes policy-disabled scanners to not applicable with the audited reason',()=>{
   const rows=classifyPortfolio(portfolio,profile,[{id:'universal',selectable:true}],{},[{
    scanner_id:'universal',channel:'universal',decision:'repo_disabled',

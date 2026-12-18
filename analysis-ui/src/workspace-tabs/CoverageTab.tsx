@@ -95,7 +95,7 @@ const buckets: {
     key: "ready",
     title: "Ready to Unlock",
     description:
-      "Applicable scanners waiting for an isolated key, repository configuration, an approved service connection, or complete run evidence.",
+      "Applicable scanners waiting for an isolated key, repository configuration, or an approved service connection; configured controls remain here until reviewed run evidence is complete.",
     open: true,
   },
   {

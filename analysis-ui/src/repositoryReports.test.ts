@@ -28,6 +28,42 @@ describe('repository report loading',()=>{
   expect(second.preferred_branch).toBe('main');
  });
 
+ it.each(['run','progress'])('honors an explicit non-preferred scan on the %s route',async(screen)=>{
+  vi.stubEnv('VITE_LAUNCH_ENDPOINT','https://launcher.example');
+  const preferred='a'.repeat(64),selected='b'.repeat(64),project='1267340546';
+  vi.stubGlobal('location',new URL(`https://dashboard.example/#/projects/${project}/${screen}?target=${selected}`));
+  const index={schema_version:'analysis-scan-index-v1' as const,preferred_scan_key:preferred,available_scans:[{scan_key:preferred},{scan_key:selected}]};
+  const manifest={schema_version:'analysis-report-v1',scan_identity:{key:selected},targets:[]};
+  const fetchMock=vi.fn(async(input:RequestInfo|URL)=>{const url=new URL(String(input));expect(url.searchParams.get('scan_key')).toBe(selected);return Response.json({schema_version:'report-bootstrap-v1',index,selected_scan_key:selected,manifest,initial_asset:null});});
+  vi.stubGlobal('fetch',fetchMock);
+  const reports=await import('./repositoryReports');
+  const value=await reports.repositoryJson<{scan_identity:{key:string}}>('data/index.json');
+  expect(value.scan_identity.key).toBe(selected);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+ });
+
+ it('does not coalesce bootstraps for different routed scan identities',async()=>{
+  vi.stubEnv('VITE_LAUNCH_ENDPOINT','https://launcher.example');
+  const firstKey='a'.repeat(64),secondKey='b'.repeat(64);
+  const locationValue=new URL(`https://dashboard.example/#/projects/1267340546?target=${firstKey}`);
+  vi.stubGlobal('location',locationValue);
+  const pending=new Map<string,()=>void>();
+  const bundle=(scanKey:string)=>({schema_version:'report-bootstrap-v1',index:{schema_version:'analysis-scan-index-v1',preferred_scan_key:secondKey,available_scans:[{scan_key:firstKey},{scan_key:secondKey}]},selected_scan_key:scanKey,manifest:{schema_version:'analysis-report-v1',scan_identity:{key:scanKey},targets:[{id:`target:${scanKey[0]}`,collected_run:1,assets:{}}]},initial_asset:null});
+  const fetchMock=vi.fn(async(input:RequestInfo|URL)=>{
+   const scanKey=new URL(String(input)).searchParams.get('scan_key')!;
+   await new Promise<void>(resolve=>pending.set(scanKey,resolve));
+   return Response.json(bundle(scanKey));
+  });
+  vi.stubGlobal('fetch',fetchMock);
+  const reports=await import('./repositoryReports');
+  const first=reports.repositoryJson<{scan_identity:{key:string}}>('data/index.json');
+  locationValue.hash=`#/projects/1267340546?target=${secondKey}`;
+  const second=reports.repositoryJson<{scan_identity:{key:string}}>('data/index.json');
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  pending.get(secondKey)!();expect((await second).scan_identity.key).toBe(secondKey);
+  pending.get(firstKey)!();expect((await first).scan_identity.key).toBe(firstKey);
+ });
+
  it('loads and identifies an explicitly selected branch or PR scan',async()=>{
   const scanKey='a'.repeat(64);
   vi.stubEnv('VITE_LAUNCH_ENDPOINT','https://launcher.example');
@@ -40,6 +76,27 @@ describe('repository report loading',()=>{
   const requested=new URL(String(fetchMock.mock.calls[0][0]));
   expect(requested.searchParams.get('scan_key')).toBe(scanKey);
   expect(index.targets[0]).toMatchObject({id:scanKey,export_target_id:'current:1267340546',scan_key:scanKey});
+ });
+
+ it('rejects a report asset that completes after its consumer is aborted',async()=>{
+  const scanKey='a'.repeat(64),targetId='current:1267340546',assetName='overview.json.gz';
+  const compressed=new Blob([new TextEncoder().encode(JSON.stringify({'project-overview.json':{schema_version:'project-overview-v1'}}))]).stream().pipeThrough(new CompressionStream('gzip')),bytes=new Uint8Array(await new Response(compressed).arrayBuffer());
+  const sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),value=>value.toString(16).padStart(2,'0')).join('');
+  const index={schema_version:'analysis-scan-index-v1',preferred_scan_key:scanKey,available_scans:[{scan_key:scanKey}]},manifest={schema_version:'analysis-report-v1',scan_identity:{key:scanKey},targets:[{id:targetId,collected_run:7,documents:{'project-overview.json':assetName},assets:{[assetName]:{sha256,bytes:bytes.byteLength}}}]};
+  let releaseAsset!:()=>void;
+  vi.stubEnv('VITE_LAUNCH_ENDPOINT','https://launcher.example');
+  vi.stubGlobal('location',new URL('https://dashboard.example/#/projects/1267340546?view=overview'));
+  vi.stubGlobal('fetch',vi.fn(async(input:RequestInfo|URL)=>{
+   if(String(input).includes('/report-bootstrap?'))return Response.json({schema_version:'report-bootstrap-v1',index,selected_scan_key:scanKey,manifest,initial_asset:null});
+   await new Promise<void>(resolve=>{releaseAsset=resolve;});
+   return new Response(bytes);
+  }));
+  const reports=await import('./repositoryReports');
+  const loadedIndex=await reports.repositoryJson<{targets:{report:string}[]}>('data/index.json');
+  const controller=new AbortController(),request=reports.repositoryJson(`data/${loadedIndex.targets[0].report}/project-overview.json`,controller.signal);
+  await vi.waitFor(()=>expect(releaseAsset).toBeTypeOf('function'));
+  controller.abort();releaseAsset();
+  await expect(request).rejects.toMatchObject({name:'AbortError'});
  });
 
  it('rejects a batched initial asset whose bytes do not match its manifest digest',async()=>{

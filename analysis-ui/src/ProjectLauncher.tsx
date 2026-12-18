@@ -6,7 +6,6 @@ import {
   Collapse,
   Descriptions,
   Input,
-  Modal,
   Radio,
   Select,
   Space,
@@ -141,6 +140,7 @@ const list = (values: string[]) =>
 export function ProjectLauncher({
   auth,
   repository,
+  targetRepository,
   project,
   preferredBranch,
   canLaunch = true,
@@ -150,6 +150,7 @@ export function ProjectLauncher({
 }: {
   auth: Auth;
   repository: string;
+  targetRepository?: string;
   project: string;
   preferredBranch?: string;
   canLaunch?: boolean;
@@ -170,6 +171,22 @@ export function ProjectLauncher({
   const [vendorConfirmed, setVendorConfirmed] = useState(false);
   const [error, setError] = useState("");
   const key = useRef("");
+  useEffect(() => {
+    const returnToReport = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || busy || event.defaultPrevented) return;
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest(
+          'input:not([type]), input[type="text"], input[type="search"], input[list], select, textarea, [role="combobox"], [role="listbox"], [aria-expanded="true"], .ant-select-dropdown',
+        )
+      )
+        return;
+      close();
+    };
+    window.addEventListener("keydown", returnToReport);
+    return () => window.removeEventListener("keydown", returnToReport);
+  }, [busy, close]);
   useEffect(() => {
     if (!auth.session) return;
     let active = true;
@@ -386,14 +403,16 @@ export function ProjectLauncher({
       ? inventory?.prs.find((p) => String(p.number) === ref)
       : undefined;
   return (
-    <Modal
-      open
-      title="Run analysis"
-      onCancel={busy ? undefined : close}
-      footer={null}
-      width={820}
-      className="analysis-configurator"
-    >
+    <section className="analysis-configurator analysis-configurator-screen" aria-labelledby="analysis-configurator-title">
+      <header className="analysis-screen-heading">
+        <div>
+          <span className="eyebrow">ANALYSIS WORKSPACE · {targetRepository || "SELECTED PROJECT"}</span>
+          <h1 id="analysis-configurator-title">Run analysis</h1>
+          <p>Choose one immutable revision and the scanner coverage that should produce its next report.</p>
+        </div>
+        <Button disabled={busy} onClick={close}>Back to report</Button>
+      </header>
+      <div className="analysis-screen-body">
       {!mode && (
         <section className="analysis-mode-picker">
           <header>
@@ -496,7 +515,7 @@ export function ProjectLauncher({
               {
                 key: "source",
                 label: "Project",
-                children: <code>{inventory?.repository || "Loading…"}</code>,
+                children: <code>{inventory?.repository || (error ? "Unavailable" : "Loading…")}</code>,
               },
             ]}
           />
@@ -1130,6 +1149,7 @@ export function ProjectLauncher({
           )}
         </>
       )}
-    </Modal>
+      </div>
+    </section>
   );
 }

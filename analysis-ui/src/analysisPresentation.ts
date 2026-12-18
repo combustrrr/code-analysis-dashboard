@@ -3,7 +3,7 @@ export type AnalysisStatus = 'Preparing' | 'Analyzing' | 'Preparing report' | 'R
 import { isCompleteChannelStatus } from './channelStatusContract';
 export { isCompleteChannelStatus } from './channelStatusContract';
 
-const ready = new Set(['published', 'reused', 'superseded']);
+const ready = new Set(['published', 'reused']);
 const failed = new Set(['failed', 'cancelled_cutover']);
 
 export function analysisStatus(phase?: string): AnalysisStatus {

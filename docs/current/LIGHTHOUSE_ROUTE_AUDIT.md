@@ -53,7 +53,10 @@ The production-preview rerun after remediation confirmed:
 - The Issues DOM fell from approximately 20,977 elements to 993 by bounding searchable datalist suggestions while retaining the full in-memory option lookup.
 - The compact `project-overview-v1` fixture is 17 KB; it replaces the 7 MB findings catalog as the initial Overview evidence document.
 - A follow-up evidence-delivery pass added paged findings, direct finding locators, and a compact coverage projection. A corrected `390 x 844` mobile profile then ran every route three times. Representative runs scored Issues 94, deep-linked Issue Detail 93, Coverage 96, Overview 95, and Reports 95. Their transfers were approximately 265 KB, 311 KB, 228 KB, 233 KB, and 239 KB respectively. Accessibility, Best Practices, and SEO scored 100 on every route.
-- Route-level axe checks now cover Overview, the fully hydrated Issues filters, Coverage, Reports, and the mobile Issue Detail dialog. The fixes remove conflicting picker accessible names, retain explicit dialog and progress names, preserve valid description-list grouping, and use theme-specific status colors that meet WCAG AA.
+- Route-level axe checks now cover Overview, the fully hydrated Issues filters, Coverage,
+  Reports, and the mobile Issue Detail screen. The fixes remove conflicting picker accessible
+  names, retain explicit progress names, preserve valid description-list grouping, and use
+  theme-specific status colors that meet WCAG AA.
 
 The fixes include a valid `robots.txt`, corrected ARIA roles and names, accessible action contrast, legible mobile Settings copy, metric-compatible font fallbacks, stable loading geometry, and bounded searchable suggestions.
 

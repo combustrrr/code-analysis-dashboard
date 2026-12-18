@@ -20,12 +20,3 @@ svg.ui-icon {
   flex: none;
   vertical-align: -0.16em;
 }
-
-.landing-page .dossier-live {
-  padding-inline: 0;
-  border: 0;
-}
-
-.landing-page .dossier-live i {
-  box-shadow: none;
-}

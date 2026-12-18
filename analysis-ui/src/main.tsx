@@ -1,11 +1,12 @@
-import React, {lazy, Suspense, useEffect, useState} from 'react';
+import React, {Component,lazy, Suspense, useEffect, useState,type ErrorInfo,type ReactNode} from 'react';
 import {createRoot} from 'react-dom/client';
 import './document.css';
 import {AppearanceProvider} from './Appearance';
 import {DashboardAccess} from './DashboardAccess';
 import {LandingPage} from './LandingPage';
 import {AuthTransition} from './AuthTransition';
-import {isWorkspaceRoute, parseAppRoute, routeHash} from './appRoutes';
+import {JourneyState} from './JourneyState';
+import {isWorkspaceRoute,navigateAppHash,parseAppRoute,routeHash} from './appRoutes';
 import type {useLaunchAuth} from './useLaunchAuth';
 
 const loadWorkspaceApp=()=>import('./WorkspaceApp');
@@ -14,14 +15,23 @@ const loadProjectsApp=()=>import('./ProjectsApp');
 const ProjectsApp=lazy(()=>loadProjectsApp().then(module=>({default:module.ProjectsApp})));
 type Auth=ReturnType<typeof useLaunchAuth>;
 
-function openWorkspace(){
- try{sessionStorage.setItem('analysis-workspace-requested','true');}catch{}
- location.hash=routeHash({kind:'projects'});
+class ApplicationErrorBoundary extends Component<{children:ReactNode},{failed:boolean}> {
+ state={failed:false};
+ static getDerivedStateFromError(){return{failed:true}}
+ componentDidCatch(_error:Error,_info:ErrorInfo){/* The recovery screen intentionally avoids rendering error or bundle details. */}
+ render(){return this.state.failed?<JourneyState size="route" mode="error" eyebrow="View unavailable" title="This application view could not be loaded" description="The current route is preserved, but the application stopped before the view could be presented. Reload this exact route to retry with the current application." steps={['Route','Application','View']} activeStep={1} action={<button type="button" className="journey-state-retry" onClick={()=>location.reload()}>Reload current view</button>}/>:this.props.children}
 }
 
-function PublicLanding({auth,accessError,accessPending,workspaceRequested}:{auth:Auth;accessError?:string;accessPending?:boolean;workspaceRequested?:boolean}){
- if(auth.state.status!=='anonymous'||accessPending)return <AuthTransition auth={auth} accessError={accessError} accessPending={accessPending}/>;
- return <LandingPage auth={auth} accessError={accessError} accessPending={accessPending} workspaceRequested={workspaceRequested} onStart={openWorkspace}/>;
+try{document.documentElement.dataset.motion=localStorage.getItem('analysis-motion')==='reduced'?'reduced':'system';}catch{document.documentElement.dataset.motion='system';}
+
+function openWorkspace(){
+ try{sessionStorage.setItem('analysis-workspace-requested','true');}catch{}
+ navigateAppHash(routeHash({kind:'projects'}));
+}
+
+function PublicLanding({auth,accessError,accessPending,workspaceRequested,clearAccessError}:{auth:Auth;accessError?:string;accessPending?:boolean;workspaceRequested?:boolean;clearAccessError?:()=>void}){
+ if(auth.state.status!=='anonymous'||accessPending)return <AuthTransition auth={auth} accessError={accessError} accessPending={accessPending} onClearAccessError={clearAccessError}/>;
+ return <LandingPage auth={auth} accessError={accessError} accessPending={accessPending} workspaceRequested={workspaceRequested} onClearAccessError={clearAccessError} onStart={openWorkspace}/>;
 }
 
 function Authenticated({auth}:{auth:Auth}){
@@ -30,18 +40,20 @@ function Authenticated({auth}:{auth:Auth}){
 }
 
 function AuthenticatedHome({auth}:{auth:Auth}){
- useEffect(()=>{history.replaceState(null,'',routeHash({kind:'projects'}));},[]);
- return <Suspense fallback={<main className="workspace-loading" role="status">Opening project register...</main>}><ProjectsApp viewerAuth={auth}/></Suspense>;
+ useEffect(()=>{navigateAppHash(routeHash({kind:'projects'}),{replace:true});},[]);
+ return <Suspense fallback={<JourneyState size="route" eyebrow="Opening projects" title="Preparing your evidence workspace" description="The verified session is ready. The project register is being opened without exposing a previous user's evidence." steps={['Session','Projects','Workspace']} activeStep={1}/>}><ProjectsApp viewerAuth={auth}/></Suspense>;
 }
 
 function WorkspaceRoute({auth}:{auth:Auth}){
  const [kind,setKind]=useState(()=>parseAppRoute().kind);
- useEffect(()=>{const update=()=>{const parsed=parseAppRoute(),canonical=routeHash(parsed),recognized=/^#\/(projects(?:\/|$)|settings(?:\/|\?|$))/.test(location.hash);if(recognized&&location.hash!==canonical)history.replaceState(null,'',canonical);setKind(parsed.kind)};update();window.addEventListener('hashchange',update);return()=>window.removeEventListener('hashchange',update);},[]);
- return <Suspense fallback={<main className="workspace-loading" role="status">Opening workspace...</main>}>{kind==='projects'?<ProjectsApp viewerAuth={auth}/>:<WorkspaceApp viewerAuth={auth}/>}</Suspense>;
+ useEffect(()=>{const update=()=>{const parsed=parseAppRoute(),canonical=routeHash(parsed),recognized=/^#\/(projects(?:\/|$)|settings(?:\/|\?|$))/.test(location.hash);if(recognized&&location.hash!==canonical)navigateAppHash(canonical,{replace:true,preserveScroll:true});setKind(parsed.kind)};update();window.addEventListener('hashchange',update);return()=>window.removeEventListener('hashchange',update);},[]);
+ return <Suspense fallback={<JourneyState size="route" eyebrow="Opening workspace" title="Preparing the selected evidence view" description="The protected route is preserved while the application view loads." steps={['Route','Context','View']} activeStep={1}/>} >{kind==='projects'?<ProjectsApp viewerAuth={auth}/>:<WorkspaceApp viewerAuth={auth}/>}</Suspense>;
 }
 
 createRoot(document.getElementById('root')!).render(
- <AppearanceProvider>
-  <DashboardAccess publicFallback={(auth,accessError,accessPending,workspaceRequested)=><PublicLanding auth={auth} accessError={accessError} accessPending={accessPending} workspaceRequested={workspaceRequested}/>}>{auth=><Authenticated auth={auth!}/>}</DashboardAccess>
- </AppearanceProvider>
+ <ApplicationErrorBoundary>
+  <AppearanceProvider>
+   <DashboardAccess publicFallback={(auth,accessError,accessPending,workspaceRequested,clearAccessError)=><PublicLanding auth={auth} accessError={accessError} accessPending={accessPending} workspaceRequested={workspaceRequested} clearAccessError={clearAccessError}/>}>{auth=><Authenticated auth={auth!}/>}</DashboardAccess>
+  </AppearanceProvider>
+ </ApplicationErrorBoundary>
 );

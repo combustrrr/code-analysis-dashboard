@@ -2,12 +2,20 @@
 
 The authenticated project workspace is a current-report command center. One verified report remains authoritative for each configured project. A newer analysis does not hide or replace that report while scanners are running.
 
-The visual hierarchy uses a compact management-dashboard grid without changing evidence semantics: the revision ribbon and analysis action form the command strip, tab navigation is a bounded segmented control, and Overview uses a responsive 12-column evidence grid. Severity, coverage, revision freshness, and investigation actions determine card emphasis; decorative business metrics are not introduced. Selected findings replace the list canvas with one full-width review surface so filters and an empty split column do not compete with source evidence.
+The visual hierarchy uses the [responsive screen system](RESPONSIVE_SCREEN_SYSTEM.md)
+without changing evidence semantics. The revision rail and analysis action form the command
+strip, while Findings is the canonical default evidence destination at every profile. Severity, coverage,
+revision freshness, and investigation actions determine emphasis; decorative business
+metrics are not introduced. Selected findings replace the list canvas with one full-width
+review surface so filters and an empty split column do not compete with source evidence.
 
 ## Routes and cutover
 
-- `#/projects/:projectId` opens Overview.
-- `/issues`, `/coverage`, and `/report` are the four evidence destinations with Overview.
+- `#/projects/:projectId` opens Findings as the default task.
+- `/overview`, `/issues`, `/coverage`, and `/report` are distinct canonical destinations:
+  Overview, Findings, Coverage, and Exports.
+- `#/projects/:projectId/run` is a dedicated analysis-configuration screen, not a modal over
+  a second workspace route.
 - `#/projects/:projectId/progress?request=<requestId>` is contextual and is not a fifth tab.
 - Starting analysis from a published report leaves the current route and filters intact and shows a sticky progress banner. The banner names both the exact target being analyzed and the separately displayed published target/SHA so an in-flight PR can never make an older `main` report look current.
 - The dedicated progress route opens a newly verified target after publication. Other routes present an explicit switch action so an analyst is not interrupted during review.
@@ -18,22 +26,33 @@ The visual hierarchy uses a compact management-dashboard grid without changing e
 Publication uses an immutable `analysis-report-v1` manifest and content-addressed gzip assets under the required scan key. `analysis-scan-index-v1` exposes only bounded branch/PR discovery metadata and the preferred scan key. Every publication contains `project-overview.json` with schema `project-overview-v1`.
 
 1. The project shell loads only the manifest.
-2. Overview loads the required `project-overview.json` and derives its shell metrics from that compact document. Missing or incompatible documents fail closed.
-3. Issues loads the required `findings-catalog.json` and the first immutable 500-row `findings-pages/<page>.json` document. The analyst explicitly loads the remaining pages before report-wide search and filters become available. Remaining pages use at most four concurrent requests, publish progress incrementally, preserve already verified pages after a failure or cancellation, and offer retry for only the missing pages. This prevents both an incomplete result from being presented as complete and an unbounded request fan-out.
+2. Findings loads the required `project-overview.json`, `findings-catalog.json`, and the first immutable 500-row `findings-pages/<page>.json` document. Missing or incompatible documents fail closed rather than displaying a false empty state.
+3. The analyst explicitly loads the remaining findings pages before report-wide search and filters become available. Remaining pages use at most four concurrent requests, publish progress incrementally, preserve already verified pages after a failure or cancellation, and offer retry for only the missing pages. This prevents both an incomplete result from being presented as complete and an unbounded request fan-out.
 4. Issue detail loads its existing 100-finding detail page and then its separate source document when available.
-5. Coverage loads the required compact `coverage.json` channel projection. Active and Ready catalog buckets initially mount at most 12 cards each; collapsed buckets mount no cards. Execution evidence begins as outcome counts and mounts only the selected group, also capped at 12 until explicitly expanded. Reports uses the overview metadata and loads export code only after navigation.
+5. Overview requires the verified compact `project-overview.json`; a failed summary never
+   falls back to zero-valued charts or a report reconstructed from a different tab.
+6. Coverage loads the required compact `coverage.json` channel projection. Active and Ready catalog buckets initially mount at most 12 cards each; collapsed buckets mount no cards. Execution evidence begins as outcome counts and mounts only the selected group, also capped at 12 until explicitly expanded. Reports uses the overview metadata and loads export code only after navigation.
 
 `project-overview.json`, `coverage.json`, `findings-catalog.json`, every findings page, every locator bucket, `report.json`, and `findings.json` have independent content-addressed gzip delivery boundaries. Deep-linked findings use one of 16 `finding-locators/<hex>.json` buckets to resolve the existing detail shard without downloading the complete catalog. Existing manifests remain valid, but they retain their original packing until the project is republished.
 
-Overview, Issues, Coverage, Reports, and contextual Progress each have a statically analyzable dynamic-import boundary. The production budget check fails if any tab stops being an independent lazy entry. Reports then loads the threat-report interface only when opened.
+Findings, Coverage, Exports, and contextual Progress each retain bounded loading boundaries. Exports loads the threat-report interface only when opened.
 
-PDF generation runs in a dedicated module Web Worker. The worker and jsPDF are absent from the landing, workspace shell, Overview, Issues, and Coverage dependency graphs and are requested only after an analyst starts a PDF export. It reports bounded progress through the existing polite live region, yields after each 20-finding batch, supports cancellation by terminating the worker, and returns only the completed Blob to the UI thread. Navigating away terminates an active export and no partial download is created.
+PDF generation runs in a dedicated module Web Worker. The worker and jsPDF are absent from the landing, workspace shell, Findings, and Coverage dependency graphs and are requested only after an analyst starts a PDF export. It reports bounded progress through the existing polite live region, yields after each 20-finding batch, supports cancellation by terminating the worker, and returns only the completed Blob to the UI thread. Navigating away terminates an active export and no partial download is created.
 
-Issues mounts 50 table rows per page on larger screens and 20 evidence cards per page below 700px. Mobile cards replace compressed table columns, while the four workspace destinations use a two-by-two navigation control. Opening a mobile finding uses a full-viewport evidence sheet with an independently scrolling body and contained source-code overflow. Source excerpts are React text children, never HTML. GitHub links continue through the trusted URL helper and open with opener isolation.
+Findings mounts 50 table rows per page on larger screens and 20 evidence cards per page below
+700px. Mobile cards replace compressed table columns, while the three workspace destinations
+remain in the evidence navigation. Opening a finding below the large-screen
+breakpoint uses a dedicated route screen with a clear return action and contained source-code
+overflow. Source excerpts are React text children, never HTML. GitHub links continue through
+the trusted URL helper and open with opener isolation.
 
 The Issues surface follows a read-only evidence-IDE model. The report list is a bounded issue queue with compact filters and scanner-support indicators. Opening a finding hides the queue controls and gives the inspector the full canvas. Source context uses an editor-like frame only to clarify immutable path and line provenance; it remains inert React text, exposes no editing or execution controls, and never introduces syntax parsing or HTML injection.
 
-All modal setup surfaces render outside the application root, mark the background root inert and hidden from assistive technology, contain keyboard focus, restore focus to the opener, and restore the document state on close. Initial finding hydration uses a loading state rather than a false empty-result message.
+Remaining modal setup surfaces render outside the application root, mark the background root
+inert and hidden from assistive technology, contain keyboard focus, restore focus to the
+opener, and restore the document state on close. Navigable Run Analysis and Issue Detail work
+use route screens instead. Initial finding hydration uses a loading state rather than a false
+empty-result message.
 
 ## Sanitized audit bundle
 
@@ -52,8 +71,9 @@ Deploy the strict v6 Cloudflare Worker, workflows, and Pages application as one 
 Issue-detail navigation uses element anchors rather than restoring an absolute window
 offset. Opening a desktop finding focuses and reveals the detail canvas below the sticky
 header. Closing the detail restores focus to the originating finding when it remains on
-the active page, with the Issues heading as the fallback. Mobile retains the drawer and
-restores the same finding without moving the document to its top or bottom. Dynamic
+the active page, with the Issues heading as the fallback. Small and medium profiles use a
+dedicated detail screen and restore the same finding without retaining an off-screen list
+or modal layer. Dynamic
 Issues content opts out of native scroll anchoring to prevent catalog and polling updates
 from moving the analyst's viewport.
 

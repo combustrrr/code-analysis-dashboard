@@ -21,3 +21,5 @@ analysis-ui/.test-public/
 .kilo/
 .superdesign/
 .playwright-cli/
+.agents/
+.stitch/review/

@@ -206,6 +206,13 @@ or release checks for the changed surface. Record exact commands and results in 
 request. Do not weaken assertions, convert failures to warnings, or skip a gate merely to
 merge.
 
+For every user-visible change, include a user-comfort review in the verification evidence:
+confirm readable default density, predictable Back/Forward and focus behavior, preserved task
+context, bounded notifications, actionable errors, minimum touch targets, reduced-motion behavior,
+and the absence of avoidable layout shift or serial waiting. Exercise large, medium, and small
+screen profiles. A technically correct flow that is tiring or disorienting in repeated use is not
+complete.
+
 The deterministic merge gate is provider-independent and mandatory for the exact pull-
 request head. It includes the configured aggregate CI and Pyright checks, SonarQube Cloud
 with zero new issues and zero new security hotspots, dependency review, workflow/security/

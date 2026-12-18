@@ -1,4 +1,4 @@
-export type ProjectRegistry={execution_repository:{id:number;full_name:string};projects:Array<{id:string|number}>;[key:string]:unknown};
+export type ProjectRegistry={execution_repository:{id:number;full_name:string};projects:Array<{id:string|number;source_repository?:string;preferred_branch?:string}>;[key:string]:unknown};
 export type AuthSession={handle:string;login:string;user_id:number;role:'onboarding'|'read'|'write'|'admin';capabilities:{read:boolean;write:boolean;admin:boolean;onboard?:boolean};verified_at:string};
 export type AuthBootstrap={schema_version:'auth-bootstrap-v1';session:AuthSession;registry:ProjectRegistry;token?:string;login?:string};
 export type AuthErrorAction='RETRY'|'SIGN_IN'|'SIGN_OUT'|'NONE';

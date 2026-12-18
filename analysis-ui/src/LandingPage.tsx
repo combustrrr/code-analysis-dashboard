@@ -1,45 +1,72 @@
+import {useEffect,useRef,useState,type MouseEvent} from 'react';
 import type {useLaunchAuth} from './useLaunchAuth';
 import {AppearanceToggle} from './Appearance';
-import './landing.css';
-import './landing-dossier.css';
-import './brand-landing.css';
-import './auth.css';
-import './landing-controls.css';
-import './landing-refinement.css';
-import './landing-stripe-inspired.css';
-import {InstitutionalLockup} from './InstitutionalLockup';
-import {landingProjects as projects} from './landingData';
+import {GithubProviderIcon} from './GithubProviderIcon';
+import {InstitutionalMarks} from './InstitutionalMarks';
 import {parseAppRoute} from './appRoutes';
+import {AUTH_ENTRY_DESCRIPTION,AUTH_ENTRY_PATHS,AUTH_ENTRY_PRIMARY_ACTION,AUTH_ENTRY_SCOPE,AUTH_ENTRY_STORY_DESCRIPTION,AUTH_ENTRY_STORY_TITLE,AUTH_ENTRY_TITLE,AUTH_ENTRY_TRACK,AUTH_ENTRY_TRUST_DESCRIPTION,AUTH_ENTRY_TRUST_TITLE} from './authEntryCopy';
+import {setupLandingMotion} from './landingMotion';
+import {readSessionHandle} from './authClient';
+import './auth-entry.css';
 
 type Auth=ReturnType<typeof useLaunchAuth>;
-const Glyph=({children}:{children:string})=><span className="landing-glyph" aria-hidden="true">{children}</span>;
-const AuthJourney=(_: {stage:Auth['stage']})=>null;
-const viewLabels={overview:'Overview',issues:'Issue detail',coverage:'Coverage',report:'Reports'} as const;
 
 function requestedDestination(workspaceRequested:boolean){
  if(!workspaceRequested)return undefined;
  const route=parseAppRoute();
- if(route.kind==='project'){
-  const project=projects.find(item=>item.id===route.projectId),view=viewLabels[route.view];
-  return{name:project?.name||`Project ${route.projectId}`,view:route.view==='issues'&&route.issue?'Issue detail':view};
- }
- if(route.kind==='project-run')return{name:projects.find(item=>item.id===route.projectId)?.name||`Project ${route.projectId}`,view:'Run analysis'};
- if(route.kind==='project-progress')return{name:projects.find(item=>item.id===route.projectId)?.name||`Project ${route.projectId}`,view:'Analysis progress'};
- if(route.kind==='settings')return{name:'Code Analysis',view:'Settings'};
- return{name:'Code Analysis',view:'Project register'};
+ if(route.kind==='project')return route.view==='issues'&&route.issue?'Issue evidence':'Project evidence';
+ if(route.kind==='project-run')return'Run analysis';
+ if(route.kind==='project-progress')return'Analysis status';
+ if(route.kind==='settings')return'Settings';
+ return'Project register';
 }
 
-export function LandingPage({auth,onStart,accessError,accessPending=false,workspaceRequested=false}:{auth:Auth;onStart:()=>void;accessError?:string;accessPending?:boolean;workspaceRequested?:boolean}){
- const signedIn=Boolean(auth.session)&&!accessError,checking=auth.pending||(workspaceRequested&&accessPending),primaryAction=signedIn?onStart:auth.signIn,primaryLabel=auth.pending?'Signing in…':checking?'Verifying access…':signedIn?'Open workspace':'Sign in with GitHub',disabled=checking||(!signedIn&&!auth.available),destination=requestedDestination(workspaceRequested),previewProjects=destination?[{name:destination.name,relationship:`${destination.view} after authorization`}]:projects;
- return <main className="landing-page" id="top"><div className="landing-wrap">
-  <nav className="landing-nav" aria-label="Main navigation"><InstitutionalLockup className="landing-brand" href="#top"/><div className="landing-nav-right"><AppearanceToggle className="landing-theme-toggle"/>{signedIn&&<span className="landing-user">@{auth.session?.login}</span>}<button type="button" className="landing-button landing-button-primary landing-nav-cta" onClick={primaryAction} disabled={disabled}>{primaryLabel}</button></div></nav>
-  <section className="landing-hero" aria-labelledby="landing-title">
-   <div className="landing-copy"><span className="landing-signal">{destination?'Protected deep link · Route preserved':'Git-managed registry · Read-only analysis'}</span><span className="landing-kicker"><i/> {destination?'GitHub authorization required':'Verifiable security evidence'}</span><h1 id="landing-title">{destination?<>Sign in to open<br/><em>the requested {destination.view.toLowerCase()}.</em></>:<>Trace every finding<br/><em>to the exact code analyzed.</em></>}</h1><p>{destination?`This link targets ${destination.name}. Its location is preserved while GitHub verifies that your account can access the configured project.`:'See which scanners ran, what they found, and where coverage remains incomplete. Every report is bound to an immutable source revision, workflow run, and publication record.'}</p><div className="landing-actions"><button type="button" className="landing-button landing-button-primary" onClick={primaryAction} disabled={disabled}>{primaryLabel} <span aria-hidden="true">→</span></button><a className="landing-secondary-action" href={destination?'#':'#method'}>{destination?'Return to public home':'See how evidence is produced →'}</a></div>{!signedIn&&!auth.pending&&<p className="landing-auth-hint"><Glyph>●</Glyph> Access is limited to approved GitHub collaborators.</p>}{auth.pending&&<AuthJourney stage={auth.stage}/>} {workspaceRequested&&!accessError&&!auth.pending&&<p className="landing-auth-hint" aria-live="polite">{accessPending?'Checking your workspace access…':'Sign in to continue to this exact location.'}</p>}{!auth.available&&!auth.error&&<p className="landing-auth-hint" aria-live="polite">GitHub sign-in is temporarily unavailable. Try again shortly.</p>}{(accessError||auth.error)&&!auth.pending&&<div className="landing-error" role="alert"><strong>Sign-in was interrupted</strong><span>{accessError||auth.error} <button type="button" onClick={auth.state.status==='recoverable_error'&&auth.state.error.action==='RETRY'?auth.retry:auth.signIn}>{auth.state.status==='recoverable_error'&&auth.state.error.action==='RETRY'?'Retry access check':'Start sign-in again'}</button></span></div>}</div>
-   <aside className="analysis-dossier" aria-label={destination?'Requested destination':'Trusted project register preview'}><header><div><span>{destination?'Requested destination':'Trusted project register'}</span><strong>{destination?`${destination.name} · ${destination.view}`:'Repositories under analysis'}</strong></div><span className="dossier-live"><i/> Access controlled</span></header><div className="dossier-columns"><span>Repository</span><span>Evidence</span></div>{previewProjects.length?previewProjects.map((project,index)=><div className="dossier-row" key={project.name}><span className="dossier-index">0{index+1}</span><div className="dossier-project"><strong>{project.name}</strong><small>{project.relationship}</small></div><span className="dossier-coverage">{destination?'Sign in to continue':'Sign in to review'}</span></div>):<div className="dossier-empty"><strong>No repositories available</strong><span>The trusted register is temporarily unavailable.</span></div>}<footer><span><Glyph>▣</Glyph> {destination?'The requested route remains in the address bar':'Evidence is available after authorization'}</span><span>{destination?'Protected route':`${projects.length} trusted repositories`}</span></footer></aside>
+export function EvidenceMarquee(){
+ const [paused,setPaused]=useState(false);
+ return <div className="auth-entry-marquee-frame" data-paused={paused||undefined}><div className="auth-entry-marquee" aria-hidden="true"><div className="auth-entry-track">{[0,1].map(copy=><div className="auth-entry-track-group" key={copy}>{AUTH_ENTRY_TRACK.map(label=><span key={label}>{label}</span>)}</div>)}</div></div><button type="button" className="auth-entry-marquee-toggle" data-marquee-toggle="" onClick={()=>setPaused(value=>!value)}>{paused?'Resume motion':'Pause motion'}</button></div>;
+}
+
+export function LandingPage({auth,onStart,onClearAccessError,accessError,accessPending=false,workspaceRequested=false}:{auth:Auth;onStart:()=>void;onClearAccessError?:()=>void;accessError?:string;accessPending?:boolean;workspaceRequested?:boolean}){
+ const rootRef=useRef<HTMLElement>(null);
+ const signedIn=Boolean(auth.session)&&!accessError;
+ const checking=auth.pending||(workspaceRequested&&accessPending);
+ const beginSignIn=()=>{onClearAccessError?.();auth.signIn();};
+ const primaryAction=signedIn?onStart:beginSignIn;
+ const primaryLabel=auth.pending?'Signing in…':checking?'Verifying access…':signedIn?'Open evidence workbench':AUTH_ENTRY_PRIMARY_ACTION;
+ const disabled=checking||(!signedIn&&!auth.available);
+ const showGithubIcon=!signedIn&&!checking;
+ const destination=requestedDestination(workspaceRequested);
+ const canRetrySession=auth.state.status==='recoverable_error'&&auth.state.error.action==='RETRY'&&Boolean(readSessionHandle());
+ const retry=()=>{onClearAccessError?.();(canRetrySession?auth.retry:auth.signIn)();};
+ const scrollTo=(id:string)=>(event:MouseEvent<HTMLAnchorElement>)=>{event.preventDefault();document.getElementById(id)?.scrollIntoView({block:'start'});};
+ useEffect(()=>rootRef.current?setupLandingMotion(rootRef.current):undefined,[]);
+ return <main className="auth-entry" id="top" ref={rootRef}>
+  <header className="auth-entry-header">
+   <a className="auth-entry-product" href="#top" onClick={scrollTo('top')}><i aria-hidden="true"/><span><strong>Code Analysis Evidence Workbench</strong><small>Enterprise AppSec case file</small></span></a>
+   <div className="auth-entry-nav-actions"><a href="#product-tour" onClick={scrollTo('product-tour')}>Evidence model</a><AppearanceToggle className="auth-entry-theme"/></div>
+  </header>
+  <section className="auth-entry-layout" aria-labelledby="auth-entry-title">
+   <article className="auth-entry-action">
+    <span className="auth-entry-kicker">GitHub-controlled authorization</span>
+    <h1 id="auth-entry-title">{AUTH_ENTRY_TITLE}</h1>
+    <p>{AUTH_ENTRY_DESCRIPTION}</p>
+    {destination&&<div className="auth-entry-destination" aria-label="Requested destination"><span>Requested destination</span><strong>{destination}</strong><small>The protected route is preserved until access is verified.</small></div>}
+    <div className="landing-actions"><button type="button" className="auth-entry-primary" onClick={primaryAction} disabled={disabled}>{showGithubIcon&&<GithubProviderIcon/>}{primaryLabel}</button><a className="auth-entry-secondary" href="#product-tour" onClick={scrollTo('product-tour')}>Explore the evidence model</a></div>
+    <span className="auth-entry-scope">{AUTH_ENTRY_SCOPE}</span>
+    {workspaceRequested&&!accessError&&!auth.pending&&<p className="auth-entry-status" aria-live="polite">{accessPending?'Checking the protected destination…':'Sign in to continue to the protected destination.'}</p>}
+    {!auth.available&&!auth.error&&<p className="auth-entry-status" aria-live="polite">GitHub sign-in is temporarily unavailable. Try again shortly.</p>}
+    {(accessError||auth.error)&&!auth.pending&&<div className="auth-entry-error" role="alert"><strong>Access could not be established</strong><span>{accessError||auth.error}</span><button type="button" onClick={retry}>{canRetrySession?'Retry access check':'Start sign-in again'}</button></div>}
+   </article>
   </section>
-  <section className="landing-proof" aria-label="Evidence capabilities"><div><strong>{projects.length}</strong><span>trusted repositories<br/>in one register</span></div><div><strong>Independent</strong><span>scanner channels report<br/>their own status</span></div><div><strong>Immutable</strong><span>source and tooling<br/>provenance</span></div></section>
-  <section className="method-section" id="method"><header><span className="landing-kicker">From source revision to published evidence</span><h2>A result is useful only when you can verify how it was produced.</h2><p>Each stage preserves the context engineers, reviewers, and program owners need to assess a result without reconstructing the analysis.</p></header><div className="method-grid"><article><span className="method-number">01</span><Glyph>⑂</Glyph><h3>Capture the source context</h3><p>The request records the repository, branch, immutable SHA, analysis profile, tooling revision, and requesting user.</p><b>Repository → immutable revision</b></article><article><span className="method-number">02</span><Glyph>◎</Glyph><h3>Run scanners independently</h3><p>Scanner channels run independently. Completed, failed, deferred, and unavailable checks remain explicit.</p><b>Scanner runs → explicit coverage</b></article><article><span className="method-number">03</span><Glyph>▣</Glyph><h3>Publish reviewable evidence</h3><p>The report preserves its findings, workflow run, attempt, channel evidence, and publication time.</p><b>Evidence → verifiable report</b></article></div></section>
-  <section className="assurance-section"><div className="assurance-copy"><span className="landing-kicker">Built for careful review</span><h2>Start with the evidence, not the job history.</h2><p>Review the latest report, confirm its revision and coverage, and run a new analysis only when the published evidence needs to be updated.</p><button type="button" className="landing-button landing-button-primary" onClick={primaryAction} disabled={disabled}>{signedIn?'Review project evidence':'Open the workspace'} →</button></div><div className="assurance-list"><div><Glyph>✓</Glyph><span><strong>Complete provenance</strong><small>Every report identifies its source, tooling, workflow run, attempt, and publication.</small></span></div><div><Glyph>●</Glyph><span><strong>Separated credentials</strong><small>Source-executing jobs cannot access publication or vendor credentials.</small></span></div><div><Glyph>◎</Glyph><span><strong>Honest coverage</strong><small>Incomplete scanner evidence remains visible alongside successful results.</small></span></div></div></section>
-  <footer className="landing-footer"><div className="landing-footer-copy"><strong>Code Analysis</strong><span>Traceable evidence for trusted repositories</span></div><span className="landing-footer-policy">Read-only analysis <i aria-hidden="true"/> GitHub-controlled access</span></footer>
- </div></main>;
+  <section className="auth-entry-statement" id="product-tour" data-reveal aria-labelledby="product-tour-title">
+   <EvidenceMarquee/>
+   <div className="auth-entry-statement-grid"><h2 id="product-tour-title">{AUTH_ENTRY_STORY_TITLE}</h2><p>{AUTH_ENTRY_STORY_DESCRIPTION}</p></div>
+  </section>
+  <section className="auth-entry-paths" aria-labelledby="review-paths-title">
+   <header data-reveal><span>One evidence standard</span><h2 id="review-paths-title">Two review paths.<br/>One canonical record.</h2><p>Automation and advisory intelligence have different roles. The interface keeps those roles explicit while preserving the same source identity.</p></header>
+   <div className="auth-entry-path-grid">{AUTH_ENTRY_PATHS.map(path=><article key={path.number} data-reveal><div className="auth-entry-path-visual" aria-hidden="true"><span/><i/><i/><i/></div><div className="auth-entry-path-copy"><span className="auth-entry-path-number">{path.number}</span><div><small>{path.eyebrow}</small><h3>{path.title}</h3><p>{path.description}</p></div></div></article>)}</div>
+  </section>
+  <section className="auth-entry-trust" data-reveal aria-labelledby="trust-title"><span>Evidence before assurance</span><div><h2 id="trust-title">{AUTH_ENTRY_TRUST_TITLE}</h2><p>{AUTH_ENTRY_TRUST_DESCRIPTION}</p><button type="button" className="auth-entry-primary" onClick={primaryAction} disabled={disabled}>{showGithubIcon&&<GithubProviderIcon/>}{primaryLabel}</button></div></section>
+  <footer className="auth-entry-footer"><InstitutionalMarks className="auth-entry-institutions"/><div className="auth-entry-credits"><span>Findings are scanner observations, not confirmed defects.</span><span>Visual reference: <a href="https://woven.toyota/en/" target="_blank" rel="noreferrer">Woven by Toyota</a> (inspiration only) · Typefaces via <a href="https://fonts.google.com/" target="_blank" rel="noreferrer">Google Fonts</a></span></div></footer>
+ </main>;
 }

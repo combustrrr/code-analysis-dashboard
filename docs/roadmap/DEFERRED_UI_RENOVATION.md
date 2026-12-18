@@ -1,29 +1,31 @@
 # Deferred UI renovation
 
-Status: **Proposed** (deferred)
+Status: **Re-entered under issue #274**
 
 Last reviewed: 2026-12-02
 
 Owner: service maintainers
 
-## Decision
+## Decision and re-entry
 
-A broader landing-page and application-shell visual renovation is not required for the
-current operational, scanner, release-governance, or evidence-integrity work. It is
-deferred so security and service correctness can be completed without mixing a large
-snapshot and styling change into unrelated delivery.
+The renovation was deferred while security, evidence integrity, and bounded loading were
+stabilized. Issue #274 now provides the dedicated implementation and acceptance record.
+The first slice is intentionally limited to authenticated Projects/workspace screen
+composition and does not mix scanner, credential, or control-plane behavior into the UI
+change.
 
 The checked-in UI and the contracts indexed in [current implementation](../current/README.md)
 remain authoritative. Design experiments, local source edits, and regenerated screenshots
 are not deployed behavior and must not be cited as acceptance evidence.
 
-## Deferred scope
+## Approved scope
 
-- landing-page hierarchy, visual language, and institutional presentation;
-- consolidation of landing and theme CSS;
-- appearance-control and icon refinements;
-- responsive spacing and application-shell polish; and
-- browser screenshot-baseline updates that are caused only by the visual renovation.
+- large, medium, and small authenticated-screen composition;
+- a subtle Mphasis-aligned light palette and restrained dark palette;
+- route-level Run Analysis and Issue Detail screens;
+- progressive mobile evidence and filter disclosure;
+- a single privacy-safe public authorization screen; and
+- Windows/browser, accessibility, Lighthouse, and responsive regression evidence.
 
 Authentication, authorization, report provenance, scanner semantics, source-write
 boundaries, and release controls are not visual-renovation scope. A future design change
@@ -31,8 +33,7 @@ must not weaken or silently redefine those contracts.
 
 ## Re-entry gates
 
-Resume only through a dedicated issue and pull request after rebasing the proposal onto
-current `main`. The change must:
+The implementation may ship only through the dedicated issue and pull request after it:
 
 1. preserve the current route, authentication, focus, error, and reduced-motion contracts;
 2. pass unit, clean-checkout browser, authenticated browser, mobile, accessibility,
@@ -43,4 +44,5 @@ current `main`. The change must:
 5. merge independently from scanner, credential, deployment, and release changes; and
 6. verify the deployed Pages artifact separately from CI before updating current-state docs.
 
-Until all gates pass, the renovation remains a proposal rather than product status.
+Until all gates and post-merge Pages verification pass, local screenshots and fixture
+previews remain implementation evidence rather than production status.

@@ -118,8 +118,8 @@ Future scanner, triage, compliance and onboarding work is tracked in
 
 Issues supports URL-preserved severity, category, scanner, rule, file, directory,
 source-location and scanner-overlap filters, plus free-text search and Clear filters. Multiple scanners
-means supporting scanner families, not proof of a shared root cause. Overview
-shortcuts and target changes clear unrelated filters.
+means supporting scanner families, not proof of a shared root cause. Target changes
+clear unrelated filters.
 
 The Threat Report view adds deterministic catalog explanations, potential impact,
 remediation steps, coverage limitations, private links, JSON/Markdown downloads, and

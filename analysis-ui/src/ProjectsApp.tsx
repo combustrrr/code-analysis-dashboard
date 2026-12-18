@@ -1,4 +1,5 @@
 import './workspace.css';
+import './responsive-workspace.css';
 import './projects-light.css';
 import {AppShell} from './AppShell';
 import {Repositories} from './Repositories';
@@ -11,6 +12,6 @@ type Auth=ReturnType<typeof useLaunchAuth>;
 export function ProjectsApp({viewerAuth}:{viewerAuth?:Auth}){
  const localAuth=useLaunchAuth(applicationEndpoint,!viewerAuth);const auth=viewerAuth||localAuth;
  return <AppShell auth={auth}>
-   <main className="workspace-home"><RepositoryOnboarding auth={auth}/><Repositories auth={auth}/></main>
+   <main className="workspace-home">{auth.session&&<RepositoryOnboarding auth={auth}/>}<Repositories auth={auth}/></main>
   </AppShell>;
 }

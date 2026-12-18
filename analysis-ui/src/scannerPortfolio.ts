@@ -296,6 +296,21 @@ function channelHasCompleteEvidence(
     : true;
 }
 
+function zeroConfigExecutionReason(channel: InventoryChannel) {
+  const status = String(channel.status || "unknown").toUpperCase();
+  if (
+    [
+      "SETUP_REQUIRED",
+      "PERMISSION_DENIED",
+      "VENDOR_PERMISSION_REQUIRED",
+    ].includes(status)
+  )
+    return `This applicable zero-config scanner is eligible for automatic execution, but channel status ${status} shows that setup or permission evidence is blocking it.`;
+  if (["NOT_SELECTED", "NOT_APPLICABLE", "DEFERRED"].includes(status))
+    return `This applicable zero-config scanner is eligible for automatic execution, but channel status ${status} shows that it was not executed; review the selection and applicability evidence.`;
+  return `This applicable zero-config scanner is enabled automatically, but its latest channel status (${status}) needs attention or a retry.`;
+}
+
 export function classifyPortfolio(
   portfolio: ScannerPortfolio,
   profile: RepoProfile,
@@ -342,7 +357,7 @@ export function classifyPortfolio(
             ? "This applicable zero-config scanner is enabled automatically, but this report contains no execution-channel evidence for it."
             : isCompleteChannelStatus(executionChannel.status)
               ? "The shared channel completed, but this report contains no exact per-tool execution proof for this enabled scanner."
-              : `This applicable zero-config scanner is enabled automatically, but its latest channel status (${executionChannel.status || "unknown"}) needs attention or a retry.`;
+              : zeroConfigExecutionReason(executionChannel);
       }
       else if (tool.setup_mode === "auth_or_byok_required") {
         const controlsReady =

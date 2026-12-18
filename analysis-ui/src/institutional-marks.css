@@ -1,0 +1,15 @@
+.institutional-marks{display:inline-flex;align-items:center;gap:10px;width:max-content;max-width:100%;padding:0;border:0;background:transparent;white-space:nowrap}
+.institutional-mark{display:inline-flex;align-items:center;justify-content:center;min-width:0}
+.institutional-mark img{display:block;width:auto;padding:0;border:0;background:transparent;filter:invert(1) hue-rotate(180deg);mix-blend-mode:screen;object-fit:contain}
+.institutional-mark-trustlab img{height:27px}
+.institutional-mark-mphasis img{height:31px}
+.institutional-marks-separator{width:2px;height:29px;border-radius:1px;background:#64748b;opacity:.85}
+:root[data-theme=light] .institutional-mark img{filter:none;mix-blend-mode:multiply}
+@media(max-width:600px){.institutional-marks{gap:8px}.institutional-mark-trustlab img{height:23px}.institutional-mark-mphasis img{height:26px}.institutional-marks-separator{height:25px}}
+
+/* The separate institutional marks endorse the product; they are not navigation controls. */
+.landing-nav{grid-template-columns:minmax(190px,1fr) auto}
+.landing-brand,.shell-brand{justify-self:start;color:inherit}
+.shell-brand{min-width:0}
+.drawer-lockup{box-shadow:none}
+@media(max-width:1040px){.landing-nav{grid-template-columns:1fr auto}}

@@ -44,7 +44,7 @@ const terminalPhases = new Set(['published', 'reused', 'failed', 'superseded', '
 const phaseCopy: Record<string, string> = {
   preparing: 'Preparing', scanning: 'Analyzing', running: 'Analyzing', analyzing: 'Analyzing',
   collecting: 'Preparing report', publishing: 'Preparing report', published: 'Ready', reused: 'Ready',
-  failed: 'Needs attention', superseded: 'Ready', cancelled_cutover: 'Needs attention',
+  failed: 'Needs attention', superseded: 'Superseded', cancelled_cutover: 'Needs attention',
 };
 export function ProjectRunTracker({ auth, request, onDismiss, onOpenReport, onPhase, autoOpenOnPublished=false }: {
   auth: Auth;
@@ -122,7 +122,7 @@ export function ProjectRunTracker({ auth, request, onDismiss, onOpenReport, onPh
 
   const phase = activity?.phase;
   const terminal = !!phase && terminalPhases.has(phase);
-  const status = analysisStatus(phase || request.phase);
+  const status = phase === 'superseded' ? 'Needs attention' : analysisStatus(phase || request.phase);
   const publishedTargetId = phase === 'published' || phase === 'reused' ? activity?.target_id : undefined;
   const type = phase === 'published' || phase === 'reused' ? 'success' : phase === 'failed' || phase === 'cancelled_cutover' ? 'error' : phase === 'superseded' ? 'warning' : 'info';
   const title = phase ? phaseCopy[phase] || 'Analysis in progress' : error ? 'Could not refresh the analysis status' : auth.session ? 'Checking analysis status…' : 'Sign in to resume tracking this analysis';
@@ -155,7 +155,7 @@ export function ProjectRunTracker({ auth, request, onDismiss, onOpenReport, onPh
       {!terminal&&progress.length===0&&<div className="analysis-progress-summary"><strong>Scanner jobs are starting</strong><span>Channel progress will appear after the workflow reports its first result.</span></div>}
       <p>{primaryIssue || previousReportNote}</p>
       {!terminal&&<p className="analysis-time-note">{hasPreviousReport?'You can keep reviewing the published report or leave this page.':'You can leave this page while analysis continues.'} {autoOpenOnPublished?'The verified result will open here after publication.':'The displayed report remains unchanged until you open the verified result.'}</p>}
-      {error && <p>The analysis is still running. Refresh in a moment; this does not start another analysis.</p>}
+      {error && <p>The latest analysis status is unknown. The last verified state remains visible; refresh to check again without starting another analysis.</p>}
       <div className="run-tracker-actions">
         {publishedTargetId && <Button size="small" type="primary" onClick={() => onOpenReport(publishedTargetId)}>Open report</Button>}
         {!terminal && auth.session && <Button size="small" loading={checking} onClick={() => setRetry(value => value + 1)}>Refresh</Button>}
