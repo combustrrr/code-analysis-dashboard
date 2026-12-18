@@ -94,8 +94,11 @@ test('public welcome page explains the evidence workflow at desktop and mobile w
  await expect(page.locator('.auth-entry-preview')).toHaveCount(0);
  await expect(page.locator('body')).not.toContainText('Evidence chain');
  await expect(page.locator('body')).not.toContainText('dossier');
- await expect(page.getByRole('link',{name:'Woven by Toyota'})).toHaveAttribute('href','https://woven.toyota/en/');
- await expect(page.getByRole('link',{name:'Google Fonts'})).toHaveAttribute('href','https://fonts.google.com/');
+ await expect(page.getByRole('link',{name:'Woven by Toyota'})).toHaveCount(0);
+ await expect(page.getByRole('link',{name:'Google Fonts'})).toHaveCount(0);
+ await expect(page.locator('body')).not.toContainText('Woven by Toyota');
+ await expect(page.locator('body')).not.toContainText('Google Fonts');
+ await expect(page.getByText('Findings are scanner observations, not confirmed defects.')).toBeVisible();
  await expect(page.getByText(/repository writes require a separate explicit action/)).toBeVisible();
  await expect(page.getByRole('button',{name:'Sign in with GitHub'})).toHaveCount(2);
  await expect(page.locator('.landing-actions').getByRole('button',{name:'Sign in with GitHub'})).toBeEnabled();

@@ -181,9 +181,12 @@ unimplemented concepts remain absent even if a sample board depicts them.
 The public visual system also references [Woven by Toyota](https://woven.toyota/en/) for its calm
 editorial spacing, pacing, and restrained motion. That reference is inspiration only: this project
 does not copy Woven assets or implementation, does not claim affiliation, and adapts all decisions
-to the evidence-workbench requirements above. [Google Fonts](https://fonts.google.com/) is credited
-as the source of the self-hosted Instrument Sans and Source Sans 3 files. Trust Lab and Mphasis are
-separate institutional contributor attributions, not design-inspiration claims.
+to the evidence-workbench requirements above. [Google Fonts](https://fonts.google.com/) is recorded
+as the upstream typeface catalog for self-hosted Instrument Sans, Source Sans 3, and IBM Plex Mono,
+installed through lockfile-pinned `@fontsource` packages under OFL-1.1. These credits are retained in
+repository documentation rather than rendered in the public interface, where they could be misread
+as product affiliations. Trust Lab and Mphasis are separate institutional contributor attributions,
+not design-inspiration claims.
 
 ## Backend, privacy, and accessibility boundaries
 

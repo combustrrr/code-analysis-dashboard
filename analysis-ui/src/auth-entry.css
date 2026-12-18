@@ -554,11 +554,6 @@
   text-align: right;
 }
 
-.auth-entry-credits a {
-  color: inherit;
-  text-underline-offset: 3px;
-}
-
 .auth-entry :focus-visible {
   outline: 3px solid var(--auth-trust);
   outline-offset: 3px;
