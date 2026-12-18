@@ -17,6 +17,12 @@ Reports are generated during publication from the existing normalized canonical
 findings. The report layer does not rediscover or deduplicate findings. Guidance is
 advisory and does not generate or apply patches.
 
+Every report is revision-bound evidence, not a statement about the latest default
+branch. Reconciliation must compare its repository, target SHA, tooling SHA, coverage
+state, and truncation state with current source before treating its counts as current.
+Deliberate security canaries and scanner benchmark seeds remain labeled test evidence and
+must not be presented as production vulnerabilities.
+
 For large analyses, the Threat Report keeps complete counts and includes the
 highest-priority finding details that fit its item and byte limits. It displays
 the retained count, and the paginated Findings view retains the full evidence.

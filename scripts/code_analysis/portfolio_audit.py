@@ -7,6 +7,7 @@ import json
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from scripts.code_analysis.governed_ai_candidates import validate as validate_ai_candidates
 
@@ -26,6 +27,30 @@ TARGET_DOMAINS = {"security_sast", "security_secrets", "security_sca_sbom", "sec
                   "architecture_review"}
 PROJECT_SCOPES = {"universal_any_repo", "language_specific", "framework_or_iac_specific"}
 USAGE_TIERS = {"free_oss", "copyleft", "public_oss_only", "commercial_or_byok"}
+
+
+def valid_upstream_url(value: object) -> bool:
+    """Accept only credential-free HTTPS attribution URLs with a host."""
+    if not isinstance(value, str) or not value.strip():
+        return False
+    candidate = value.strip()
+    if (
+        not re.match(r"^https://[^/]", candidate, re.IGNORECASE)
+        or re.search(r"[\\\x00-\x20\x7f]", candidate)
+    ):
+        return False
+    try:
+        parsed = urlsplit(candidate)
+        parsed.port
+    except ValueError:
+        return False
+    return (
+        parsed.scheme == "https"
+        and bool(parsed.hostname)
+        and not parsed.netloc.endswith(":")
+        and parsed.username is None
+        and parsed.password is None
+    )
 
 SETUP_MODE_OVERRIDES = {
     "Brakeman": "repo_config_required",
@@ -365,8 +390,10 @@ def build(
         for field in ("license_spdx", "upstream_url", "attribution_notice", "usage_tier"):
             if not isinstance(row.get(field), str) or not row[field].strip():
                 errors.append(f"{identifier}: missing {field}")
-        if not str(row.get("upstream_url", "")).startswith("https://"):
-            errors.append(f"{identifier}: upstream_url must use HTTPS")
+        if not valid_upstream_url(row.get("upstream_url")):
+            errors.append(
+                f"{identifier}: upstream_url must use credential-free HTTPS"
+            )
         if not _valid_spdx(str(row.get("license_spdx", "")), ids, exceptions):
             errors.append(f"{identifier}: invalid license_spdx")
         categories = {key: row.get(key) for key in

@@ -3,10 +3,29 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.code_analysis.portfolio_audit import ATTRIBUTIONS, AUDIT_JSON, AUDIT_MD, build, render
+from scripts.code_analysis.portfolio_audit import (
+    ATTRIBUTIONS,
+    AUDIT_JSON,
+    AUDIT_MD,
+    build,
+    render,
+    valid_upstream_url,
+)
 
 
 class PortfolioAuditTests(unittest.TestCase):
+    def test_upstream_url_rejects_credentials_and_non_https_schemes(self):
+        self.assertTrue(valid_upstream_url("https://example.com/tool"))
+        self.assertFalse(valid_upstream_url("https://user:secret@example.com/tool"))
+        self.assertFalse(valid_upstream_url("http://example.com/tool"))
+        self.assertFalse(valid_upstream_url("https:///missing-host"))
+        self.assertFalse(valid_upstream_url("https://example.com:99999/tool"))
+        self.assertFalse(valid_upstream_url("https://exa mple.com/tool"))
+        self.assertFalse(valid_upstream_url("https://[::1/tool"))
+        self.assertFalse(valid_upstream_url("https://evil.com\\.good.com/tool"))
+        self.assertFalse(valid_upstream_url("https://example.com:/tool"))
+        self.assertFalse(valid_upstream_url("https://example.com/\x00tool"))
+
     def test_every_inventory_entry_has_crediting_and_gap_status(self):
         audit, attributions, markdown = build()
         self.assertEqual(audit["summary"]["tools"], 158)

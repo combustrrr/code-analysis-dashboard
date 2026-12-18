@@ -1,5 +1,6 @@
 import {describe,expect,it} from 'vitest';
 import {classifyPortfolio,deriveRepoSetup,type RepoProfile,type ScannerPortfolio} from './scannerPortfolio';
+import {safeHttpsUrl} from './safeUrls';
 
 const profile:RepoProfile={languages:[{name:'typescript',byte_ratio_ppm:1000000}],package_managers:[{name:'npm',manifests:['package.json']}],frameworks:[{name:'Vite',evidence:['package.json']}],infrastructure:{dockerfiles:[],compose:[],kubernetes:[],terraform:[],cloudformation:[],helm:[]},capabilities:['repository','language:typescript','language:javascript-typescript','build:npm','surface:ui','configured:frontend-profile']};
 const base={kind:'deterministic_scanner',usage_tier:'free_oss' as const,license_spdx:'MIT',upstream_url:'https://example.test',attribution_notice:'fixture'};
@@ -18,7 +19,7 @@ describe('scanner portfolio classifier',()=>{
   expect(Object.fromEntries(rows.map(row=>[row.tool_id,row.bucket]))).toEqual({configured:'ready',future:'roadmap',governed:'ready','rust-only':'not_applicable',universal:'active'});
   expect(rows.find(row=>row.tool_id==='rust-only')?.reason).toContain('No Rust source');
   expect(new Set(rows.map(row=>row.tool_id)).size).toBe(rows.length);
-  expect(rows.find(row=>row.tool_id==='universal')).toMatchObject({usage_tier:'free_oss',license_spdx:'MIT',upstream_url:'https://example.test',attribution_notice:'fixture'});
+  expect(rows.find(row=>row.tool_id==='universal')).toMatchObject({usage_tier:'free_oss',license_spdx:'MIT',upstream_url:'https://example.test/',attribution_notice:'fixture'});
  });
 
  it('keeps applicable zero-config scanners active while exposing incomplete execution evidence',()=>{
@@ -84,5 +85,16 @@ describe('scanner portfolio classifier',()=>{
  it('derives a bounded loopback helper without mutating repository configuration',()=>{
   const tool=portfolio.tools.find(row=>row.tool_id==='configured')!;
   expect(deriveRepoSetup(profile,tool)).toMatchObject({target_url:'http://127.0.0.1:4173/',loopback_port:4173,start_command:'npm run preview -- --host 127.0.0.1 --port 4173'});
+ });
+
+ it('drops unsafe upstream navigation values from untrusted portfolio payloads',()=>{
+  expect(safeHttpsUrl('https://example.test/tool')).toBe('https://example.test/tool');
+  expect(safeHttpsUrl('javascript:alert(1)')).toBeUndefined();
+  expect(safeHttpsUrl('https://user:secret@example.test/tool')).toBeUndefined();
+  expect(safeHttpsUrl('https:///ambiguous-host')).toBeUndefined();
+  expect(safeHttpsUrl('https://evil.com\\.good.com/tool')).toBeUndefined();
+  expect(safeHttpsUrl('https://example.test:/tool')).toBeUndefined();
+  const unsafe={...portfolio,tools:portfolio.tools.map((tool,index)=>index?tool:{...tool,upstream_url:'javascript:alert(1)'})};
+  expect(classifyPortfolio(unsafe,profile).find(row=>row.tool_id==='universal')?.upstream_url).toBeUndefined();
  });
 });

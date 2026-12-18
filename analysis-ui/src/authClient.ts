@@ -1,4 +1,5 @@
 import {parseAppRoute,routeHash,type AppRoute} from './appRoutes';
+import {validBootstrapEndpoint} from './authBootstrap';
 
 export const AUTH_SESSION_KEY='analysis-auth-session';
 export const AUTH_PENDING_KEY='analysis-auth-pending';
@@ -24,11 +25,13 @@ function randomVerifier(){return btoa(String.fromCharCode(...crypto.getRandomVal
 async function challengeFor(verifier:string){return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')}
 
 export async function beginGitHubSignIn(endpoint:string){
+ const origin=validBootstrapEndpoint(endpoint);
+ if(!origin)throw new Error('GitHub sign-in is unavailable because the service endpoint is invalid.');
  const verifier=randomVerifier(),challenge=await challengeFor(verifier),returnRoute=canonicalRoute();
- const pending:PendingAuth={verifier,createdAt:Date.now(),returnRoute,endpoint};
+ const pending:PendingAuth={verifier,createdAt:Date.now(),returnRoute,endpoint:origin};
  sessionStorage.setItem(AUTH_PENDING_KEY,JSON.stringify(pending));
- sessionStorage.setItem(AUTH_ENDPOINT_KEY,endpoint);
- location.assign(`${endpoint}/auth/login?challenge=${encodeURIComponent(challenge)}`);
+ sessionStorage.setItem(AUTH_ENDPOINT_KEY,origin);
+ location.assign(`${origin}/auth/login?challenge=${encodeURIComponent(challenge)}`);
 }
 
 export function pendingEndpoint(){try{return sessionStorage.getItem(AUTH_ENDPOINT_KEY)||undefined}catch{return undefined}}

@@ -1,4 +1,5 @@
 import { isCompleteChannelStatus } from "./channelStatusContract";
+import { safeHttpsUrl } from "./safeUrls";
 
 export type EngineType = "deterministic" | "agentic_ai" | "hybrid";
 export type SetupMode =
@@ -326,6 +327,7 @@ export function classifyPortfolio(
   return portfolio.tools
     .map((tool) => {
       const match = applicability(tool, profile),
+        upstream_url = safeHttpsUrl(tool.upstream_url),
         configured = channelConfigured(tool, channels),
         completeEvidence = channelHasCompleteEvidence(tool, channels),
         executionChannel = tool.channel
@@ -387,6 +389,7 @@ export function classifyPortfolio(
       }
       return {
         ...tool,
+        upstream_url,
         bucket,
         applicable: match.applicable,
         reason,
