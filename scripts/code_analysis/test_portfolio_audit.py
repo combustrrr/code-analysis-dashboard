@@ -22,6 +22,9 @@ class PortfolioAuditTests(unittest.TestCase):
         self.assertFalse(valid_upstream_url("https://example.com:99999/tool"))
         self.assertFalse(valid_upstream_url("https://exa mple.com/tool"))
         self.assertFalse(valid_upstream_url("https://[::1/tool"))
+        self.assertFalse(valid_upstream_url("https://evil.com\\.good.com/tool"))
+        self.assertFalse(valid_upstream_url("https://example.com:/tool"))
+        self.assertFalse(valid_upstream_url("https://example.com/\x00tool"))
 
     def test_every_inventory_entry_has_crediting_and_gap_status(self):
         audit, attributions, markdown = build()

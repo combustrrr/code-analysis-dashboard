@@ -34,7 +34,10 @@ def valid_upstream_url(value: object) -> bool:
     if not isinstance(value, str) or not value.strip():
         return False
     candidate = value.strip()
-    if not re.match(r"^https://[^/]", candidate, re.IGNORECASE):
+    if (
+        not re.match(r"^https://[^/]", candidate, re.IGNORECASE)
+        or re.search(r"[\\\x00-\x20\x7f]", candidate)
+    ):
         return False
     try:
         parsed = urlsplit(candidate)
@@ -44,7 +47,7 @@ def valid_upstream_url(value: object) -> bool:
     return (
         parsed.scheme == "https"
         and bool(parsed.hostname)
-        and not re.search(r"\s", parsed.hostname or "")
+        and not parsed.netloc.endswith(":")
         and parsed.username is None
         and parsed.password is None
     )

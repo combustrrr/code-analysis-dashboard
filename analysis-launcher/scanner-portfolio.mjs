@@ -6,7 +6,8 @@ const TEXT_FIELDS=['tool_id','tool','kind','channel','license_spdx','upstream_ur
 export function validUpstreamUrl(value){
   if(typeof value!=='string')return false;
   const candidate=value.trim();
-  if(!/^https:\/\/[^/]/i.test(candidate))return false;
+  const authority=candidate.slice('https://'.length).split(/[/?#]/,1)[0];
+  if(!/^https:\/\/[^/]/i.test(candidate)||/[\\\u0000-\u0020\u007f]/.test(candidate)||authority.endsWith(':'))return false;
   try{const parsed=new URL(candidate);return parsed.protocol==='https:'&&Boolean(parsed.hostname)&&!parsed.username&&!parsed.password;}
   catch{return false;}
 }
