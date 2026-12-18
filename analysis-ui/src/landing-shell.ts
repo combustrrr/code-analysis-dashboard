@@ -17,15 +17,15 @@ function reviewPaths(){
 export function landingShell(){
  return `<main class="auth-entry landing-page" id="top">
   <header class="auth-entry-header landing-nav">
-   <a class="auth-entry-product" href="#top"><i aria-hidden="true"></i><span><strong>Code Analysis Evidence Workbench</strong><small>Enterprise AppSec case file</small></span></a>
-   <div class="auth-entry-nav-actions"><a href="#product-tour">Evidence model</a><div class="appearance-toggle auth-entry-theme" role="group" aria-label="Color theme"><button type="button" data-theme-value="dark">Dark</button><button type="button" data-theme-value="light">Light</button></div></div>
+   <a class="auth-entry-product" href="#top"><i aria-hidden="true"></i><span><strong>Code Analysis</strong><small>Application security review</small></span></a>
+   <div class="auth-entry-nav-actions"><a href="#product-tour">How it works</a><div class="appearance-toggle auth-entry-theme" role="group" aria-label="Color theme"><button type="button" data-theme-value="dark">Dark</button><button type="button" data-theme-value="light">Light</button></div></div>
   </header>
   <section class="auth-entry-layout landing-hero" aria-labelledby="landing-title">
    <article class="auth-entry-action landing-copy">
-    <span class="auth-entry-kicker">GitHub-controlled authorization</span>
+    <span class="auth-entry-kicker">Secure access through GitHub</span>
     <h1 id="landing-title">${AUTH_ENTRY_TITLE}</h1>
     <p>${AUTH_ENTRY_DESCRIPTION}</p>
-    <div class="landing-actions"><button type="button" class="auth-entry-primary" data-sign-in data-idle-label="${AUTH_ENTRY_PRIMARY_ACTION}">${githubIcon()}<span data-sign-in-label>${AUTH_ENTRY_PRIMARY_ACTION}</span></button><a class="auth-entry-secondary" href="#product-tour">Explore the evidence model</a></div>
+    <div class="landing-actions"><button type="button" class="auth-entry-primary" data-sign-in data-idle-label="${AUTH_ENTRY_PRIMARY_ACTION}">${githubIcon()}<span data-sign-in-label>${AUTH_ENTRY_PRIMARY_ACTION}</span></button><a class="auth-entry-secondary" href="#product-tour">See how reports work</a></div>
     <span class="auth-entry-scope">${AUTH_ENTRY_SCOPE}</span>
     <div class="landing-status" aria-live="polite" aria-atomic="true"></div>
    </article>
@@ -35,10 +35,10 @@ export function landingShell(){
    <div class="auth-entry-statement-grid"><h2 id="product-tour-title">${AUTH_ENTRY_STORY_TITLE}</h2><p>${AUTH_ENTRY_STORY_DESCRIPTION}</p></div>
   </section>
   <section class="auth-entry-paths" aria-labelledby="review-paths-title">
-   <header data-reveal><span>One evidence standard</span><h2 id="review-paths-title">Two review paths.<br>One canonical record.</h2><p>Automation and advisory intelligence have different roles. The interface keeps those roles explicit while preserving the same source identity.</p></header>
+   <header data-reveal><span>One review record</span><h2 id="review-paths-title">Two types of analysis.<br>One report.</h2><p>Automated scanners and AI advice serve different purposes. The report labels each clearly and ties both to the same revision.</p></header>
    <div class="auth-entry-path-grid">${reviewPaths()}</div>
   </section>
-  <section class="auth-entry-trust" data-reveal aria-labelledby="trust-title"><span>Evidence before assurance</span><div><h2 id="trust-title">${AUTH_ENTRY_TRUST_TITLE}</h2><p>${AUTH_ENTRY_TRUST_DESCRIPTION}</p><button type="button" class="auth-entry-primary" data-sign-in data-idle-label="${AUTH_ENTRY_PRIMARY_ACTION}">${githubIcon()}<span data-sign-in-label>${AUTH_ENTRY_PRIMARY_ACTION}</span></button></div></section>
+  <section class="auth-entry-trust" data-reveal aria-labelledby="trust-title"><span>Honest coverage</span><div><h2 id="trust-title">${AUTH_ENTRY_TRUST_TITLE}</h2><p>${AUTH_ENTRY_TRUST_DESCRIPTION}</p><button type="button" class="auth-entry-primary" data-sign-in data-idle-label="${AUTH_ENTRY_PRIMARY_ACTION}">${githubIcon()}<span data-sign-in-label>${AUTH_ENTRY_PRIMARY_ACTION}</span></button></div></section>
    <footer class="auth-entry-footer"><span class="institutional-marks auth-entry-institutions" role="group" aria-label="Institutional contributors"><span class="institutional-mark institutional-mark-trustlab"><img src="${trustLabLogo}" width="124" height="78" alt="IIT Bombay Trust Lab"></span><span class="institutional-marks-separator" aria-hidden="true"></span><span class="institutional-mark institutional-mark-mphasis"><img src="${mphasisLogo}" width="212" height="66" alt="Mphasis"></span></span><span class="auth-entry-credits"><span>Findings are scanner observations, not confirmed defects.</span></span></footer>
  </main>`;
 }

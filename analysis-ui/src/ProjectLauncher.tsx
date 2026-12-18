@@ -408,7 +408,7 @@ export function ProjectLauncher({
         <div>
           <span className="eyebrow">ANALYSIS WORKSPACE · {targetRepository || "SELECTED PROJECT"}</span>
           <h1 id="analysis-configurator-title">Run analysis</h1>
-          <p>Choose one immutable revision and the scanner coverage that should produce its next report.</p>
+          <p>Choose a revision and the scanners to include in the next report.</p>
         </div>
         <Button disabled={busy} onClick={close}>Back to report</Button>
       </header>
@@ -417,11 +417,10 @@ export function ProjectLauncher({
         <section className="analysis-mode-picker">
           <header>
             <span className="eyebrow">RUN ANALYSIS</span>
-            <h2>What do you want to analyze?</h2>
+            <h2>Choose how to run the analysis</h2>
             <p>
-              Repeat your last revision with every available scanner in one
-              click, or explicitly choose a branch, pull request, commit, and
-              scanner coverage.
+              Repeat your last analysis with all applicable scanners, or choose
+              a branch, pull request, commit, and scanner set.
             </p>
           </header>
           <div className="analysis-mode-options">
@@ -430,8 +429,8 @@ export function ProjectLauncher({
               <span>
                 <strong>Fast analysis</strong>
                 <small>
-                  Reuse your last revision and run every scanner available for
-                  it. With no history, use{" "}
+                  Reuse your last revision and run every applicable scanner.
+                  If there is no previous run, use{" "}
                   <code>{preferredBranch || "the preferred branch"}</code>.
                 </small>
                 <b>All scanners</b>
@@ -442,15 +441,15 @@ export function ProjectLauncher({
               <span>
                 <strong>Configure analysis</strong>
                 <small>
-                  Choose any available branch or pull request, or enter an exact
-                  commit, then choose scanners.
+                  Choose a branch or pull request, or enter a full commit SHA.
+                  Then select the scanners to run.
                 </small>
                 <b>Choose scope</b>
               </span>
             </button>
           </div>
           <p className="analysis-readonly-note">
-            Analysis is read-only. Results are published here automatically.
+            Analysis is read-only. The completed report appears here automatically.
           </p>
         </section>
       )}
@@ -490,8 +489,8 @@ export function ProjectLauncher({
             ]}
           />
           <p className="analysis-configurator-intro">
-            Choose the code and scanners. Before analysis begins, the workspace
-            resolves your selection to an exact commit.
+            Choose the code and scanners. Before the run begins, your selection
+            is resolved to an exact commit.
           </p>
           {error && (
             <Alert
@@ -523,10 +522,10 @@ export function ProjectLauncher({
             <section className="revision-choice">
               <header>
                 <span>Recommended</span>
-                <h3>Enter the full commit SHA</h3>
+                <h3>Enter a full commit SHA</h3>
                 <p>
-                  A full 40-character SHA identifies the exact code you intend
-                  to analyze and cannot move after selection.
+                  A 40-character SHA identifies one fixed revision and cannot
+                  move after you select it.
                 </p>
               </header>
               <Input
@@ -548,7 +547,7 @@ export function ProjectLauncher({
                 <Alert
                   type="warning"
                   showIcon
-                  title="Enter all 40 hexadecimal characters."
+                  title="Enter a complete 40-character hexadecimal SHA."
                 />
               )}
               <div className="revision-fallback">
@@ -617,7 +616,7 @@ export function ProjectLauncher({
                 disabled={!validRevision || !inventory}
                 onClick={resolve}
               >
-                Resolve applicable scanners
+                Check applicable scanners
               </Button>
             </section>
           )}
@@ -627,8 +626,8 @@ export function ProjectLauncher({
                 <div>
                   <h3>Choose scanners</h3>
                   <p>
-                    Repository detection and reviewed overrides are applied
-                    before non-overridable organization guardrails.
+                    Repository detection and project overrides are applied first.
+                    Organization guardrails are applied last and cannot be overridden.
                   </p>
                 </div>
                 <Button
@@ -796,9 +795,9 @@ export function ProjectLauncher({
                   · {choices.length} in catalog
                 </strong>
                 <span>
-                  {unavailableCount} unavailable or irrelevant channel
-                  {unavailableCount === 1 ? " is" : "s are"} retained below with
-                  the exact reason.
+                  {unavailableCount} unavailable or inapplicable channel
+                  {unavailableCount === 1 ? " is" : "s are"} listed below with
+                  the reason.
                 </span>
               </div>
               <Collapse
@@ -917,7 +916,7 @@ export function ProjectLauncher({
                 <Alert
                   type="info"
                   showIcon
-                  title="External scanners included"
+                  title="External scanners selected"
                   description={
                     <Checkbox
                       checked={vendorConfirmed}
@@ -942,7 +941,7 @@ export function ProjectLauncher({
                   }
                   onClick={() => setStep(2)}
                 >
-                  Review exact revision
+                  Review selection
                 </Button>
               </Space>
             </section>
@@ -953,7 +952,7 @@ export function ProjectLauncher({
                 type="success"
                 showIcon
                 title="Ready to analyze"
-                description="The revision is fixed. Start analysis now; results are bound to the repository profile and routing plan shown below."
+                description="The revision and scanner set are fixed. Start the analysis when you are ready."
               />
               <Descriptions
                 size="small"
@@ -1081,16 +1080,15 @@ export function ProjectLauncher({
             >
               <header>
                 <span className="eyebrow">CATALOG ROUTING</span>
-                <h3>Full scanner portfolio</h3>
+                <h3>Scanner catalog</h3>
                 <p>
-                  All {preview.scanner_portfolio.proposal_count} portfolio tools
-                  are classified from catalog metadata and this immutable
-                  repository profile.
+                  All {preview.scanner_portfolio.proposal_count} tools are grouped
+                  using the catalog and this repository profile.
                 </p>
                 <small>
-                  <strong>Scope &amp; disclaimer:</strong> scanner coverage and
-                  advisory findings do not guarantee secure, compliant, or
-                  defect-free code.
+                  <strong>Coverage note:</strong> scanner results and advisory
+                  findings do not guarantee that the code is secure, compliant,
+                  or free of defects.
                 </small>
               </header>
               {portfolioBuckets.map((bucket) => (

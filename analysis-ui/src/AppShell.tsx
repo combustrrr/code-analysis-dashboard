@@ -41,7 +41,7 @@ export function AppShell({auth,children,status,canRun}:{auth?:Auth;children:Reac
  const projectHref=(view:ProjectView)=>projectId?routeHash({kind:'project',projectId,target,view}):routeHash({kind:'projects'});
  const follow=(destination:string,after?:()=>void)=>(event:ReactMouseEvent<HTMLAnchorElement>)=>{if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();after?.();navigateAppHash(destination);};
  const projectNavigation=projectId&&<>
-  <span className="shell-nav-label">Review evidence</span>
+  <span className="shell-nav-label">Project review</span>
   {projectViews.map(item=>{const destination=projectHref(item.key);return <a key={item.key} aria-label={item.label} title={item.label} className={activeView===item.key?'active':''} aria-current={activeView===item.key?'page':undefined} href={destination} onClick={follow(destination)}>{item.icon}<span>{item.label}</span></a>})}
  </>;
  useEffect(()=>{
@@ -66,8 +66,8 @@ export function AppShell({auth,children,status,canRun}:{auth?:Auth;children:Reac
  const closeMobileMenu=()=>setMobileMenuOpen(false);
  const signOut=()=>{message.destroy();auth?.signOut();};
  return <div className={`application-shell${route.kind==='projects'?' projects-shell':''}`}>
-  <aside className="shell-header" aria-label="Evidence workbench">
-   <div className="shell-product"><i aria-hidden="true"/><span><strong>Evidence Workbench</strong><small>AppSec case file</small></span></div>
+  <aside className="shell-header" aria-label="Security review workspace">
+   <div className="shell-product"><i aria-hidden="true"/><span><strong>Code Analysis</strong><small>Findings and coverage</small></span></div>
     <InstitutionalMarks className="shell-brand"/>
    <nav className="shell-links" aria-label="Workspace navigation">
     <a aria-label="Projects" title="Projects" className={route.kind==='projects'?'active':''} aria-current={route.kind==='projects'?'page':undefined} href={routeHash({kind:'projects'})} onClick={follow(routeHash({kind:'projects'}))}><FolderOpenOutlined/><span>Projects</span></a>

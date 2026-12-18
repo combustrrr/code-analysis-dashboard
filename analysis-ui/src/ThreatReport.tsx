@@ -48,7 +48,7 @@ export function ThreatReport({ reportPath, targetSha }: { reportPath: string; ta
     const detail = error.toLowerCase(); const expired = detail.includes('expired') || detail.includes('freshness'); const missing = detail.includes('not found') || detail.includes('unavailable');
     return <Alert showIcon type="warning" title={expired ? 'Report expired' : missing ? 'Report temporarily unavailable' : 'Report could not be retrieved'} description={<>{error} <Space><Button type="link" onClick={() => { refreshRepositoryReports(); setRetry(value => value + 1); }}>Refresh report</Button><Button type="link" onClick={() => { const route = parseAppRoute(); if (route.kind === 'project') navigateAppHash(routeHash({ kind: 'project', projectId: route.projectId, view: 'issues', target: route.target }),{preserveScroll:true}); }}>Return to findings</Button></Space></>} />;
   }
-  if (!report) return <JourneyState eyebrow="Opening report exports" title="Preparing report exports" description="The selected report remains fixed while its portable artifacts are retrieved." steps={['Revision','Report','Exports']} activeStep={1}/>;
+  if (!report) return <JourneyState eyebrow="Opening exports" title="Preparing report downloads" description="The selected report will not change while its files are retrieved." steps={['Revision','Report','Downloads']} activeStep={1}/>;
 
   const exportPdf = async (scope:ExportScope) => {
     pdfWorker.current?.terminate();setExporting(true);setExportProgress(0);setExportError('');
@@ -75,10 +75,10 @@ export function ThreatReport({ reportPath, targetSha }: { reportPath: string; ta
 
   return <section className="report-download-center" aria-label="Report downloads">
     {exportError && <Alert showIcon type="error" title="PDF export failed" description={`${exportError} JSON and Markdown downloads remain available.`} />}
-    {report.coverage.incomplete_channels.length > 0 && <Alert showIcon type="warning" title="This report has incomplete scanner coverage" description="The downloaded PDF identifies unavailable evidence explicitly and does not treat it as zero findings." />}
+    {report.coverage.incomplete_channels.length > 0 && <Alert showIcon type="warning" title="Some scanners did not complete" description="The PDF lists unavailable scanner results separately instead of counting them as zero findings." />}
     <Card className="report-download-card">
       <div className="report-download-main">
-        <div><span className="eyebrow">ISSUES REPORT · PDF</span><h3>Complete issues report</h3><p>A portable document containing all {report.findings.length.toLocaleString()} retained findings, source locations, scanner attribution, remediation guidance, limitations, and immutable provenance.</p></div>
+        <div><span className="eyebrow">FINDINGS REPORT · PDF</span><h3>Complete findings report</h3><p>Download all {report.findings.length.toLocaleString()} findings with their source locations, scanners, remediation guidance, coverage limits, and revision details.</p></div>
         <Space><Button type="primary" icon={<FilePdfOutlined />} loading={exporting} onClick={()=>exportPdf('complete')}>{exporting ? `Building PDF ${exportProgress}%` : 'Download complete PDF'}</Button>{exporting&&<Button onClick={cancelPdf}>Cancel</Button>}</Space>
       </div>
       <dl className="report-download-facts">
@@ -90,8 +90,8 @@ export function ThreatReport({ reportPath, targetSha }: { reportPath: string; ta
         <div><dt>Findings</dt><dd>{report.metrics.findings_total.toLocaleString()}</dd></div>
       </dl>
     </Card>
-    <Card className="report-filter-export" title="Build a filtered issues report">
-      <p>Select the evidence scope to include. The PDF records these filters, the selected finding count, and the immutable report identity.</p>
+    <Card className="report-filter-export" title="Create a filtered findings report">
+      <p>Choose which findings to include. The PDF records the filters, selected count, and report identity.</p>
       <div className="report-export-filters">
         <Input aria-label="Report search" placeholder="Search title, message, file, rule, or scanner" allowClear value={filters.query} onChange={event=>setFilter('query',event.target.value)}/>
         <MultiValuePicker label="Report severities" itemName="severity" options={values(report.findings.map(f=>f.severity)).map(option=>String(option.value))} value={selectedValues(filters.severity)} onChange={severity=>setFilters(current=>({...current,severity}))}/>
@@ -104,12 +104,12 @@ export function ThreatReport({ reportPath, targetSha }: { reportPath: string; ta
       </div>
       <div className="report-filter-actions"><strong>{selected.length.toLocaleString()} of {report.findings.length.toLocaleString()} findings selected</strong><Space wrap><Button onClick={()=>setFilters({})} disabled={!active}>Clear report filters</Button><Button type="primary" icon={<FilePdfOutlined/>} loading={exporting} disabled={!active||!selected.length} onClick={()=>exportPdf('filtered')}>Download filtered PDF</Button>{exporting&&<Button onClick={cancelPdf}>Cancel</Button>}</Space></div>
       <span className="sr-only" aria-live="polite">{exporting?`PDF generation ${exportProgress} percent complete.`:exportError}</span>
-      {!active&&<small>Choose at least one filter to create a scoped report. The complete PDF remains available above.</small>}
+      {!active&&<small>Choose at least one filter to create a filtered report. The complete PDF remains available above.</small>}
     </Card>
     <Card className="report-machine-exports" title="Machine-readable exports">
-      <p>Use these source artifacts for audit, automation, or offline review.</p>
+      <p>Use these files for audits, automation, or offline review.</p>
       <Space wrap><Button icon={<DownloadOutlined />} onClick={() => download('threat-report.json', JSON.stringify(report, null, 2), 'application/json')}>Download JSON</Button><Button icon={<DownloadOutlined />} disabled={!markdown} loading={!markdown} onClick={() => download('threat-report.md', markdown, 'text/markdown')}>Download Markdown</Button></Space>
     </Card>
-    <p className="report-investigation-link">Need to search, filter, or inspect source evidence? <Button type="link" onClick={() => { const route = parseAppRoute(); if (route.kind === 'project') navigateAppHash(routeHash({ kind: 'project', projectId: route.projectId, view: 'issues', target: route.target }),{preserveScroll:true}); }}>Open Issues</Button></p>
+    <p className="report-investigation-link">Want to inspect a finding or its source? <Button type="link" onClick={() => { const route = parseAppRoute(); if (route.kind === 'project') navigateAppHash(routeHash({ kind: 'project', projectId: route.projectId, view: 'issues', target: route.target }),{preserveScroll:true}); }}>Open Findings</Button></p>
   </section>;
 }

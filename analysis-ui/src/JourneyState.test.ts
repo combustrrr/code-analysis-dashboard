@@ -27,7 +27,7 @@ describe('JourneyState',()=>{
     const route=renderToStaticMarkup(createElement(JourneyState,{eyebrow:'Opening workspace',title:'Preparing your projects',description:'Loading the project register.',size:'route'}));
     const panel=renderToStaticMarkup(createElement(JourneyState,{eyebrow:'Opening workspace',title:'Preparing your projects',description:'Loading the project register.'}));
     expect(route).toContain('Code Analysis');
-    expect(route).toContain('Evidence workbench');
+    expect(route).toContain('Security review workspace');
     expect(route).toContain('<main');
     expect(route).toContain('<h1>Preparing your projects</h1>');
     expect(panel).not.toContain('journey-state-brand');

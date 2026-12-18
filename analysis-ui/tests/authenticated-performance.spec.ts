@@ -37,7 +37,7 @@ test('authenticated route handoff remains intentional from large to small screen
   const handoff=page.locator('.journey-state-route');
   await expect(handoff).toBeVisible();
   await expect(handoff.getByRole('heading',{name:'Preparing the selected evidence view'})).toBeVisible();
-  await expect(handoff.getByRole('list',{name:'Current handoff'}).getByRole('listitem')).toHaveCount(3);
+  await expect(handoff.getByRole('list',{name:'Current progress'}).getByRole('listitem')).toHaveCount(3);
   expect(await handoff.locator('[aria-current="step"] span').evaluate(element=>getComputedStyle(element).animationName)).not.toBe('none');
   for(const viewport of [{width:1440,height:900},{width:900,height:800},{width:390,height:844}]){
     await page.setViewportSize(viewport);

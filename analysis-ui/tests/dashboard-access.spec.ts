@@ -65,7 +65,7 @@ test('public welcome page explains the evidence workflow at desktop and mobile w
  await expect(page.getByRole('group',{name:'Institutional contributors'})).toBeVisible();
  await expect(page.getByAltText('IIT Bombay Trust Lab')).toBeVisible();
  await expect(page.getByAltText('Mphasis')).toBeVisible();
- await expect(page.getByRole('heading',{name:'Security evidence—bound to the exact revision.'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Security findings tied to the exact revision.'})).toBeVisible();
  await expect(page.locator('.landing-copy > p').first()).toBeVisible();
  await expect(page.locator('body')).not.toContainText('Agentic Kibana');
  await expect(page.locator('body')).not.toContainText('Code Analysis Dashboard');
@@ -74,11 +74,11 @@ test('public welcome page explains the evidence workflow at desktop and mobile w
  await page.goto(deepLink);
  await page.reload();
  expect(await page.evaluate(()=>performance.getEntriesByType('resource').some(entry=>entry.name.includes('WorkspaceApp')||entry.name.includes('ProjectsApp')))).toBe(false);
- await expect(page.getByRole('heading',{name:'Security evidence—bound to the exact revision.'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Security findings tied to the exact revision.'})).toBeVisible();
  expect(new URL(page.url()).hash).toBe(deepLink.slice(1));
- await expect(page.getByLabel('Requested destination')).toContainText('Issue evidence');
+ await expect(page.getByLabel('Requested destination')).toContainText('Finding details');
  await expect(page.getByLabel('Requested destination')).not.toContainText('Code Analysis');
- await page.getByRole('link',{name:'Evidence model',exact:true}).click();
+ await page.getByRole('link',{name:'How it works',exact:true}).click();
  expect(new URL(page.url()).hash).toBe(deepLink.slice(1));
  await expect.poll(()=>page.locator('#product-tour').evaluate(element=>Math.round(element.getBoundingClientRect().top))).toBeLessThan(100);
  await page.locator('.auth-entry-product').click();
@@ -99,7 +99,7 @@ test('public welcome page explains the evidence workflow at desktop and mobile w
  await expect(page.locator('body')).not.toContainText('Woven by Toyota');
  await expect(page.locator('body')).not.toContainText('Google Fonts');
  await expect(page.getByText('Findings are scanner observations, not confirmed defects.')).toBeVisible();
- await expect(page.getByText(/repository writes require a separate explicit action/)).toBeVisible();
+ await expect(page.getByText(/Repository changes require explicit approval/)).toBeVisible();
  await expect(page.getByRole('button',{name:'Sign in with GitHub'})).toHaveCount(2);
  await expect(page.locator('.landing-actions').getByRole('button',{name:'Sign in with GitHub'})).toBeEnabled();
  const themeTargets=await page.locator('.appearance-toggle button').evaluateAll(buttons=>buttons.map(button=>({width:button.getBoundingClientRect().width,height:button.getBoundingClientRect().height})));
@@ -356,12 +356,12 @@ test('GitHub sign-in presents one stable confirmation state',async({page,context
  });
  await page.goto('/#/projects');
  await page.locator('.landing-actions').getByRole('button',{name:/Sign in with GitHub/}).click();
- await expect(page.locator('.auth-transition-panel')).toContainText('Confirming GitHub access');
- await expect(page.locator('.auth-transition-panel')).toContainText('opaque, short-lived application session');
+ await expect(page.locator('.auth-transition-panel')).toContainText('Confirming your GitHub account');
+ await expect(page.locator('.auth-transition-panel')).toContainText('opaque, short-lived session');
  await expect(page.locator('.auth-transition-header .auth-entry-product')).not.toHaveAttribute('href','/');
  await expect(page.locator('.auth-transition-footer .institutional-marks')).not.toHaveAttribute('href');
  await expect(page.locator('.auth-transition-steps li')).toHaveCount(3);
- await expect(page.locator('.auth-transition-steps .is-active')).toContainText('Verify access');
+ await expect(page.locator('.auth-transition-steps .is-active')).toContainText('Repository access');
  await expect(page.locator('.landing-hero')).toHaveCount(0);
  await expect(page.locator('.auth-transition-panel')).toBeVisible();
  const transitionBox=await page.locator('.auth-transition-panel').boundingBox();
@@ -449,7 +449,7 @@ test('cancellation and exchange failures stay on the public shell',async({page,c
   await page.locator('.landing-actions').getByRole('button',{name:/Sign in with GitHub/}).click();
   await expect(page.getByText(/needs collaborator access from the repository owner/)).toBeVisible();
   await expect(page.locator('.auth-transition-message')).toHaveAttribute('role','alert');
-  await expect(page.getByRole('button',{name:'Start sign-in again'})).toBeFocused();
+  await expect(page.getByRole('button',{name:'Sign in again'})).toBeFocused();
   // CI can reach this state while the entry motion is still in flight. Keep the
   // audit deterministic and prove text remains compliant at mid-animation.
   const frozenEntryMotion=await page.locator('.auth-entry-kicker').evaluate(element=>{
@@ -465,12 +465,12 @@ test('cancellation and exchange failures stay on the public shell',async({page,c
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expect(page.getByRole('heading',{name:'Projects'})).toHaveCount(0);
-  await page.getByRole('button',{name:'Start sign-in again'}).click();
+  await page.getByRole('button',{name:'Sign in again'}).click();
   await expect(page.getByText('GitHub sign-in was cancelled. Retry when you are ready.')).toBeVisible();
   await expect(page.getByRole('heading',{name:'Projects'})).toHaveCount(0);
-  await page.getByRole('button',{name:'Start sign-in again'}).click();
+  await page.getByRole('button',{name:'Sign in again'}).click();
  await expect(page.getByText('GitHub sign-in was interrupted. Start sign-in again.')).toBeVisible();
-  await expect(page.getByRole('button',{name:'Start sign-in again'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Sign in again'})).toBeVisible();
  await expect(page.getByText('private store diagnostic')).toHaveCount(0);
  expect(sessionChecks).toBe(0);expect(reportRequests).toBe(0);
 });
@@ -496,7 +496,7 @@ test('a revoked workspace API request clears the session immediately',async({pag
   revoked=true;
    await page.locator('.landing-actions').getByRole('button',{name:/Sign in with GitHub/}).click();
    await expect(page.getByText(/needs collaborator access from the repository owner/)).toBeVisible();
-  await expect(page.getByRole('button',{name:'Start sign-in again'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Sign in again'})).toBeVisible();
   expect(reportRequests).toBe(0);
  });
 
@@ -603,9 +603,9 @@ test('repository deep links open the authenticated workspace with a shared theme
   throw new Error(`Unexpected request ${url.pathname}`);
  });
  await page.goto('/#/projects');
- await expect(page.getByRole('heading',{name:'Security evidence—bound to the exact revision.'})).toBeVisible();
- await expect(page.getByLabel('Requested destination')).toContainText('Project register');
- await expect(page.getByText(/repository writes require a separate explicit action/)).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Security findings tied to the exact revision.'})).toBeVisible();
+ await expect(page.getByLabel('Requested destination')).toContainText('Projects');
+ await expect(page.getByText(/Repository changes require explicit approval/)).toBeVisible();
  await expect(page.locator('html')).toHaveAttribute('data-theme','dark');
  await page.getByText('Light',{exact:true}).click();
  await expect(page.locator('html')).toHaveAttribute('data-theme','light');
@@ -818,7 +818,7 @@ test('GitHub rate-limit and permission ambiguity retain the tab session for retr
  await page.goto('/#/projects');
  await expect(page.getByText('GitHub is temporarily limiting access checks. Retry shortly.')).toBeVisible();
  expect(await page.evaluate(()=>sessionStorage.getItem('analysis-auth-session'))).toBe(handle);
- await expect(page.getByRole('button',{name:'Retry access check'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Check access again'})).toBeVisible();
 });
 
 test('authorized user follows one repository project from selection through publication',async({page,context})=>{
@@ -882,12 +882,12 @@ test('authorized user follows one repository project from selection through publ
     await expect(page.locator('.project-record')).toHaveCount(2);
     const cardGeometry=await page.locator('.project-record').evaluateAll(cards=>cards.map(card=>{const title=card.querySelector('h2')!.getBoundingClientRect(),state=card.querySelector('.project-state')!.getBoundingClientRect();return{height:card.getBoundingClientRect().height,overlap:!(title.right<=state.left||title.left>=state.right||title.bottom<=state.top||title.top>=state.bottom),overflow:card.scrollWidth>card.clientWidth};}));
     expect(cardGeometry.every(card=>!card.overlap&&!card.overflow&&card.height<680)).toBe(true);
-    await expect(page.getByText('Read-only source')).toHaveCount(1);
-    await expect(page.getByText('Connected project')).toHaveCount(1);
+    await expect(page.getByText('Read-only repository')).toHaveCount(1);
+    await expect(page.getByText('Connected repository')).toHaveCount(1);
     const connected=page.locator('.project-record').filter({hasText:execution});
     await expect(connected).toContainText('Needs attention');
     await expect(connected).toContainText('Not reported');
-    await expect(connected).toContainText('Evidence unavailable');
+    await expect(connected).toContainText('Coverage unavailable');
     await expect(connected).not.toContainText('All reported channels are complete');
     await page.getByRole('link',{name:'Settings'}).click();
     await expect(page.locator('.settings-rail').getByRole('link',{name:/Projects/})).toHaveCount(0);
@@ -907,7 +907,7 @@ test('authorized user follows one repository project from selection through publ
   await page.getByRole('link',{name:'Run analysis'}).click();
   await page.getByRole('button',{name:/Configure analysis/}).click();
   await page.getByLabel('Full commit SHA').fill(sha);
-  await page.getByRole('button',{name:'Resolve applicable scanners'}).click();
+  await page.getByRole('button',{name:'Check applicable scanners'}).click();
   await expect(page.getByText('1 selected · 2 applicable · 3 in catalog')).toBeVisible();
   await expect(page.getByText('All 3 catalog channels')).toBeVisible();
   await expect(page.getByText('No Go module is present.')).toBeVisible();
@@ -920,10 +920,10 @@ test('authorized user follows one repository project from selection through publ
   expect(scannerGeometry.scrollWidth).toBeLessThanOrEqual(scannerGeometry.clientWidth);
   await page.setViewportSize({width:1536,height:720});
   await page.getByRole('button',{name:'Select all applicable scanners'}).click();
-  await expect(page.getByText('External scanners included')).toBeVisible();
-  await expect(page.getByRole('button',{name:'Review exact revision'})).toBeDisabled();
+  await expect(page.getByText('External scanners selected')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Review selection'})).toBeDisabled();
   await page.getByText(/Include snyk/).click();
-  await expect(page.getByRole('button',{name:'Review exact revision'})).toBeEnabled();
+  await expect(page.getByRole('button',{name:'Review selection'})).toBeEnabled();
   await page.keyboard.press('Escape');
    expect(new URL(page.url()).hash).toContain(`#/projects/${project}`);
   expect(new URL(page.url()).hash).not.toContain(source);
@@ -931,7 +931,7 @@ test('authorized user follows one repository project from selection through publ
   expect(launches).toBe(0);
   await page.getByRole('link',{name:'Run analysis'}).click();
   await page.getByRole('button',{name:/Fast analysis/}).click();
-  await page.getByRole('button',{name:'Analyze with all scanners'}).click();
+  await page.getByRole('button',{name:'Run all applicable scanners'}).click();
  await expect(page.locator('.analysis-progress-banner')).toContainText('ANALYSIS IN PROGRESS');
  await expect(page.getByRole('heading',{name:'Building the first reviewable report'})).toBeVisible();
  await expect(page.getByText('No empty or previous report is being presented as current evidence.')).toBeVisible();
@@ -945,8 +945,8 @@ test('authorized user follows one repository project from selection through publ
  await page.locator('.shell-links').getByRole('link',{name:'Findings'}).click();
  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
  await page.locator('.shell-links').getByRole('link',{name:'Coverage'}).click();
-  await expect(page.getByRole('heading',{name:'Enterprise scanner inventory'})).toBeVisible();
-  await page.getByRole('button',{name:'Manage isolated key'}).click();
+  await expect(page.getByRole('heading',{name:'Scanner catalog'})).toBeVisible();
+  await page.getByRole('button',{name:'Manage provider key'}).click();
   await expect(page.locator('#root')).toHaveAttribute('inert','');
   await expect(page.locator('#root')).toHaveAttribute('aria-hidden','true');
   await expect.poll(()=>page.evaluate(()=>Boolean(document.activeElement?.closest('[role="dialog"]')))).toBe(true);
@@ -966,8 +966,8 @@ test('authorized user follows one repository project from selection through publ
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('#root')).not.toHaveAttribute('inert','');
   await expect(page.locator('#root')).not.toHaveAttribute('aria-hidden','true');
-  await expect(page.getByRole('button',{name:'Manage isolated key'})).toBeVisible();
-  await page.getByRole('button',{name:'Manage isolated key'}).click();
+  await expect(page.getByRole('button',{name:'Manage provider key'})).toBeVisible();
+  await page.getByRole('button',{name:'Manage provider key'}).click();
   await expect(page.getByRole('button',{name:'Rotate key'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Revoke key'})).toBeVisible();
   const accessibility=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
