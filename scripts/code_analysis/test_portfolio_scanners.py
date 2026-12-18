@@ -19,6 +19,7 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
     checkmake,
     clean_sarif_path,
     conftest,
+    detect_secrets,
     dotenv_linter,
     editorconfig_checker,
     grype,
@@ -49,6 +50,31 @@ from scripts.code_analysis.adapters.portfolio_scanners import (
 
 
 class PortfolioScannerAdapterTests(unittest.TestCase):
+    def test_detect_secrets_excludes_git_metadata_without_hiding_tracked_source(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            native = source / 'native.json'
+            observed = []
+
+            def run(command, **_kwargs):
+                observed.extend(command)
+                return subprocess.CompletedProcess(command, 0, json.dumps({
+                    'version': '1.5.0', 'plugins_used': [],
+                    'results': {'src/app.py': [{'type': 'Fixture Secret',
+                                                'line_number': 4, 'is_verified': False}]},
+                }), '')
+
+            with patch('scripts.code_analysis.adapters.portfolio_scanners.subprocess.run',
+                       side_effect=run):
+                finding_row, = detect_secrets(['detect-secrets'], source, native)
+
+            self.assertIn('--exclude-files', observed)
+            exclusion = observed[observed.index('--exclude-files') + 1]
+            self.assertRegex('.git/FETCH_HEAD', exclusion)
+            self.assertNotRegex('src/app.py', exclusion)
+            self.assertEqual(finding_row['file'], 'src/app.py')
+            self.assertNotIn('secret_value', native.read_text(encoding='utf-8'))
+
     def test_secretlint_normalizes_text_severity_and_missing_location(self):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary)

@@ -37,6 +37,14 @@ uses Semantic Versioning.
 
 ### Security
 
+- Hardened browser navigation by rejecting non-HTTPS or credential-bearing scanner
+  attribution URLs and invalid GitHub sign-in service endpoints. Fork pull requests can no
+  longer enter the secret-backed hosted Claude review job, maintenance `workflow_run`
+  handling is restricted to default-branch runs from this repository, and
+  credentialless release builds no longer restore a mutable package-manager cache.
+- Detect-secrets now excludes Git administrative metadata from its all-files walk while
+  continuing to scan tracked source and fixtures, preventing `.git` state from entering
+  finding evidence or inflating secret results.
 - Upgraded Schemathesis to 4.36.3 and its hash-locked pytest runtime to 9.2.0. Snyk remains
   pinned to the latest stable 1.1309.1 release but is now fail-closed because that upstream
   bundle retains vulnerable semver 7.5.2; no unsupported transitive override is used.

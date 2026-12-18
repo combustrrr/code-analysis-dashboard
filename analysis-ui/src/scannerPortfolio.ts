@@ -154,6 +154,18 @@ const directCapability = (capability: string) =>
   !capability.startsWith("review:") &&
   !capability.startsWith("discovery:");
 
+export function safeExternalUrl(value?: string) {
+  if (!value) return undefined;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" && !parsed.username && !parsed.password
+      ? parsed.href
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function domainGroup(tool: PortfolioTool) {
   return tool.engine_type === "agentic_ai" || tool.engine_type === "hybrid"
     ? "AI Advisory"
@@ -326,6 +338,7 @@ export function classifyPortfolio(
   return portfolio.tools
     .map((tool) => {
       const match = applicability(tool, profile),
+        upstream_url = safeExternalUrl(tool.upstream_url),
         configured = channelConfigured(tool, channels),
         completeEvidence = channelHasCompleteEvidence(tool, channels),
         executionChannel = tool.channel
@@ -387,6 +400,7 @@ export function classifyPortfolio(
       }
       return {
         ...tool,
+        upstream_url,
         bucket,
         applicable: match.applicable,
         reason,

@@ -36,6 +36,11 @@ repository-owned governed reviewer or a structured Local Adversarial Review prev
 hosted quota from becoming a merge dependency. All valid findings remain actionable;
 none of these routes replaces deterministic checks or maintainer approval.
 
+The optional secret-backed hosted Claude workflow runs automatically only for pull
+requests whose head repository is this repository. Fork pull requests use the
+credentialless deterministic gates and another Pluggable AI Review Gate route. Comment
+invocations remain restricted to repository owners, members, and collaborators.
+
 Maintainers may also run a subscription-authenticated Claude Code CLI review locally,
 using the exact pull-request diff and a bounded model/effort setting, then include its
 sanitized findings in the selected review evidence. This local aid is optional and is

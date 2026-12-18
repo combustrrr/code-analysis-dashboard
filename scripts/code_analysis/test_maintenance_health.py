@@ -260,6 +260,7 @@ class MaintenanceHealthTests(unittest.TestCase):
             "refs/heads/main",
         )
         self.assertIn("head_repository.full_name", workflow["jobs"]["evaluate"]["if"])
+        self.assertIn("head_branch == github.event.repository.default_branch", workflow["jobs"]["evaluate"]["if"])
         self.assertIn("maintenance_health evaluate", serialized)
         self.assertIn("maintenance_health publish", serialized)
         self.assertNotIn("maintenance_health assert", serialized)

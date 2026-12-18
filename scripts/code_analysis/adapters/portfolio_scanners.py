@@ -703,7 +703,8 @@ def pip_audit(executable: list[str], source: Path, native: Path) -> list[dict]:
 
 def detect_secrets(executable: list[str], source: Path, native: Path) -> list[dict]:
     completed = subprocess.run(
-        [*executable, 'scan', '--all-files', '--force-use-all-plugins'], cwd=source,
+        [*executable, 'scan', '--all-files', '--force-use-all-plugins',
+         '--exclude-files', r'(^|[\\/])\.git([\\/]|$)'], cwd=source,
         text=True, capture_output=True, timeout=600, check=False, shell=False,
         env={**os.environ, 'NO_COLOR': '1'},
     )

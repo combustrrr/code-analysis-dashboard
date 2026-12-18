@@ -1,5 +1,5 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
-import {AUTH_PENDING_MS,AUTH_SESSION_KEY,clearSessionHandle,pendingAuthValid,readSessionHandle,safeReturnRoute,writeSessionHandle,type PendingAuth} from './authClient';
+import {AUTH_PENDING_MS,AUTH_SESSION_KEY,beginGitHubSignIn,clearSessionHandle,pendingAuthValid,readSessionHandle,safeReturnRoute,writeSessionHandle,type PendingAuth} from './authClient';
 import {decodeAuthError,decodeBootstrap} from './authContract';
 import {friendlyAuthError} from './useLaunchAuth';
 import bootstrap from './test-fixtures/auth-bootstrap-v1.json';
@@ -21,5 +21,9 @@ describe('tab-scoped auth storage',()=>{
   expect(safeReturnRoute(issueRoute)).toBe(issueRoute);
   expect(safeReturnRoute('#/projects/1360051890/report?target=current')).toBe('#/projects/1360051890/report?target=current');
   expect(safeReturnRoute('#/admin/escape')).toBe('#/projects');
+ });
+ it('rejects an untrusted sign-in endpoint before creating browser auth state',async()=>{
+  await expect(beginGitHubSignIn('javascript:alert(1)')).rejects.toThrow(/endpoint is invalid/);
+  expect(values.size).toBe(0);
  });
 });
