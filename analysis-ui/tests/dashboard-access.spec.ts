@@ -126,7 +126,7 @@ test('public welcome page explains the evidence workflow at desktop and mobile w
  expect(fittedAction!.y+fittedAction!.height).toBeLessThanOrEqual(790);
  await page.setViewportSize({width:390,height:844});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
- await expect(page.locator('html')).toHaveCSS('scroll-padding-top','60px');
+ await expect(page.locator('html')).toHaveCSS('scroll-padding-top','64px');
  await expect(page.locator('.auth-entry-layout > *')).toHaveCount(1);
  await page.locator('.auth-entry-trust .auth-entry-primary').focus();
  await page.keyboard.press('Shift+Tab');

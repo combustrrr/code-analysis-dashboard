@@ -178,7 +178,7 @@ export function ProjectLauncher({
       if (
         target instanceof Element &&
         target.closest(
-          'input, select, textarea, [role="combobox"], [role="listbox"], [aria-expanded="true"], .ant-select-dropdown',
+          'input:not([type]), input[type="text"], input[type="search"], input[list], select, textarea, [role="combobox"], [role="listbox"], [aria-expanded="true"], .ant-select-dropdown',
         )
       )
         return;

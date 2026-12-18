@@ -767,7 +767,7 @@
 
 @media (max-width: 600px) {
   :root:has(.auth-entry) {
-    scroll-padding-top: 60px;
+    scroll-padding-top: 64px;
   }
 
   .auth-entry {
