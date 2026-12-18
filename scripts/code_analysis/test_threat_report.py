@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts.code_analysis import threat_report
+from scripts.code_analysis.finding_trust import FindingTrustError, initial_trust, transition
 from scripts.code_analysis.threat_report import (
     enrich,
     load_catalog,
@@ -69,7 +70,8 @@ class ThreatReportTests(unittest.TestCase):
 
     def test_report_contains_positioning_and_channel_matrix(self):
         report = enrich(self.snapshot, self.identity, self.report)
-        self.assertIn('enabled and successfully completed', report['coverage']['positioning_statement'])
+        self.assertIn('scanner observations', report['coverage']['positioning_statement'])
+        self.assertIn('not confirmed vulnerabilities', report['coverage']['positioning_statement'])
         self.assertEqual(report['coverage']['summary']['completed_no_findings'], 1)
         self.assertEqual(report['coverage']['channel_matrix'][0]['raw_status'], 'COMPLETED')
         self.assertIn('Channel Matrix', markdown(report))
@@ -102,6 +104,45 @@ class ThreatReportTests(unittest.TestCase):
         self.assertEqual(report['findings'][0]['finding_id'], 'f1')
         self.assertEqual(report['scanner_evidence'][0]['finding_id'], 'f1')
         self.assertEqual(len(snapshot['canonical_findings']), 2)
+
+    def test_missing_historical_evidence_is_explicit_but_invalid_evidence_is_rejected(self):
+        historical = enrich(self.snapshot, self.identity, self.report)
+        self.assertEqual(historical['metrics']['findings_by_evidence_state'], {'incomplete': 2})
+        tampered = copy.deepcopy(self.snapshot)
+        tampered['canonical_findings'][0]['evidence'] = {'schema_version': 'finding-evidence-state-v1'}
+        with self.assertRaises(FindingTrustError):
+            enrich(tampered, self.identity, self.report)
+
+    def test_expired_accepted_risk_is_explicit_in_json_and_markdown(self):
+        snapshot = copy.deepcopy(self.snapshot)
+        evidence = initial_trust(
+            finding_id='f1', repository='owner/repo', path='app.py',
+            evidence_source='DETERMINISTIC', scanner_families=['Gitleaks'],
+            scanner_versions=['1.0'], observation_ids=['scan:1'],
+            run={'commit_sha':'a'*40,'branch':'main','workflow_run_id':1,
+                 'workflow_run_attempt':1,'tooling_sha':'b'*40,
+                 'profile_digest':'c'*64,'policy_digest':'d'*64,
+                 'generated_at':'2026-10-02T00:00:00Z'})
+        context = evidence['transition_history'][-1]
+        common = {key: context[key] for key in (
+            'source_identity', 'scanner_identity', 'policy_identity')}
+        evidence = transition(
+            evidence,to_state='confirmed',actor='reviewer:1',
+            occurred_at='2026-10-02T01:00:00Z',reason='Confirmed impact.',
+            supporting_evidence_refs=['scan:1'],authorized_reviewer=True,
+            authorization_ref='review:1',**common)
+        evidence = transition(
+            evidence,to_state='accepted_risk',actor='reviewer:1',
+            occurred_at='2026-10-02T02:00:00Z',reason='Temporary waiver.',
+            supporting_evidence_refs=['scan:1'],authorized_reviewer=True,
+            authorization_ref='review:2',expires_at='2026-10-03T00:00:00Z',**common)
+        snapshot['canonical_findings'][0]['evidence'] = evidence
+        report = enrich(snapshot,self.identity,{**self.report,'report_generation_timestamp':'2026-10-04T00:00:00Z'})
+        self.assertEqual(report['findings'][0]['effective_evidence_state'],'confirmed')
+        self.assertEqual(report['findings'][0]['evidence']['state'],'accepted_risk')
+        output = markdown(report)
+        self.assertIn('Effective evidence state: **confirmed**',output)
+        self.assertIn('Recorded evidence state: **accepted_risk**',output)
 
 
 if __name__ == '__main__':

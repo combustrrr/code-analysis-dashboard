@@ -14,6 +14,11 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 
+try:
+    from scripts.code_analysis.finding_trust import effective_state, initial_trust, validate_trust
+except ModuleNotFoundError:  # direct script execution from scripts/code_analysis
+    from finding_trust import effective_state, initial_trust, validate_trust
+
 SCHEMA_VERSION = "2"
 IDENTITY_VERSION = "sid-v1"
 SEVERITY_RANK = {"CRITICAL": 5, "HIGH": 4, "MEDIUM": 3, "LOW": 2, "INFO": 1}
@@ -226,6 +231,17 @@ def canonicalize(raw_findings: list[dict[str, Any]], repository: str, run: dict[
             "first_seen": str(primary.get("first_seen") or run.get("generated_at") or "<NONE>"),
             "evidence_source": lane,
         }
+        canonical["evidence"] = initial_trust(
+            finding_id=sid,
+            repository=repository,
+            path=canonical["file"],
+            evidence_source=lane,
+            scanner_families=families,
+            scanner_versions=[str(row["tool_version"]) for row in member_observations
+                              if str(row["tool_version"]) not in {"", "<NONE>"}],
+            observation_ids=canonical["observation_ids"],
+            run=run,
+        )
         if lane == "AI_ADVISORY" and isinstance(primary.get("ai_advisory"), dict):
             canonical["ai_advisory"] = dict(primary["ai_advisory"])
         findings.append(canonical)
@@ -275,9 +291,20 @@ def build_snapshot(current: dict[str, Any], channel_status: dict[str, Any],
     observed_ids = [row.get("observation_id") for row in observations]
     if len(referenced) != len(observations) or sorted(referenced) != sorted(observed_ids):
         raise EvidenceError("canonical finding and observation counts do not reconcile")
+    try:
+        for finding in findings:
+            validate_trust(finding.get("evidence"))
+    except ValueError as exc:
+        raise EvidenceError(f"canonical finding trust evidence is invalid: {exc}") from exc
     deterministic = [row for row in findings if row.get("evidence_source") != "AI_ADVISORY"]
     advisories = [row for row in findings if row.get("evidence_source") == "AI_ADVISORY"]
     generated_at = str(run.get("generated_at") or datetime.now(UTC).isoformat())
+    try:
+        evidence_as_of = datetime.fromisoformat(generated_at.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise EvidenceError("snapshot generation timestamp is invalid") from exc
+    if evidence_as_of.tzinfo is None:
+        raise EvidenceError("snapshot generation timestamp must be timezone-aware")
     snapshot_key = "\0".join((repository, commit, str(run.get("branch") or ""), generated_at,
                                *sorted(str(row["sha256"]) for row in artifact_hashes)))
     return {
@@ -298,6 +325,11 @@ def build_snapshot(current: dict[str, Any], channel_status: dict[str, Any],
         "canonical_findings": deterministic,
         "ai_advisories": advisories,
         "observations": observations,
+        "evidence_state_counts": dict(Counter(
+            effective_state(row["evidence"], now=evidence_as_of) for row in findings)),
+        "source_classification_counts": dict(Counter(
+            row["evidence"]["source_classification"] for row in findings)),
+        "gate_candidate_count": sum(bool(row["evidence"]["gate_candidate"]) for row in findings),
         "publishable": not incomplete,
     }
 
@@ -327,20 +359,27 @@ def effective_triage(registry: dict[str, Any], now: datetime | None = None) -> d
         stable_id = str(row["stable_id"])
         if stable_id in result:
             raise EvidenceError("duplicate triage decision")
+        reviewed_at: datetime | None = None
         if row.get("status") != "UNREVIEWED":
             required = ("reviewed_by", "reviewed_at", "rationale")
             if any(not row.get(field) for field in required):
                 raise EvidenceError("reviewed triage decision requires reviewer, timestamp, and rationale")
             try:
-                datetime.fromisoformat(str(row["reviewed_at"]).replace("Z", "+00:00"))
+                reviewed_at = datetime.fromisoformat(str(row["reviewed_at"]).replace("Z", "+00:00"))
             except ValueError as exc:
                 raise EvidenceError("reviewed triage decision has an invalid timestamp") from exc
-        effective = row["status"]
+            if reviewed_at.tzinfo is None:
+                raise EvidenceError("reviewed triage decision timestamp must be timezone-aware")
+            if row.get("status") == "ACCEPTED_RISK" and not row.get("expires_at"):
+                raise EvidenceError("accepted-risk triage decision requires an expiry")
+        effective = "UNREVIEWED" if reviewed_at is not None and reviewed_at > now else row["status"]
         if row.get("expires_at"):
             try:
                 expires = datetime.fromisoformat(str(row["expires_at"]).replace("Z", "+00:00"))
             except ValueError as exc:
                 raise EvidenceError("triage expiry has an invalid timestamp") from exc
+            if expires.tzinfo is None:
+                raise EvidenceError("triage expiry must be timezone-aware")
             if expires <= now:
                 effective = "UNREVIEWED"
         result[stable_id] = {**row, "effective_status": effective}

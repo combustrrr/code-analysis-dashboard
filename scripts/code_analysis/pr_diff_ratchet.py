@@ -5,7 +5,10 @@ from __future__ import annotations
 import fnmatch
 import re
 from collections import Counter
+from datetime import datetime
 from typing import Any
+
+from scripts.code_analysis.finding_trust import FindingTrustError, gate_eligibility, validate_trust
 
 
 SEVERITY_ORDER = {"UNKNOWN": -1, "INFO": 0, "LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
@@ -71,7 +74,8 @@ def _counts(rows: list[dict[str, Any]]) -> dict[str, int]:
 def _validate_identity(identity: dict[str, Any]) -> dict[str, Any]:
     required = {
         "repo_id", "repository", "branch_name", "pr_number", "head_sha", "base_sha",
-        "scan_key", "tooling_sha", "workflow_run_id", "workflow_run_attempt",
+        "scan_key", "tooling_sha", "profile_digest", "policy_digest",
+        "workflow_run_id", "workflow_run_attempt",
     }
     if not isinstance(identity, dict) or set(identity) != required:
         raise RatchetEvidenceError("ratchet identity must use the exact v1 field set")
@@ -83,7 +87,8 @@ def _validate_identity(identity: dict[str, Any]) -> dict[str, Any]:
             or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", str(identity["repository"]))
             or not isinstance(identity["branch_name"], str) or not identity["branch_name"]
             or len(identity["branch_name"]) > 255 or any(not SHA.fullmatch(str(identity[key])) for key in ("head_sha", "base_sha", "tooling_sha"))
-            or not DIGEST.fullmatch(str(identity["scan_key"]))):
+            or any(not DIGEST.fullmatch(str(identity[key])) for key in
+                   ("scan_key", "profile_digest", "policy_digest"))):
         raise RatchetEvidenceError("ratchet identity values are invalid")
     return identity
 
@@ -92,7 +97,9 @@ def _sarif_result(row: dict[str, Any]) -> dict[str, Any]:
     level = {"CRITICAL": "error", "HIGH": "error", "MEDIUM": "warning",
              "LOW": "note", "INFO": "note", "UNKNOWN": "note"}[row["severity"]]
     rule = str(row.get("rule_id") or row.get("concept") or "canonical-finding")[:256]
-    message = str(row.get("message") or row.get("title") or "Net-new code analysis finding")[:2000]
+    evidence_state = (row.get("gate_eligibility") or {}).get("evidence_state", "incomplete")
+    message = str(row.get("message") or row.get("title") or "Net-new code analysis observation")[:1900]
+    message = f"[{str(evidence_state).replace('_', ' ').title()} observation] {message}"
     physical = {"artifactLocation": {"uri": row["file"]}}
     if row["start_line"]:
         physical["region"] = {"startLine": row["start_line"]}
@@ -102,16 +109,28 @@ def _sarif_result(row: dict[str, Any]) -> dict[str, Any]:
         "message": {"text": message},
         "locations": [{"physicalLocation": physical}],
         "partialFingerprints": {"codeAnalysisFindingId/v1": row["id"]},
-        "properties": {"classification": "net_new", "canonicalSeverity": row["severity"]},
+        "properties": {"classification": "net_new", "canonicalSeverity": row["severity"],
+                       "evidenceState": evidence_state,
+                       "sourceClassification": (row.get("gate_eligibility") or {}).get("source_classification", "unknown"),
+                       "gateEligible": bool((row.get("gate_eligibility") or {}).get("eligible")),
+                       "gateReasons": (row.get("gate_eligibility") or {}).get("reasons", [])},
     }
 
 
 def build_ratchet(*, current_findings: object, baseline_findings: object | None,
                   identity: dict[str, Any], mode: str = "advisory",
                   severity_threshold: str = "high", exclude_paths: list[str] | None = None,
-                  baseline_scan_key: str | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
+                  baseline_scan_key: str | None = None, report_complete: bool,
+                  exact_source: bool, provenance_complete: bool,
+                  evaluated_at: str) -> tuple[dict[str, Any], dict[str, Any]]:
     """Classify canonical findings and return the bounded ratchet document plus SARIF."""
     identity = _validate_identity(identity)
+    try:
+        evaluation_time = datetime.fromisoformat(evaluated_at.replace("Z", "+00:00"))
+    except (AttributeError, ValueError) as exc:
+        raise RatchetEvidenceError("ratchet evaluation time is invalid") from exc
+    if evaluation_time.tzinfo is None:
+        raise RatchetEvidenceError("ratchet evaluation time must be timezone-aware")
     if mode not in MODES or severity_threshold.upper() not in THRESHOLD_SEVERITIES:
         raise RatchetEvidenceError("ratchet mode or severity threshold is invalid")
     exclusions = sorted(set(exclude_paths or []))
@@ -133,16 +152,45 @@ def build_ratchet(*, current_findings: object, baseline_findings: object | None,
     fixed = [baseline[key] for key in fixed_ids]
     existing = [current[key] for key in existing_ids]
     threshold = SEVERITY_ORDER[severity_threshold.upper()]
-    # An unclassified net-new finding cannot be proven below the configured threshold.
-    # Advisory mode remains non-blocking, while enforcing mode fails closed.
-    blockers = [row for row in net_new if row["severity"] == "UNKNOWN"
-                or SEVERITY_ORDER[row["severity"]] >= threshold]
+    finding_evidence_complete = True
+    integrity_reasons = {
+        "report_incomplete", "source_identity_mismatch", "provenance_incomplete",
+        "finding_source_identity_mismatch", "finding_tooling_identity_mismatch",
+        "finding_profile_identity_mismatch", "finding_policy_identity_mismatch",
+    }
+    for row in net_new:
+        trust = None
+        try:
+            trust = validate_trust(row.get("evidence"))
+        except FindingTrustError:
+            finding_evidence_complete = False
+        meets_threshold = (row["severity"] == "UNKNOWN"
+                           or SEVERITY_ORDER[row["severity"]] >= threshold)
+        row["gate_eligibility"] = gate_eligibility(
+            row, report_complete=report_complete, exact_source=exact_source,
+            provenance_complete=provenance_complete, net_new=True,
+            meets_threshold=meets_threshold, expected_identity=identity,
+            as_of=evaluation_time,
+        )
+        reasons = set(row["gate_eligibility"]["reasons"])
+        if reasons & integrity_reasons:
+            finding_evidence_complete = False
+        if trust is not None and (trust["state"] == "incomplete" or
+                                  trust["source_classification"] == "unknown" or
+                                  {"incomplete_evidence", "missing_stable_identity"}
+                                  & set(trust["gate_reasons"])):
+            finding_evidence_complete = False
+    if evidence_state == "complete" and (not finding_evidence_complete or not report_complete
+                                          or not exact_source or not provenance_complete):
+        evidence_state = "incomplete_finding_evidence"
+    blockers = [row for row in net_new if row["gate_eligibility"]["eligible"]]
     conclusion = ("incomplete" if evidence_state != "complete" else
                   "failure" if mode == "enforcing" and blockers else
                   "neutral" if mode == "advisory" and blockers else "success")
     document = {
         "schema_version": "pr-diff-ratchet-v1",
         "identity": identity,
+        "evaluated_at": evaluated_at,
         "baseline_scan_key": baseline_scan_key if baseline_complete else None,
         "evidence_state": evidence_state,
         "mode": mode,

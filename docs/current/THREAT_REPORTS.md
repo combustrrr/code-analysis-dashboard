@@ -2,11 +2,11 @@
 
 The dashboard publishes a deterministic Threat Report for each newly collected
 analysis. Threat Report is a security-oriented view that also includes dependency,
-infrastructure, quality, reliability, advisory, and unknown findings.
+infrastructure, quality, reliability, advisory, and unknown observations.
 
 ## Contents
 
-- Finding severity and category
+- Evidence state, source classification, scanner-reported severity, and category
 - Scanner message, file, and source line
 - Catalog-backed explanation, potential impact, and remediation steps
 - Scanner/AI evidence provenance and catalog/fallback guidance provenance
@@ -14,14 +14,21 @@ infrastructure, quality, reliability, advisory, and unknown findings.
 - Analysis request identity and report-generation timestamp
 
 Reports are generated during publication from the existing normalized canonical
-findings. The report layer does not rediscover or deduplicate findings. Guidance is
+observations. The report layer does not rediscover or deduplicate observations. Guidance is
 advisory and does not generate or apply patches.
 
 Every report is revision-bound evidence, not a statement about the latest default
 branch. Reconciliation must compare its repository, target SHA, tooling SHA, coverage
 state, and truncation state with current source before treating its counts as current.
-Deliberate security canaries and scanner benchmark seeds remain labeled test evidence and
-must not be presented as production vulnerabilities.
+Deliberate security canaries and scanner benchmark seeds remain labeled validation
+evidence and must not be presented as production vulnerabilities or gate-eligible rows.
+
+`threat-report-v2` carries the strict `finding-evidence-state-v1` object on every
+retained row. Scanner output begins as observed. Only an authorized transition can record
+confirmation. Review transitions retain a digest-bound authorization evidence reference.
+JSON, Markdown, and PDF show the same state and source classification.
+Reports created before this contract remain readable as historical evidence, but their
+rows are incomplete and cannot be inferred as confirmed.
 
 For large analyses, the Threat Report keeps complete counts and includes the
 highest-priority finding details that fit its item and byte limits. It displays
@@ -39,7 +46,7 @@ guidance catalog version, and generator version. The dashboard supports authenti
 private links, JSON download, Markdown download, and generated PDF download.
 
 Reports preserve secret redaction and treat scanner-controlled values as untrusted
-text. Incomplete channels remain visible and are not interpreted as zero findings.
+text. Incomplete channels remain visible and are not interpreted as zero observations.
 Future provider-generated AI rows must pass the strict Phase 2A output gate and retained-
 text DLP before they may enter this advisory surface; malformed output never reaches the
 report. This contract does not claim that a live provider is configured.
@@ -48,7 +55,7 @@ The screen is optimized for review and export: severity colors, coverage status 
 responsive tables, and high-contrast light/dark themes are provided by the Threat Report
 view. PDF output is generated locally from the already fetched, authenticated report JSON;
 it does not call a PDF service or refetch evidence. Complete export always contains every
-retained finding. Filtered export freezes the active query, severity, category, scanner,
+retained observation. Filtered export freezes the active query, severity, evidence state, category, scanner,
 rule, file, directory, source location, and guidance
 filters at click time and is unavailable until at least one filter is active.
 

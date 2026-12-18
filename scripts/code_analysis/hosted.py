@@ -12,6 +12,7 @@ from typing import Any
 from urllib.parse import quote
 
 from scripts.code_analysis.dashboard import validate_snapshot
+from scripts.code_analysis.finding_trust import effective_state, evaluation_time, validate_trust
 from scripts.code_analysis.project_overview import build_project_overview
 from scripts.code_analysis.status_contract import is_not_run, is_report_incomplete
 from scripts.code_analysis.scan_identity import validate as validate_scan_identity
@@ -122,7 +123,11 @@ def build(snapshot: dict, identity: dict, output: Path, *, producer_repository: 
               "tooling_sha": tooling_sha, "producer_runs": runs,
               "status": "partial" if incomplete else "current", "incomplete_channels": incomplete,
               "publication_gate": snapshot["publication_gate"], "channels": channels,
-              "finding_count": snapshot["finding_count"], "observation_count": snapshot["observation_count"]}
+              "finding_count": snapshot["finding_count"], "observation_count": snapshot["observation_count"],
+              "finding_semantics": "scanner_observations_not_confirmed",
+              "evidence_state_counts": snapshot.get("evidence_state_counts", {}),
+              "source_classification_counts": snapshot.get("source_classification_counts", {}),
+              "gate_candidate_count": snapshot.get("gate_candidate_count", 0)}
     index, details = [], []
     findings = [*snapshot["canonical_findings"], *snapshot.get("ai_advisories", [])]
     def secret_observation(o):
@@ -135,6 +140,7 @@ def build(snapshot: dict, identity: dict, output: Path, *, producer_repository: 
         if fid in seen:
             raise ValueError("duplicate canonical identity")
         seen.add(fid)
+        evidence = validate_trust(finding.get("evidence"))
         origins = []
         for oid in finding["observation_ids"]:
             if oid not in observations:
@@ -151,6 +157,8 @@ def build(snapshot: dict, identity: dict, output: Path, *, producer_repository: 
                "rules": sorted({str(o["rule"]) for o in origins}),
                "observation_count": len(origins),
                "scanner_family_count": len(finding.get("supporting_scanner_families", [])),
+               "evidence": evidence,
+               "evidence_evaluated_at": report["report_generation_timestamp"],
                "page": len(details) // 100}
         if finding.get("evidence_source") == "AI_ADVISORY":
             row["provenance"] = "ai_agent"
@@ -187,6 +195,12 @@ def build(snapshot: dict, identity: dict, output: Path, *, producer_repository: 
         details.append(detail)
     for start in range(0, len(details), 100):
         write(output / "details" / f"{start // 100}.json", details[start:start + 100])
+    evidence_as_of = evaluation_time(report)
+    report["evidence_state_counts"] = dict(Counter(
+        effective_state(row["evidence"], now=evidence_as_of) for row in index))
+    report["source_classification_counts"] = dict(Counter(
+        row["evidence"]["source_classification"] for row in index))
+    report["gate_candidate_count"] = sum(bool(row["evidence"]["gate_candidate"]) for row in index)
     report["severities"] = dict(Counter(r["severity"] for r in index))
     write(output / "findings.json", index)
     write(output / "report.json", report)

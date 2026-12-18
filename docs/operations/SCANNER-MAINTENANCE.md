@@ -305,17 +305,45 @@ status evidence and remain operationally visible.
 
 ### Reviewed finding triage
 
+Scanner-native output first enters the canonical report as an `observed` row under
+`finding-evidence-state-v1`. Deterministic execution is not confirmation. Record any
+reproduction, confirmation, dispute, false positive, accepted risk, fix, or regression as
+an authorized, continuous state transition with the exact source, run and attempt,
+tooling/profile/policy identities, reason, actor, time, authorization evidence reference,
+and supporting evidence. Accepted risk requires an expiry. Missing metadata is
+`incomplete`, not clean evidence. Illegal, non-monotonic, or cross-repository history is
+invalid evidence and must stop publication rather than being relabeled as historical.
+
+The PR gate uses `finding_trust.gate_eligibility`; do not reproduce its logic inside a
+scanner adapter, workflow expression, or browser component. Synthetic fixtures, generated
+output, canaries, AI-only observations, external artifacts, stale revisions, incomplete
+channels, and historical rows remain visible but fail closed for enforcement.
+Same-revision cached observations may retain their original producer run and attempt only
+when they are explicitly marked `evidence_reused` and every immutable source, tooling,
+profile, and policy identity still matches. The gate uses the report evaluation timestamp
+for expiry decisions. Never substitute the reader's wall clock or silently carry evidence
+across a different revision.
+
 Scanner-native output remains unchanged by triage. Record a reviewed disposition in
 `config/code-analysis/triage-registry.json` against the canonical stable finding ID;
 do not add inline scanner suppressions merely to obtain a zero count. Every disposition
 other than `UNREVIEWED` requires a reviewer identifier, review timestamp, and explicit
-rationale. Time-bounded decisions become `UNREVIEWED` after `expires_at`, and duplicate
+rationale. To project a disposition into `finding-evidence-state-v1`, also record the
+exact `source_sha` and `scope`; confirmation and accepted risk require `impact`. A legacy
+decision without those bindings remains visible triage context but does not authorize a
+current evidence-state transition. Time-bounded decisions become `UNREVIEWED` after `expires_at`, and duplicate
 stable IDs fail closed. A source or rule change that produces a new stable ID requires a
 new review; decisions are never transferred by substring or approximate identity.
+Authorization comes from review and exact-head merge of the registry in the protected
+tooling repository, not from the free-text reviewer name or a source-repository claim.
+Never project a triage record supplied by the repository being scanned.
 
 For the November 2026 Bandit baseline, 54 retained low-severity B404, B603, and B105
 observations were reviewed individually and expire on 2027-02-06. They remain present in
 Bandit's native artifact while the dashboard can distinguish the reviewed disposition.
+Because these legacy records predate exact-SHA and scope binding, they are not projected
+as current false-positive evidence until each current source revision is reviewed and
+rebound.
 The executable-boundary changes that preceded review removed B607, B101, and B107
 findings without suppressions. Re-run native Bandit and reconcile every current stable ID
 before extending or replacing these decisions.

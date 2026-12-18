@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://code-analysis-dashboard.example/schemas/finding-evidence-state-v1.schema.json",
+  "title": "Finding Evidence State v1",
+  "description": "Strict lifecycle and gate-candidacy contract for one canonical scanner observation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "state",
+    "source_classification",
+    "gate_candidate",
+    "gate_reasons",
+    "transition_history"
+  ],
+  "properties": {
+    "schema_version": { "const": "finding-evidence-state-v1" },
+    "state": {
+      "type": "string",
+      "enum": [
+        "observed",
+        "reproduced",
+        "confirmed",
+        "disputed",
+        "false_positive",
+        "accepted_risk",
+        "incomplete",
+        "fixed",
+        "regressed"
+      ]
+    },
+    "source_classification": {
+      "type": "string",
+      "enum": [
+        "production_source",
+        "generated_source",
+        "test_source",
+        "benchmark_fixture",
+        "security_canary",
+        "third_party_artifact",
+        "unknown"
+      ]
+    },
+    "gate_candidate": { "type": "boolean" },
+    "gate_reasons": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "candidate",
+          "ai_advisory",
+          "external_evidence",
+          "non_production_source",
+          "unknown_source_classification",
+          "missing_stable_identity",
+          "incomplete_evidence"
+        ]
+      }
+    },
+    "transition_history": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": { "$ref": "#/$defs/transition" }
+    }
+  },
+  "$defs": {
+    "nullableDigest": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "nullableSha": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "sourceIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "branch_name",
+        "pr_number",
+        "head_sha",
+        "workflow_run_id",
+        "workflow_run_attempt"
+      ],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "branch_name": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "pr_number": { "type": ["integer", "null"], "minimum": 1 },
+        "head_sha": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "workflow_run_id": { "type": ["integer", "string", "null"], "pattern": "^[1-9][0-9]*$", "minimum": 1, "minLength": 1, "maxLength": 100 },
+        "workflow_run_attempt": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    },
+    "scannerIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scanner_families", "scanner_versions", "tooling_sha", "profile_digest"],
+      "properties": {
+        "scanner_families": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+        },
+        "scanner_versions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 200 }
+        },
+        "tooling_sha": { "$ref": "#/$defs/nullableSha" },
+        "profile_digest": { "$ref": "#/$defs/nullableDigest" }
+      }
+    },
+    "policyIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["policy_digest"],
+      "properties": {
+        "policy_digest": { "$ref": "#/$defs/nullableDigest" }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "to_state",
+        "actor",
+        "occurred_at",
+        "reason",
+        "expires_at",
+        "authorization",
+        "source_identity",
+        "scanner_identity",
+        "policy_identity",
+        "supporting_evidence_refs"
+      ],
+      "properties": {
+        "from_state": {
+          "type": ["string", "null"],
+          "enum": [
+            null,
+            "observed",
+            "reproduced",
+            "confirmed",
+            "disputed",
+            "false_positive",
+            "accepted_risk",
+            "incomplete",
+            "fixed",
+            "regressed"
+          ]
+        },
+        "to_state": {
+          "type": "string",
+          "enum": [
+            "observed",
+            "reproduced",
+            "confirmed",
+            "disputed",
+            "false_positive",
+            "accepted_risk",
+            "incomplete",
+            "fixed",
+            "regressed"
+          ]
+        },
+        "actor": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "occurred_at": { "type": "string", "format": "date-time" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "expires_at": { "type": ["string", "null"], "format": "date-time" },
+        "authorization": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "evidence_ref"],
+          "properties": {
+            "kind": { "type": "string", "enum": ["system", "authorized_reviewer"] },
+            "evidence_ref": { "type": ["string", "null"], "minLength": 1, "maxLength": 500 }
+          }
+        },
+        "source_identity": { "$ref": "#/$defs/sourceIdentity" },
+        "scanner_identity": { "$ref": "#/$defs/scannerIdentity" },
+        "policy_identity": { "$ref": "#/$defs/policyIdentity" },
+        "supporting_evidence_refs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 500 }
+        }
+      }
+    }
+  }
+}

@@ -59,6 +59,6 @@ describe('landing shell',()=>{
   expect(html).not.toContain('Woven by Toyota');
   expect(html).not.toContain('fonts.google.com');
   expect(html).not.toContain('Google Fonts');
-  expect(html).toContain('Findings are scanner observations, not confirmed defects.');
+  expect(html).toContain('Scanner observations are not confirmed defects unless an authorized evidence-state transition says confirmed.');
  });
 });

@@ -8,6 +8,17 @@ uses Semantic Versioning.
 
 ### Added
 
+- Added strict `finding-evidence-state-v1` lifecycle metadata, deterministic source
+  classification, authorization-evidence-backed transition validation, repository triage
+  projection, expiring accepted-risk decisions, and one fail-closed gate predicate shared
+  by reports, SARIF, and PR feedback.
+- Added observation, reproduced, confirmed, and incomplete counts plus evidence-state
+  filtering across the workspace and JSON, Markdown, and PDF exports. Historical reports
+  remain readable as incomplete evidence and are never inferred to be confirmed.
+- Made per-finding provenance mismatches an explicit incomplete PR-gate result, bound
+  triage projection to an exact SHA and scope, evaluated accepted-risk expiry consistently,
+  and kept truncated full-report counts separate from retained-row counts.
+
 - Added an identity-bound, size-bounded SARIF 2.1.0 evidence channel for findings
   produced in customer-controlled CI, with stable fingerprints and explicit external
   tool/version provenance in canonical reports and Coverage.

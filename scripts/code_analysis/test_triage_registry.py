@@ -14,7 +14,7 @@ class TriageRegistryTests(unittest.TestCase):
         decisions = registry["decisions"]
 
         self.assertEqual(len(decisions), 54)
-        effective = effective_triage(registry, datetime(2026, 11, 1, tzinfo=UTC))
+        effective = effective_triage(registry, datetime(2026, 11, 2, tzinfo=UTC))
         self.assertEqual(len(effective), len(decisions))
         self.assertEqual({row["effective_status"] for row in effective.values()}, {"FALSE_POSITIVE"})
 
@@ -22,6 +22,17 @@ class TriageRegistryTests(unittest.TestCase):
         decision = {"stable_id": "sid-v1:test", "status": "UNREVIEWED"}
         with self.assertRaisesRegex(EvidenceError, "duplicate"):
             effective_triage({"decisions": [decision, decision]})
+
+    def test_review_decision_is_not_applied_retroactively(self):
+        decision = {
+            "stable_id": "sid-v1:test", "status": "FALSE_POSITIVE",
+            "reviewed_by": "security-lead:1", "reviewed_at": "2026-11-02T00:00:00Z",
+            "rationale": "Reviewed after the historical scan completed.",
+        }
+        effective = effective_triage(
+            {"decisions": [decision]}, datetime(2026, 11, 1, tzinfo=UTC),
+        )
+        self.assertEqual(effective["sid-v1:test"]["effective_status"], "UNREVIEWED")
 
 
 if __name__ == "__main__":

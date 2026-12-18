@@ -21,7 +21,11 @@ test('feedback envelope is strict and generated comment contains exact deep link
  assert.equal(validatePrRatchetFeedback({...input(),command:'echo unsafe'}),null);
  const traversal=structuredClone(input());traversal.sarif.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri='../secret';assert.equal(validatePrRatchetFeedback(traversal),null);
  const mismatch=structuredClone(input());mismatch.summary.by_severity.net_new.high=0;assert.equal(validatePrRatchetFeedback(mismatch),null);
- const undercountedUnknown=structuredClone(input());undercountedUnknown.sarif.runs[0].results[0].properties={canonicalSeverity:'UNKNOWN'};undercountedUnknown.summary.by_severity.net_new.high=0;undercountedUnknown.summary.blocking=0;assert.equal(validatePrRatchetFeedback(undercountedUnknown),null);
+ const nonGateableUnknown=structuredClone(input());nonGateableUnknown.sarif.runs[0].results[0].properties={canonicalSeverity:'UNKNOWN',gateEligible:false};nonGateableUnknown.sarif.runs[0].results[1].properties={canonicalSeverity:'MEDIUM',gateEligible:true};nonGateableUnknown.summary.by_severity.net_new.high=0;assert.ok(validatePrRatchetFeedback(nonGateableUnknown));
+ const waived=structuredClone(input({mode:'enforcing'}));waived.summary.blocking=0;waived.sarif.runs[0].results.forEach((result,index)=>result.properties={canonicalSeverity:index?'MEDIUM':'HIGH',gateEligible:false});assert.ok(validatePrRatchetFeedback(waived));
+ const mixedEligibility=structuredClone(input());mixedEligibility.sarif.runs[0].results[0].properties={canonicalSeverity:'HIGH',gateEligible:true};assert.equal(validatePrRatchetFeedback(mixedEligibility),null);
+ const understatedLegacy=structuredClone(input());understatedLegacy.summary.blocking=0;assert.equal(validatePrRatchetFeedback(understatedLegacy),null);
+ const impossibleBlocking=structuredClone(input());impossibleBlocking.summary.blocking=3;assert.equal(validatePrRatchetFeedback(impossibleBlocking),null);
  const body=ratchetComment(input(),'https://dashboard.example/base/');
  assert.match(body,/\+2 new \/ -1 fixed \/ 7 baseline/);
  assert.match(body,/Unknown \|/);
@@ -40,7 +44,7 @@ test('feedback updates one marker comment and check instead of spamming retries'
 test('unknown severity is derived from validated SARIF without changing the v1 count schema',async()=>{
  const value=input();value.sarif.runs[0].results[0].properties={canonicalSeverity:'UNKNOWN'};value.summary.by_severity.net_new.high=0;
  const body=ratchetComment(value,'https://dashboard.example/base');
- assert.match(body,/\| Net new \| 0 \| 0 \| 1 \| 0 \| 0 \| 1 \|/);
+ assert.match(body,/\| Net new observations \| 0 \| 0 \| 1 \| 0 \| 0 \| 1 \|/);
  const fixture=apiFixture();
  await publishPrRatchetFeedback(value,{authorizeScope:async()=>({token:'scoped'}),githubApi:fixture.githubApi,dashboardUrl:'https://dashboard.example/base'});
  const check=fixture.writes.find(row=>row.path==='repos/owner/repo/check-runs/13');
@@ -64,4 +68,10 @@ test('fork pull requests fail before any comment, check, or SARIF write',async()
 test('enforcement fails closed when baseline evidence is incomplete',async()=>{
  const fixture=apiFixture(),value=input({mode:'enforcing',evidence_state:'incomplete_baseline'}),result=await publishPrRatchetFeedback(value,{authorizeScope:async()=>({token:'scoped'}),githubApi:fixture.githubApi,dashboardUrl:'https://dashboard.example'});
  assert.equal(result.check_conclusion,'failure');
+});
+
+test('enforcement honors a validated zero-blocker eligibility result',async()=>{
+ const fixture=apiFixture(),value=input({mode:'enforcing'});value.summary.blocking=0;value.sarif.runs[0].results.forEach((result,index)=>result.properties={canonicalSeverity:index?'MEDIUM':'HIGH',gateEligible:false});
+ const result=await publishPrRatchetFeedback(value,{authorizeScope:async()=>({token:'scoped'}),githubApi:fixture.githubApi,dashboardUrl:'https://dashboard.example'});
+ assert.equal(result.check_conclusion,'success');
 });

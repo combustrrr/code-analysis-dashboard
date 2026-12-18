@@ -48,7 +48,7 @@ test.describe('production shell',()=>{
   await expect(shell).toBeVisible();
   await expect(shell).toHaveCSS('overflow-y','auto');
   const navigation=page.locator('.shell-links');
-  for(const label of ['Projects','Overview','Findings','Coverage','Exports','Run analysis','Settings']){
+  for(const label of ['Projects','Overview','Observations','Coverage','Exports','Run analysis','Settings']){
    await expect(navigation.getByRole('link',{name:label})).toHaveAttribute('title',label);
   }
   const settings=navigation.getByRole('link',{name:'Settings'});
@@ -107,7 +107,7 @@ test.describe('production shell',()=>{
   await expect(page.getByLabel('Selected analysis revision')).toContainText(/Revision/);
   await expect(page.getByLabel('Target revision')).toHaveCount(0);
   await expect(page.getByRole('link',{name:'Run analysis'})).toHaveCount(1);
-  await expect(page.locator('.shell-links').getByRole('link',{name:'Findings'})).toHaveAttribute('aria-current','page');
+  await expect(page.locator('.shell-links').getByRole('link',{name:'Observations'})).toHaveAttribute('aria-current','page');
   await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
   await expect(page).not.toHaveURL(/target=/);
   await expect(page.locator('.overview-chart')).toHaveCount(0);
@@ -159,7 +159,7 @@ test.describe('production shell',()=>{
   await page.getByLabel('Group issues').selectOption('none');
   await page.locator('.issue-link').first().click();
   await expect(page.locator('.filters')).toBeHidden();
-  await expect(page.getByRole('button',{name:'Back to findings'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Back to observations'})).toBeVisible();
   await expect.poll(async()=>page.locator('.evidence-panel').evaluate(element=>element.getBoundingClientRect().width/(window.innerWidth-248))).toBeGreaterThan(.5);
   await expect(page.getByText('Reported by',{exact:true})).toBeVisible();
   await expect(page.getByText('Rules applied',{exact:true})).toBeVisible();
@@ -184,7 +184,7 @@ test.describe('production shell',()=>{
   await page.getByRole('button',{name:'Load complete catalog'}).click();
   await pageStarted;
   await page.locator('.issue-link').first().click();
-  await expect(page.getByRole('button',{name:'Back to findings'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Back to observations'})).toBeVisible();
   releasePage();
   await expect.poll(()=>detailRequests).toBe(1);
   await page.waitForTimeout(250);
@@ -296,7 +296,7 @@ test.describe('production shell',()=>{
   });
   const navigation=page.goto(PROJECT+'/issues');
   await pageZeroStarted;
-  await expect(page.getByText('Loading the first page of immutable findings…')).toBeVisible();
+  await expect(page.getByText('Loading the first page of immutable observations')).toBeVisible();
   await expect(page.getByRole('button',{name:'Load complete catalog'})).toHaveCount(0);
   releasePageZero();await navigation;
   await expect(page.getByRole('button',{name:'Retry remaining pages'})).toBeVisible();
@@ -305,10 +305,10 @@ test.describe('production shell',()=>{
   releaseRetryPageOne();
   await expect(page.getByText(/remaining 2 bounded pages/)).toBeVisible();
   await expect(page.getByText('No findings match these filters.')).toHaveCount(0);
-  await expect(page.getByText('Loading the first page of immutable findings…')).toBeVisible();
+  await expect(page.getByText('Loading the first page of immutable observations')).toBeVisible();
   await page.locator('.shell-links').getByRole('link',{name:'Coverage'}).click();
-  await page.locator('.shell-links').getByRole('link',{name:'Findings'}).click();
-  await expect(page.getByText('Loading the first page of immutable findings…')).toBeVisible();
+  await page.locator('.shell-links').getByRole('link',{name:'Observations'}).click();
+  await expect(page.getByText('Loading the first page of immutable observations')).toBeVisible();
   releaseRetryRemainder();
   await expect(page.getByLabel('Search loaded findings')).toBeVisible();
   for(const pageNumber of [0,1,2])await expect(page.getByText(`Round trip page ${pageNumber}`)).toBeVisible();
@@ -449,8 +449,8 @@ test.describe('production shell',()=>{
   await expect(page.locator('.workspace-tab-issues')).toBeHidden();
   await expect(page.locator('.findings-list')).toBeHidden();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(screen.getByRole('heading',{name:'Issue detail'})).toBeVisible();
-  await expect(screen.getByRole('button',{name:'Back to findings'})).toHaveCSS('min-height','44px');
+  await expect(screen.getByRole('heading',{name:'Evidence detail'})).toBeVisible();
+  await expect(screen.getByRole('button',{name:'Back to observations'})).toHaveCSS('min-height','44px');
   const geometry=await screen.evaluate(element=>{
    const rect=element.getBoundingClientRect(),source=element.querySelector('.source') as HTMLElement|null;
    return{left:rect.left,right:rect.right,width:rect.width,viewport:window.innerWidth,documentWidth:document.documentElement.scrollWidth,sourceWidth:source?.clientWidth||0};
@@ -479,15 +479,15 @@ test.describe('production shell',()=>{
   await page.route('**/data/reports/retained/finding-locators/*.json',route=>route.fulfill({json:[]}));
   await page.goto(PROJECT+'/issues');
   await page.locator('.issue-link').first().click();
-  await expect(page.getByRole('heading',{name:'This finding is not in the selected report'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'This observation is not in the selected report'})).toBeVisible();
   await expect(page.locator('.journey-state-empty')).toBeVisible();
   await page.unroute('**/data/reports/retained/finding-locators/*.json');
   await page.route('**/data/reports/retained/finding-locators/*.json',route=>route.fulfill({status:503,body:'unavailable'}));
-  await page.getByRole('button',{name:'Back to findings'}).click();
+  await page.getByRole('button',{name:'Back to observations'}).click();
   await page.locator('.issue-link').first().click();
-  await expect(page.getByRole('heading',{name:'The finding could not be retrieved'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'The observation could not be retrieved'})).toBeVisible();
   await expect(page.locator('.journey-state-error')).toBeVisible();
-  await expect(page.getByRole('button',{name:'Retry finding'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Retry observation'})).toBeVisible();
  });
 
  test('finding source preview failure remains explicit and retryable',async({page})=>{
@@ -592,23 +592,23 @@ test.describe('production shell',()=>{
   await page.goto(PROJECT+'/issues');
   await page.locator('.issue-link').first().click();
   await expect(page).toHaveURL(/\bissue=/);
-  await expect(page.getByRole('heading',{name:'Issue detail'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Evidence detail'})).toBeVisible();
 
-  await page.getByRole('button',{name:'Back to findings'}).click();
+  await page.getByRole('button',{name:'Back to observations'}).click();
   await expect(page).not.toHaveURL(/\bissue=/);
   await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
 
   await page.goForward();
   await expect(page).toHaveURL(/\bissue=/);
-  await expect(page.getByRole('heading',{name:'Issue detail'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Evidence detail'})).toBeVisible();
  });
 
  test('repeated close input cannot traverse past the findings origin',async({page})=>{
   await page.setViewportSize({width:1440,height:900});
   await page.goto(PROJECT+'/overview');
-  await page.locator('.shell-links').getByRole('link',{name:'Findings'}).click();
+  await page.locator('.shell-links').getByRole('link',{name:'Observations'}).click();
   await page.locator('.issue-link').first().click();
-  await expect(page.getByRole('heading',{name:'Issue detail'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Evidence detail'})).toBeVisible();
   await page.evaluate(()=>{window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));});
   await expect(page).not.toHaveURL(/\bissue=/);
   await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
@@ -620,7 +620,7 @@ test.describe('production shell',()=>{
   await page.setViewportSize({width:1440,height:900});
   await page.goto(PROJECT+'/issues');
   await page.locator('.issue-link').first().click();
-  await expect(page.getByRole('heading',{name:'Issue detail'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Evidence detail'})).toBeVisible();
   await page.evaluate(()=>{
     const [path,query='']=location.hash.split('?');
     const params=new URLSearchParams(query);
@@ -630,7 +630,7 @@ test.describe('production shell',()=>{
   });
   await expect(page).toHaveURL(/q=Fixture/);
 
-  await page.getByRole('button',{name:'Back to findings'}).click();
+  await page.getByRole('button',{name:'Back to observations'}).click();
   await expect(page).not.toHaveURL(/\bissue=/);
   await expect(page).toHaveURL(/q=Fixture/);
   await expect(page.getByRole('textbox',{name:'Search loaded findings'})).toHaveValue('Fixture');
@@ -644,7 +644,7 @@ test.describe('production shell',()=>{
   await page.locator('.issue-link').first().click();
   await expect(page).toHaveURL(/q=CVE-2026-42561/);
   await expect(page).toHaveURL(/\bissue=/);
-  await page.getByRole('button',{name:'Back to findings'}).click();
+  await page.getByRole('button',{name:'Back to observations'}).click();
   await expect(page).not.toHaveURL(/\bissue=/);
   await expect(search).toHaveValue('CVE-2026-42561');
  });
@@ -652,13 +652,13 @@ test.describe('production shell',()=>{
  test('related finding navigation replaces the open detail instead of stacking history',async({page})=>{
   await page.setViewportSize({width:1440,height:900});
   await page.goto(PROJECT+'/overview');
-  await page.locator('.shell-links').getByRole('link',{name:'Findings'}).click();
+  await page.locator('.shell-links').getByRole('link',{name:'Observations'}).click();
   await page.locator('.issue-link').first().click();
-  await expect(page.getByRole('heading',{name:'Issue detail'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Evidence detail'})).toBeVisible();
   const related=page.locator('.related-finding').first();
   await expect(related).toBeVisible();
   await related.click();
-  await page.getByRole('button',{name:'Back to findings'}).click();
+  await page.getByRole('button',{name:'Back to observations'}).click();
   await expect(page).not.toHaveURL(/\bissue=/);
   await page.goBack();
   await expect(page).toHaveURL(/#\/projects\/1278177697\/overview/);
@@ -759,9 +759,9 @@ test.describe('production shell',()=>{
   await page.route('**/data/reports/retained/threat-report.md',route=>route.fulfill({body:'# Fixture report',contentType:'text/markdown'}));
   await page.goto(PROJECT+'/report');
   await expect(page.getByRole('heading',{name:'Download reports'})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Complete findings report'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Complete scanner evidence report'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Download complete PDF'})).toBeVisible();
-  await expect(page.getByText('Create a filtered findings report',{exact:true})).toBeVisible();
+  await expect(page.getByText('Create a filtered observations report',{exact:true})).toBeVisible();
   await expectAxeClean(page);
   await page.locator('.report-export-filters .path-multi-picker summary').first().click();
   await page.getByLabel('Report severities options').getByRole('option',{name:'HIGH'}).click();
@@ -844,7 +844,7 @@ test.describe('production shell',()=>{
   await detail.evaluate(element=>{element.scrollTop=element.scrollHeight;});
   await expect.poll(()=>detail.evaluate(element=>element.scrollTop)).toBeGreaterThan(0);
   expect(await page.evaluate(()=>window.scrollY)).toBe(pageScrollBefore);
-  await detail.getByRole('button',{name:'Back to findings'}).click();
+  await detail.getByRole('button',{name:'Back to observations'}).click();
   await expect(page.getByRole('button',{name:'Load complete catalog'})).toHaveCount(0);
   const restored=page.locator('.issue-link').filter({hasText:label!}).first();
   await expect(restored).toBeFocused();
@@ -923,7 +923,7 @@ test.describe('production shell',()=>{
   await expect(page.getByLabel('Open navigation')).toHaveCount(0);
   await page.locator('.shell-header').getByRole('link',{name:'Settings'}).click();
   await expect(page).toHaveURL(/#\/settings\/overview\?project=1278177697&target=fixture-target$/);
-  await page.locator('.shell-header').getByRole('link',{name:'Findings'}).click();
+  await page.locator('.shell-header').getByRole('link',{name:'Observations'}).click();
   await expect(page).toHaveURL(/#\/projects\/1278177697\/issues\?target=fixture-target$/);
   await page.locator('.shell-header').getByRole('link',{name:'Settings'}).click();
    await expect(page.getByRole('group',{name:'Institutional contributors'})).toBeVisible();

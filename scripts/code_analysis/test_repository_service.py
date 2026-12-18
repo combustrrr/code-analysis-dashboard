@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts.code_analysis.generate_reusable_workflows import reusable_onboarding, reusable_source, reusable_vendor
+from scripts.code_analysis.finding_trust import initial_trust
 from scripts.code_analysis.native_feedback import publish, sarif
 from scripts.code_analysis.repository_service import build_pr_diff_documents, report_publication
 from scripts.code_analysis.scan_identity import build as build_scan_identity
@@ -20,12 +21,22 @@ class RepositoryExecutionTests(unittest.TestCase):
     def test_pr_publication_builds_fingerprint_ratchet_against_preferred_main(self):
         identity = {'repo_id':1360051890,'branch_name':'feature','pr_number':9,
                     'head_sha':'a'*40,'key':'c'*64}
+        evidence=initial_trust(finding_id='sid-v1:'+'1'*64,repository='combustrrr/code-analysis-dashboard',
+                  path='src/new.py',evidence_source='DETERMINISTIC',scanner_families=['Fixture'],
+                  scanner_versions=['1.0'],observation_ids=['obs-v1:'+'4'*64],
+                  run={'commit_sha':'a'*40,'branch':'feature','pr_number':9,'workflow_run_id':44,
+                       'workflow_run_attempt':1,'tooling_sha':'d'*40,
+                       'profile_digest':'f'*64,'policy_digest':'9'*64,
+                       'generated_at':'2026-12-18T00:00:00Z'})
         report = {'source_repository':'combustrrr/code-analysis-dashboard','scan_identity':identity,
                   'tooling_sha':'d'*40,'pr_context':{'base_sha':'b'*40},
-                  'analysis_plan':{'policy':{'overrides':{'pr_diff_ratchet':{
+                  'profile_digest':'f'*64,'status':'current','analyzed_sha':'a'*40,
+                  'generated_at':'2026-12-18T00:00:00Z',
+                  'publication_gate':{'satisfied':True},
+                  'analysis_plan':{'policy':{'source':{'digest':'9'*64},'overrides':{'pr_diff_ratchet':{
                       'enabled':True,'mode':'advisory','severity_threshold':'high',
                       'exclude_paths':['tests/scanner_fixtures/**'],'reason':'Reviewed fixtures'}}}}}
-        documents = {'findings.json':[{'id':'sid-v1:'+'1'*64,'severity':'HIGH','file':'src/new.py','line':3},
+        documents = {'findings.json':[{'id':'sid-v1:'+'1'*64,'severity':'HIGH','file':'src/new.py','line':3,'evidence':evidence},
                                       {'id':'sid-v1:'+'2'*64,'severity':'HIGH','file':'tests/scanner_fixtures/a.py','line':1}]}
         baseline = {'findings.json':[{'id':'sid-v1:'+'3'*64,'severity':'LOW','file':'src/fixed.py','line':2}]}
         manifest = {'scan_identity':{'repo_id':1360051890,'branch_name':'main','pr_number':0},
@@ -46,7 +57,10 @@ class RepositoryExecutionTests(unittest.TestCase):
                     'head_sha':'a'*40,'key':'c'*64}
         report = {'source_repository':'combustrrr/code-analysis-dashboard','scan_identity':identity,
                   'tooling_sha':'d'*40,'pr_context':{'base_sha':'b'*40},
-                  'analysis_plan':{'policy':{'overrides':{'pr_diff_ratchet':{
+                  'profile_digest':'f'*64,'status':'current','analyzed_sha':'a'*40,
+                  'generated_at':'2026-12-18T00:00:00Z',
+                  'publication_gate':{'satisfied':True},
+                  'analysis_plan':{'policy':{'source':{'digest':'9'*64},'overrides':{'pr_diff_ratchet':{
                       'enabled':True,'mode':'advisory','severity_threshold':'high',
                       'exclude_paths':[],'reason':'Reviewed policy'}}}}}
         documents = {'findings.json':[{'id':'sid-v1:'+'1'*64,'severity':'HIGH',
@@ -655,7 +669,8 @@ class PublicationCompletenessTests(unittest.TestCase):
                       'publication_gate':{'policy':'static-evidence-v1','channel_ids':['semgrep'],'satisfied':True}}
         def documents(snapshot, findings):
             details={row['stable_id']:{'id':row['stable_id'],'message':row['stable_id'],'origins':[]} for row in snapshot['canonical_findings']}
-            return {'snapshot.json':snapshot,'report.json':{'status':'partial','channels':snapshot['analysis_channels']},
+            return {'snapshot.json':snapshot,'report.json':{'status':'partial','channels':snapshot['analysis_channels'],
+                                                            'generated_at':'2026-12-18T00:00:00Z'},
                     'findings.json':[{'id':key,'severity':'HIGH','file':'app.py','line':1,'message':key,'scanners':[],'rules':[],'page':0} for key in details],
                     'details/0.json':list(details.values())}
         merged,report=merge_channel_documents(documents(old_snapshot,[]),documents(new_snapshot,[]),['semgrep'])
@@ -664,8 +679,54 @@ class PublicationCompletenessTests(unittest.TestCase):
         self.assertEqual({row['observation_id'] for row in snapshot['observations']},{'new-s','old-b'})
         self.assertEqual({row['channel']:row['status'] for row in snapshot['analysis_channels']},{'semgrep':'COMPLETED','bandit':'COMPLETED'})
         self.assertEqual({row['id'] for row in merged['findings.json']},{'new-semgrep','keep-bandit'})
+        merged_findings={row['id']:row for row in merged['findings.json']}
+        self.assertFalse(merged_findings['new-semgrep']['evidence_reused'])
+        self.assertTrue(merged_findings['keep-bandit']['evidence_reused'])
         self.assertTrue(all(row['observation_count']==1 and row['scanner_family_count']==1 for row in merged['findings.json']))
         self.assertEqual(report['finding_count'],2)
+        old_collision_finding=finding('same-finding','Bandit','old-b')
+        new_collision_finding=finding('same-finding','Semgrep','new-s')
+        run={'commit_sha':'a'*40,'branch':'main','workflow_run_id':44,'workflow_run_attempt':1,
+             'tooling_sha':'b'*40,'profile_digest':'c'*64,'policy_digest':'d'*64,
+             'generated_at':'2026-12-18T00:00:00Z'}
+        old_collision_finding['evidence']=initial_trust(
+            finding_id='same-finding',repository='owner/repo',path='app.py',
+            evidence_source='DETERMINISTIC',scanner_families=['Bandit'],
+            scanner_versions=['1.0'],observation_ids=['old-b'],run=run)
+        new_collision_finding['evidence']=initial_trust(
+            finding_id='same-finding',repository='owner/repo',path='app.py',
+            evidence_source='DETERMINISTIC',scanner_families=['Semgrep'],
+            scanner_versions=['2.0'],observation_ids=['new-s'],run=run)
+        collision_old={**old_snapshot,'canonical_findings':[old_collision_finding],
+                       'finding_count':1}
+        collision_new={**new_snapshot,'canonical_findings':[new_collision_finding],
+                       'finding_count':1}
+        collision,_=merge_channel_documents(documents(collision_old,[]),documents(collision_new,[]),['semgrep'])
+        collision_row=collision['snapshot.json']['canonical_findings'][0]
+        self.assertEqual(collision_row['observation_ids'],['old-b','new-s'])
+        self.assertEqual(collision_row['supporting_scanner_families'],['Bandit','Semgrep'])
+        self.assertEqual(collision_row['evidence']['transition_history'][-1]['scanner_identity']['scanner_families'],['Bandit','Semgrep'])
+        self.assertEqual(collision_row['evidence']['transition_history'][-1]['scanner_identity']['scanner_versions'],['1.0','2.0'])
+        self.assertEqual(collision_row['evidence']['transition_history'][-1]['supporting_evidence_refs'],['new-s','old-b'])
+        self.assertFalse(collision['findings.json'][0]['evidence_reused'])
+        retained_finding=finding('retained-finding','Semgrep','old-s')
+        retained_finding['observation_ids']=['old-s','old-b']
+        retained_finding['supporting_scanner_families']=['Semgrep','Bandit']
+        retained_finding['evidence']=initial_trust(
+            finding_id='retained-finding',repository='owner/repo',path='app.py',
+            evidence_source='DETERMINISTIC',scanner_families=['Semgrep','Bandit'],
+            scanner_versions=['semgrep-1','bandit-1'],observation_ids=['old-s','old-b'],run=run)
+        retained_old={**old_snapshot,'canonical_findings':[retained_finding],'finding_count':1}
+        empty_rerun={**new_snapshot,'canonical_findings':[],'finding_count':0}
+        retained,_=merge_channel_documents(documents(retained_old,[]),documents(empty_rerun,[]),['semgrep'])
+        retained_row=retained['snapshot.json']['canonical_findings'][0]
+        retained_latest=retained_row['evidence']['transition_history'][-1]
+        self.assertEqual(retained_row['observation_ids'],['old-b'])
+        self.assertEqual(retained_row['supporting_scanner_families'],['Bandit'])
+        self.assertEqual(retained_latest['scanner_identity']['scanner_families'],['Bandit'])
+        self.assertEqual(retained_latest['scanner_identity']['scanner_versions'],[])
+        self.assertEqual(retained_latest['supporting_evidence_refs'],['old-b'])
+        self.assertTrue(retained['findings.json'][0]['evidence_reused'])
         not_applicable={**new_snapshot,
                         'analysis_channels':[channel('semgrep','Semgrep','NOT_APPLICABLE',None),
                                              channel('bandit','Bandit','NOT_SELECTED',None)],
@@ -823,7 +884,7 @@ class PublicationCompletenessTests(unittest.TestCase):
         def collect(_config, _row, destination):
             destination.mkdir(parents=True, exist_ok=True)
             channels=[{'channel':'semgrep','name':'Semgrep','status':'COMPLETED','class':'security','findings':0,'observation_count':0,'observation_ids':[],'reason':''}]
-            report={'analyzed_sha':'a'*40,'status':'complete','channels':channels,'finding_count':0,'observation_count':0,'tooling_sha':'a'*40,'profile_digest':'b'*64}
+            report={'analyzed_sha':'a'*40,'status':'complete','channels':channels,'finding_count':0,'observation_count':0,'tooling_sha':'a'*40,'profile_digest':'b'*64,'generated_at':'2026-12-18T00:00:00Z'}
             (destination/'findings.json').write_text('[]',encoding='utf-8')
             (destination/'snapshot.json').write_text(json.dumps({'schema_version':'snapshot-v2','analysis_channels':channels,'analysis_channel_count':1,'observations':[],'canonical_findings':[],'ai_advisories':[],'finding_count':0,'observation_count':0,'publication_gate':{'policy':'static-evidence-v1','channel_ids':['semgrep'],'satisfied':True}}),encoding='utf-8')
             (destination/'report.json').write_text(json.dumps(report),encoding='utf-8')
@@ -872,7 +933,7 @@ class PublicationCompletenessTests(unittest.TestCase):
         def collect(_config, _row, destination):
             destination.mkdir(parents=True, exist_ok=True)
             channels=[{'channel':'semgrep','name':'Semgrep','status':'COMPLETED','class':'security','findings':0,'observation_count':0,'observation_ids':[],'reason':''}]
-            report={'analyzed_sha':'b'*40,'status':'complete','channels':channels,'finding_count':0,'observation_count':0,'tooling_sha':'a'*40,'profile_digest':'b'*64}
+            report={'analyzed_sha':'b'*40,'status':'complete','channels':channels,'finding_count':0,'observation_count':0,'tooling_sha':'a'*40,'profile_digest':'b'*64,'generated_at':'2026-12-18T00:00:00Z'}
             (destination/'findings.json').write_text('[]',encoding='utf-8')
             (destination/'snapshot.json').write_text(json.dumps({'schema_version':'snapshot-v2','analysis_channels':channels,'analysis_channel_count':1,'observations':[],'canonical_findings':[],'ai_advisories':[],'finding_count':0,'observation_count':0,'publication_gate':{'policy':'static-evidence-v1','channel_ids':['semgrep'],'satisfied':True}}),encoding='utf-8')
             (destination/'report.json').write_text(json.dumps(report),encoding='utf-8')
@@ -916,7 +977,8 @@ class PublicationCompletenessTests(unittest.TestCase):
             channels=[{'channel':'semgrep','name':'Semgrep','status':'COMPLETED','class':'security',
                        'findings':0,'observation_count':0,'observation_ids':[],'reason':''}]
             report={'analyzed_sha':'b'*40,'status':'complete','channels':channels,'finding_count':0,
-                    'observation_count':0,'tooling_sha':'c'*40,'profile_digest':'d'*64}
+                    'observation_count':0,'tooling_sha':'c'*40,'profile_digest':'d'*64,
+                    'generated_at':'2026-12-18T00:00:00Z'}
             (destination/'findings.json').write_text('[]',encoding='utf-8')
             (destination/'snapshot.json').write_text(json.dumps({
                 'schema_version':'snapshot-v2','analysis_channels':channels,

@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from scripts.code_analysis.finding_trust import effective_state, evaluation_time, trust_for_read
 from scripts.code_analysis.status_contract import is_complete
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -120,7 +121,11 @@ def enrich(snapshot: dict[str, Any], identity: dict[str, Any], report: dict[str,
     categories: Counter[str] = Counter()
     severities: Counter[str] = Counter()
     matched: Counter[str] = Counter()
+    evidence_states: Counter[str] = Counter()
+    source_classifications: Counter[str] = Counter()
+    gate_candidates = 0
     advisories_total = 0
+    evidence_as_of = evaluation_time(report)
     for collection in ("canonical_findings", "ai_advisories"):
         for finding in snapshot.get(collection, []):
             advisory = collection == "ai_advisories" or str(finding.get("evidence_source", "")).upper() == "AI_ADVISORY"
@@ -134,16 +139,22 @@ def enrich(snapshot: dict[str, Any], identity: dict[str, Any], report: dict[str,
             key = (ranks[severity], category, _text(finding.get("file"), 1_000),
                    int(finding.get("start_line") or 0), _text(finding.get("concept") or finding.get("rule_id"), 300),
                    _text(finding.get("stable_id"), 200))
-            prioritized.append((key, finding, severity, advisory, match, guidance))
+            evidence = trust_for_read(finding)
+            effective_evidence_state = effective_state(evidence, now=evidence_as_of)
+            evidence_states[effective_evidence_state] += 1
+            source_classifications[evidence["source_classification"]] += 1
+            gate_candidates += bool(evidence["gate_candidate"])
+            prioritized.append((key, finding, severity, advisory, match, guidance,
+                                evidence, effective_evidence_state))
     prioritized.sort(key=lambda entry: entry[0])
     full_count = len(prioritized)
     observations = {row["observation_id"]: row for row in snapshot.get("observations", [])}
-    schema = "threat-report-v1"
-    generator = f"threat-report-v1:{report.get('tooling_sha') or 'unknown'}"
+    schema = "threat-report-v2"
+    generator = f"threat-report-v2:{report.get('tooling_sha') or 'unknown'}"
     enriched = []
     scanner_evidence = []
     detail_bytes = 0
-    for key, finding, severity, advisory, match, guidance in prioritized[:MAX_FINDINGS]:
+    for key, finding, severity, advisory, match, guidance, trust, effective_evidence_state in prioritized[:MAX_FINDINGS]:
         _, category, file, line, rule, finding_id = key
         message = _text(finding.get("message") or finding.get("description"))
         row = {
@@ -151,6 +162,8 @@ def enrich(snapshot: dict[str, Any], identity: dict[str, Any], report: dict[str,
             "category": category,
             "severity": severity,
             "evidence_sources": ["ai_advisory" if advisory else "scanner"],
+            "evidence": trust,
+            "effective_evidence_state": effective_evidence_state,
             "guidance_source": "fallback" if match.endswith("fallback") else "catalog",
             "guidance_match": match,
             "title": _text(guidance["title"]),
@@ -172,15 +185,15 @@ def enrich(snapshot: dict[str, Any], identity: dict[str, Any], report: dict[str,
                 "source_sha": observation.get("commit_sha") or observation.get("source_sha"),
                 "artifact": observation.get("artifact") or observation.get("artifact_path"),
             } for observation in (observations.get(observation_id) for observation_id in finding.get("observation_ids", [])) if observation],
-            "uncertainty_notice": category not in {"dependency", "security"} or advisory,
+            "uncertainty_notice": effective_evidence_state not in {"reproduced", "confirmed"} or advisory,
         }
-        evidence = {"finding_id": finding.get("stable_id"), "scanner": finding.get("supporting_scanner_families", []),
-                    "observation_ids": finding.get("observation_ids", []), "message": message}
-        detail_bytes += len(json.dumps((row, evidence), ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        raw_evidence = {"finding_id": finding.get("stable_id"), "scanner": finding.get("supporting_scanner_families", []),
+                        "observation_ids": finding.get("observation_ids", []), "message": message}
+        detail_bytes += len(json.dumps((row, raw_evidence), ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         if detail_bytes > MAX_OUTPUT_BYTES:
             break
         enriched.append(row)
-        scanner_evidence.append(evidence)
+        scanner_evidence.append(raw_evidence)
     channel_matrix = [normalize_channel(channel) for channel in snapshot.get("analysis_channels", report.get("channels", []))]
     counts = Counter(row["normalized_status"] for row in channel_matrix)
     incomplete = list(report.get("incomplete_channels", []))
@@ -210,7 +223,7 @@ def enrich(snapshot: dict[str, Any], identity: dict[str, Any], report: dict[str,
         "publication_status": report.get("status"),
         "coverage": {
             **coverage,
-            "positioning_statement": "This report contains all findings produced by the enabled and successfully completed analysis channels for the exact analyzed commit.",
+            "positioning_statement": "This report contains scanner observations for the exact analyzed commit. Observations are not confirmed vulnerabilities unless their evidence state says confirmed.",
             "channel_matrix": channel_matrix,
             "summary": {
                 "completed_with_findings": counts["COMPLETED_WITH_FINDINGS"],
@@ -223,12 +236,16 @@ def enrich(snapshot: dict[str, Any], identity: dict[str, Any], report: dict[str,
         },
         "status": report.get("status"),
         "limitations": [
-            "Findings are scanner evidence and may require developer validation.",
+            "Scanner observations are leads for review, not automatically confirmed defects or exploitable vulnerabilities.",
             "Static analysis does not prove exploitability or runtime impact.",
             "Current Kavach coverage may be limited by Sonar branch entitlement, repository posture permissions, vendor failures, and unavailable credentials.",
             "DAST and mobile coverage are not verified by this release.",
         ] + (["One or more analysis channels are incomplete or unavailable."] if incomplete else []),
-        "metrics": {"findings_total": full_count, "findings_by_category": dict(categories),
+        "metrics": {"findings_total": full_count, "observations_total": full_count,
+                    "findings_by_evidence_state": dict(evidence_states),
+                    "findings_by_source_classification": dict(source_classifications),
+                    "gate_candidate_total": gate_candidates,
+                    "findings_by_category": dict(categories),
                     "findings_by_severity": dict(severities), "advisories_total": advisories_total,
                     "guidance_matched": matched["catalog"], "guidance_fallback": matched["fallback"]},
         "findings": enriched,
@@ -268,9 +285,9 @@ def _md(value: Any) -> str:
 
 def markdown(report: dict[str, Any]) -> str:
     summary = report["coverage"].get("summary", {})
-    lines = ["# Threat Report", "", report["coverage"].get("positioning_statement", ""), "", "## What Was Analyzed", "", f"- Source repository: `{_md(report.get('source_repository'))}`", f"- Ref/PR: `{_md(report.get('ref') or report.get('pr') or 'exact commit')}`", f"- Exact SHA: `{_md(report['target_sha'])}`", f"- Analysis timestamp: `{_md(report.get('analysis_timestamp') or report.get('generated_at'))}`", "- Mode: `read-only`", f"- Tooling SHA: `{_md(report.get('tooling_sha'))}`", "", f"- Report ID: `{_md(report['report_id'])}`", f"- Status: **{_md(report.get('status'))}**", f"- Guidance catalog: `{_md(report['guidance_catalog_version'])}`", "", "## Coverage", "", *[f"- {label.replace('_', ' ').title()}: {summary.get(label, 0)}" for label in ("completed_with_findings", "completed_no_findings", "failed", "unavailable", "not_assessed", "partial")], f"- Findings: {report['metrics']['findings_total']}", f"- Guidance matched: {report['metrics']['guidance_matched']}", f"- Guidance fallback: {report['metrics']['guidance_fallback']}", f"- Incomplete channels: {', '.join(_md(x) for x in report['coverage']['incomplete_channels']) or 'None'}", "", "## Channel Matrix", "", "| Channel | Raw status | Report status | Findings | Reason |", "| --- | --- | --- | ---: | --- |", *[f"| {_md(row['name'])} | `{_md(row['raw_status'])}` | **{_md(row['normalized_status'])}** | {row['finding_count'] if row['finding_count'] is not None else 'N/A'} | {_md(row['reason']) or 'None'} |" for row in report["coverage"].get("channel_matrix", [])], "", "## Limitations", "", *[f"- {_md(x)}" for x in report["limitations"]], "", "## Findings", ""]
+    lines = ["# Threat Report", "", report["coverage"].get("positioning_statement", ""), "", "## What Was Analyzed", "", f"- Source repository: `{_md(report.get('source_repository'))}`", f"- Ref/PR: `{_md(report.get('ref') or report.get('pr') or 'exact commit')}`", f"- Exact SHA: `{_md(report['target_sha'])}`", f"- Analysis timestamp: `{_md(report.get('analysis_timestamp') or report.get('generated_at'))}`", "- Mode: `read-only`", f"- Tooling SHA: `{_md(report.get('tooling_sha'))}`", "", f"- Report ID: `{_md(report['report_id'])}`", f"- Status: **{_md(report.get('status'))}**", f"- Guidance catalog: `{_md(report['guidance_catalog_version'])}`", "", "## Coverage", "", *[f"- {label.replace('_', ' ').title()}: {summary.get(label, 0)}" for label in ("completed_with_findings", "completed_no_findings", "failed", "unavailable", "not_assessed", "partial")], f"- Scanner observations: {report['metrics']['findings_total']}", f"- Confirmed findings: {report['metrics'].get('findings_by_evidence_state', {}).get('confirmed', 0)}", f"- Reproduced findings: {report['metrics'].get('findings_by_evidence_state', {}).get('reproduced', 0)}", f"- Guidance matched: {report['metrics']['guidance_matched']}", f"- Guidance fallback: {report['metrics']['guidance_fallback']}", f"- Incomplete channels: {', '.join(_md(x) for x in report['coverage']['incomplete_channels']) or 'None'}", "", "## Channel Matrix", "", "| Channel | Raw status | Report status | Findings | Reason |", "| --- | --- | --- | ---: | --- |", *[f"| {_md(row['name'])} | `{_md(row['raw_status'])}` | **{_md(row['normalized_status'])}** | {row['finding_count'] if row['finding_count'] is not None else 'N/A'} | {_md(row['reason']) or 'None'} |" for row in report["coverage"].get("channel_matrix", [])], "", "## Limitations", "", *[f"- {_md(x)}" for x in report["limitations"]], "", "## Observations and reviewed findings", ""]
     for index, finding in enumerate(report["findings"], 1):
-        lines.extend([f"### {index}. [{_md(finding['severity'])}] {_md(finding['title'])}", "", f"- Category: **{_md(finding['category'])}**", f"- Location: `{_md(finding['file'])}:{finding['line']}`", f"- Evidence: `{', '.join(finding['evidence_sources'])}`", f"- Guidance: `{_md(finding['guidance_source'])}` ({_md(finding['guidance_match'])})", "", f"**Scanner message:** {_md(finding['message'])}", "", f"**Explanation:** {_md(finding['explanation'])}", "", f"**Potential impact:** {_md(finding['impact'])}", "", "**Remediation:**", *[f"- {_md(step)}" for step in finding["remediation_steps"]], ""])
+        lines.extend([f"### {index}. [{_md(finding['severity'])}] {_md(finding['title'])}", "", f"- Effective evidence state: **{_md(finding.get('effective_evidence_state') or 'incomplete')}**", f"- Recorded evidence state: **{_md(finding['evidence']['state'])}**", f"- Source classification: **{_md(finding['evidence']['source_classification'])}**", f"- Gate candidate: **{'yes' if finding['evidence']['gate_candidate'] else 'no'}**", f"- Category: **{_md(finding['category'])}**", f"- Location: `{_md(finding['file'])}:{finding['line']}`", f"- Evidence: `{', '.join(finding['evidence_sources'])}`", f"- Guidance: `{_md(finding['guidance_source'])}` ({_md(finding['guidance_match'])})", "", f"**Scanner message:** {_md(finding['message'])}", "", f"**Explanation:** {_md(finding['explanation'])}", "", f"**Potential impact:** {_md(finding['impact'])}", "", "**Remediation:**", *[f"- {_md(step)}" for step in finding["remediation_steps"]], ""])
         if finding["references"]:
             lines.extend(["**References:**", *[f"- <{_md(ref)}>" for ref in finding["references"]], ""])
         if finding["uncertainty_notice"]:

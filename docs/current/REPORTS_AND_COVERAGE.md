@@ -4,8 +4,9 @@ Status: **Current production UI contract**
 
 The project workspace separates evidence review into two focused sections:
 
-- **Issues** is the interactive investigation surface for searching, filtering, grouping,
-  and opening retained findings and their source evidence.
+- **Observations** is the interactive investigation surface for searching, filtering,
+  grouping, and opening retained scanner observations and their source evidence. A row is
+  not a confirmed defect unless its evidence state explicitly records confirmation.
 - **Coverage** contains the status, finding count, and explicit evidence limitation for
   every requested scanner channel. It also classifies the complete proposal catalog into
   four mutually exclusive buckets: **Active & Enabled**, **Ready to Unlock**, **Not
@@ -15,10 +16,35 @@ The project workspace separates evidence review into two focused sections:
   immutable JSON and Markdown source artifacts. It does not repeat the interactive issue
   register or channel table.
 
-The generated PDF includes every retained finding, source locations, scanner
-attribution, remediation guidance, coverage limitations, and immutable report
+The generated PDF includes every retained observation, its evidence state and source
+classification, source locations, scanner attribution, remediation guidance, coverage limitations, and immutable report
 provenance. Opening these sections or downloading an artifact is read-only and never
 submits analysis, modifies a configured source repository, or publishes source feedback.
+
+New reports use `finding-evidence-state-v1`. Scanner output begins as `observed`.
+`reproduced` records retained reproduction evidence, and `confirmed` requires an
+authorized review decision with impact and scope plus a retained authorization evidence
+reference. A `triage-registry.json` entry is projected only when it names the exact
+current source SHA and review scope; legacy and other-revision decisions remain context,
+not current evidence. Reviewed entries use a digest-bound transition. Disputed, false-positive, accepted-risk,
+fixed, regressed, and incomplete states remain separate. Historical v1 reports have no
+inferred review decision; the UI labels their rows `incomplete`.
+
+Production source, generated output, tests, benchmark seeds, security canaries,
+third-party artifacts, and unknown paths have separate classifications. They remain
+visible for audit and scanner validation, but only complete, exact, production evidence
+can become a gate candidate. Multiple scanners strengthen the evidence trail but do not
+automatically reproduce or confirm a condition.
+
+Gate candidacy is intrinsic to the observation and is not erased when a row is fixed or
+temporarily dispositioned. The effective state determines whether it can block. A later
+regression can therefore become eligible again, but only when its latest source, run,
+tooling, profile, and policy identities match the exact PR report.
+
+Accepted-risk history remains immutable, but readers evaluate its expiry. After expiry,
+the effective state returns to the prior confirmed state. For a truncated threat report,
+full-population evidence counts remain separate from retained-row counts; the UI does not
+relabel the retained subset as the complete report.
 
 Bucket routing is computed from the versioned catalog metadata, immutable
 `repo_profile.json`, execution-channel status, and—only for governed AI slots—masked key,
@@ -65,7 +91,7 @@ as platform deterministic or AI evidence. Invalid external packages retain zero 
 findings and an explicit `INVALID_EVIDENCE` channel state.
 ## Current workspace contract
 
-The project analyst loading sequence, `project-overview-v1`, and sanitized collaborator audit ZIP are documented in [PROJECT_ANALYST_WORKSPACE.md](PROJECT_ANALYST_WORKSPACE.md). Audit ZIPs are prebuilt during publication and remain in private R2; the Worker never assembles them on demand or exposes a browser-supplied object key.
+The project analyst loading sequence, `project-overview-v2`, and sanitized collaborator audit ZIP are documented in [PROJECT_ANALYST_WORKSPACE.md](PROJECT_ANALYST_WORKSPACE.md). Version 2 adds observation, reproduced, confirmed, incomplete, source-classification, and gate-candidate counts. Audit ZIPs are prebuilt during publication and remain in private R2; the Worker never assembles them on demand or exposes a browser-supplied object key.
 
 Opening a report begins with one `report-bootstrap-v1` request rather than serial scan
 index, manifest, and first-asset requests. The response binds the canonical scan index to

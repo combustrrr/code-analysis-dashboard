@@ -12,6 +12,7 @@ publication, and generated workflow inputs.
 | Strict repository scanner policy | `repo-policy-v1.schema.json` and `repo-policy-v1.example.yml` |
 | Scanner and agent attribution catalog | `tool-attributions.json` |
 | Strict AI finding output | `ai-finding-v1.schema.json` |
+| Canonical finding evidence state | `finding-evidence-state-v1.schema.json` |
 | Strict pre-egress agent context | `agent-context-v1.schema.json` |
 | Reviewed SPDX identifier allowlist | `spdx-license-ids.json` |
 | Scheduled maintenance SLO and outcome policy | `maintenance-policy.json` |
@@ -36,6 +37,16 @@ digest, evaluation date, decisions, and options are retained inside the immutabl
 `ai-finding-v1` is the only accepted contract for future provider-generated findings.
 `agent-context-v1` is an exact allowlist, not a generic prompt envelope. Both contracts
 fail closed on unknown fields. See [AI evidence and egress](../../docs/architecture/AI_EVIDENCE_AND_EGRESS.md).
+
+`finding-evidence-state-v1` is the strict lifecycle contract for canonical scanner
+observations. New rows begin as `observed`, never `confirmed`. The contract preserves
+source classification, gate candidacy, and auditable state transitions. Historical rows
+without this metadata are rendered `incomplete` and cannot satisfy enforcement. Malformed
+current metadata fails closed, and authorized review transitions retain a digest-bound
+reference to the applicable `triage-registry.json` decision. Projection additionally
+requires the exact current `source_sha` and review `scope`; confirmation and accepted
+risk require recorded `impact`. Older decisions remain context instead of being
+misrepresented as current exact-source evidence.
 
 Every proposal and deployed channel records `license_spdx`, `upstream_url`, and
 `attribution_notice`. Regenerate the portfolio audit after catalog changes with

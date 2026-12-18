@@ -14,7 +14,7 @@ type Auth=ReturnType<typeof useLaunchAuth>;
 function requestedDestination(workspaceRequested:boolean){
  if(!workspaceRequested)return undefined;
  const route=parseAppRoute();
- if(route.kind==='project')return route.view==='issues'&&route.issue?'Finding details':'Project report';
+ if(route.kind==='project')return route.view==='issues'&&route.issue?'Observation details':'Project report';
  if(route.kind==='project-run')return'Run analysis';
  if(route.kind==='project-progress')return'Analysis status';
  if(route.kind==='settings')return'Settings';
@@ -67,6 +67,6 @@ export function LandingPage({auth,onStart,onClearAccessError,accessError,accessP
    <div className="auth-entry-path-grid">{AUTH_ENTRY_PATHS.map(path=><article key={path.number} data-reveal><div className="auth-entry-path-visual" aria-hidden="true"><span/><i/><i/><i/></div><div className="auth-entry-path-copy"><span className="auth-entry-path-number">{path.number}</span><div><small>{path.eyebrow}</small><h3>{path.title}</h3><p>{path.description}</p></div></div></article>)}</div>
   </section>
   <section className="auth-entry-trust" data-reveal aria-labelledby="trust-title"><span>Coverage limits</span><div><h2 id="trust-title">{AUTH_ENTRY_TRUST_TITLE}</h2><p>{AUTH_ENTRY_TRUST_DESCRIPTION}</p><button type="button" className="auth-entry-primary" onClick={primaryAction} disabled={disabled}>{showGithubIcon&&<GithubProviderIcon/>}{primaryLabel}</button></div></section>
-  <footer className="auth-entry-footer"><InstitutionalMarks className="auth-entry-institutions"/><div className="auth-entry-credits"><span>Findings are scanner observations, not confirmed defects.</span></div></footer>
+  <footer className="auth-entry-footer"><InstitutionalMarks className="auth-entry-institutions"/><div className="auth-entry-credits"><span>Scanner observations are not confirmed defects unless an authorized evidence-state transition says confirmed.</span></div></footer>
  </main>;
 }
