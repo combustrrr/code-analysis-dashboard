@@ -31,7 +31,7 @@ class PortabilityTests(unittest.TestCase):
                     path.touch()
                 jobs, excluded, _ = selection(self.config(), root)
                 expected = (PORTABLE_JOBS | VENDOR_JOBS | {'owasp-iac-secrets'}) - {
-                    'coderabbit', 'semgrep', 'checkov', 'owasp-js'}
+                    'coderabbit', 'semgrep', 'checkov', 'owasp-js', 'snyk'}
                 self.assertTrue(expected <= set(jobs))
                 if any(name in files for name in ('Cargo.toml', 'package.json')):
                     self.assertIn('osv-scanner', jobs)
@@ -79,7 +79,7 @@ class PortabilityTests(unittest.TestCase):
             self.assertEqual(excluded['ext-shellcheck']['status'], 'NOT_APPLICABLE')
             self.assertIn('language:shell', excluded['ext-shellcheck']['reason'])
 
-    def test_portable_selection_keeps_vendor_scanners_in_the_exact_report(self):
+    def test_portable_selection_keeps_safe_vendor_scanners_and_quarantines_snyk(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / 'scripts/code_analysis').mkdir(parents=True)
@@ -90,10 +90,11 @@ class PortabilityTests(unittest.TestCase):
             config = self.config()
             config['profile'].update(python_root='scripts/code_analysis', javascript_root='analysis-ui')
             jobs, excluded, _ = selection(config, root)
-            self.assertIn('snyk', jobs)
+            self.assertNotIn('snyk', jobs)
             self.assertIn('sonarqube-cloud', jobs)
             self.assertIn('github-secret-protection-posture', jobs)
-            self.assertNotIn('snyk', excluded)
+            self.assertEqual(excluded['snyk']['status'], 'NOT_AVAILABLE')
+            self.assertIn('Security quarantine', excluded['snyk']['reason'])
             self.assertNotIn('sonarqube-cloud', excluded)
             self.assertNotIn('github-secret-protection-posture', excluded)
 

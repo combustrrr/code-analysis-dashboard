@@ -8,6 +8,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SNYK_LOCK = Path(".ci/npm-locks/snyk-cli/package-lock.json")
 SNYK_VERSION = "1.1309.1"
 SNYK_INTEGRITY = "sha512-KeACBorVagKtjxOvYMYY8EMIfQJ9hdqRpzJrd9DH3BSFX3DVlzOP8VY+LyMiZTIzJAO1fkYXRhvIb+6fdVQ14w=="
+SNYK_BUNDLED_SEMVER = "7.5.2"
+SNYK_BUNDLED_SEMVER_PATH = "node_modules/snyk/node_modules/global-agent/node_modules/semver"
 
 
 def validate_snyk_lock(root: Path = ROOT) -> dict:
@@ -18,11 +20,15 @@ def validate_snyk_lock(root: Path = ROOT) -> dict:
         raise ValueError("Snyk npm lock must use lockfileVersion 3")
     root_package = packages.get("")
     snyk = packages.get("node_modules/snyk")
+    bundled_semver = packages.get(SNYK_BUNDLED_SEMVER_PATH)
     if (not isinstance(root_package, dict)
             or root_package.get("dependencies") != {"snyk": SNYK_VERSION}
             or not isinstance(snyk, dict)
             or snyk.get("version") != SNYK_VERSION
-            or snyk.get("integrity") != SNYK_INTEGRITY):
+            or snyk.get("integrity") != SNYK_INTEGRITY
+            or not isinstance(bundled_semver, dict)
+            or bundled_semver.get("version") != SNYK_BUNDLED_SEMVER
+            or bundled_semver.get("inBundle") is not True):
         raise ValueError("Snyk npm lock identity or SHA-512 integrity changed")
     for path, package in packages.items():
         if not path.startswith("node_modules/") or not isinstance(package, dict):

@@ -218,7 +218,7 @@ class OperatorQueueTests(unittest.TestCase):
         self.assertNotIn('--argjson request', admission_script)
         self.assertLess(admission_script.index('Preferred-branch policy rejected'), admission_script.index('curl --silent'))
 
-    def test_public_preferred_analysis_includes_approved_vendor_lanes(self):
+    def test_public_preferred_analysis_excludes_quarantined_vendor_lanes(self):
         document = {
             "tooling_sha": "a" * 40,
             "workflow_definition": {"schema_version": "workflow-definition-v1", "sha": "a" * 40,
@@ -246,7 +246,8 @@ class OperatorQueueTests(unittest.TestCase):
                 "scripts.code_analysis.operator_queue.github", side_effect=github):
             intent = preferred_intents(document, "c" * 40)[0]
 
-        self.assertEqual(intent["requested_channels"], ["gitleaks", "snyk", "sonarqube-cloud"])
+        self.assertEqual(intent["requested_channels"], ["gitleaks", "sonarqube-cloud"])
+        self.assertNotIn("snyk", intent["requested_channels"])
         self.assertNotIn("coderabbit-ai-advisory", intent["requested_channels"])
         self.assertEqual(intent['source_capabilities']['capabilities'], ['language:any-codeql', 'language:python', 'repository'])
         self.assertEqual(intent['analysis_key']['source_capability_digest'], intent['source_capabilities']['digest'])

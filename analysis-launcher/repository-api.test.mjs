@@ -188,7 +188,7 @@ test('reviewed agentic scanner profiles remain listable while portable profiles 
   assert.equal(readiness.profile_mode,'agentic-soc');
   assert.equal(readiness.channels.find(channel=>channel.channel==='gitleaks').mode,'configured');
   assert.equal(readiness.channels.find(channel=>channel.channel==='gitleaks').default_selected,true);
-  assert.equal(readiness.summary.selectable,2);
+  assert.equal(readiness.summary.selectable,1);
 
   const invalidConfig={...config,projects:config.projects.map((project,index)=>index===0?{...project,profile:{mode:'portable',commands:{eslint:{cwd:'../outside',argv:['eslint','.']}}}}:project)};
   const invalidHelpers=helpers({overrides:{[`repos/${EXECUTION_REPOSITORY}/contents/.github/code-analysis/projects.json?ref=main`]:{content:Buffer.from(JSON.stringify(invalidConfig)).toString('base64')}}});
@@ -202,7 +202,7 @@ test('read-only collaborators can inspect configured project readiness',async()=
   assert.equal(result.project_id,'1278177697');
   assert.equal(result.preferred_branch,'Testing');
   assert.equal(result.profile_mode,'portable');
-  assert.equal(result.summary.selectable,2);
+  assert.equal(result.summary.selectable,1);
   assert.ok(result.channels.some(channel=>channel.channel==='gitleaks'&&channel.status==='profile_declared'&&channel.last_observed===null));
   assert.ok(result.channels.every(channel=>channel.status!=='completed'));
 });
@@ -233,7 +233,9 @@ test('read-only collaborators can preview an exact branch revision and trusted c
   assert.equal(result.selection.ref,'Testing');
   assert.equal(result.channels.find(channel=>channel.id==='gitleaks').default_selected,true);
   assert.equal(result.channels.find(channel=>channel.id==='snyk').mode,'vendor');
-  assert.equal(result.channels.find(channel=>channel.id==='snyk').default_selected,true);
+  assert.equal(result.channels.find(channel=>channel.id==='snyk').default_selected,false);
+  assert.equal(result.channels.find(channel=>channel.id==='snyk').selectable,false);
+  assert.equal(result.channels.find(channel=>channel.id==='snyk').blocker,'quarantine');
   assert.equal(result.scanner_portfolio.proposal_count,158);
   assert.equal(result.scanner_portfolio.platform_count,1);
   assert.ok(result.scanner_portfolio.tools.some(tool=>tool.tool_id==='governed-ai-reviewer'));
@@ -337,11 +339,15 @@ test('analysis choices expose the same selectable scanner catalog across profile
     [`repos/${source.repository}/branches/Testing`]:{commit:{sha:'b'.repeat(40)}}}});
   const result=await (await repositoryApi(post('/api/project-preview',{project_id:source.id,selection:{kind:'branch',ref:'Testing'}}),env,session,h)).json();
   assert.deepEqual(result.channels.map(channel=>channel.id).sort(),[...uniform].sort());
-  for(const id of ['gitleaks','snyk']){
+  for(const id of ['gitleaks']){
     const choice=result.channels.find(channel=>channel.id===id);
     assert.equal(choice.selectable,true);
     assert.equal(choice.status,'READY');
   }
+  const quarantined=result.channels.find(channel=>channel.id==='snyk');
+  assert.equal(quarantined.selectable,false);
+  assert.equal(quarantined.status,'NOT_AVAILABLE');
+  assert.equal(quarantined.blocker,'quarantine');
   for(const id of ['hadolint','shipping-image-cves','sbom-license-provenance']){
     const choice=result.channels.find(channel=>channel.id===id);
     assert.equal(choice.selectable,false);
@@ -529,7 +535,7 @@ test('dashboard live request builder remains accepted by the Python queue contra
   }});
   const preview=await (await repositoryApi(post('/api/project-preview',{project_id:project.id,selection:{kind:'branch',ref:project.preferred_branch}}),env,session,h)).json();
   const requested=preview.channels.filter(channel=>channel.selectable).map(channel=>channel.id);
-  assert.equal(requested.length,84);
+  assert.equal(requested.length,83);
   for(const channel of ['ext-basedpyright','ext-pytype','ext-type-coverage','ext-cppcheck','ext-cfn-nag','ext-modelscan']){
     assert.equal(requested.includes(channel),false,channel);
   }
@@ -572,7 +578,7 @@ test('Fast Path allows a pull-only collaborator and admits every available chann
   assert.equal(result.lifecycle,'Preparing');
   assert.equal(intent.target_sha,'f'.repeat(40));
   assert.equal(intent.selection.ref,source.branch);
-  assert.deepEqual(intent.requested_channels,['gitleaks','snyk']);
+  assert.deepEqual(intent.requested_channels,['gitleaks']);
   assert.ok(h.queueCalls.some(call=>call.path==='/queue/status'));
   assert.deepEqual(h.wakeCalls,[[key,'f'.repeat(40),intent.scan_identity.slot_key,intent.tooling_sha]]);
 });
@@ -591,8 +597,8 @@ test('Fast Path repeats the current users last revision and restores every defau
   assert.equal(response.status,202);
   assert.deepEqual(result.selection,{kind:'pr',ref:'12'});
   assert.equal(result.selection_source,'remembered');
-  assert.deepEqual(result.requested_channels,['gitleaks','snyk']);
-  assert.deepEqual(intent.requested_channels,['gitleaks','snyk']);
+  assert.deepEqual(result.requested_channels,['gitleaks']);
+  assert.deepEqual(intent.requested_channels,['gitleaks']);
   assert.equal(result.pr_context.number,12);
   assert.equal(intent.target_sha,sha);
   assert.equal(intent.actor_id,73);

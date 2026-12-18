@@ -34,7 +34,7 @@ jobs:
 
         pip install -r backend/requirements-dev.txt
 
-        pip install "schemathesis==4.36.0" "httpx==0.29.0"
+        pip install "schemathesis==4.36.3" "httpx==0.29.0"
 
         '
     - name: Start FastAPI Backend in Background
