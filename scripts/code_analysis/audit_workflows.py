@@ -188,11 +188,11 @@ def audit_report_workflow_guards(
         step
         for job in (release.get("jobs") or {}).values()
         if isinstance(job, dict)
-        for step in job.get("steps", [])
+        for step in (job.get("steps") or [])
         if isinstance(step, dict)
     ]
     if any(
-        step.get("with", {}).get("cache")
+        (step.get("with") or {}).get("cache")
         or str(step.get("uses", "")).startswith("actions/cache@")
         for step in release_steps
     ):

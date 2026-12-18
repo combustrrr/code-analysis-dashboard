@@ -302,6 +302,14 @@ class ReleaseGovernanceTests(unittest.TestCase):
         self.assertTrue(any("mutable package-manager cache" in error for error in
                             audit_report_workflow_guards(cache_action_regression, maintenance, claude_review)))
 
+        null_blocks = deepcopy(release)
+        null_blocks["jobs"]["build"]["steps"][0]["with"] = None
+        null_blocks["jobs"]["publish"] = {"steps": None}
+        self.assertEqual(
+            audit_report_workflow_guards(null_blocks, maintenance, claude_review),
+            [],
+        )
+
         trigger_regression = deepcopy(maintenance)
         trigger_regression["jobs"]["evaluate"]["if"] = "github.event_name == 'workflow_run'"
         self.assertTrue(any("default-branch runs" in error for error in
