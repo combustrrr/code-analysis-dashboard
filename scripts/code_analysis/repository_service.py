@@ -7,7 +7,6 @@ import json
 import os
 import re
 import tempfile
-from copy import deepcopy
 from pathlib import Path
 from urllib.parse import quote
 
@@ -15,7 +14,7 @@ from scripts.code_analysis import github_service as github
 from scripts.code_analysis import release_manifest
 from scripts.code_analysis.applicability import GROUPS as SCANNER_GROUPS
 from scripts.code_analysis.audit_bundle import build_audit_bundle
-from scripts.code_analysis.finding_trust import effective_state, evaluation_time, trust_for_read, validate_trust
+from scripts.code_analysis.finding_trust import effective_state, evaluation_time, trust_for_read
 from scripts.code_analysis.hosted import accept, analysis_key, now, reconcile
 from scripts.code_analysis.project_overview import build_project_overview
 from scripts.code_analysis.pr_diff_ratchet import build_ratchet, exit_code as ratchet_exit_code
@@ -386,31 +385,7 @@ def merge_channel_documents(previous, incoming, selected_channels):
     new_observations = [row for row in new_snapshot.get('observations', [])
                         if row.get('scanner_family') in replaced_families]
     observations_by_id = {row['observation_id']:row for row in [*old_observations,*new_observations]}
-    old_observation_ids = {row.get('observation_id') for row in old_snapshot.get('observations', [])}
-
     reused_evidence_ids = set()
-
-    def align_retained_evidence(row):
-        if not isinstance(row.get('evidence'), dict):
-            return row
-        evidence = deepcopy(row['evidence'])
-        latest = evidence['transition_history'][-1]
-        original_families = set(latest['scanner_identity'].get('scanner_families', []))
-        surviving_families = sorted(set(row.get('supporting_scanner_families', [])))
-        latest['scanner_identity']['scanner_families'] = surviving_families
-        if original_families != set(surviving_families):
-            latest['scanner_identity']['scanner_versions'] = sorted({
-                str(observations_by_id[identity].get('tool_version'))
-                for identity in row.get('observation_ids', [])
-                if identity in observations_by_id and observations_by_id[identity].get('tool_version')
-            })
-        retained_refs = [reference for reference in latest.get('supporting_evidence_refs', [])
-                         if reference not in old_observation_ids
-                         or reference in row.get('observation_ids', [])]
-        latest['supporting_evidence_refs'] = sorted(set([
-            *retained_refs, *row.get('observation_ids', [])]))
-        row['evidence'] = validate_trust(evidence)
-        return row
 
     def merge_findings(field):
         combined = {}
@@ -420,7 +395,6 @@ def merge_channel_documents(previous, incoming, selected_channels):
                                       if value in observations_by_id and observations_by_id[value].get('scanner_family') not in replaced_families]
             row['supporting_scanner_families'] = [value for value in row.get('supporting_scanner_families', []) if value not in replaced_families]
             if row['observation_ids'] or row['supporting_scanner_families']:
-                row = align_retained_evidence(row)
                 retained_identity = row.get('stable_id',row.get('id'))
                 combined[retained_identity] = row
                 reused_evidence_ids.add(retained_identity)
@@ -440,19 +414,8 @@ def merge_channel_documents(previous, incoming, selected_channels):
                 row['supporting_scanner_families'] = list(dict.fromkeys([
                     *prior.get('supporting_scanner_families', []),
                     *finding.get('supporting_scanner_families', [])]))
-                if isinstance(finding.get('evidence'), dict):
-                    evidence = deepcopy(finding['evidence'])
-                    latest = evidence['transition_history'][-1]
-                    prior_evidence = prior.get('evidence') if isinstance(prior.get('evidence'), dict) else None
-                    prior_versions = ((prior_evidence or {}).get('transition_history') or [{}])[-1].get('scanner_identity', {}).get('scanner_versions', [])
-                    latest['scanner_identity']['scanner_families'] = sorted(set(row['supporting_scanner_families']))
-                    latest['scanner_identity']['scanner_versions'] = sorted(set([
-                        *latest['scanner_identity'].get('scanner_versions', []), *prior_versions]))
-                    latest['supporting_evidence_refs'] = sorted(set([
-                        *latest.get('supporting_evidence_refs', []), *row['observation_ids']]))
-                    row['evidence'] = validate_trust(evidence)
                 combined[identity] = row
-                reused_evidence_ids.discard(identity)
+                reused_evidence_ids.add(identity)
             else:
                 combined[identity] = dict(finding)
                 reused_evidence_ids.discard(identity)

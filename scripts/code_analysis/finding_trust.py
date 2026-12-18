@@ -1,9 +1,9 @@
 """Shared finding evidence-state, source classification, and gate eligibility rules."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
-import hashlib
 from copy import deepcopy
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -22,6 +22,7 @@ SOURCE_CLASSIFICATIONS = {
     "production_source", "generated_source", "test_source", "benchmark_fixture",
     "security_canary", "third_party_artifact", "unknown",
 }
+MAX_SUPPORTING_EVIDENCE_REFS = 100
 TRANSITIONS = {
     "observed": {"reproduced", "confirmed", "disputed", "false_positive", "incomplete", "fixed"},
     "reproduced": {"confirmed", "disputed", "false_positive", "incomplete", "fixed"},
@@ -166,6 +167,8 @@ def classify_source(path: object, *, evidence_source: object = None) -> str:
     original_parts = list(PurePosixPath(value).parts)
     lowered = value.lower()
     parts = list(PurePosixPath(lowered).parts)
+    if not parts:
+        return "unknown"
     if parts[:3] == ["tests", "scanner_benchmark", "seeded"]:
         return "benchmark_fixture"
     if (parts[0] in {"security_canary", "security-canaries"}
@@ -185,9 +188,9 @@ def classify_source(path: object, *, evidence_source: object = None) -> str:
             or any(part in nested_test_segments for part in parts)
             or conventional_nested_test
             or name in {"conftest.py", "tests.py"}
-            or re.fullmatch(r"(?:test_.+|.+_(?:test|spec))\.[^.]+", name)
+            or re.fullmatch(r"(?:test_.+|.+_(?:test|spec))(?:\.[^./]+)+", name)
             or re.fullmatch(r"[A-Z][A-Za-z0-9_$]*(?:Test|Tests|IT|Spec)\.java", original_name)
-            or re.search(r"\.(?:test|spec)\.[^.]+$", name)):
+            or re.search(r"\.(?:test|spec)(?:\.[^./]+)+$", name)):
         return "test_source"
     if any(part in {"vendor", "third_party", "third-party"} for part in parts):
         return "third_party_artifact"
@@ -205,6 +208,18 @@ def _run_number(value: object) -> int | str | None:
     if isinstance(value, int) and not isinstance(value, bool):
         return value
     return str(value)[:100]
+
+
+def bounded_observation_evidence_refs(observation_ids: list[str], fallback: str) -> list[str]:
+    """Retain bounded direct refs plus a deterministic digest of the complete set."""
+    references = sorted({str(value) for value in observation_ids if str(value)})
+    if not references:
+        return [fallback]
+    if len(references) <= MAX_SUPPORTING_EVIDENCE_REFS:
+        return references
+    digest = hashlib.sha256("\0".join(references).encode("utf-8")).hexdigest()
+    summary = f"observation-set:sha256:{digest}:count:{len(references)}"
+    return [*references[:MAX_SUPPORTING_EVIDENCE_REFS - 1], summary]
 
 
 def initial_trust(*, finding_id: str, repository: str, path: object,
@@ -274,7 +289,8 @@ def initial_trust(*, finding_id: str, repository: str, path: object,
             "policy_identity": {
                 "policy_digest": run.get("policy_digest") if re.fullmatch(r"[0-9a-f]{64}", str(run.get("policy_digest") or "")) else None,
             },
-            "supporting_evidence_refs": sorted(set(observation_ids)) or [finding_id],
+            "supporting_evidence_refs": bounded_observation_evidence_refs(
+                observation_ids, finding_id),
         }],
     }
     return validate_trust(trust)
@@ -449,8 +465,8 @@ def evaluation_time(report: dict[str, Any]) -> datetime:
 
 def gate_eligibility(row: dict[str, Any], *, report_complete: bool, exact_source: bool,
                      provenance_complete: bool, net_new: bool, meets_threshold: bool,
+                     expected_identity: dict[str, Any] | None,
                      waived: bool = False,
-                     expected_identity: dict[str, Any] | None = None,
                      as_of: datetime | None = None) -> dict[str, Any]:
     """Evaluate the single fail-closed predicate shared by checks and report surfaces."""
     trust = row.get("evidence")
@@ -467,7 +483,16 @@ def gate_eligibility(row: dict[str, Any], *, report_complete: bool, exact_source
         reasons.append("source_identity_mismatch")
     if not provenance_complete:
         reasons.append("provenance_incomplete")
-    run_matches = True
+    run_matches = False
+    if not isinstance(expected_identity, dict):
+        reasons.append("finding_expected_identity_incomplete")
+        expected_identity = {}
+    required_identity = {
+        "repository", "branch_name", "pr_number", "head_sha", "workflow_run_id",
+        "workflow_run_attempt", "tooling_sha", "profile_digest", "policy_digest",
+    }
+    if not required_identity.issubset(expected_identity):
+        reasons.append("finding_expected_identity_incomplete")
     if expected_identity:
         source = latest["source_identity"]
         scanner = latest["scanner_identity"]
@@ -486,10 +511,10 @@ def gate_eligibility(row: dict[str, Any], *, report_complete: bool, exact_source
             reasons.append("finding_source_identity_mismatch")
         if scanner["tooling_sha"] != expected_identity.get("tooling_sha"):
             reasons.append("finding_tooling_identity_mismatch")
-        if expected_identity.get("profile_digest") is not None and scanner["profile_digest"] != expected_identity["profile_digest"]:
+        if scanner["profile_digest"] != expected_identity.get("profile_digest"):
             reasons.append("finding_profile_identity_mismatch")
         policy = latest["policy_identity"]
-        if expected_identity.get("policy_digest") is not None and policy["policy_digest"] != expected_identity["policy_digest"]:
+        if policy["policy_digest"] != expected_identity.get("policy_digest"):
             reasons.append("finding_policy_identity_mismatch")
     if trust["source_classification"] != "production_source":
         reasons.append("source_not_production")
@@ -497,8 +522,6 @@ def gate_eligibility(row: dict[str, Any], *, report_complete: bool, exact_source
         reasons.append("finding_not_gate_candidate")
     if state not in GATE_STATES:
         reasons.append("evidence_state_not_gate_eligible")
-    if row.get("provenance") == "ai_agent" and state not in {"reproduced", "confirmed", "regressed"}:
-        reasons.append("ai_not_independently_reproduced")
     if not net_new:
         reasons.append("not_net_new")
     if not meets_threshold:
@@ -508,4 +531,4 @@ def gate_eligibility(row: dict[str, Any], *, report_complete: bool, exact_source
     return {"schema_version": "gate-eligibility-v1", "eligible": not reasons,
             "reasons": sorted(set(reasons)), "evidence_state": state,
             "source_classification": trust["source_classification"],
-            "reused_evidence": bool(row.get("evidence_reused") is True and expected_identity and not run_matches)}
+            "reused_evidence": bool(row.get("evidence_reused") is True)}

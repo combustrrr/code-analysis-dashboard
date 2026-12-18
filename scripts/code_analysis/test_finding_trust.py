@@ -40,6 +40,15 @@ def observed(path="src/app.py", evidence_source="DETERMINISTIC"):
     )
 
 
+def gate_identity(head_sha="a" * 40):
+    return {
+        "repository": "owner/repo", "branch_name": "main", "pr_number": None,
+        "head_sha": head_sha, "workflow_run_id": 10, "workflow_run_attempt": 1,
+        "tooling_sha": "b" * 40, "profile_digest": "c" * 64,
+        "policy_digest": "d" * 64,
+    }
+
+
 class FindingTrustTests(unittest.TestCase):
     def test_report_evaluation_time_requires_an_explicit_zoned_timestamp(self):
         self.assertEqual(
@@ -67,6 +76,9 @@ class FindingTrustTests(unittest.TestCase):
         self.assertEqual(classify_source("e2e/login.ts"), "test_source")
         self.assertEqual(classify_source("pkg/parser_test.go"), "test_source")
         self.assertEqual(classify_source("pkg/parser_spec.py"), "test_source")
+        self.assertEqual(classify_source("pkg/parser_test.d.ts"), "test_source")
+        self.assertEqual(classify_source("pkg/parser_spec.rb.erb"), "test_source")
+        self.assertEqual(classify_source("src/panel.test.js.snap"), "test_source")
         self.assertEqual(classify_source("src/main/java/FooTest.java"), "test_source")
         self.assertEqual(classify_source("spec/services/account_spec.rb"), "test_source")
         self.assertEqual(classify_source("testdata/malformed.json"), "test_source")
@@ -78,11 +90,31 @@ class FindingTrustTests(unittest.TestCase):
         self.assertEqual(classify_source("Contest.java"), "production_source")
         self.assertEqual(classify_source("server/spec/handler.py"), "production_source")
         self.assertEqual(classify_source("app/e2e/shell.py"), "production_source")
+        self.assertEqual(classify_source("src/latest_foo.py"), "production_source")
+        self.assertEqual(classify_source("src/contest_x.py"), "production_source")
         self.assertEqual(classify_source("package/tests/test_service.py"), "test_source")
         self.assertEqual(classify_source("src/test/java/Helper.java"), "test_source")
         self.assertEqual(classify_source("vendor/library.js"), "third_party_artifact")
         self.assertEqual(classify_source("src/vendor/library.js"), "third_party_artifact")
         self.assertEqual(classify_source("../outside"), "unknown")
+        self.assertEqual(classify_source("."), "unknown")
+        self.assertEqual(classify_source("./."), "unknown")
+
+    def test_large_observation_sets_keep_bounded_refs_and_complete_identity(self):
+        observation_ids = [f"obs-v1:{index:064x}" for index in range(101)]
+        trust = initial_trust(
+            finding_id="sid-v1:" + "7" * 64, repository="owner/repo", path="src/app.py",
+            evidence_source="DETERMINISTIC", scanner_families=["Semgrep"],
+            scanner_versions=["1.0"], observation_ids=observation_ids,
+            run={"commit_sha": "a" * 40, "branch": "main", "workflow_run_id": 10,
+                 "workflow_run_attempt": 1, "tooling_sha": "b" * 40,
+                 "profile_digest": "c" * 64, "policy_digest": "d" * 64,
+                 "generated_at": "2026-12-18T00:00:00Z"},
+        )
+        refs = trust["transition_history"][0]["supporting_evidence_refs"]
+        self.assertEqual(len(refs), 100)
+        self.assertRegex(refs[-1], r"^observation-set:sha256:[0-9a-f]{64}:count:101$")
+        self.assertTrue(trust["gate_candidate"])
 
     def test_scanner_observation_is_not_automatically_confirmed(self):
         trust = observed()
@@ -225,7 +257,7 @@ class FindingTrustTests(unittest.TestCase):
         gate = gate_eligibility({"id": "sid-v1:" + "1" * 64, "file": "src/app.py",
                                  "evidence": regressed}, report_complete=True,
                                 exact_source=True, provenance_complete=True, net_new=True,
-                                meets_threshold=True)
+                                meets_threshold=True, expected_identity=gate_identity("f" * 40))
         self.assertTrue(gate["eligible"])
 
     def test_fixed_and_regressed_require_later_exact_source_identity(self):
@@ -290,33 +322,35 @@ class FindingTrustTests(unittest.TestCase):
         row = {"id": "sid-v1:" + "1" * 64, "file": "src/app.py", "evidence": observed()}
         self.assertTrue(gate_eligibility(row, report_complete=True, exact_source=True,
                                          provenance_complete=True, net_new=True,
-                                         meets_threshold=True)["eligible"])
+                                         meets_threshold=True,
+                                         expected_identity=gate_identity())["eligible"])
         result = gate_eligibility(row, report_complete=False, exact_source=False,
                                   provenance_complete=False, net_new=True,
-                                  meets_threshold=True)
+                                  meets_threshold=True, expected_identity=gate_identity())
         self.assertFalse(result["eligible"])
         self.assertIn("report_incomplete", result["reasons"])
         fixture = {**row, "evidence": observed("tests/scanner_benchmark/seeded/bad.py")}
         self.assertFalse(gate_eligibility(fixture, report_complete=True, exact_source=True,
                                           provenance_complete=True, net_new=True,
-                                          meets_threshold=True)["eligible"])
+                                          meets_threshold=True,
+                                          expected_identity=gate_identity())["eligible"])
+        missing_identity = gate_eligibility(
+            row, report_complete=True, exact_source=True, provenance_complete=True,
+            net_new=True, meets_threshold=True, expected_identity=None,
+        )
+        self.assertFalse(missing_identity["eligible"])
+        self.assertIn("finding_expected_identity_incomplete", missing_identity["reasons"])
         stale = gate_eligibility(
             row, report_complete=True, exact_source=True, provenance_complete=True,
             net_new=True, meets_threshold=True,
-            expected_identity={"repository": "owner/repo", "branch_name": "main",
-                               "pr_number": 0, "head_sha": "f" * 40,
-                               "workflow_run_id": 10, "workflow_run_attempt": 1,
-                               "tooling_sha": "b" * 40},
+            expected_identity={**gate_identity(), "head_sha": "f" * 40},
         )
         self.assertFalse(stale["eligible"])
         self.assertIn("finding_source_identity_mismatch", stale["reasons"])
         provenance_mismatch = gate_eligibility(
             row, report_complete=True, exact_source=True, provenance_complete=True,
             net_new=True, meets_threshold=True,
-            expected_identity={"repository": "owner/repo", "branch_name": "main",
-                               "pr_number": 0, "head_sha": "a" * 40,
-                               "workflow_run_id": 10, "workflow_run_attempt": 1,
-                               "tooling_sha": "b" * 40, "profile_digest": "e" * 64,
+            expected_identity={**gate_identity(), "profile_digest": "e" * 64,
                                "policy_digest": "f" * 64},
         )
         self.assertFalse(provenance_mismatch["eligible"])

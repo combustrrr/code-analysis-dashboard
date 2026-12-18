@@ -67,7 +67,15 @@ at that timestamp. PR feedback preserves each validated `gateEligible` result so
 conclusion, comment, retained ratchet, and service exit code use the same blocking count.
 
 Reports created before this decision remain readable but are labeled `incomplete`. They
-are never inferred to be confirmed and cannot satisfy an enforcing gate.
+are never inferred to be confirmed and cannot satisfy an enforcing gate. In v1, moving an
+AI advisory to `reproduced` records review evidence but does not convert its provenance into
+a deterministic gate candidate. A future promotion contract would require a separate ADR,
+schema version, and deterministic reproduction identity.
+
+Same-revision channel reconciliation keeps transition history immutable. Current supporting
+observations and scanner families are projected by the canonical finding row, while
+`evidence_reused` discloses retained same-revision support; the reconciler does not rewrite a
+reviewer-authorized transition after the fact.
 
 ## Alternatives considered
 

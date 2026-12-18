@@ -157,6 +157,7 @@ def build_ratchet(*, current_findings: object, baseline_findings: object | None,
         "report_incomplete", "source_identity_mismatch", "provenance_incomplete",
         "finding_source_identity_mismatch", "finding_tooling_identity_mismatch",
         "finding_profile_identity_mismatch", "finding_policy_identity_mismatch",
+        "finding_expected_identity_incomplete",
     }
     for row in net_new:
         trust = None

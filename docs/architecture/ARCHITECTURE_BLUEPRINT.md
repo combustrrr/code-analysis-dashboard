@@ -468,8 +468,8 @@ repository triage decisions are projected only through an authorized, digest-bou
 transition bound to the current SHA and explicit scope; malformed, expired, legacy, or
 other-revision decisions cannot become current evidence. The shared gate
 predicate requires exact current source, complete non-truncated evidence, verified
-run, tooling, profile, and policy provenance, a gate-eligible production rule or
-separately reproduced claim, a stable
+run, tooling, profile, and policy provenance, a gate-eligible deterministic production
+rule, a stable
 net-new fingerprint, the configured severity threshold, and no valid waiver. Historical,
 fixture, canary, generated, AI-only, stale, and incomplete rows remain visible but cannot
 silently pass, confirm, or block.

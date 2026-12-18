@@ -705,10 +705,10 @@ class PublicationCompletenessTests(unittest.TestCase):
         collision_row=collision['snapshot.json']['canonical_findings'][0]
         self.assertEqual(collision_row['observation_ids'],['old-b','new-s'])
         self.assertEqual(collision_row['supporting_scanner_families'],['Bandit','Semgrep'])
-        self.assertEqual(collision_row['evidence']['transition_history'][-1]['scanner_identity']['scanner_families'],['Bandit','Semgrep'])
-        self.assertEqual(collision_row['evidence']['transition_history'][-1]['scanner_identity']['scanner_versions'],['1.0','2.0'])
-        self.assertEqual(collision_row['evidence']['transition_history'][-1]['supporting_evidence_refs'],['new-s','old-b'])
-        self.assertFalse(collision['findings.json'][0]['evidence_reused'])
+        self.assertEqual(collision_row['evidence']['transition_history'][-1]['scanner_identity']['scanner_families'],['Semgrep'])
+        self.assertEqual(collision_row['evidence']['transition_history'][-1]['scanner_identity']['scanner_versions'],['2.0'])
+        self.assertEqual(collision_row['evidence']['transition_history'][-1]['supporting_evidence_refs'],['new-s'])
+        self.assertTrue(collision['findings.json'][0]['evidence_reused'])
         retained_finding=finding('retained-finding','Semgrep','old-s')
         retained_finding['observation_ids']=['old-s','old-b']
         retained_finding['supporting_scanner_families']=['Semgrep','Bandit']
@@ -723,10 +723,33 @@ class PublicationCompletenessTests(unittest.TestCase):
         retained_latest=retained_row['evidence']['transition_history'][-1]
         self.assertEqual(retained_row['observation_ids'],['old-b'])
         self.assertEqual(retained_row['supporting_scanner_families'],['Bandit'])
-        self.assertEqual(retained_latest['scanner_identity']['scanner_families'],['Bandit'])
-        self.assertEqual(retained_latest['scanner_identity']['scanner_versions'],[])
-        self.assertEqual(retained_latest['supporting_evidence_refs'],['old-b'])
+        self.assertEqual(retained_latest['scanner_identity']['scanner_families'],['Bandit','Semgrep'])
+        self.assertEqual(retained_latest['scanner_identity']['scanner_versions'],['bandit-1','semgrep-1'])
+        self.assertEqual(retained_latest['supporting_evidence_refs'],['old-b','old-s'])
         self.assertTrue(retained['findings.json'][0]['evidence_reused'])
+        many_ids=[f'obs-v1:{index:064x}' for index in range(101)]
+        many_identity='sid-v1:'+'7'*64
+        many_finding=finding(many_identity,'Semgrep',many_ids[0])
+        many_finding['observation_ids']=many_ids
+        many_finding['evidence']=initial_trust(
+            finding_id=many_identity,repository='owner/repo',path='app.py',
+            evidence_source='DETERMINISTIC',scanner_families=['Semgrep'],
+            scanner_versions=['2.0'],observation_ids=many_ids,run=run)
+        many_channel=channel('semgrep','Semgrep','COMPLETED',many_ids[0])
+        many_channel.update(observation_count=len(many_ids),observation_ids=many_ids)
+        many_new={**new_snapshot,
+                  'analysis_channels':[many_channel,channel('bandit','Bandit','NOT_SELECTED',None)],
+                  'observations':[observation(value,'Semgrep') for value in many_ids],
+                  'canonical_findings':[many_finding],
+                  'finding_count':1,'observation_count':len(many_ids)}
+        many_merged,_=merge_channel_documents(
+            documents(old_snapshot,[]),documents(many_new,[]),['semgrep'])
+        many_row=next(row for row in many_merged['snapshot.json']['canonical_findings']
+                      if row['stable_id']==many_identity)
+        many_refs=many_row['evidence']['transition_history'][-1]['supporting_evidence_refs']
+        self.assertEqual(len(many_row['observation_ids']),101)
+        self.assertEqual(len(many_refs),100)
+        self.assertRegex(many_refs[-1],r'^observation-set:sha256:[0-9a-f]{64}:count:101$')
         not_applicable={**new_snapshot,
                         'analysis_channels':[channel('semgrep','Semgrep','NOT_APPLICABLE',None),
                                              channel('bandit','Bandit','NOT_SELECTED',None)],
