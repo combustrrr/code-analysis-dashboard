@@ -4,6 +4,7 @@ import unittest
 from copy import deepcopy
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from scripts.code_analysis import release_governance as release
 
@@ -269,13 +270,13 @@ class ReleaseGovernanceTests(unittest.TestCase):
     def test_threat_report_workflow_guards_reject_each_regression(self):
         from scripts.code_analysis.audit_workflows import audit_report_workflow_guards
 
-        release = {"jobs": {"build": {"steps": [{"uses": "actions/setup-node@sha", "with": {"node-version": "22"}}]}}}
-        maintenance = {"jobs": {"evaluate": {"if": (
+        release: dict[str, Any] = {"jobs": {"build": {"steps": [{"uses": "actions/setup-node@sha", "with": {"node-version": "22"}}]}}}
+        maintenance: dict[str, Any] = {"jobs": {"evaluate": {"if": (
             "github.event_name != 'workflow_run' || "
             "(github.event.workflow_run.head_repository.full_name == github.repository && "
             "github.event.workflow_run.head_branch == github.event.repository.default_branch)"
         )}}}
-        claude_review = {"jobs": {
+        claude_review: dict[str, Any] = {"jobs": {
             "automatic-review": {"if": (
                 "github.event_name == 'pull_request' && "
                 "github.event.pull_request.head.repo.full_name == github.repository"
