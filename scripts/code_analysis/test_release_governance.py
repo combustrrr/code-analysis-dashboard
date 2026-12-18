@@ -280,7 +280,13 @@ class ReleaseGovernanceTests(unittest.TestCase):
                 "github.event_name == 'pull_request' && "
                 "github.event.pull_request.head.repo.full_name == github.repository"
             )},
-            "comment-response": {"if": "github.event.comment.author_association == 'OWNER'"},
+            "comment-response": {"if": (
+                "github.event_name == 'issue_comment' && "
+                "github.event.issue.pull_request != null && "
+                "contains(github.event.comment.body, '@claude') && "
+                "contains(fromJSON('[\"OWNER\",\"MEMBER\",\"COLLABORATOR\"]'), "
+                "github.event.comment.author_association)"
+            )},
         }}
         self.assertEqual(audit_report_workflow_guards(release, maintenance, claude_review), [])
 
@@ -289,20 +295,44 @@ class ReleaseGovernanceTests(unittest.TestCase):
         self.assertTrue(any("mutable package-manager cache" in error for error in
                             audit_report_workflow_guards(cache_regression, maintenance, claude_review)))
 
+        cache_action_regression = deepcopy(release)
+        cache_action_regression["jobs"]["publish"] = {
+            "steps": [{"uses": "actions/cache@sha"}]
+        }
+        self.assertTrue(any("mutable package-manager cache" in error for error in
+                            audit_report_workflow_guards(cache_action_regression, maintenance, claude_review)))
+
         trigger_regression = deepcopy(maintenance)
         trigger_regression["jobs"]["evaluate"]["if"] = "github.event_name == 'workflow_run'"
         self.assertTrue(any("default-branch runs" in error for error in
                             audit_report_workflow_guards(release, trigger_regression, claude_review)))
+
+        trigger_bypass = deepcopy(maintenance)
+        trigger_bypass["jobs"]["evaluate"]["if"] += " || true"
+        self.assertTrue(any("default-branch runs" in error for error in
+                            audit_report_workflow_guards(release, trigger_bypass, claude_review)))
 
         fork_regression = deepcopy(claude_review)
         fork_regression["jobs"]["automatic-review"]["if"] = "github.event_name == 'pull_request'"
         self.assertTrue(any("reject fork pull requests" in error for error in
                             audit_report_workflow_guards(release, maintenance, fork_regression)))
 
+        fork_prefix_regression = deepcopy(claude_review)
+        fork_prefix_regression["jobs"]["automatic-review"]["if"] += "_owner"
+        self.assertTrue(any("reject fork pull requests" in error for error in
+                            audit_report_workflow_guards(release, maintenance, fork_prefix_regression)))
+
         comment_regression = deepcopy(claude_review)
         comment_regression["jobs"]["comment-response"]["if"] = "contains(github.event.comment.body, '@claude')"
         self.assertTrue(any("trusted author association" in error for error in
                             audit_report_workflow_guards(release, maintenance, comment_regression)))
+
+        comment_association_regression = deepcopy(claude_review)
+        comment_association_regression["jobs"]["comment-response"]["if"] = (
+            "github.event.comment.author_association != 'NONE'"
+        )
+        self.assertTrue(any("trusted author association" in error for error in
+                            audit_report_workflow_guards(release, maintenance, comment_association_regression)))
 
 
 if __name__ == "__main__":

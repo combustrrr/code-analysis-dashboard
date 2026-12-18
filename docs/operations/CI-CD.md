@@ -215,8 +215,9 @@ candidates remain actionable.
 The monitor is triggered both by completed scanner-update/tooling-rollout workflows and
 by an independent daily schedule. Workflow-run triggers are accepted only from this
 repository's default branch; the monitor still evaluates failed runs so broken
-maintenance does not disappear from operational evidence. A blocked candidate inside its triage window is
-`in_progress`, never fully healthy, but does not alert yet. An actionable
+maintenance does not disappear from operational evidence. A blocked candidate
+inside its triage window is `in_progress`, never fully healthy, but does not alert
+yet. An actionable
 `needs_attention` snapshot reconciles a single marker-owned
 `[maintenance-health]` issue while the monitor run remains green when evaluation,
 snapshot retention, and alert publication all completed successfully. This keeps an
