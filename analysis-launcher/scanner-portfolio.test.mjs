@@ -14,6 +14,7 @@ test('scanner portfolio projection accepts only credential-free HTTPS upstream U
   assert.equal(validUpstreamUrl(entry.upstream_url),true);
   assert.equal(validUpstreamUrl('javascript:alert(1)'),false);
   assert.equal(validUpstreamUrl('https://user:secret@example.test/tool'),false);
+  assert.equal(validUpstreamUrl('https:///ambiguous-host'),false);
   assert.equal(projectPortfolioTool(entry).upstream_url,entry.upstream_url);
   assert.throws(()=>projectPortfolioTool({...entry,upstream_url:'javascript:alert(1)'}),/invalid upstream_url/);
 });

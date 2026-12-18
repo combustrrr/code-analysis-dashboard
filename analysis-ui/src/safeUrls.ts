@@ -1,8 +1,10 @@
 export function safeHttpsUrl(value: unknown): string | undefined {
   if (typeof value !== 'string' || !value.trim()) return undefined;
+  const candidate=value.trim();
+  if (!/^https:\/\/[^/]/i.test(candidate)) return undefined;
   try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && !url.username && !url.password ? url.href : undefined;
+    const url = new URL(candidate);
+    return url.protocol === 'https:' && Boolean(url.hostname) && !url.username && !url.password ? url.href : undefined;
   } catch {
     return undefined;
   }

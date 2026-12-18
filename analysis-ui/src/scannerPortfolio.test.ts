@@ -91,6 +91,7 @@ describe('scanner portfolio classifier',()=>{
   expect(safeHttpsUrl('https://example.test/tool')).toBe('https://example.test/tool');
   expect(safeHttpsUrl('javascript:alert(1)')).toBeUndefined();
   expect(safeHttpsUrl('https://user:secret@example.test/tool')).toBeUndefined();
+  expect(safeHttpsUrl('https:///ambiguous-host')).toBeUndefined();
   const unsafe={...portfolio,tools:portfolio.tools.map((tool,index)=>index?tool:{...tool,upstream_url:'javascript:alert(1)'})};
   expect(classifyPortfolio(unsafe,profile).find(row=>row.tool_id==='universal')?.upstream_url).toBeUndefined();
  });

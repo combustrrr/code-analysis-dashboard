@@ -5,7 +5,9 @@ const TEXT_FIELDS=['tool_id','tool','kind','channel','license_spdx','upstream_ur
 
 export function validUpstreamUrl(value){
   if(typeof value!=='string')return false;
-  try{const parsed=new URL(value);return parsed.protocol==='https:'&&!parsed.username&&!parsed.password;}
+  const candidate=value.trim();
+  if(!/^https:\/\/[^/]/i.test(candidate))return false;
+  try{const parsed=new URL(candidate);return parsed.protocol==='https:'&&Boolean(parsed.hostname)&&!parsed.username&&!parsed.password;}
   catch{return false;}
 }
 
