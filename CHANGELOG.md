@@ -57,6 +57,10 @@ uses Semantic Versioning.
 
 ### Changed
 
+- Codified security-alert triage in the authoritative engineering procedure: changes must
+  reconcile live alerts with resolved locks and executable paths, retain fail-closed
+  scanner quarantines, repair stale dependency-graph evidence, govern fixture and platform
+  dismissals, and retain reviewed limitations for unavailable governance controls.
 - Moved Woven design-inspiration and Google Fonts source credits from the public landing footer to
   repository documentation so visitors cannot mistake those references for product affiliations.
 - Made Overview, Findings, Coverage, and Exports distinct canonical project routes with coherent

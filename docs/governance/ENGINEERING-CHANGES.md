@@ -2,7 +2,7 @@
 
 Status: **Authoritative**
 
-Last reviewed: 2026-12-15
+Last reviewed: 2026-12-18
 
 Owner: repository maintainers
 
@@ -57,6 +57,9 @@ the rule here and replace the duplicate with a link.
 8. Record findings that affect another open issue on that issue, with a link to the
    implementation or evidence. Do not silently leave important context in chat or local
    notes.
+9. Keep security-alert evidence truthful. Do not dismiss, rename, remove, or stop submitting
+   a dependency manifest merely to reduce an alert count. Classify the affected execution
+   path, retain upstream-blocked evidence, and make unsafe scanner runtimes fail closed.
 
 ## Change lifecycle
 
@@ -206,12 +209,92 @@ or release checks for the changed surface. Record exact commands and results in 
 request. Do not weaken assertions, convert failures to warnings, or skip a gate merely to
 merge.
 
+### User-comfort verification
+
 For every user-visible change, include a user-comfort review in the verification evidence:
 confirm readable default density, predictable Back/Forward and focus behavior, preserved task
 context, bounded notifications, actionable errors, minimum touch targets, reduced-motion behavior,
 and the absence of avoidable layout shift or serial waiting. Exercise large, medium, and small
 screen profiles. A technically correct flow that is tiring or disorienting in repeated use is not
 complete.
+
+### Security-alert and dependency-maintenance verification
+
+Dependency and code-scanning queues are operational inputs, not a score to optimize. A
+security-maintenance change must reconcile the live GitHub alert, the exact default-branch
+SHA, the named manifest, the resolved lock or SBOM, and the code or workflow that can
+actually execute the dependency. Classify each alert as one of:
+
+- an executable product, build, deployment, or vendor runtime exposure;
+- an executable isolated scanner-runtime exposure;
+- retained evidence for a scanner already under fail-closed security quarantine;
+- a stale dependency-graph or submission record that disagrees with the current resolved
+  lock;
+- a non-vulnerability governance observation;
+- a deliberate, non-executable test fixture; or
+- a documented platform false positive.
+
+Use the remediation and exception thresholds in
+[`SUPPLY_CHAIN_BASELINE.md`](SUPPLY_CHAIN_BASELINE.md) and the scanner procedure in
+[`SCANNER-MAINTENANCE.md`](../operations/SCANNER-MAINTENANCE.md). Exact catalog fields,
+lock-generation commands, compatibility tests, and producer controls remain defined only
+in those subject-specific documents. Apply these dispositions:
+
+- remediate a true-positive first-party code or workflow finding with a focused fix and
+  regression test; never dismiss a real finding merely because remediation is difficult;
+- remediate executable dependency exposures with a compatible upstream release and a
+  regenerated hash- or integrity-pinned lock; do not force an unsupported transitive
+  override. For a non-scanner exposure without a compatible fix, use the rollback,
+  removal, or bounded exception path in the supply-chain baseline; scanner quarantine
+  does not authorize an exposed product runtime;
+- apply the scanner quarantine or bounded-exception threshold owned by the supply-chain
+  baseline and scanner runbook without restating or weakening it here;
+- retain quarantined locks as transparent upstream evidence, but never count the channel
+  as completed, applicable, or clean evidence, and continue monitoring the tracking issue;
+- treat bundled and vendored dependency trees as part of the runtime: regenerate and
+  integrity-verify their lock instead of assuming a top-level pin removes a vulnerable
+  nested package;
+- when the checked-in lock is vulnerable, regenerate it before resubmission. When the lock
+  is already patched but the live graph is stale, preserve the lock and reconcile or
+  resubmit under the existing dependency identity. Wait for one completed ingestion or
+  recompute cycle, then retain a fresh API/SBOM read. A genuinely retired or renamed
+  manifest may be removed only after proving that no executable path or submission still
+  references it and preserving before-and-after graph evidence;
+- track non-vulnerability governance observations separately and resolve them through the
+  applicable repository setting, registration, or review process. If the repository's
+  ownership model makes the control unavailable, keep the observation open and record an
+  accepted limitation with its owner, evidence, compensating controls, tracking issue, and
+  next review date. A named maintainer approves the limitation; when the author is the only
+  available maintainer, the tracking issue must also contain an exact-evidence Local
+  Adversarial Review and explicitly record the lack of independent approval; and
+- dismiss only after the alert classification and evidence are maintainer-approved. Use
+  Code Scanning's `used in tests` only for a verified non-executable fixture, Dependabot's
+  `not_used` only for a fixture manifest proven absent from every executable runtime,
+  `false positive` only for a confirmed code-scanning platform error, and `inaccurate` only
+  for a Dependabot graph that remains stale after the reconciliation cycle. Never use
+  `tolerable risk`, `no bandwidth`, or an unrelated reason to clean the queue. Every
+  dismissal records the alert URL and ID, path and exact SHA, classification-specific
+  proof, platform reason, named maintainer, timestamp, and tracking issue. When the author
+  is the only available maintainer, self-approval is limited to a non-executable fixture,
+  a stale graph proven after reconciliation, or a platform-error classification, and
+  requires an exact-evidence Local Adversarial Review posted on the tracking issue; it
+  cannot approve an exception for a real vulnerability.
+  Never dismiss a governance observation as a code false positive, and never mass-dismiss
+  real, upstream-blocked, or inconvenient alerts.
+
+Re-enable a quarantined scanner only through the focused procedure and evidence set in the
+scanner runbook, followed by a post-deployment catalog check linked from the pull request or
+tracking issue.
+
+The pull request records before-and-after alert counts by severity and manifest, exact GHSA
+or code-scanning alert IDs, resolved versions, remaining quarantines, stale-graph findings,
+and the linked maintenance issue. A clean `npm audit`, dependency-review diff, or Scorecard
+run covers only its measured graph; it must not be represented as proof that every scanner,
+application, or retained manifest is vulnerability-free. OpenSSF Scorecard governance
+findings such as branch protection, independent review, or badge registration must be
+reported separately from application-code vulnerabilities.
+
+### Deterministic merge gate
 
 The deterministic merge gate is provider-independent and mandatory for the exact pull-
 request head. It includes the configured aggregate CI and Pyright checks, SonarQube Cloud
