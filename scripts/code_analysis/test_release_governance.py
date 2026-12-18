@@ -302,6 +302,13 @@ class ReleaseGovernanceTests(unittest.TestCase):
         self.assertTrue(any("mutable package-manager cache" in error for error in
                             audit_report_workflow_guards(cache_action_regression, maintenance, claude_review)))
 
+        cache_restore_regression = deepcopy(release)
+        cache_restore_regression["jobs"]["publish"] = {
+            "steps": [{"uses": "actions/cache/restore@sha"}]
+        }
+        self.assertTrue(any("mutable package-manager cache" in error for error in
+                            audit_report_workflow_guards(cache_restore_regression, maintenance, claude_review)))
+
         null_blocks = deepcopy(release)
         null_blocks["jobs"]["build"]["steps"][0]["with"] = None
         null_blocks["jobs"]["publish"] = {"steps": None}

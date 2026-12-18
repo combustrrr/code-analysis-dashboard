@@ -193,7 +193,7 @@ def audit_report_workflow_guards(
     ]
     if any(
         (step.get("with") or {}).get("cache")
-        or str(step.get("uses", "")).startswith("actions/cache@")
+        or re.match(r"^actions/cache(?:@|/)", str(step.get("uses", "")))
         for step in release_steps
     ):
         errors.append(
