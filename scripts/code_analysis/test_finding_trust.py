@@ -66,6 +66,7 @@ class FindingTrustTests(unittest.TestCase):
         self.assertEqual(classify_source("src/__mocks__/client.ts"), "test_source")
         self.assertEqual(classify_source("e2e/login.ts"), "test_source")
         self.assertEqual(classify_source("pkg/parser_test.go"), "test_source")
+        self.assertEqual(classify_source("pkg/parser_spec.py"), "test_source")
         self.assertEqual(classify_source("src/main/java/FooTest.java"), "test_source")
         self.assertEqual(classify_source("spec/services/account_spec.rb"), "test_source")
         self.assertEqual(classify_source("testdata/malformed.json"), "test_source")

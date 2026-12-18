@@ -185,7 +185,7 @@ def classify_source(path: object, *, evidence_source: object = None) -> str:
             or any(part in nested_test_segments for part in parts)
             or conventional_nested_test
             or name in {"conftest.py", "tests.py"}
-            or re.search(r"(?:^test_.+|_(?:test|spec))\.[^.]+$", name)
+            or re.fullmatch(r"(?:test_.+|.+_(?:test|spec))\.[^.]+", name)
             or re.fullmatch(r"[A-Z][A-Za-z0-9_$]*(?:Test|Tests|IT|Spec)\.java", original_name)
             or re.search(r"\.(?:test|spec)\.[^.]+$", name)):
         return "test_source"
