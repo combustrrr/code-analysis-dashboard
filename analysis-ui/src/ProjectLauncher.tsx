@@ -429,7 +429,7 @@ export function ProjectLauncher({
               <span>
                 <strong>Fast analysis</strong>
                 <small>
-                  Reuse your last revision and run every applicable scanner.
+                  Reuse your last revision and run the default scanners.
                   If there is no previous run, use{" "}
                   <code>{preferredBranch || "the preferred branch"}</code>.
                 </small>

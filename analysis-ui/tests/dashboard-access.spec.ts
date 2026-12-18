@@ -882,7 +882,7 @@ test('authorized user follows one repository project from selection through publ
     await expect(page.locator('.project-record')).toHaveCount(2);
     const cardGeometry=await page.locator('.project-record').evaluateAll(cards=>cards.map(card=>{const title=card.querySelector('h2')!.getBoundingClientRect(),state=card.querySelector('.project-state')!.getBoundingClientRect();return{height:card.getBoundingClientRect().height,overlap:!(title.right<=state.left||title.left>=state.right||title.bottom<=state.top||title.top>=state.bottom),overflow:card.scrollWidth>card.clientWidth};}));
     expect(cardGeometry.every(card=>!card.overlap&&!card.overflow&&card.height<680)).toBe(true);
-    await expect(page.getByText('Observed repository')).toHaveCount(1);
+    await expect(page.getByText('Observed repository · read only')).toHaveCount(1);
     await expect(page.getByText('Connected repository')).toHaveCount(1);
     const connected=page.locator('.project-record').filter({hasText:execution});
     await expect(connected).toContainText('Needs attention');
