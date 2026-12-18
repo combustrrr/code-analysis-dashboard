@@ -127,7 +127,8 @@ the selected Git revision alongside Gitleaks, detect-secrets, and Secretlint.
 git-secrets runs the built-in AWS patterns. Nosey Parker applies its own bundled
 rules in the hosted Linux workflow. Both retain locations without matched values.
 npm audit checks npm lockfiles
-against the public registry alongside OSV, Trivy, and Snyk. KubeLinter,
+against the public registry alongside OSV and Trivy. Snyk remains visible as
+`NOT_AVAILABLE` while its issue #291 security quarantine is active. KubeLinter,
 kube-score, Polaris, and Conftest check local Kubernetes YAML alongside Checkov and Trivy.
 Conftest checks privileged containers and host IPC or PID access with reviewed Rego rules.
 Pluto adds Kubernetes API

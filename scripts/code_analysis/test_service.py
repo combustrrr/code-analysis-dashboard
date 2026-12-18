@@ -843,6 +843,8 @@ class MonitoringTests(unittest.TestCase):
         dependency=Path("config/code-analysis/workflow-templates/03-dependency-security.yml").read_text(encoding="utf-8")
         snyk=dependency.split("  snyk:",1)[1].split("  osv-scanner:",1)[0]
         self.assertIn("if: ${{ false }}",snyk)
+        self.assertIn("SNYK_TOKEN: ''",snyk)
+        self.assertNotIn("secrets.SNYK_TOKEN",snyk)
         for marker in ("shipping-image-security:","workflow-security-posture:",
                        "backend.cdx.json","webui.spdx.json",
                        "secret_scanning_push_protection","shipping-image-provenance.intoto.json"):

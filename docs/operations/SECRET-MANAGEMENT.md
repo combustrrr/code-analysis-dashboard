@@ -244,7 +244,8 @@ atomically, pass Phase 2A DLP, and settle or release the same reservation.
 | BYOK_VAULT_KEK | 90 days or on compromise suspicion | Reviewed re-encryption/credential-rotation incident procedure; never blind-replace while active ciphertext is needed |
 | GITHUB_CLIENT_SECRET | 180 days or on compromise suspicion | Operator/provider procedure or incident |
 | R2_ACCESS_KEY / R2_SECRET_KEY | 90 days | Operator/provider procedure |
-| SNYK_TOKEN / SONAR_TOKEN / SONAR_API_TOKEN | Per provider policy | Provider notification |
+| SNYK_TOKEN | Inactive; revoke any retained token while issue #291 quarantine is active | Reviewed quarantine clearance before any replacement is configured |
+| SONAR_TOKEN / SONAR_API_TOKEN | Per provider policy | Provider notification |
 | CLAUDE_CODE_OAUTH_TOKEN | 90 days or on compromise suspicion | Claude Code token rotation and GitHub repository secret update |
 | SCANNER_UPDATE_TOKEN | 180 days or on personnel change | Operator/provider procedure or offboarding |
 | WORKER_API_TOKEN | 180 days | Operator invokes the transition script; unattended scheduling is not implemented |

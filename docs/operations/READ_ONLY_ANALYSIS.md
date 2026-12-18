@@ -94,8 +94,10 @@ hold only reviewed source paths, commands, and build recipes; they cannot enable
 or hide a scanner for one project. The full catalog is preselected for a run, while the
 configuration flow lets a user select a smaller set. Applicability is evaluated against
 the selected immutable revision and retained as explicit `NOT_APPLICABLE` or
-`NOT_AVAILABLE` evidence rather than as a project-specific scanner list. Configured vendor
-lanes (including Snyk and Sonar) use the pinned source repository/commit with trusted settings.
+`NOT_AVAILABLE` evidence rather than as a project-specific scanner list. Active configured
+vendor lanes use the pinned source repository/commit with trusted settings. Sonar remains
+active; Snyk is `NOT_AVAILABLE` and receives neither source nor credentials while its
+fail-closed security quarantine under issue #291 is active.
 CodeRabbit is an optional PR-only advisory lane; its evidence is retained in a distinct
 AI-advisory channel. Branch targets record `NOT_APPLICABLE` with an unknown finding
 count; only an exact-head completed PR review may record a measured zero. Its evidence
