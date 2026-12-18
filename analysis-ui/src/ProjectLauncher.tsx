@@ -1082,7 +1082,7 @@ export function ProjectLauncher({
                   <summary>
                     <strong>
                       {bucket.key === "active"
-                        ? "Active & Running"
+                        ? "Active & Enabled"
                         : bucket.key === "ready"
                           ? "Ready to Unlock"
                           : bucket.key === "not_applicable"

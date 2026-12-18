@@ -58,3 +58,26 @@ The production-preview rerun after remediation confirmed:
 The fixes include a valid `robots.txt`, corrected ARIA roles and names, accessible action contrast, legible mobile Settings copy, metric-compatible font fallbacks, stable loading geometry, and bounded searchable suggestions.
 
 These results measure a local production preview with deterministic fixture data. They do not substitute for a post-deployment Lighthouse run against GitHub Pages, where network and CDN behavior may differ.
+
+## 2026-12-16 authenticated recording follow-up
+
+A sanitized headed-browser recording of the deployed authenticated workspace exposed a
+different bottleneck from the historical fixture audit: Coverage reached 23,136 CSS
+pixels, 6,790 DOM nodes, 289 cards, and 164 links; opening the complete findings catalog
+started 61 asset requests within 540 ms. Observed LCP was 9,496 ms, CLS was 0.682, and
+INP was 80 ms. The recording did not include a Navigation Timing entry, so these values
+are interaction evidence rather than a replacement route-wide Lighthouse baseline.
+
+The remediation bounds findings-page loading to four concurrent requests with
+incremental cancel/retry, progressively discloses catalog and channel cards, distinguishes
+the active scan identity from the displayed published report, and isolates modal focus
+from the background application. Unit, Playwright, axe, and current Lighthouse route
+budgets are the required regression evidence; deployment health still requires a
+separate live verification after merge.
+
+The post-change fixture audit completed all 36 desktop and all 36 mobile samples. The
+Coverage median was Performance 100 / Accessibility 100 with 646 ms LCP, 0.000927 CLS,
+and 573 DOM nodes on desktop; mobile was Performance 95 / Accessibility 100 with 2,793
+ms LCP, 0.000708 CLS, and the same 573 DOM nodes. These deterministic fixture numbers
+verify the regression budget, not the deployed network path or the size of a particular
+live report.

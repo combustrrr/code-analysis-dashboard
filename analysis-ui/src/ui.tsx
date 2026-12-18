@@ -1,6 +1,7 @@
 /* This compatibility layer intentionally accepts Ant-style dynamic prop bags. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import React,{useEffect,useState,type CSSProperties,type ReactNode} from 'react';
+import React,{useEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
+import {createPortal} from 'react-dom';
 import './ui.css';
 
 type Loose={className?:string;style?:CSSProperties;children?:ReactNode;[key:string]:any};
@@ -56,9 +57,20 @@ export function Drawer({open,onClose,title,children,className,placement='right'}
  if(!open)return null;return <div className={cx('ant-drawer-root',className)}><button className="ant-drawer-mask" aria-label="Close navigation" onClick={onClose as React.MouseEventHandler<HTMLButtonElement>}/><div className={cx('ant-drawer',`ant-drawer-${placement}`)} role="dialog" aria-modal="true" aria-label={typeof title==='string'?title:undefined}><header>{title as ReactNode}<button type="button" aria-label="Close" onClick={onClose as React.MouseEventHandler<HTMLButtonElement>}>×</button></header><div className="ant-drawer-body">{children}</div></div></div>;
 }
 
+let modalIsolationDepth=0;
+let modalRootWasInert=false;
+let modalRootAriaHidden:string|null=null;
+let modalBodyOverflow='';
+const modalFocusSelector='a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 export function Modal({open,onCancel,onOk,title,children,footer,confirmLoading,okText='OK',cancelText='Cancel',className,width}:Loose){
- useEffect(()=>{if(!open)return;const close=(event:KeyboardEvent)=>event.key==='Escape'&&(onCancel as (()=>void)|undefined)?.();window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[open,onCancel]);
- if(!open)return null;return <div className={cx('ant-modal-root',className)}><button className="ant-modal-mask" aria-label="Close dialog" onClick={onCancel as React.MouseEventHandler<HTMLButtonElement>}/><div className="ant-modal" role="dialog" aria-modal="true" aria-label={typeof title==='string'?title:undefined} style={{width:width as CSSProperties['width']}}><div className="ant-modal-content"><button className="ant-modal-close" aria-label="Close" onClick={onCancel as React.MouseEventHandler<HTMLButtonElement>}>×</button>{title&&<div className="ant-modal-header"><div className="ant-modal-title">{title as ReactNode}</div></div>}<div className="ant-modal-body">{children}</div>{footer!==null&&<div className="ant-modal-footer">{footer as ReactNode||<><Button onClick={onCancel}> {cancelText}</Button><Button type="primary" loading={confirmLoading} onClick={onOk}>{okText}</Button></>}</div>}</div></div></div>;
+ const dialogRef=useRef<HTMLDivElement>(null),openerRef=useRef<HTMLElement|null>(null),onCancelRef=useRef(onCancel);
+ useEffect(()=>{onCancelRef.current=onCancel},[onCancel]);
+ useEffect(()=>{if(!open||typeof document==='undefined')return;openerRef.current=document.activeElement instanceof HTMLElement?document.activeElement:null;const root=document.getElementById('root');const focusDialog=()=>{const target=dialogRef.current?.querySelector<HTMLElement>(modalFocusSelector)||dialogRef.current;target?.focus()};focusDialog();if(modalIsolationDepth===0){modalRootWasInert=Boolean(root?.hasAttribute('inert'));modalRootAriaHidden=root?.getAttribute('aria-hidden')??null;modalBodyOverflow=document.body.style.overflow;if(root){root.setAttribute('inert','');root.setAttribute('aria-hidden','true')}document.body.style.overflow='hidden'}modalIsolationDepth+=1;
+  const keydown=(event:KeyboardEvent)=>{if(event.key==='Escape'){if(onCancelRef.current){event.preventDefault();(onCancelRef.current as (()=>void))()}return}if(event.key!=='Tab'||!dialogRef.current)return;const focusable=Array.from(dialogRef.current.querySelectorAll<HTMLElement>(modalFocusSelector)).filter(element=>!element.hidden&&element.getAttribute('aria-hidden')!=='true');if(!focusable.length){event.preventDefault();dialogRef.current.focus();return}const first=focusable[0],last=focusable[focusable.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus()}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus()}};
+  window.addEventListener('keydown',keydown);return()=>{window.removeEventListener('keydown',keydown);modalIsolationDepth=Math.max(0,modalIsolationDepth-1);if(modalIsolationDepth===0){if(root){if(!modalRootWasInert)root.removeAttribute('inert');if(modalRootAriaHidden===null)root.removeAttribute('aria-hidden');else root.setAttribute('aria-hidden',modalRootAriaHidden)}document.body.style.overflow=modalBodyOverflow}if(openerRef.current?.isConnected)openerRef.current.focus()}
+ },[open]);
+ if(!open||typeof document==='undefined')return null;
+ return createPortal(<div className={cx('ant-modal-root',className)}><button tabIndex={-1} className="ant-modal-mask" aria-label="Close dialog" onClick={onCancel as React.MouseEventHandler<HTMLButtonElement>}/><div ref={dialogRef} tabIndex={-1} className="ant-modal" role="dialog" aria-modal="true" aria-label={typeof title==='string'?title:undefined} style={{width:width as CSSProperties['width']}}><div className="ant-modal-content"><button className="ant-modal-close" aria-label="Close" onClick={onCancel as React.MouseEventHandler<HTMLButtonElement>}>×</button>{title&&<div className="ant-modal-header"><div className="ant-modal-title">{title as ReactNode}</div></div>}<div className="ant-modal-body">{children}</div>{footer!==null&&<div className="ant-modal-footer">{footer as ReactNode||<><Button onClick={onCancel}> {cancelText}</Button><Button type="primary" loading={confirmLoading} onClick={onOk}>{okText}</Button></>}</div>}</div></div></div>,document.body);
 }
 
 export function Empty({description='No data',className}:Loose){return <div className={cx('ant-empty',className)}><span aria-hidden="true">◇</span><p>{description as ReactNode}</p></div>}

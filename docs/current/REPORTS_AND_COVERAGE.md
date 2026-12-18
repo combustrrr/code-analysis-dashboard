@@ -8,7 +8,7 @@ The project workspace separates evidence review into two focused sections:
   and opening retained findings and their source evidence.
 - **Coverage** contains the status, finding count, and explicit evidence limitation for
   every requested scanner channel. It also classifies the complete proposal catalog into
-  four mutually exclusive buckets: **Active & Running**, **Ready to Unlock**, **Not
+  four mutually exclusive buckets: **Active & Enabled**, **Ready to Unlock**, **Not
   Applicable**, and **Platform Roadmap**. Unknown or unavailable evidence is not
   presented as zero findings.
 - **Reports** is an export center. It provides a direct complete issues PDF plus the
@@ -27,6 +27,19 @@ Not Applicable drawer retains the exact deterministic profile reason, while pend
 catalog entries remain visible in Platform Roadmap instead of disappearing. Ready
 repo/runtime tools expose a generated helper only; Phase 3A does not write source config,
 install a GitHub App, or open a setup pull request.
+
+**Active & Enabled** means an applicable zero-configuration scanner is automatically
+selected, or a configured scanner has complete reviewed readiness. Its card separately
+reports whether the latest execution evidence completed or needs attention. **Ready to
+Unlock** is reserved for an action the user can take: isolated BYOK setup, reviewed
+repository/runtime configuration, or an approved external connection. A runtime failure
+therefore does not misleadingly move an automatic scanner into a setup bucket.
+
+Catalog entries and execution channels have different denominators. Catalog entries
+describe products and adapters; one execution channel can run or aggregate multiple
+tools. Coverage labels both totals, mounts only open catalog buckets, and opens one
+execution outcome group at a time so the audit inventory remains complete without
+creating hundreds of duplicate cards in the initial document.
 
 Each catalog card exposes its operational usage tier, exact SPDX expression, and upstream
 attribution link. These labels are informational boundaries, not legal advice. Scanner

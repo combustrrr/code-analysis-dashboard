@@ -86,9 +86,9 @@ const buckets: {
 }[] = [
   {
     key: "active",
-    title: "Active & Running",
+    title: "Active & Enabled",
     description:
-      "Applicable scanners that run automatically or have completed reviewed setup.",
+      "Applicable scanners enabled automatically or through completed reviewed setup; execution outcome is shown separately.",
     open: true,
   },
   {
@@ -131,7 +131,10 @@ const evidenceLabels: Record<string, string> = {
   operational_failure: "Operational failure",
   unknown: "Unknown",
 };
+const INITIAL_VISIBLE_CARDS = 12;
 function ChannelEvidence({ channels }: { channels: Channel[] }) {
+  const [selectedGroup, setSelectedGroup] = useState("");
+  const [showAll, setShowAll] = useState(false);
   const groups = [
     {
       key: "complete",
@@ -162,24 +165,46 @@ function ChannelEvidence({ channels }: { channels: Channel[] }) {
       ),
     },
   ].filter((group) => group.rows.length);
+  const selected = groups.find((group) => group.key === selectedGroup);
+  const visibleRows = selected
+    ? showAll
+      ? selected.rows
+      : selected.rows.slice(0, INITIAL_VISIBLE_CARDS)
+    : [];
   return (
     <section className="channel-evidence-inventory">
       <header>
         <span className="eyebrow">EXECUTION EVIDENCE</span>
         <h2>Analysis channels</h2>
         <p>
-          Published outcomes remain distinct from catalog eligibility and setup
-          readiness.
+          {channels.length} report channels record execution outcomes. They are
+          separate from catalog tools because one channel can execute or
+          aggregate more than one tool. Open one outcome group at a time.
         </p>
       </header>
-      {groups.map((group) => (
-        <section className="coverage-group" key={group.key}>
+      <div className="channel-evidence-group-picker" role="group" aria-label="Execution channel outcome groups">
+        {groups.map((group) => (
+          <Button
+            key={group.key}
+            className={selectedGroup === group.key ? "channel-evidence-selected" : undefined}
+            aria-expanded={selectedGroup === group.key}
+            onClick={() => {
+              setSelectedGroup((current) => current === group.key ? "" : group.key);
+              setShowAll(false);
+            }}
+          >
+            {group.title} ({group.rows.length})
+          </Button>
+        ))}
+      </div>
+      {selected && (
+        <section className="coverage-group">
           <div className="coverage-group-heading">
-            <h3>{group.title}</h3>
-            <span>{group.rows.length}</span>
+            <h3>{selected.title}</h3>
+            <span>{selected.rows.length}</span>
           </div>
           <div className="coverage-card-grid">
-            {group.rows.map((channel) => {
+            {visibleRows.map((channel) => {
               const evidenceState = channel.channel.startsWith(
                 "workflow-annotations",
               )
@@ -240,8 +265,15 @@ function ChannelEvidence({ channels }: { channels: Channel[] }) {
               );
             })}
           </div>
+          {selected.rows.length > INITIAL_VISIBLE_CARDS && (
+            <Button onClick={() => setShowAll((current) => !current)}>
+              {showAll
+                ? "Show fewer channels"
+                : `Show all ${selected.rows.length} channels`}
+            </Button>
+          )}
         </section>
-      ))}
+      )}
     </section>
   );
 }
@@ -282,6 +314,12 @@ export default function CoverageTab({
     [setupId, setSetupId] = useState(""),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
+  const [openBuckets, setOpenBuckets] = useState<Set<ScannerBucket>>(
+      () => new Set(buckets.filter((bucket) => bucket.open).map((bucket) => bucket.key)),
+    ),
+    [expandedBuckets, setExpandedBuckets] = useState<Set<ScannerBucket>>(
+      () => new Set(),
+    );
   const governanceScopeRef = useRef(governanceScope);
   governanceScopeRef.current = governanceScope;
   const preliminary = useMemo(
@@ -461,10 +499,11 @@ export default function CoverageTab({
           <span className="eyebrow">SCANNER COVERAGE</span>
           <h2>Enterprise scanner inventory</h2>
           <p>
-            {report.scanner_portfolio.proposal_count} portfolio tools and{" "}
-            {report.scanner_portfolio.platform_count} platform reviewer are
-            classified from catalog metadata and this report&apos;s immutable
-            repo profile.
+            {report.scanner_portfolio.proposal_count + report.scanner_portfolio.platform_count}{" "}
+            catalog entries describe tools and platform adapters. This report
+            has {report.channels.length} execution channels; a channel may cover
+            multiple catalog entries. Eligibility comes from catalog metadata
+            and this report&apos;s immutable repo profile.
           </p>
         </div>
       </header>
@@ -472,7 +511,7 @@ export default function CoverageTab({
         showIcon
         type="info"
         title="Scope & disclaimer"
-        description="Coverage does not guarantee that the code is secure, compliant, or defect-free. Advisory findings are non-authoritative. Not-applicable and roadmap entries remain visible for audit; a scanner is active only with complete execution evidence."
+        description="Coverage does not guarantee that the code is secure, compliant, or defect-free. Advisory findings are non-authoritative. Active means applicable and automatically selected or configured; each card separately reports whether the latest execution evidence is complete or needs attention."
       />
       {report.analysis_plan?.policy && (
         <section
@@ -564,10 +603,24 @@ export default function CoverageTab({
       </div>
       {buckets.map((bucket) => {
         const rows = visible.filter((tool) => tool.bucket === bucket.key);
+        const isOpen = openBuckets.has(bucket.key);
+        const expanded = expandedBuckets.has(bucket.key);
+        const visibleRows = expanded
+          ? rows
+          : rows.slice(0, INITIAL_VISIBLE_CARDS);
         return (
           <details
             className={`scanner-bucket scanner-bucket-${bucket.key}`}
-            open={bucket.open}
+            open={isOpen}
+            onToggle={(event) => {
+              const nextOpen = event.currentTarget.open;
+              setOpenBuckets((current) => {
+                const next = new Set(current);
+                if (nextOpen) next.add(bucket.key);
+                else next.delete(bucket.key);
+                return next;
+              });
+            }}
             key={bucket.key}
           >
             <summary>
@@ -577,10 +630,11 @@ export default function CoverageTab({
               </span>
               <b>{rows.length}</b>
             </summary>
-            <div className="scanner-bucket-body">
+            {isOpen && <div className="scanner-bucket-body">
               {rows.length ? (
+                <>
                 <div className="coverage-card-grid">
-                  {rows.map((tool) => {
+                  {visibleRows.map((tool) => {
                     const channel =
                         tool.channel &&
                         report.channels.find(
@@ -724,12 +778,25 @@ export default function CoverageTab({
                     );
                   })}
                 </div>
+                {rows.length > INITIAL_VISIBLE_CARDS && (
+                  <Button
+                    onClick={() => setExpandedBuckets((current) => {
+                      const next = new Set(current);
+                      if (expanded) next.delete(bucket.key);
+                      else next.add(bucket.key);
+                      return next;
+                    })}
+                  >
+                    {expanded ? "Show fewer tools" : `Show all ${rows.length} tools`}
+                  </Button>
+                )}
+                </>
               ) : (
                 <p className="scanner-bucket-empty">
                   No tools match the current filters.
                 </p>
               )}
-            </div>
+            </div>}
           </details>
         );
       })}
