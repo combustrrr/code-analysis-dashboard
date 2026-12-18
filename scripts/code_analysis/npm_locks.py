@@ -25,11 +25,14 @@ def validate_snyk_lock(root: Path = ROOT) -> dict:
             or root_package.get("dependencies") != {"snyk": SNYK_VERSION}
             or not isinstance(snyk, dict)
             or snyk.get("version") != SNYK_VERSION
-            or snyk.get("integrity") != SNYK_INTEGRITY
-            or not isinstance(bundled_semver, dict)
+            or snyk.get("integrity") != SNYK_INTEGRITY):
+        raise ValueError("Snyk npm lock identity or SHA-512 integrity changed")
+    if (not isinstance(bundled_semver, dict)
             or bundled_semver.get("version") != SNYK_BUNDLED_SEMVER
             or bundled_semver.get("inBundle") is not True):
-        raise ValueError("Snyk npm lock identity or SHA-512 integrity changed")
+        raise ValueError(
+            "Snyk bundled semver identity changed; review the security quarantine"
+        )
     for path, package in packages.items():
         if not path.startswith("node_modules/") or not isinstance(package, dict):
             continue

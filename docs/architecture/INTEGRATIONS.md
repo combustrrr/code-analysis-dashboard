@@ -221,8 +221,12 @@ project key, the workflow creates that project as public before its first scan. 
 never changes the visibility of an existing project; a non-public existing key fails
 explicitly.
 Missing secrets produce
-explicit `NOT_CONFIGURED` evidence. Snyk SARIF and Sonar native issue exports are
-uploaded as run-scoped artifacts and included by normal report assembly.
+explicit `NOT_CONFIGURED` evidence. Snyk is currently `NOT_AVAILABLE` under the
+fail-closed security quarantine tracked in
+[issue #291](https://github.com/combustrrr/code-analysis-dashboard/issues/291), so its job cannot receive the
+token or publish fresh SARIF until a patched stable CLI clears the quarantine. When
+available, Snyk SARIF and Sonar native issue exports are uploaded as run-scoped
+artifacts and included by normal report assembly.
 
 From the analysis-host template checkout, generate coordinated overlays:
 
