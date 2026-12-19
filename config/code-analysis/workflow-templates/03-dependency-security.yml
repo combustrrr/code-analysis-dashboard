@@ -23,7 +23,7 @@ jobs:
     # Security quarantine: the bundled semver dependency remains below the patched floor.
     if: ${{ false }}
     name: Snyk (Optional SCA + Code)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
       # Do not deliver a credential to this retained, security-quarantined recipe.
@@ -113,7 +113,7 @@ jobs:
         \ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com"
   osv-scanner:
     name: OSV-Scanner (Dependency CVEs)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -153,7 +153,7 @@ jobs:
         --recursive --endpoint-url https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
   dependency-review:
     name: Dependency Review (PR Gate)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     if: github.event_name == 'pull_request'
     continue-on-error: true
@@ -170,7 +170,7 @@ jobs:
         deny-licenses: GPL-2.0, AGPL-3.0
   gitleaks:
     name: Gitleaks (Secrets Detection)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -206,7 +206,7 @@ jobs:
         --recursive --endpoint-url https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
   trivy:
     name: Trivy (Filesystem & Container Security)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
       contents: read
@@ -255,7 +255,7 @@ jobs:
         \ }/trivy-results --recursive --endpoint-url https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com"
   hadolint:
     name: Hadolint (Dockerfile Lint)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -290,7 +290,7 @@ jobs:
     name: Checkov (IaC Security)
     # Fail closed until the catalog quarantine is cleared after a patched upstream release.
     if: ${{ false }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -332,7 +332,7 @@ jobs:
         --recursive --endpoint-url https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
   shipping-image-security:
     name: Shipping Images (CVEs + SBOM + License Policy)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     permissions:
       contents: read
@@ -448,7 +448,7 @@ jobs:
         \ --recursive --endpoint-url https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com"
   workflow-security-posture:
     name: Workflow Security (zizmor + Scorecard + Secret Posture)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
       contents: read
@@ -513,7 +513,7 @@ jobs:
   openssf-scorecard:
     name: OpenSSF Scorecard (Repository Supply Chain)
     if: github.event_name != 'push' || github.ref_name == github.event.repository.default_branch
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
       contents: read
