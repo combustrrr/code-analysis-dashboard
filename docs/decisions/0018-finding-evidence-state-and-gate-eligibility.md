@@ -58,6 +58,9 @@ evidence; its credential-owning v1 feedback wire maps that detail to the older
 `incomplete_baseline` spelling. The Worker deploys before the promoted producer; feedback
 fails closed as unavailable while their exact identity shapes differ. The report, SARIF,
 PR check, summary, and browser use the same predicate and vocabulary.
+If any net-new row makes the ratchet evidence incomplete, every row is non-gating for that
+evaluation and carries `report_incomplete`; enforcement exits incomplete rather than
+publishing a partial blocking count, while bounded PR feedback remains available.
 
 When an unchanged observation is reused within the same immutable revision, the retained
 row is marked `evidence_reused`. It keeps its original producer run and attempt while the

@@ -137,6 +137,26 @@ class PrDiffRatchetTests(unittest.TestCase):
         self.assertEqual(document["conclusion"], "incomplete")
         self.assertEqual(exit_code(document), 2)
 
+    def test_one_incomplete_row_makes_all_mixed_report_rows_non_gateable(self):
+        valid = finding("6", severity="HIGH")
+        unknown = finding("7", severity="CRITICAL")
+        unknown["evidence"]["source_classification"] = "unknown"
+        unknown["evidence"]["gate_candidate"] = False
+        unknown["evidence"]["gate_reasons"] = ["unknown_source_classification"]
+        document, sarif = build_ratchet(
+            current_findings=[valid, unknown], baseline_findings=[], identity=identity(),
+            baseline_scan_key="e" * 64, mode="enforcing")
+        self.assertEqual(document["evidence_state"], "incomplete_finding_evidence")
+        self.assertEqual(document["summary"]["blocking"], 0)
+        self.assertEqual(document["conclusion"], "incomplete")
+        self.assertEqual(exit_code(document), 2)
+        self.assertTrue(all(not row["gate_eligibility"]["eligible"]
+                            for row in document["classifications"]["net_new"]))
+        self.assertTrue(all("report_incomplete" in row["gate_eligibility"]["reasons"]
+                            for row in document["classifications"]["net_new"]))
+        self.assertTrue(all(result["properties"]["gateEligible"] is False
+                            for result in sarif["runs"][0]["results"]))
+
     def test_stale_per_finding_identity_makes_enforcing_gate_incomplete(self):
         stale = finding("8", severity="CRITICAL")
         stale["evidence"]["current_support"]["source_identity"]["workflow_run_id"] = 999

@@ -184,6 +184,11 @@ def build_ratchet(*, current_findings: object, baseline_findings: object | None,
     if evidence_state == "complete" and (not finding_evidence_complete or not report_complete
                                           or not exact_source or not provenance_complete):
         evidence_state = "incomplete_finding_evidence"
+    if evidence_state != "complete":
+        for row in net_new:
+            gate = row["gate_eligibility"]
+            gate["eligible"] = False
+            gate["reasons"] = sorted({*gate["reasons"], "report_incomplete"})
     blockers = [row for row in net_new if row["gate_eligibility"]["eligible"]]
     conclusion = ("incomplete" if evidence_state != "complete" else
                   "failure" if mode == "enforcing" and blockers else
