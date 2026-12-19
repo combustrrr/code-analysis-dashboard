@@ -1,5 +1,6 @@
 export type ProjectRegistry={execution_repository:{id:number;full_name:string};projects:Array<{id:string|number;source_repository?:string;preferred_branch?:string}>;[key:string]:unknown};
-export type AuthSession={handle:string;login:string;user_id:number;role:'onboarding'|'read'|'write'|'admin';capabilities:{read:boolean;write:boolean;admin:boolean;onboard?:boolean};verified_at:string};
+export type OrganizationSummary={id:string;slug:string;name:string;status:'active'|'suspended';role:'platform_admin'|'org_admin'|'developer'|'viewer';};
+export type AuthSession={handle:string;login:string;user_id:number;role:'onboarding'|'read'|'write'|'admin';capabilities:{read:boolean;write:boolean;admin:boolean;onboard?:boolean};verified_at:string;is_platform_admin?:boolean;organizations?:OrganizationSummary[];active_organization_id?:string|null;active_organization?:OrganizationSummary|null;organization_role?:OrganizationSummary['role']|null};
 export type AuthBootstrap={schema_version:'auth-bootstrap-v1';session:AuthSession;registry:ProjectRegistry;token?:string;login?:string};
 export type AuthErrorAction='RETRY'|'SIGN_IN'|'SIGN_OUT'|'NONE';
 export type AuthError={code:string;message:string;recoverable:boolean;action:AuthErrorAction;retry_after_seconds?:number};

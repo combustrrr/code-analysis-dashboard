@@ -6,6 +6,8 @@ export type SettingsSection='overview'|'integrations'|'provenance';
 export type AppRoute=
  |{kind:'landing'}
  |{kind:'projects'}
+ |{kind:'organization-selector'}
+ |{kind:'admin-organizations'}
  |{kind:'project';projectId:string;view:ProjectView;target?:string;issue?:string;filters?:IssueRouteFilters|CoverageRouteFilters}
  |{kind:'project-run';projectId:string;target?:string}
  |{kind:'project-progress';projectId:string;requestId?:string;target?:string}
@@ -25,6 +27,8 @@ export function parseAppRoute(hash=location.hash):AppRoute{
  if(!raw.startsWith('/'))return{kind:'projects'};
  const [pathname,query='']=raw.split('?',2);const parts=pathname.split('/').filter(Boolean).map(decodeURIComponent);const params=new URLSearchParams(query);
  if(parts[0]==='projects'&&parts.length===1)return{kind:'projects'};
+ if(parts[0]==='organization-selector')return{kind:'organization-selector'};
+ if(parts[0]==='admin'&&parts[1]==='organizations')return{kind:'admin-organizations'};
  if(parts[0]==='settings'&&parts.length<=2){const pathSection=parts[1],legacy=clean(params.get('section'));if(pathSection==='projects'||legacy==='projects')return{kind:'projects'};const candidate=pathSection&&settingsSections.has(pathSection as SettingsSection)?pathSection as SettingsSection:legacy&&legacySettings[legacy];return{kind:'settings',section:candidate||'overview',projectId:safeProject(clean(params.get('project'))),target:safeOpaqueId(clean(params.get('target')))};}
  const projectId=parts[0]==='projects'?safeProject(parts[1]):undefined;
  if(projectId){
@@ -41,7 +45,7 @@ export function parseAppRoute(hash=location.hash):AppRoute{
 }
 
 export function routeHash(route:AppRoute){
- if(route.kind==='landing')return'#';if(route.kind==='projects')return'#/projects';
+ if(route.kind==='landing')return'#';if(route.kind==='projects')return'#/projects';if(route.kind==='organization-selector')return'#/organization-selector';if(route.kind==='admin-organizations')return'#/admin/organizations';
  if(route.kind==='settings'){const params=new URLSearchParams();if(route.projectId)params.set('project',route.projectId);if(route.target)params.set('target',route.target);return`#/settings/${route.section}${params.size?'?'+params:''}`;}
  if(route.kind==='project-run'){const params=new URLSearchParams();if(route.target)params.set('target',route.target);return`#/projects/${encodeURIComponent(route.projectId)}/run${params.size?'?'+params:''}`;}
  if(route.kind==='project-progress'){const params=new URLSearchParams();if(route.requestId)params.set('request',route.requestId);if(route.target)params.set('target',route.target);return`#/projects/${encodeURIComponent(route.projectId)}/progress${params.size?'?'+params:''}`;}

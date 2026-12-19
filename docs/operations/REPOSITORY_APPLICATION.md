@@ -55,6 +55,11 @@ a separate data deletion is approved; repository owners control existing branche
 
 ## Access roles
 
+The enterprise tenant gate runs before workspace operations. An onboarding-only GitHub
+identity without an active organization cannot open the shared workspace until a Platform
+Admin or organization administrator provisions membership; member CRUD is part of PR 1B.
+This fails closed rather than exposing an unbound project context.
+
 - A current service-repository collaborator with `pull` access can list, select, inspect,
   and explicitly launch analysis for configured targets.
 - Target selection and report refreshes are read-only and never submit a request.
@@ -143,3 +148,9 @@ identity and is used for repository permission checks and explicit launch reques
 repository-scoped central App token reads the fixed-host registry and workflow readiness,
 checks collaborator membership, and reads reports. Secrets remain in Cloudflare Worker
 bindings and are never sent to the UI, source jobs, public reports, or logs.
+# Tenant boundary
+
+Repository admission and launch remain repository-scoped compatibility capabilities;
+they do not establish tenant or Platform Admin authority. The Worker must first resolve
+the signed session's durable organization membership and active organization. Tenant
+creation and lifecycle changes use the separate Platform Admin control plane.

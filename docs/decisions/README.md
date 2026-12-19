@@ -24,6 +24,7 @@ current structure.
 | [ADR-0016](0016-pr-diff-ratchet-and-scoped-feedback.md) | Accepted | Ratchet exact PR findings against the preferred-branch baseline and publish scoped feedback |
 | [ADR-0017](0017-immutable-request-and-attempt-channel-claims.md) | Accepted | Preserve immutable requested channels and carry retry subsets as fenced attempt claims |
 | [ADR-0018](0018-finding-evidence-state-and-gate-eligibility.md) | Accepted | Separate scanner observations from reviewed findings and use one fail-closed gate predicate |
+| [ADR-0019](0019-enterprise-tenancy-and-platform-admin-control-plane.md) | Accepted | Bind sessions to durable tenant membership and bootstrap Platform Admin only from numeric GitHub IDs |
 
 Use [ADR-0000](0000-template.md) as the template for new decisions. Follow the process
 in [documentation governance](../governance/DOCUMENTATION.md).

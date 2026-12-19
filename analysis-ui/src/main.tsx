@@ -13,6 +13,8 @@ const loadWorkspaceApp=()=>import('./WorkspaceApp');
 const WorkspaceApp=lazy(()=>loadWorkspaceApp().then(module=>({default:module.WorkspaceApp})));
 const loadProjectsApp=()=>import('./ProjectsApp');
 const ProjectsApp=lazy(()=>loadProjectsApp().then(module=>({default:module.ProjectsApp})));
+const OrganizationSelector=lazy(()=>import('./OrganizationSelector').then(module=>({default:module.OrganizationSelector})));
+const AdministrationOrganizations=lazy(()=>import('./AdministrationOrganizations').then(module=>({default:module.AdministrationOrganizations})));
 type Auth=ReturnType<typeof useLaunchAuth>;
 
 class ApplicationErrorBoundary extends Component<{children:ReactNode},{failed:boolean}> {
@@ -47,7 +49,7 @@ function AuthenticatedHome({auth}:{auth:Auth}){
 function WorkspaceRoute({auth}:{auth:Auth}){
  const [kind,setKind]=useState(()=>parseAppRoute().kind);
  useEffect(()=>{const update=()=>{const parsed=parseAppRoute(),canonical=routeHash(parsed),recognized=/^#\/(projects(?:\/|$)|settings(?:\/|\?|$))/.test(location.hash);if(recognized&&location.hash!==canonical)navigateAppHash(canonical,{replace:true,preserveScroll:true});setKind(parsed.kind)};update();window.addEventListener('hashchange',update);return()=>window.removeEventListener('hashchange',update);},[]);
- return <Suspense fallback={<JourneyState size="route" eyebrow="Opening workspace" title="Preparing the selected evidence view" description="The protected route is preserved while the application view loads." steps={['Route','Context','View']} activeStep={1}/>} >{kind==='projects'?<ProjectsApp viewerAuth={auth}/>:<WorkspaceApp viewerAuth={auth}/>}</Suspense>;
+ return <Suspense fallback={<JourneyState size="route" eyebrow="Opening workspace" title="Preparing the selected evidence view" description="The protected route is preserved while the application view loads." steps={['Route','Context','View']} activeStep={1}/>} >{kind==='organization-selector'?<OrganizationSelector auth={auth}/>:kind==='admin-organizations'?<AdministrationOrganizations auth={auth}/>:kind==='projects'?<ProjectsApp viewerAuth={auth}/>:<WorkspaceApp viewerAuth={auth}/>}</Suspense>;
 }
 
 createRoot(document.getElementById('root')!).render(

@@ -56,6 +56,7 @@ flowchart LR
   user[Authorized collaborator] -->|HTTPS| ui[Pages application]
   ui -->|JSON API| worker[Cloudflare Worker]
   worker --> control[(Durable Object control plane)]
+  worker --> tenancy[(Enterprise tenancy and audit Durable Object)]
   worker --> aiControl[(Tenant AI vault and budget control)]
   worker --> r2[(R2 evidence storage)]
   worker --> kv[(KV service state)]

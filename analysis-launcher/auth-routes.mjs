@@ -7,9 +7,9 @@ export function authorizationFresh(row,repositoryId,now=Date.now()){
  return Boolean(value&&value.user_id===row.user_id&&value.login?.toLowerCase()===row.login?.toLowerCase()&&(value.repository_id===repositoryId||value.role==='onboarding'&&value.repository_id===0)&&now-value.verified_at>=0&&now-value.verified_at<AUTH_CACHE_MS);
 }
 
-export function bootstrapDocument(handle,row,repository,registry){
+export function bootstrapDocument(handle,row,repository,registry,organization={}){
  const authorization=row.authorization,verified_at=new Date(authorization.verified_at).toISOString();
- return{schema_version:AUTH_SCHEMA,session:{handle,login:row.login,user_id:row.user_id,role:authorization.role,capabilities:authorization.capabilities,verified_at},registry,token:handle,login:row.login};
+ return{schema_version:AUTH_SCHEMA,session:{handle,login:row.login,user_id:row.user_id,role:authorization.role,capabilities:authorization.capabilities,verified_at,...organization},registry,token:handle,login:row.login};
 }
 
 export function authErrorDocument(code,message,status,retryAfter){

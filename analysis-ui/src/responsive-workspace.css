@@ -170,12 +170,15 @@
 }
 
 .shell-links {
-  flex: 1 0 auto;
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 2px;
   padding: 16px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .shell-links > a {
@@ -803,6 +806,13 @@
     min-height: 72px;
     justify-content: center;
     padding: 0;
+  }
+
+  .shell-header {
+    position: fixed !important;
+    inset: 0 auto 0 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
   }
 
   .shell-product > i {

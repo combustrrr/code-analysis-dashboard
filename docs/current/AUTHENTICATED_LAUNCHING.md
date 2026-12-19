@@ -36,6 +36,13 @@ an `analysis-plan-v1` containing the resolved three-layer scanner policy, actor,
 accepted/preparing, never scanner completion. Retries with the same idempotency key return
 the existing durable request.
 
+After sign-in, the Worker resolves the session against the durable enterprise tenant
+control plane. One active organization is selected automatically; multiple active
+memberships open the Organization Selector, and users without membership see an
+actionable no-membership state rather than an empty Projects table. The persistent
+shell shows the active organization and verified role. Suspended organizations and
+revoked memberships clear usable workspace context and fail closed.
+
 The canonical client routes are `#/projects`, `#/projects/:projectId`,
 `#/projects/:projectId/issues`,
 `#/projects/:projectId/report`, `#/projects/:projectId/run`, and global
@@ -180,6 +187,10 @@ project-registry and launch APIs. A signed-in user who is not an execution-host
 collaborator may receive the narrow `onboarding` role only when GitHub confirms at least
 one current installation of this App. That role has no project/report/launch capability;
 it can discover only installation-authorized repositories and use the setup-PR flow.
+The enterprise tenant gate applies before workspace routes: an onboarding-only identity
+without an active organization receives an explicit organization-context response and
+must have membership provisioned by a Platform Admin or organization administrator;
+member CRUD is part of PR 1B.
 Current execution-host collaborator access is sufficient to browse configured projects
 and explicitly launch; repository-admin access is required for project configuration.
 `REPORT_ACCESS` is a

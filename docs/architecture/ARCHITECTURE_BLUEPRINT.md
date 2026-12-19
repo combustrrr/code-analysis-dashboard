@@ -2,7 +2,7 @@
 
 Status: **Current visualization companion**
 
-Last reviewed: 2026-12-18
+Last reviewed: 2026-12-19
 
 Owner: repository maintainers
 
@@ -77,6 +77,7 @@ flowchart LR
 
   subgraph cloudflare["Cloudflare state and storage"]
     durable["4C. Durable Object control plane"]
+    tenancy["4E. Enterprise tenancy and audit DO"]
     r2["6. R2 evidence storage"]
     secrets["4D. Worker secrets and BYOK root key"]
   end
@@ -92,6 +93,8 @@ flowchart LR
   ui -->|"Bounded JSON API"| worker
   worker -->|"Identity, authorization, repository reads"| oauth
   worker -->|"Durable admission and lifecycle"| durable
+  worker -->|"Membership, active tenant, Platform Admin"| tenancy
+  tenancy -->|"Append-only lifecycle events"| durable
   worker -->|"Authorized report reads"| r2
   worker -->|"Best-effort wake"| actions
   actions -->|"Exact SHA, credentialless execution"| source
