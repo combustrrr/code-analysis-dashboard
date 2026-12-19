@@ -75,6 +75,15 @@ def snapshot(items=None, channel_state=None):
     return build_analysis_snapshot(build_snapshot(current,channels,provenance),catalog)
 
 class MonitoringTests(unittest.TestCase):
+    def test_canonicalize_retains_large_observation_sets_with_bounded_refs(self):
+        current = canonicalize([raw() for _ in range(101)], "owner/repo", RUN, MANIFEST)
+        finding = current["findings"][0]
+        self.assertEqual(finding["observation_count"], 101)
+        self.assertEqual(len(finding["observation_ids"]), 101)
+        refs = finding["evidence"]["transition_history"][0]["supporting_evidence_refs"]
+        self.assertEqual(len(refs), 100)
+        self.assertRegex(refs[-1], r"^observation-set:sha256:[0-9a-f]{64}:count:101$")
+
     def test_github_json_boundaries_reject_non_object_payloads(self):
         with self.assertRaisesRegex(TypeError, "must be a JSON object"):
             github_service.object_payload([], "test response")
@@ -259,9 +268,10 @@ class MonitoringTests(unittest.TestCase):
     def test_reviewed_triage_requires_auditable_metadata(self):
         with self.assertRaisesRegex(EvidenceError,"requires reviewer"):
             effective_triage({"decisions":[{"stable_id":"sid-v1:test","status":"FALSE_POSITIVE"}]})
-        with self.assertRaisesRegex(EvidenceError,"invalid timestamp"):
-            effective_triage({"decisions":[{"stable_id":"sid-v1:test","status":"FALSE_POSITIVE",
+        invalid = effective_triage({"decisions":[{"stable_id":"sid-v1:test","status":"FALSE_POSITIVE",
                 "reviewed_by":"reviewer","reviewed_at":"not-a-date","rationale":"Reviewed."}]})
+        self.assertEqual(invalid["sid-v1:test"]["effective_status"],"UNREVIEWED")
+        self.assertEqual(invalid["sid-v1:test"]["projection_error"],"invalid_reviewed_at")
     def test_required_channel_missing_fails(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);(root/"codeql.sarif").write_text("{}")

@@ -10,10 +10,18 @@ from unittest.mock import patch
 
 from scripts.code_analysis import github_service as service
 from scripts.code_analysis import hosted as h
+from scripts.code_analysis.finding_trust import initial_trust, transition
 from scripts.code_analysis.scan_identity import build as build_scan_identity
 
 
 def snapshot():
+    evidence = initial_trust(
+        finding_id='f1', repository='owner/repo', path='app.py',
+        evidence_source='DETERMINISTIC', scanner_families=['Ruff'],
+        scanner_versions=[], observation_ids=['o1'],
+        run={'commit_sha': 'a' * 40, 'branch': 'main', 'workflow_run_id': '123',
+             'generated_at': '2026-09-07T00:00:00Z'},
+    )
     return {'schema_version': 'snapshot-v2', 'publishable': False, 'repository_identity': 'owner/repo',
         'commit_sha': 'a' * 40, 'generated_at': '2026-09-07T00:00:00Z', 'workflow_run_ids': ['123'],
         'analysis_channel_count': 2, 'analysis_channels': [
@@ -24,7 +32,8 @@ def snapshot():
         'publication_gate': {'policy': 'static-evidence-v1', 'satisfied': False, 'channel_ids': ['ruff', 'codeql']},
         'finding_count': 1, 'observation_count': 1,
         'canonical_findings': [{'stable_id': 'f1', 'severity': 'HIGH', 'file': 'app.py', 'start_line': 2,
-            'message': '<script>alert(1)</script>', 'supporting_scanner_families': ['Ruff'], 'observation_ids': ['o1']}],
+            'message': '<script>alert(1)</script>', 'supporting_scanner_families': ['Ruff'],
+            'observation_ids': ['o1'], 'evidence': evidence}],
         'observations': [{'observation_id': 'o1', 'channel': 'ruff', 'scanner_family': 'Ruff', 'rule': 'R1',
                           'file': 'app.py', 'start_line': 2, 'raw_artifact': 'ruff.json'}], 'ai_advisories': []}
 
@@ -116,6 +125,37 @@ class ReportTests(unittest.TestCase):
         r = self.build()
         self.assertEqual(r['generated_at'], snapshot()['generated_at'])
         self.assertNotEqual(r['report_generation_timestamp'], r['generated_at'])
+
+    def test_report_counts_use_the_report_evaluation_time(self):
+        s = snapshot()
+        evidence = initial_trust(
+            finding_id='f1', repository='owner/repo', path='app.py',
+            evidence_source='DETERMINISTIC', scanner_families=['Ruff'],
+            scanner_versions=['1.0'], observation_ids=['o1'],
+            run={'commit_sha':'a'*40,'branch':'main','workflow_run_id':123,
+                 'workflow_run_attempt':1,'tooling_sha':'b'*40,
+                 'profile_digest':'c'*64,'policy_digest':'d'*64,
+                 'generated_at':'2026-09-07T00:00:00Z'},
+        )
+        context = evidence['transition_history'][-1]
+        common = {key: context[key] for key in (
+            'source_identity', 'scanner_identity', 'policy_identity')}
+        evidence = transition(
+            evidence, to_state='confirmed', actor='reviewer:1',
+            occurred_at='2026-09-07T01:00:00Z', reason='Confirmed with impact evidence.',
+            supporting_evidence_refs=['scan:1'], authorized_reviewer=True,
+            authorization_ref='review:1', **common)
+        evidence = transition(
+            evidence, to_state='accepted_risk', actor='reviewer:1',
+            occurred_at='2026-09-07T02:00:00Z', reason='Temporary accepted risk.',
+            supporting_evidence_refs=['scan:1'], authorized_reviewer=True,
+            authorization_ref='review:2', expires_at='2026-09-08T00:00:00Z', **common)
+        s['canonical_findings'][0]['evidence'] = evidence
+        with patch.object(h, 'now', return_value='2026-09-09T00:00:00Z'):
+            report = self.build(s)
+        catalog = h.load(self.root / 'report/findings-catalog.json')
+        self.assertEqual(report['evidence_state_counts'], {'confirmed': 1})
+        self.assertEqual(catalog['evidence_state_counts'], {'confirmed': 1})
 
     def test_missing_hosted_detail_page_cannot_publish(self):
         report = self.build()

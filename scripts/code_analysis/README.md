@@ -35,6 +35,13 @@ presentation            -> application snapshot contract
 infrastructure          -> application/publication ports
 ```
 
+`finding_trust.py` is the shared trust boundary for canonical observations. It validates
+the strict `finding-evidence-state-v1` schema, classifies production, test, generated,
+benchmark, canary, and external evidence, validates authorized lifecycle transitions,
+projects current repository review decisions with retained authorization evidence, and
+evaluates one fail-closed gate predicate. Presentation code may explain this result,
+but it must not independently promote an observation or decide gate eligibility.
+
 The domain must never import GitHub, nginx, Docker, the Agentic SOC application, or an
 AI provider. Provider-generated observations must first pass `AIFindingGate` in
 `ai_contracts.py`; accepted rows remain `AI_ADVISORY`. The gate validates the exact

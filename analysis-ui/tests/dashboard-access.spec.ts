@@ -76,7 +76,7 @@ test('public welcome page explains the evidence workflow at desktop and mobile w
  expect(await page.evaluate(()=>performance.getEntriesByType('resource').some(entry=>entry.name.includes('WorkspaceApp')||entry.name.includes('ProjectsApp')))).toBe(false);
  await expect(page.getByRole('heading',{name:'Security findings tied to the exact revision.'})).toBeVisible();
  expect(new URL(page.url()).hash).toBe(deepLink.slice(1));
- await expect(page.getByLabel('Requested destination')).toContainText('Finding details');
+ await expect(page.getByLabel('Requested destination')).toContainText('Observation details');
  await expect(page.getByLabel('Requested destination')).not.toContainText('Code Analysis');
  await page.getByRole('link',{name:'How it works',exact:true}).click();
  expect(new URL(page.url()).hash).toBe(deepLink.slice(1));
@@ -98,7 +98,7 @@ test('public welcome page explains the evidence workflow at desktop and mobile w
  await expect(page.getByRole('link',{name:'Google Fonts'})).toHaveCount(0);
  await expect(page.locator('body')).not.toContainText('Woven by Toyota');
  await expect(page.locator('body')).not.toContainText('Google Fonts');
- await expect(page.getByText('Findings are scanner observations, not confirmed defects.')).toBeVisible();
+ await expect(page.getByText('Scanner observations are not confirmed defects unless an authorized evidence-state transition says confirmed.')).toBeVisible();
  await expect(page.getByText(/Repository changes require a separate explicit action/)).toBeVisible();
  await expect(page.getByRole('button',{name:'Sign in with GitHub'})).toHaveCount(2);
  await expect(page.locator('.landing-actions').getByRole('button',{name:'Sign in with GitHub'})).toBeEnabled();
@@ -942,7 +942,7 @@ test('authorized user follows one repository project from selection through publ
  await page.getByRole('link',{name:'View live progress'}).click();
  await expect(page).toHaveURL(new RegExp(`/report\\?target=${scanKey}`));
  await expect(page.getByLabel('Selected analysis revision')).toContainText(sha.slice(0,12));
- await page.locator('.shell-links').getByRole('link',{name:'Findings'}).click();
+ await page.locator('.shell-links').getByRole('link',{name:'Observations'}).click();
  await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
  await page.locator('.shell-links').getByRole('link',{name:'Coverage'}).click();
   await expect(page.getByRole('heading',{name:'Scanner catalog'})).toBeVisible();

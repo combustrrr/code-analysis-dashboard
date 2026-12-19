@@ -8,12 +8,14 @@ from pathlib import Path
 
 from scripts.code_analysis import channel_status, evidence_contract, provenance
 from scripts.code_analysis.hosted import build, load, write
-from scripts.code_analysis.monitoring import build_snapshot, canonicalize
+from scripts.code_analysis.finding_trust import apply_review_decision
+from scripts.code_analysis.monitoring import build_snapshot, canonicalize, effective_triage
 from scripts.code_analysis.snapshot import build_analysis_snapshot
 
 
 def assemble(artifacts: Path, output: Path, identity: dict, producer_repository: str,
-             run_id: str, source: Path, config_root: Path, requested_channels: list[str] | None = None) -> dict:
+             run_id: str, source: Path, config_root: Path, requested_channels: list[str] | None = None,
+             trust_context: dict | None = None) -> dict:
     output.mkdir(parents=True, exist_ok=True)
     normalized = output / 'normalized'
     subprocess.run([sys.executable, '-m', 'scripts.code_analysis.normalizer', '--input-dir',
@@ -42,8 +44,21 @@ def assemble(artifacts: Path, output: Path, identity: dict, producer_repository:
         if set(channel['artifact_files']).intersection(malformed):
             channel.update(status='INVALID_EVIDENCE', reason='Malformed scanner output retained in producer artifacts')
     from scripts.code_analysis.hosted import now
-    current = canonicalize(raw, repository, {'commit_sha': sha, 'branch': identity['branch'],
-                            'workflow_run_id': run_id, 'generated_at': now()}, manifest, catalog)
+    current = canonicalize(raw, repository, {
+        'commit_sha': sha, 'branch': identity['branch'], 'workflow_run_id': run_id,
+        'generated_at': now(), **(trust_context or {}),
+    }, manifest, catalog)
+    triage_path = config_root / 'triage-registry.json'
+    if triage_path.exists():
+        from datetime import datetime
+        applied_at = str(current['run']['generated_at'])
+        decisions = effective_triage(load(triage_path), datetime.fromisoformat(
+            applied_at.replace('Z', '+00:00')))
+        for finding in current['findings']:
+            decision = decisions.get(str(finding['stable_id']))
+            if decision and decision['effective_status'] != 'UNREVIEWED':
+                finding['evidence'] = apply_review_decision(
+                    finding['evidence'], decision, applied_at=applied_at)
     proof = provenance.build(artifacts, sha, [run_id])
     snapshot = build_analysis_snapshot(build_snapshot(current, status, proof, allow_partial=True),
                                       catalog, artifacts)

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { buildPdfModel, filterThreatFindings, hasActiveFilters, safeExportBaseName, sourceLocationUrl, type ThreatReportData } from './threatReportExportModel';
+import { buildPdfModel, filterThreatFindings, hasActiveFilters, normalizeThreatReportEvidence, safeExportBaseName, sourceLocationUrl, type ThreatReportData } from './threatReportExportModel';
 
 const report: ThreatReportData = {
   schema_version: '1', report_id: 'report-1', immutable: true, source_repository: 'owner/repo', ref: 'main', target_sha: 'a'.repeat(40), generated_at: '2026-10-20T00:00:00Z', guidance_catalog_version: 'cat-1', generator_version: 'gen-1', status: 'completed', limitations: [],
@@ -50,5 +50,46 @@ describe('threat report export model', () => {
     expect(filterThreatFindings(findings,{severity:['HIGH','MEDIUM']})).toHaveLength(2);
     expect(filterThreatFindings(findings,{scanner:['scanner','other']})).toHaveLength(3);
     expect(filterThreatFindings(findings,{severity:['HIGH','MEDIUM'],files:['src/b.ts','test/c.ts']})).toEqual([findings[1]]);
+  });
+
+  test('fails malformed evidence and inconsistent confirmed totals closed', () => {
+    const untrusted = {
+      ...report,
+      metrics: { ...report.metrics, findings_by_evidence_state: { confirmed: 999 }, gate_candidate_total: 999 },
+      findings: [{ ...report.findings[0], evidence: { state: 'confirmed' } }],
+    } as unknown as ThreatReportData;
+    const normalized = normalizeThreatReportEvidence(untrusted);
+    expect(normalized.findings[0].evidence?.state).toBe('incomplete');
+    expect(normalized.metrics.findings_by_evidence_state).toEqual({ incomplete: 1 });
+    expect(normalized.metrics.gate_candidate_total).toBe(0);
+  });
+
+  test('preserves validated full-population metrics for truncated reports', () => {
+    const truncated = {
+      ...report,
+      findings_truncated: true,
+      metrics: {
+        ...report.metrics,
+        findings_total: 10,
+        findings_by_evidence_state: { observed: 9, confirmed: 1 },
+        findings_by_source_classification: { production_source: 10 },
+        gate_candidate_total: 8,
+      },
+    };
+    const normalized = normalizeThreatReportEvidence(truncated);
+    expect(normalized.metrics.findings_by_evidence_state).toEqual({ observed: 9, confirmed: 1 });
+    expect(normalized.metrics.retained_findings_by_evidence_state).toEqual({ incomplete: 1 });
+    expect(normalized.metrics.gate_candidate_total).toBe(8);
+    expect(normalized.metrics.retained_gate_candidate_total).toBe(0);
+  });
+
+  test('evaluates accepted-risk expiry at the immutable report time',()=>{
+    const identity={source_identity:{repository:'owner/repo',branch_name:'main',pr_number:null,head_sha:'a'.repeat(40),workflow_run_id:1,workflow_run_attempt:1},scanner_identity:{scanner_families:['Semgrep'],scanner_versions:['1.0'],tooling_sha:'b'.repeat(40),profile_digest:'c'.repeat(64)},policy_identity:{policy_digest:'d'.repeat(64)}};
+    const transition=(from_state:string|null,to_state:string,occurred_at:string,expires_at:string|null,evidence_ref:string|null)=>({from_state,to_state,actor:evidence_ref?'reviewer:1':'system:canonicalizer',occurred_at,reason:'Retained review evidence.',expires_at,authorization:{kind:evidence_ref?'authorized_reviewer':'system',evidence_ref},...identity,supporting_evidence_refs:['scan:1']});
+    const history=[transition(null,'observed','2026-12-18T00:00:00Z',null,null),transition('observed','confirmed','2026-12-18T01:00:00Z',null,'review:1'),transition('confirmed','accepted_risk','2026-12-18T02:00:00Z','2026-12-19T02:00:00Z','review:2')];
+    const evidence={schema_version:'finding-evidence-state-v1',state:'accepted_risk',source_classification:'production_source',gate_candidate:true,gate_reasons:['candidate'],current_support:{source_identity:history[0].source_identity,scanner_identity:history[0].scanner_identity,policy_identity:history[0].policy_identity,supporting_evidence_refs:history[0].supporting_evidence_refs},transition_history:history};
+    const value={...report,generated_at:'2026-12-18T03:00:00Z',findings:[{...report.findings[0],evidence}]} as unknown as ThreatReportData;
+    expect(normalizeThreatReportEvidence(value).findings[0].effective_evidence_state).toBe('accepted_risk');
+    expect(normalizeThreatReportEvidence({...value,generated_at:'2026-12-20T03:00:00Z'}).findings[0].effective_evidence_state).toBe('confirmed');
   });
 });

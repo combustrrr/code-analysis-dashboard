@@ -14,7 +14,8 @@ class ProjectOverviewTests(unittest.TestCase):
                     {'id': 'f2', 'severity': 'LOW', 'category': 'quality', 'message': 'text',
                      'file': 'src/auth/b.py', 'line': 8, 'scanners': ['Semgrep'], 'rules': ['R1']}]
         value = build_project_overview(report, findings)
-        self.assertEqual(value['schema_version'], 'project-overview-v1')
+        self.assertEqual(value['schema_version'], 'project-overview-v2')
+        self.assertEqual(value['findings']['incomplete'], 2)
         self.assertEqual(value['findings']['located'], 2)
         self.assertEqual(value['coverage']['incomplete_channels'], ['CodeQL'])
         self.assertEqual(value['investigation_clusters'][0]['finding_count'], 2)

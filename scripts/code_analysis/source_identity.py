@@ -283,7 +283,18 @@ def main():
         write(root / 'coderabbit/coderabbit-status.json', {'scanner_family': 'CodeRabbit', **excluded['coderabbit-ai-advisory']})
     elif not row.get('pr_context'):
         write(root / 'coderabbit/coderabbit-status.json', coderabbit_branch_status())
-    report = assemble(root, Path('.hosted/output'), validated, host, run, Path('.source'), Path('config/code-analysis'), row.get('execution_channels') or row.get('requested_channels'))
+    policy_digest = (((intent.get('analysis_plan') or {}).get('policy') or {}).get('source') or {}).get('digest')
+    report = assemble(
+        root, Path('.hosted/output'), validated, host, run, Path('.source'),
+        Path('config/code-analysis'), row.get('execution_channels') or row.get('requested_channels'),
+        trust_context={
+            'pr_number': (intent.get('scan_identity') or {}).get('pr_number') or None,
+            'workflow_run_attempt': attempt,
+            'tooling_sha': os.environ['TOOLING_SHA'],
+            'profile_digest': intent.get('profile_digest'),
+            'policy_digest': policy_digest,
+        },
+    )
     report.update(tooling_sha=os.environ['TOOLING_SHA'], producer_run_attempt=attempt,
                   producer_artifact_bytes=artifact_bytes, source_boundary='isolated-tooling-v1',
                   request_id=intent['request_id'],requested_selection=intent.get('selection'),

@@ -2,7 +2,7 @@
 
 Status: **Current visualization companion**
 
-Last reviewed: 2026-12-16
+Last reviewed: 2026-12-18
 
 Owner: repository maintainers
 
@@ -399,17 +399,21 @@ flowchart TB
   statuses["3C. Explicit channel statuses"]
   normalize["4. Sanitize, normalize, and deduplicate"]
   provenance["3D. Run ID, attempt, source, tooling, profile, attribution"]
-  assemble["5. Canonical report assembly"]
-  baseline[("6A. Preferred main manifest and findings")]
-  ratchet["6B. Stable fingerprint PR diff"]
+  classify["5A. Classify production, test, generated, canary, benchmark, or external source"]
+  trust["5B. finding-evidence-state-v1 starts as observed"]
+  reviews[("5C. Exact-SHA triage scope and authorization evidence")]
+  assemble["6. Canonical report assembly"]
+  baseline[("7A. Preferred main manifest and observations")]
+  ratchet["7B. Stable fingerprint PR diff"]
+  gate["7C. Shared fail-closed gate eligibility predicate"]
 
-  assets[("7. Immutable R2 assets")]
-  manifest[("8. Exact scan manifest")]
-  index[("9. Repository scan selector index")]
-  feedback["10. Scoped comment, check, and net-new SARIF"]
-  batch["11. One bounded report-bootstrap read"]
-  selector["12. Branch and PR selector"]
-  report["13. Distinct exact-revision report"]
+  assets[("8. Immutable R2 assets")]
+  manifest[("9. Exact scan manifest")]
+  index[("10. Repository scan selector index")]
+  feedback["11. Scoped comment, check, and net-new SARIF"]
+  batch["12. One bounded report-bootstrap read"]
+  selector["13. Branch and PR selector"]
+  report["14. Observations, reviewed findings, and exact revision"]
   previous["Fallback. Previous valid report"]
 
   tuple --> identity
@@ -420,17 +424,21 @@ flowchart TB
   native --> normalize
   external -->|"Strict schema, size, digest, and relative paths"| normalize
   statuses --> normalize
-  normalize --> assemble
+  normalize --> classify
+  classify --> trust
+  trust --> reviews
+  reviews -->|"Exact SHA, scope, impact when required"| assemble
   provenance --> assemble
   lease -->|"Newest accepted revision only"| assemble
   baseline -->|"Exact preferred branch identity"| ratchet
   assemble --> ratchet
+  ratchet --> gate
 
   assemble -->|"Upload"| assets
-  ratchet -->|"Bounded evidence assets"| assets
+  gate -->|"Bounded evidence assets"| assets
   assets -->|"Commit exact references"| manifest
   manifest -->|"Update selectable target"| index
-  ratchet -->|"Worker revalidates PR identity"| feedback
+  gate -->|"Worker revalidates PR identity"| feedback
   assets --> batch
   manifest --> batch
   index --> batch
@@ -454,6 +462,21 @@ the preferred-branch report. Existing baseline findings do not block. The Worker
 write authority only after it revalidates the repository scope, same-repository PR, and
 exact head/base SHAs; scanner jobs never receive comment, Checks, or SARIF credentials.
 Missing baseline evidence remains explicit and blocks only when enforcement is enabled.
+The credential-owning feedback service validates the exact source, tooling, profile, and
+policy identity together with a bounded per-result evidence-state, source-classification,
+threshold, reason, and eligibility vocabulary before publishing checks or SARIF.
+Every normalized row begins as an observation. Source classification, the strict
+evidence-state history, and a separate current scanner-support projection stay attached
+through report shards and exports. Reviewed
+repository triage decisions are projected only through an authorized, digest-bound state
+transition bound to the current SHA and explicit scope; malformed, expired, legacy, or
+other-revision decisions cannot become current evidence. The shared gate
+predicate requires exact current source, complete non-truncated evidence, verified
+run, tooling, profile, and policy provenance, a gate-eligible deterministic production
+rule, a stable
+net-new fingerprint, the configured severity threshold, and no valid waiver. Historical,
+fixture, canary, generated, AI-only, stale, and incomplete rows remain visible but cannot
+silently pass, confirm, or block.
 
 ## 7. Governed AI reviewer and BYOK boundary
 

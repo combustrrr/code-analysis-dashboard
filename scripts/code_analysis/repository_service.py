@@ -7,6 +7,7 @@ import json
 import os
 import re
 import tempfile
+from copy import deepcopy
 from pathlib import Path
 from urllib.parse import quote
 
@@ -14,6 +15,15 @@ from scripts.code_analysis import github_service as github
 from scripts.code_analysis import release_manifest
 from scripts.code_analysis.applicability import GROUPS as SCANNER_GROUPS
 from scripts.code_analysis.audit_bundle import build_audit_bundle
+from scripts.code_analysis.finding_trust import (
+    FindingTrustError,
+    bounded_observation_evidence_refs,
+    effective_state,
+    evaluation_time,
+    historical_incomplete_trust,
+    trust_for_read,
+    validate_trust,
+)
 from scripts.code_analysis.hosted import accept, analysis_key, now, reconcile
 from scripts.code_analysis.project_overview import build_project_overview
 from scripts.code_analysis.pr_diff_ratchet import build_ratchet, exit_code as ratchet_exit_code
@@ -70,6 +80,9 @@ def build_pr_diff_documents(config, index, report, documents, row):
         'base_sha': context.get('base_sha'),
         'scan_key': scan_identity.get('key'),
         'tooling_sha': report.get('tooling_sha'),
+        'profile_digest': report.get('profile_digest'),
+        'policy_digest': (((report.get('analysis_plan') or {}).get('policy') or {})
+                          .get('source') or {}).get('digest'),
         'workflow_run_id': int(row.get('scan_run_id') or 0),
         'workflow_run_attempt': int(row.get('run_attempt') or 0),
     }
@@ -78,11 +91,18 @@ def build_pr_diff_documents(config, index, report, documents, row):
         identity=identity, mode=ratchet.get('mode', 'advisory'),
         severity_threshold=ratchet.get('severity_threshold', 'high'),
         exclude_paths=ratchet.get('exclude_paths', []), baseline_scan_key=baseline_key,
+        report_complete=(report.get('status') in {'current', 'complete'}
+                         and (report.get('publication_gate') or {}).get('satisfied') is True),
+        exact_source=(report.get('analyzed_sha') == identity['head_sha']),
+        provenance_complete=bool(report.get('tooling_sha') and identity['profile_digest']
+                                 and identity['policy_digest']
+                                 and identity['workflow_run_id'] and identity['workflow_run_attempt']),
+        evaluated_at=str(report.get('report_generation_timestamp') or report.get('generated_at') or ''),
     )
     documents['pr-diff-ratchet.json'] = document
     documents['pr-diff-ratchet-sarif.json'] = sarif
     report['pr_diff_ratchet'] = {key: document[key] for key in (
-        'schema_version', 'baseline_scan_key', 'evidence_state', 'mode',
+        'schema_version', 'baseline_scan_key', 'evidence_state', 'evaluated_at', 'mode',
         'severity_threshold', 'summary', 'conclusion')}
     return document
 
@@ -97,9 +117,9 @@ def publish_pr_diff_feedback(config, published):
     ratchet, sarif = documents.get('pr-diff-ratchet.json'), documents.get('pr-diff-ratchet-sarif.json')
     if not isinstance(ratchet, dict) or not isinstance(sarif, dict):
         return None
-    # Keep the credential-bound v1 wire contract compatible in either deployment order.
-    # The retained report has an explicit UNKNOWN bucket; the Worker derives its display
-    # count from the validated SARIF results instead of changing the envelope schema.
+    # The credential-bound Worker validates the bounded per-result gate vocabulary,
+    # threshold consistency, evidence state, and exact report identity. It does not
+    # independently reproduce repository review decisions.
     wire_summary = {**ratchet['summary'], 'by_severity': {
         classification: {severity: count for severity, count in counts.items()
                          if severity != 'unknown'}
@@ -114,6 +134,9 @@ def publish_pr_diff_feedback(config, published):
         'admission': published.get('admission'),
         'identity': wire_identity,
         'mode': ratchet['mode'],
+        # The Worker must deploy before the promoted producer because the expanded
+        # exact identity and evidence-state shapes intentionally fail closed while
+        # their contracts differ.
         'evidence_state': ratchet['evidence_state'],
         'severity_threshold': ratchet['severity_threshold'],
         'summary': wire_summary,
@@ -370,6 +393,84 @@ def merge_channel_documents(previous, incoming, selected_channels):
     new_observations = [row for row in new_snapshot.get('observations', [])
                         if row.get('scanner_family') in replaced_families]
     observations_by_id = {row['observation_id']:row for row in [*old_observations,*new_observations]}
+    reused_evidence_ids = set()
+
+    def readable_evidence(row):
+        if row.get('evidence') is None:
+            identity = str(row.get('stable_id') or row.get('id') or 'historical-row')
+            return historical_incomplete_trust(identity, row.get('file')), False
+        try:
+            return deepcopy(trust_for_read(row)), True
+        except FindingTrustError:
+            identity = str(row.get('stable_id') or row.get('id') or 'historical-row')
+            return historical_incomplete_trust(identity, row.get('file')), False
+
+    def reconciled_evidence(base_row, current_row, merged_row):
+        base, base_valid = readable_evidence(base_row)
+        current, current_valid = readable_evidence(current_row) if current_row is not None else (base, base_valid)
+        value = deepcopy(base if base_valid or not current_valid else current)
+        support_basis = current if current_valid else value
+        families = sorted(set(merged_row.get('supporting_scanner_families', []))) or ['Unknown']
+        versions = set()
+        for candidate, valid in ((base, base_valid), (current, current_valid)):
+            if not valid:
+                continue
+            scanner = candidate['current_support']['scanner_identity']
+            if set(scanner['scanner_families']).issubset(families):
+                versions.update(scanner['scanner_versions'])
+        support = support_basis['current_support']
+        value['current_support'] = {
+            'source_identity': deepcopy(support['source_identity']),
+            'scanner_identity': {
+                'scanner_families': families,
+                'scanner_versions': sorted(versions),
+                'tooling_sha': support['scanner_identity']['tooling_sha'],
+                'profile_digest': support['scanner_identity']['profile_digest'],
+            },
+            'policy_identity': deepcopy(support['policy_identity']),
+            'supporting_evidence_refs': bounded_observation_evidence_refs(
+                merged_row.get('observation_ids', []),
+                str(merged_row.get('stable_id') or merged_row.get('id') or 'historical-row')),
+        }
+        if current_valid and not current['gate_candidate']:
+            value['gate_candidate'] = False
+            value['gate_reasons'] = sorted({
+                *[reason for reason in value['gate_reasons'] if reason != 'candidate'],
+                *[reason for reason in current['gate_reasons'] if reason != 'candidate'],
+            })
+        prior_review_keys = {
+            (transition['authorization']['evidence_ref'], transition['to_state'])
+            for transition in value['transition_history']
+            if transition['authorization']['kind'] == 'authorized_reviewer'
+        }
+        review_diverged = False
+        if current_valid:
+            for review in current['transition_history']:
+                authorization = review['authorization']
+                if authorization['kind'] != 'authorized_reviewer':
+                    continue
+                key = (authorization['evidence_ref'], review['to_state'])
+                if key in prior_review_keys:
+                    continue
+                if review['from_state'] != value['state']:
+                    review_diverged = True
+                    break
+                candidate = deepcopy(value)
+                candidate['transition_history'].append(deepcopy(review))
+                candidate['state'] = review['to_state']
+                try:
+                    value = validate_trust(candidate)
+                except FindingTrustError:
+                    review_diverged = True
+                    break
+                prior_review_keys.add(key)
+        if review_diverged:
+            value['gate_candidate'] = False
+            value['gate_reasons'] = sorted({
+                *[reason for reason in value['gate_reasons'] if reason != 'candidate'],
+                'incomplete_evidence',
+            })
+        return validate_trust(value)
 
     def merge_findings(field):
         combined = {}
@@ -379,19 +480,33 @@ def merge_channel_documents(previous, incoming, selected_channels):
                                       if value in observations_by_id and observations_by_id[value].get('scanner_family') not in replaced_families]
             row['supporting_scanner_families'] = [value for value in row.get('supporting_scanner_families', []) if value not in replaced_families]
             if row['observation_ids'] or row['supporting_scanner_families']:
-                combined[row.get('stable_id',row.get('id'))] = row
+                retained_identity = row.get('stable_id',row.get('id'))
+                row['evidence'] = reconciled_evidence(finding, None, row)
+                combined[retained_identity] = row
+                reused_evidence_ids.add(retained_identity)
         for finding in new_snapshot.get(field, []):
             if not set(finding.get('supporting_scanner_families', [])).intersection(replaced_families):
                 continue
             identity = finding.get('stable_id',finding.get('id'))
             prior = combined.get(identity)
             if prior:
-                row = dict(prior)
-                row['observation_ids'] = list(dict.fromkeys([*row.get('observation_ids',[]),*finding.get('observation_ids',[])]))
-                row['supporting_scanner_families'] = list(dict.fromkeys([*row.get('supporting_scanner_families',[]),*finding.get('supporting_scanner_families',[])]))
+                # Preserve the prior lifecycle and reviewer decisions byte-for-byte.
+                # Current scanner support is a separate projection that may change
+                # during same-revision lane reconciliation.
+                row = dict(finding)
+                row['observation_ids'] = list(dict.fromkeys([
+                    *prior.get('observation_ids', []), *finding.get('observation_ids', [])]))
+                row['supporting_scanner_families'] = list(dict.fromkeys([
+                    *prior.get('supporting_scanner_families', []),
+                    *finding.get('supporting_scanner_families', [])]))
+                row['evidence'] = reconciled_evidence(prior, finding, row)
                 combined[identity] = row
+                reused_evidence_ids.add(identity)
             else:
-                combined[identity] = dict(finding)
+                row = dict(finding)
+                row['evidence'] = reconciled_evidence(finding, None, row)
+                combined[identity] = row
+                reused_evidence_ids.discard(identity)
         return list(combined.values())
 
     channels=[]
@@ -441,10 +556,18 @@ def merge_channel_documents(previous, incoming, selected_channels):
         origins=[observations_by_id[oid] for oid in finding.get('observation_ids',[]) if oid in observations_by_id]
         row={'id':identity,'severity':finding.get('severity','UNKNOWN'),'file':finding.get('file',''),
              'line':finding.get('start_line',0),'message':detail.get('message',''),
+             'category':finding.get('category') or finding.get('concept') or 'Uncategorized',
              'scanners':finding.get('supporting_scanner_families',[]),
              'rules':sorted({str(origin.get('rule','')) for origin in origins}),
              'observation_count':len(origins),
-             'scanner_family_count':len(finding.get('supporting_scanner_families',[])), 'page':0}
+             'scanner_family_count':len(finding.get('supporting_scanner_families',[])),
+             'evidence':finding.get('evidence'),
+             'evidence_evaluated_at':new_report.get('report_generation_timestamp') or new_report.get('generated_at') or old_report.get('report_generation_timestamp') or old_report.get('generated_at'),
+             'evidence_reused':identity in reused_evidence_ids, 'page':0}
+        if finding.get('evidence_source') == 'AI_ADVISORY':
+            row['provenance']='ai_agent'
+        elif finding.get('evidence_source') == 'EXTERNAL_SARIF':
+            row['provenance']='external_sarif'
         findings.append(row)
         details[identity]={**detail,**row,'origins':[{key:origin.get(key) for key in ('scanner_family','rule','file','start_line','raw_artifact','observation_id')} for origin in origins]}
     findings.sort(key=lambda row:(row.get('severity',''),row.get('file',''),row.get('line',0),row['id']))
@@ -459,7 +582,27 @@ def merge_channel_documents(previous, incoming, selected_channels):
     for row in findings:severities[row.get('severity','UNKNOWN')]=severities.get(row.get('severity','UNKNOWN'),0)+1
     incomplete=[row for row in channels if is_report_incomplete(row.get('status'))
                 or (is_not_run(row.get('status')) and not row.get('reason'))]
+    evidence_state_counts={}
+    source_classification_counts={}
+    gate_candidate_count=0
+    evidence_as_of=evaluation_time({**old_report,**new_report})
+    for finding in findings:
+        try:
+            evidence=trust_for_read(finding)
+        except FindingTrustError:
+            evidence=historical_incomplete_trust(finding['id'],finding.get('file'))
+        finding['evidence']=evidence
+        details[finding['id']]['evidence']=evidence
+        state=effective_state(evidence,now=evidence_as_of)
+        classification=str(evidence.get('source_classification') or 'unknown')
+        evidence_state_counts[state]=evidence_state_counts.get(state,0)+1
+        source_classification_counts[classification]=source_classification_counts.get(classification,0)+1
+        gate_candidate_count+=int(evidence.get('gate_candidate') is True)
     report={**old_report,**new_report,'finding_count':len(findings),'observation_count':len(snapshot['observations']),
+            'finding_semantics':'scanner_observations_not_confirmed',
+            'evidence_state_counts':evidence_state_counts,
+            'source_classification_counts':source_classification_counts,
+            'gate_candidate_count':gate_candidate_count,
             'channels':channels,'severities':severities,'status':'partial' if incomplete or selected-replace else 'complete'}
     merged_documents.update({'snapshot.json':snapshot,'report.json':report,'findings.json':findings,
                              'project-overview.json':build_project_overview(report,findings)})

@@ -19,7 +19,7 @@ type Auth=ReturnType<typeof useLaunchAuth>;
 
 const projectViews:{key:ProjectView;label:string;shortLabel:string;icon:ReactNode}[]=[
   {key:'overview',label:'Overview',shortLabel:'Overview',icon:<OverviewOutlined/>},
-  {key:'issues',label:'Findings',shortLabel:'Findings',icon:<CodeOutlined/>},
+  {key:'issues',label:'Observations',shortLabel:'Observations',icon:<CodeOutlined/>},
   {key:'coverage',label:'Coverage',shortLabel:'Coverage',icon:<CoverageOutlined/>},
   {key:'report',label:'Exports',shortLabel:'Exports',icon:<FilePdfOutlined/>},
 ];
@@ -67,7 +67,7 @@ export function AppShell({auth,children,status,canRun}:{auth?:Auth;children:Reac
  const signOut=()=>{message.destroy();auth?.signOut();};
  return <div className={`application-shell${route.kind==='projects'?' projects-shell':''}`}>
   <aside className="shell-header" aria-label="Security review workspace">
-   <div className="shell-product"><i aria-hidden="true"/><span><strong>Code Analysis</strong><small>Findings and coverage</small></span></div>
+   <div className="shell-product"><i aria-hidden="true"/><span><strong>Code Analysis</strong><small>Observations and coverage</small></span></div>
     <InstitutionalMarks className="shell-brand"/>
    <nav className="shell-links" aria-label="Workspace navigation">
     <a aria-label="Projects" title="Projects" className={route.kind==='projects'?'active':''} aria-current={route.kind==='projects'?'page':undefined} href={routeHash({kind:'projects'})} onClick={follow(routeHash({kind:'projects'}))}><FolderOpenOutlined/><span>Projects</span></a>
