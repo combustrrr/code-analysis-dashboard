@@ -1,2 +1,2 @@
 -r ci-py311.in
-atheris==2.3.0
+atheris==3.1.0
