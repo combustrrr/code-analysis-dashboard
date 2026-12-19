@@ -1,5 +1,11 @@
 # Security Policy
 
+## Enterprise tenancy boundary
+
+Tenant membership, active organization, and Platform Admin authority are resolved by
+the Worker from the `EnterpriseTenancyStore` Durable Object. Platform Admin bootstrap
+uses only the server-side `PLATFORM_ADMIN_GITHUB_IDS` numeric GitHub-ID allowlist.
+
 ## Supported versions
 
 The current support windows, end-of-life rules, and security remediation targets are

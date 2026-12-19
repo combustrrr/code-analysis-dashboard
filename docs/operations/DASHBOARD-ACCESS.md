@@ -122,3 +122,11 @@ Current acceptance: owner login is confirmed. Production-mode browser tests cove
 logout, and revoked access; anonymous project-integration access is denied. A second
 collaborator live test is deferred by the owner. See
 [production readiness](PRODUCTION_READINESS.md) for acceptance evidence.
+# Tenant and Platform Admin boundary
+
+The Worker binds every authenticated workspace request to a durable active organization
+membership. `PLATFORM_ADMIN_GITHUB_IDS` is the only Platform Admin bootstrap authority;
+repository permissions and browser-supplied organization or role values are not used.
+Administration routes are server-blocked with `403` for non-Platform users. See
+[ADR-0019](../decisions/0019-enterprise-tenancy-and-platform-admin-control-plane.md)
+for migration and rollback.

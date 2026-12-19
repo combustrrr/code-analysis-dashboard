@@ -42,6 +42,7 @@
       "GITHUB_CLIENT_SECRET",
       "GITHUB_APP_PRIVATE_KEY",
       "SESSION_KEY",
+      "PLATFORM_ADMIN_GITHUB_IDS",
       "BYOK_VAULT_KEK",
       "WORKER_API_TOKEN"
     ]
@@ -71,6 +72,10 @@
       {
         "name": "ONBOARDING_STORE",
         "class_name": "OnboardingStore"
+      },
+      {
+        "name": "ENTERPRISE_TENANCY",
+        "class_name": "EnterpriseTenancyStore"
       }
     ]
   },
@@ -86,6 +91,10 @@
     {
       "tag": "v3",
       "new_sqlite_classes": ["OnboardingStore"]
+    },
+    {
+      "tag": "v4",
+      "new_sqlite_classes": ["EnterpriseTenancyStore"]
     }
   ],
   "observability": {
