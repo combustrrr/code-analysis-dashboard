@@ -80,7 +80,7 @@ def validate_trust(value: object) -> dict[str, Any]:
                 raise FindingTrustError("finding trust history must begin as observed or incomplete")
         elif destination not in TRANSITIONS[str(expected)]:
             raise FindingTrustError(f"finding trust transition from {expected} to {destination} is not allowed")
-        occurred_at = _timestamp(transition["occurred_at"], "state transition timestamp")
+        occurred_at = parse_timestamp(transition["occurred_at"], "state transition timestamp")
         if previous_time is not None and occurred_at < previous_time:
             raise FindingTrustError("finding trust transition timestamps are not monotonic")
         previous_time = occurred_at
@@ -114,7 +114,7 @@ def validate_trust(value: object) -> dict[str, Any]:
         if destination == "accepted_risk":
             if not expiry:
                 raise FindingTrustError("accepted risk requires an expiry")
-            if _timestamp(expiry, "accepted-risk expiry") <= occurred_at:
+            if parse_timestamp(expiry, "accepted-risk expiry") <= occurred_at:
                 raise FindingTrustError("accepted-risk expiry must be later than the decision")
         elif expiry is not None:
             raise FindingTrustError("only accepted-risk transitions may carry an expiry")
@@ -141,7 +141,7 @@ def validate_trust(value: object) -> dict[str, Any]:
     return value
 
 
-def _timestamp(value: object, label: str) -> datetime:
+def parse_timestamp(value: object, label: str) -> datetime:
     if not isinstance(value, str) or not RFC3339_PATTERN.fullmatch(value):
         raise FindingTrustError(f"{label} must use strict RFC 3339 date-time syntax")
     try:
@@ -404,8 +404,8 @@ def apply_review_decision(trust: dict[str, Any], decision: dict[str, Any], *,
     reviewed_at = str(decision.get("reviewed_at") or "").strip()
     if not reviewed_by or not rationale or not reviewed_at:
         raise FindingTrustError("review decisions require reviewer, time, and rationale")
-    reviewed_time = _timestamp(reviewed_at, "review decision timestamp")
-    applied_time = _timestamp(applied_at, "review application timestamp")
+    reviewed_time = parse_timestamp(reviewed_at, "review decision timestamp")
+    applied_time = parse_timestamp(applied_at, "review application timestamp")
     if reviewed_time > applied_time:
         raise FindingTrustError("review decision timestamp cannot be later than its application time")
     current = validate_trust(deepcopy(trust))
@@ -470,11 +470,11 @@ def transition(trust: dict[str, Any], *, to_state: str, actor: str, occurred_at:
         raise FindingTrustError(f"transition to {to_state} requires an authorized reviewer")
     if not actor.strip() or not reason.strip() or not supporting_evidence_refs:
         raise FindingTrustError("state transitions require actor, reason, and supporting evidence")
-    when = _timestamp(occurred_at, "state transition timestamp")
+    when = parse_timestamp(occurred_at, "state transition timestamp")
     if to_state == "accepted_risk":
         if not expires_at:
             raise FindingTrustError("accepted risk requires an expiry")
-        expiry = _timestamp(expires_at, "accepted-risk expiry")
+        expiry = parse_timestamp(expires_at, "accepted-risk expiry")
         if expiry <= when:
             raise FindingTrustError("accepted-risk expiry must be later than the decision")
         reason = reason.strip()
@@ -513,7 +513,7 @@ def effective_state(trust: dict[str, Any], *, now: datetime | None = None) -> st
 def evaluation_time(report: dict[str, Any]) -> datetime:
     """Return the immutable report evaluation time or reject ambiguous evidence."""
     raw = str(report.get("report_generation_timestamp") or report.get("generated_at") or "")
-    return _timestamp(raw, "report evidence evaluation timestamp")
+    return parse_timestamp(raw, "report evidence evaluation timestamp")
 
 
 def gate_eligibility(row: dict[str, Any], *, report_complete: bool, exact_source: bool,

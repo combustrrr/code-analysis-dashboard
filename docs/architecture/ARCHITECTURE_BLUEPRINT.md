@@ -462,6 +462,9 @@ the preferred-branch report. Existing baseline findings do not block. The Worker
 write authority only after it revalidates the repository scope, same-repository PR, and
 exact head/base SHAs; scanner jobs never receive comment, Checks, or SARIF credentials.
 Missing baseline evidence remains explicit and blocks only when enforcement is enabled.
+The credential-owning feedback service validates the exact source, tooling, profile, and
+policy identity together with a bounded per-result evidence-state, source-classification,
+threshold, reason, and eligibility vocabulary before publishing checks or SARIF.
 Every normalized row begins as an observation. Source classification, the strict
 evidence-state history, and a separate current scanner-support projection stay attached
 through report shards and exports. Reviewed

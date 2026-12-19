@@ -774,6 +774,28 @@ class PublicationCompletenessTests(unittest.TestCase):
         self.assertEqual(reviewed_evidence['transition_history'],immutable_history)
         self.assertEqual(reviewed_evidence['current_support']['scanner_identity']['scanner_families'],
                          ['Bandit','Semgrep'])
+        newly_reviewed=deepcopy(new_collision_finding)
+        newly_reviewed['evidence']=apply_review_decision(
+            newly_reviewed['evidence'],
+            {'stable_id':'same-finding','status':'FALSE_POSITIVE','effective_status':'FALSE_POSITIVE',
+             'reviewed_by':'security-lead:8','reviewed_at':'2026-12-17T00:00:00Z',
+             'rationale':'Confirmed fixture-only path.','source_sha':'a'*40,
+             'scope':'Exact stable finding and source revision.'},
+            applied_at='2026-12-18T00:00:00Z')
+        new_review_collision,_=merge_channel_documents(
+            documents(collision_old,[]),
+            documents({**collision_new,'canonical_findings':[newly_reviewed]},[]),['semgrep'])
+        new_review_evidence=new_review_collision['snapshot.json']['canonical_findings'][0]['evidence']
+        self.assertEqual(new_review_evidence['state'],'false_positive')
+        self.assertEqual([row['to_state'] for row in new_review_evidence['transition_history']],
+                         ['observed','false_positive'])
+        divergent_collision,_=merge_channel_documents(
+            documents({**collision_old,'canonical_findings':[reviewed_old]},[]),
+            documents({**collision_new,'canonical_findings':[newly_reviewed]},[]),['semgrep'])
+        divergent_evidence=divergent_collision['snapshot.json']['canonical_findings'][0]['evidence']
+        self.assertEqual(divergent_evidence['transition_history'],immutable_history)
+        self.assertFalse(divergent_evidence['gate_candidate'])
+        self.assertIn('incomplete_evidence',divergent_evidence['gate_reasons'])
         malformed=deepcopy(retained_finding)
         malformed['evidence']={'schema_version':'finding-evidence-state-v1'}
         recovered,_=merge_channel_documents(

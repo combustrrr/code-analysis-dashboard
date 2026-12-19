@@ -36,6 +36,8 @@ also require recorded impact. The transition retains a digest of the exact revie
 the projection time, and the original reviewer and review time in its reason. Legacy or
 other-revision decisions remain triage context but do not become current evidence.
 Future-dated review decisions cannot be projected before their recorded review time.
+Noncanonical review or expiry timestamps remain visible as unreviewed projection errors;
+they cannot abort sibling scanner evidence or become authorization.
 Expired decisions evaluate as their prior state. A `DEFERRED` scheduling decision does
 not infer confirmation or another evidence state.
 
@@ -79,6 +81,9 @@ Same-revision channel reconciliation keeps transition history immutable. Current
 observations, scanner families, and exact producer provenance are projected separately in
 `current_support`, while `evidence_reused` discloses retained same-revision support. The
 reconciler does not rewrite or discard a reviewer-authorized transition after the fact.
+New authorized transitions produced by the current same-revision scan are appended only
+when they form a valid continuation. Conflicting histories remain immutable and make the
+finding explicitly incomplete and non-gating.
 When a replaced scanner no longer supports a retained row, its observation references and
 family are removed from `current_support`. Malformed retained metadata is converted to an
 explicit historical `incomplete` state instead of aborting the other valid channel evidence.

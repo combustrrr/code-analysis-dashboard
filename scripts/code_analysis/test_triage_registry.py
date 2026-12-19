@@ -34,6 +34,18 @@ class TriageRegistryTests(unittest.TestCase):
         )
         self.assertEqual(effective["sid-v1:test"]["effective_status"], "UNREVIEWED")
 
+    def test_noncanonical_review_timestamp_is_visible_but_never_projected(self):
+        decision = {
+            "stable_id": "sid-v1:test", "status": "FALSE_POSITIVE",
+            "reviewed_by": "security-lead:1", "reviewed_at": "20261101T165702Z",
+            "rationale": "Noncanonical timestamp fixture.",
+        }
+        effective = effective_triage(
+            {"decisions": [decision]}, datetime(2026, 11, 2, tzinfo=UTC),
+        )
+        self.assertEqual(effective["sid-v1:test"]["effective_status"], "UNREVIEWED")
+        self.assertEqual(effective["sid-v1:test"]["projection_error"], "invalid_reviewed_at")
+
 
 if __name__ == "__main__":
     unittest.main()

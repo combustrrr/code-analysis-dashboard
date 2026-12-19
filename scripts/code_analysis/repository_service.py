@@ -117,16 +117,16 @@ def publish_pr_diff_feedback(config, published):
     ratchet, sarif = documents.get('pr-diff-ratchet.json'), documents.get('pr-diff-ratchet-sarif.json')
     if not isinstance(ratchet, dict) or not isinstance(sarif, dict):
         return None
-    # The credential-bound Worker revalidates the exact per-result eligibility. Do not
-    # inflate blocking counts or strip eligibility metadata, because the PR check must
-    # agree with the immutable ratchet document and its waiver decisions.
+    # The credential-bound Worker validates the bounded per-result gate vocabulary,
+    # threshold consistency, evidence state, and exact report identity. It does not
+    # independently reproduce repository review decisions.
     wire_summary = {**ratchet['summary'], 'by_severity': {
         classification: {severity: count for severity, count in counts.items()
                          if severity != 'unknown'}
         for classification, counts in ratchet['summary']['by_severity'].items()
     }}
     wire_identity = {key: value for key, value in ratchet['identity'].items()
-                     if key not in {'repository', 'profile_digest', 'policy_digest'}}
+                     if key != 'repository'}
     payload = {
         'schema_version': 'pr-diff-feedback-v1',
         'repository': published.get('source_repository'),
@@ -397,6 +397,9 @@ def merge_channel_documents(previous, incoming, selected_channels):
     reused_evidence_ids = set()
 
     def readable_evidence(row):
+        if row.get('evidence') is None:
+            identity = str(row.get('stable_id') or row.get('id') or 'historical-row')
+            return historical_incomplete_trust(identity, row.get('file')), False
         try:
             return deepcopy(trust_for_read(row)), True
         except FindingTrustError:
@@ -430,6 +433,38 @@ def merge_channel_documents(previous, incoming, selected_channels):
                 merged_row.get('observation_ids', []),
                 str(merged_row.get('stable_id') or merged_row.get('id') or 'historical-row')),
         }
+        prior_review_keys = {
+            (transition['authorization']['evidence_ref'], transition['to_state'])
+            for transition in value['transition_history']
+            if transition['authorization']['kind'] == 'authorized_reviewer'
+        }
+        review_diverged = False
+        if current_valid:
+            for review in current['transition_history']:
+                authorization = review['authorization']
+                if authorization['kind'] != 'authorized_reviewer':
+                    continue
+                key = (authorization['evidence_ref'], review['to_state'])
+                if key in prior_review_keys:
+                    continue
+                if review['from_state'] != value['state']:
+                    review_diverged = True
+                    break
+                candidate = deepcopy(value)
+                candidate['transition_history'].append(deepcopy(review))
+                candidate['state'] = review['to_state']
+                try:
+                    value = validate_trust(candidate)
+                except FindingTrustError:
+                    review_diverged = True
+                    break
+                prior_review_keys.add(key)
+        if review_diverged:
+            value['gate_candidate'] = False
+            value['gate_reasons'] = sorted({
+                *[reason for reason in value['gate_reasons'] if reason != 'candidate'],
+                'incomplete_evidence',
+            })
         return validate_trust(value)
 
     def merge_findings(field):

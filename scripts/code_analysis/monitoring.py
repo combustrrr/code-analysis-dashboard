@@ -15,9 +15,15 @@ from pathlib import Path
 from typing import Any
 
 try:
-    from scripts.code_analysis.finding_trust import effective_state, initial_trust, validate_trust
+    from scripts.code_analysis.finding_trust import (
+        FindingTrustError,
+        effective_state,
+        initial_trust,
+        parse_timestamp,
+        validate_trust,
+    )
 except ModuleNotFoundError:  # direct script execution from scripts/code_analysis
-    from finding_trust import effective_state, initial_trust, validate_trust
+    from finding_trust import FindingTrustError, effective_state, initial_trust, parse_timestamp, validate_trust
 
 SCHEMA_VERSION = "2"
 IDENTITY_VERSION = "sid-v1"
@@ -353,6 +359,10 @@ def effective_triage(registry: dict[str, Any], now: datetime | None = None) -> d
         required = ("from_stable_id", "to_stable_id", "reviewed_by", "reviewed_at", "rationale")
         if any(not migration.get(field) for field in required):
             raise EvidenceError("identity migration requires an explicit reviewed record")
+        try:
+            parse_timestamp(migration["reviewed_at"], "identity migration review timestamp")
+        except FindingTrustError as exc:
+            raise EvidenceError("identity migration has an invalid review timestamp") from exc
     for row in registry.get("decisions", []):
         if row.get("status") not in TRIAGE_STATES or not row.get("stable_id"):
             raise EvidenceError("invalid triage decision")
@@ -365,21 +375,25 @@ def effective_triage(registry: dict[str, Any], now: datetime | None = None) -> d
             if any(not row.get(field) for field in required):
                 raise EvidenceError("reviewed triage decision requires reviewer, timestamp, and rationale")
             try:
-                reviewed_at = datetime.fromisoformat(str(row["reviewed_at"]).replace("Z", "+00:00"))
-            except ValueError as exc:
-                raise EvidenceError("reviewed triage decision has an invalid timestamp") from exc
-            if reviewed_at.tzinfo is None:
-                raise EvidenceError("reviewed triage decision timestamp must be timezone-aware")
+                reviewed_at = parse_timestamp(row["reviewed_at"], "triage review timestamp")
+            except FindingTrustError:
+                result[stable_id] = {
+                    **row, "effective_status": "UNREVIEWED",
+                    "projection_error": "invalid_reviewed_at",
+                }
+                continue
             if row.get("status") == "ACCEPTED_RISK" and not row.get("expires_at"):
                 raise EvidenceError("accepted-risk triage decision requires an expiry")
         effective = "UNREVIEWED" if reviewed_at is not None and reviewed_at > now else row["status"]
         if row.get("expires_at"):
             try:
-                expires = datetime.fromisoformat(str(row["expires_at"]).replace("Z", "+00:00"))
-            except ValueError as exc:
-                raise EvidenceError("triage expiry has an invalid timestamp") from exc
-            if expires.tzinfo is None:
-                raise EvidenceError("triage expiry must be timezone-aware")
+                expires = parse_timestamp(row["expires_at"], "triage expiry timestamp")
+            except FindingTrustError:
+                result[stable_id] = {
+                    **row, "effective_status": "UNREVIEWED",
+                    "projection_error": "invalid_expires_at",
+                }
+                continue
             if expires <= now:
                 effective = "UNREVIEWED"
         result[stable_id] = {**row, "effective_status": effective}

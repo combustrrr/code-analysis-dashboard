@@ -187,8 +187,8 @@ class PrDiffRatchetTests(unittest.TestCase):
         self.assertNotIn("unknown", payload["summary"]["by_severity"]["net_new"])
         self.assertEqual(payload["repository"], document["identity"]["repository"])
         self.assertNotIn("repository", payload["identity"])
-        self.assertNotIn("profile_digest", payload["identity"])
-        self.assertNotIn("policy_digest", payload["identity"])
+        self.assertEqual(payload["identity"]["profile_digest"], document["identity"]["profile_digest"])
+        self.assertEqual(payload["identity"]["policy_digest"], document["identity"]["policy_digest"])
 
     def test_feedback_wire_maps_new_incomplete_detail_to_v1_value(self):
         unknown = finding("7", severity="UNKNOWN")

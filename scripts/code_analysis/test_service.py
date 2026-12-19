@@ -268,9 +268,10 @@ class MonitoringTests(unittest.TestCase):
     def test_reviewed_triage_requires_auditable_metadata(self):
         with self.assertRaisesRegex(EvidenceError,"requires reviewer"):
             effective_triage({"decisions":[{"stable_id":"sid-v1:test","status":"FALSE_POSITIVE"}]})
-        with self.assertRaisesRegex(EvidenceError,"invalid timestamp"):
-            effective_triage({"decisions":[{"stable_id":"sid-v1:test","status":"FALSE_POSITIVE",
+        invalid = effective_triage({"decisions":[{"stable_id":"sid-v1:test","status":"FALSE_POSITIVE",
                 "reviewed_by":"reviewer","reviewed_at":"not-a-date","rationale":"Reviewed."}]})
+        self.assertEqual(invalid["sid-v1:test"]["effective_status"],"UNREVIEWED")
+        self.assertEqual(invalid["sid-v1:test"]["projection_error"],"invalid_reviewed_at")
     def test_required_channel_missing_fails(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d);(root/"codeql.sarif").write_text("{}")
