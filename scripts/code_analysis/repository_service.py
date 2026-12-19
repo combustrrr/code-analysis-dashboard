@@ -134,12 +134,10 @@ def publish_pr_diff_feedback(config, published):
         'admission': published.get('admission'),
         'identity': wire_identity,
         'mode': ratchet['mode'],
-        # Preserve the older v1 evidence-state spelling. The Worker must deploy
-        # before the promoted producer because the expanded exact identity shape
-        # intentionally fails closed while their contracts differ.
-        'evidence_state': ('incomplete_baseline'
-                           if ratchet['evidence_state'] == 'incomplete_finding_evidence'
-                           else ratchet['evidence_state']),
+        # The Worker must deploy before the promoted producer because the expanded
+        # exact identity and evidence-state shapes intentionally fail closed while
+        # their contracts differ.
+        'evidence_state': ratchet['evidence_state'],
         'severity_threshold': ratchet['severity_threshold'],
         'summary': wire_summary,
         'sarif': sarif,
@@ -434,6 +432,12 @@ def merge_channel_documents(previous, incoming, selected_channels):
                 merged_row.get('observation_ids', []),
                 str(merged_row.get('stable_id') or merged_row.get('id') or 'historical-row')),
         }
+        if current_valid and not current['gate_candidate']:
+            value['gate_candidate'] = False
+            value['gate_reasons'] = sorted({
+                *[reason for reason in value['gate_reasons'] if reason != 'candidate'],
+                *[reason for reason in current['gate_reasons'] if reason != 'candidate'],
+            })
         prior_review_keys = {
             (transition['authorization']['evidence_ref'], transition['to_state'])
             for transition in value['transition_history']

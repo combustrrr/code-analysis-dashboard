@@ -231,7 +231,7 @@ class PrDiffRatchetTests(unittest.TestCase):
         payload = json.loads(api.call_args.kwargs["data"])
         self.assertEqual(document["evidence_state"], "incomplete_finding_evidence")
         self.assertEqual(document["summary"]["blocking"], 0)
-        self.assertEqual(payload["evidence_state"], "incomplete_baseline")
+        self.assertEqual(payload["evidence_state"], "incomplete_finding_evidence")
         self.assertEqual(payload["summary"]["blocking"], 0)
         self.assertFalse(payload["sarif"]["runs"][0]["results"][0]["properties"]["gateEligible"])
 

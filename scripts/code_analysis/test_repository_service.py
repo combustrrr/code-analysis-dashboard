@@ -712,6 +712,22 @@ class PublicationCompletenessTests(unittest.TestCase):
         self.assertEqual(current_support['scanner_identity']['scanner_versions'],['1.0','2.0'])
         self.assertEqual(current_support['supporting_evidence_refs'],['new-s','old-b'])
         self.assertTrue(collision['findings.json'][0]['evidence_reused'])
+        incomplete_collision_finding=deepcopy(new_collision_finding)
+        incomplete_collision_finding['evidence']=initial_trust(
+            finding_id='same-finding',repository='owner/repo',path='app.py',
+            evidence_source='DETERMINISTIC',scanner_families=['Semgrep'],
+            scanner_versions=['2.0'],observation_ids=['new-s'],
+            run={**run,'policy_digest':None})
+        incomplete_collision,_=merge_channel_documents(
+            documents(collision_old,[]),
+            documents({**collision_new,'canonical_findings':[incomplete_collision_finding]},[]),
+            ['semgrep'])
+        incomplete_evidence=incomplete_collision['snapshot.json']['canonical_findings'][0]['evidence']
+        self.assertFalse(incomplete_evidence['gate_candidate'])
+        self.assertIn('incomplete_evidence',incomplete_evidence['gate_reasons'])
+        self.assertIsNone(incomplete_evidence['current_support']['policy_identity']['policy_digest'])
+        self.assertEqual(incomplete_evidence['transition_history'],
+                         old_collision_finding['evidence']['transition_history'])
         retained_finding=finding('retained-finding','Semgrep','old-s')
         retained_finding['observation_ids']=['old-s','old-b']
         retained_finding['supporting_scanner_families']=['Semgrep','Bandit']

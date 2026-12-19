@@ -53,11 +53,11 @@ The shared gate predicate also requires the exact current source, a complete rep
 verified provenance, a stable net-new fingerprint, the configured severity threshold, and
 no valid waiver. Exact provenance includes the run attempt, tooling SHA, profile digest,
 and policy digest. A per-finding provenance mismatch makes an enforcing ratchet
-incomplete, never successful. The retained ratchet distinguishes incomplete finding
-evidence; its credential-owning v1 feedback wire maps that detail to the older
-`incomplete_baseline` spelling. The Worker deploys before the promoted producer; feedback
-fails closed as unavailable while their exact identity shapes differ. The report, SARIF,
-PR check, summary, and browser use the same predicate and vocabulary.
+incomplete, never successful. The retained ratchet and its credential-owning v1 feedback
+wire preserve the distinction between incomplete baseline and incomplete finding evidence.
+The Worker deploys before the promoted producer; feedback fails closed as unavailable while
+their exact identity or evidence-state shapes differ. The report, SARIF, PR check, summary,
+and browser use the same predicate and vocabulary.
 If any net-new row makes the ratchet evidence incomplete, every row is non-gating for that
 evaluation and carries `report_incomplete`; enforcement exits incomplete rather than
 publishing a partial blocking count, while bounded PR feedback remains available.
