@@ -94,6 +94,7 @@ flowchart LR
   worker -->|"Identity, authorization, repository reads"| oauth
   worker -->|"Durable admission and lifecycle"| durable
   worker -->|"Membership, active tenant, Platform Admin"| tenancy
+  tenancy -->|"Explicit role policy: admin, developer, viewer"| worker
   tenancy -->|"Append-only lifecycle events"| durable
   worker -->|"Authorized report reads"| r2
   worker -->|"Best-effort wake"| actions
@@ -122,6 +123,10 @@ Boundary summary:
 - The onboarding token is restricted to one server-derived repository, one setup
   branch, one managed workflow path, and one pull request. It cannot write the
   default branch.
+- Tenant mutations and scan launches use the explicit four-role policy resolved from
+  the active Durable Object membership. Repository `pull` permission is not launch
+  authority; viewers can read evidence and sanitized exports only. Suspended or
+  revoked memberships fail closed before application routing.
 
 ## 2. Runtime component blueprint
 

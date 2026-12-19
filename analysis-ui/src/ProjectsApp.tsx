@@ -11,7 +11,8 @@ type Auth=ReturnType<typeof useLaunchAuth>;
 
 export function ProjectsApp({viewerAuth}:{viewerAuth?:Auth}){
  const localAuth=useLaunchAuth(applicationEndpoint,!viewerAuth);const auth=viewerAuth||localAuth;
+ const canOnboard=auth.session?.capabilities?.onboard===true||auth.session?.is_platform_admin||auth.session?.organization_role==='org_admin';
  return <AppShell auth={auth}>
-   <main className="workspace-home">{auth.session&&<RepositoryOnboarding auth={auth}/>}<Repositories auth={auth}/></main>
+   <main className="workspace-home">{auth.session&&canOnboard&&<RepositoryOnboarding auth={auth}/>}<Repositories auth={auth}/></main>
   </AppShell>;
 }

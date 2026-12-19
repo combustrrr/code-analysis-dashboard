@@ -8,7 +8,7 @@ class Failure extends Error{constructor(status,message,code){super(message);this
 const json=(value,status=200)=>Response.json(value,{status});
 const approvedConfiguration=JSON.parse(readFileSync(new URL('../.github/code-analysis/projects.json',import.meta.url),'utf8')),approvedSha=approvedConfiguration.tooling_sha;
 const env={ANALYSIS_REPOSITORY:'combustrrr/code-analysis-dashboard',ANALYSIS_REPOSITORY_ID:'1360051890',SESSION_KEY:'test',MAX_ONBOARDING_BYTES:32*1024};
-const session={token:'user-token',user_id:73,login:'developer',handle:'h'.repeat(43)};
+const session={token:'user-token',user_id:73,login:'developer',handle:'h'.repeat(43),organization_id:'org-code-analysis-dashboard',organization_is_seed:true,github_installation_ids:Array.from({length:10},(_,index)=>index+1)};
 const installation={id:9,account:{id:73,login:'developer',type:'User'},repository_selection:'selected'};
 const repository={id:77,full_name:'developer/example',private:false,archived:false,disabled:false,default_branch:'main',owner:{login:'developer'},permissions:{pull:true,push:true,admin:true}};
 const branchSha='b'.repeat(40);
@@ -68,6 +68,7 @@ test('private repository profiling requires explicit consent before token mintin
   await assert.rejects(()=>onboardingApi(post('/api/onboarding/preview',{installation_id:9,repository_id:77,private_repository_consent:false}),env,session,f.helpers),error=>error.status===400&&error.code==='private_repository_consent_required');
   assert.equal(f.tokens.length,0);
 });
+test('onboarding rejects a GitHub installation outside the active organization allowlist',async()=>{const restricted={...session,github_installation_ids:[9]};const f=fixture();await assert.rejects(()=>onboardingApi(post('/api/onboarding/preview',{installation_id:10,repository_id:77}),env,restricted,f.helpers),error=>error.status===403&&error.code==='organization_installation_scope_required');});
 
 test('preview returns the exact pinned workflow and excludes security-quarantined defaults',async()=>{
   const f=fixture(),response=await onboardingApi(post('/api/onboarding/preview',{installation_id:9,repository_id:77,pr_diff_ratchet_mode:'advisory'}),env,session,f.helpers),payload=await response.json();

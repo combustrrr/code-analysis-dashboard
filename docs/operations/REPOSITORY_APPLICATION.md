@@ -57,11 +57,15 @@ a separate data deletion is approved; repository owners control existing branche
 
 The enterprise tenant gate runs before workspace operations. An onboarding-only GitHub
 identity without an active organization cannot open the shared workspace until a Platform
-Admin or organization administrator provisions membership; member CRUD is part of PR 1B.
+Admin or organization administrator provisions membership. PR 1B adds explicit pending
+membership invitation, role-change, and revocation routes with immutable audit events.
 This fails closed rather than exposing an unbound project context.
 
-- A current service-repository collaborator with `pull` access can list, select, inspect,
-  and explicitly launch analysis for configured targets.
+- `platform_admin`, `org_admin`, and `developer` memberships can launch configured
+  targets; repository `pull` access alone is not launch authority.
+- A `viewer` membership can list, select, inspect, and download sanitized evidence, but
+  receives `403` for launch, onboarding, BYOK, settings mutations, and membership or
+  organization administration.
 - Target selection and report refreshes are read-only and never submit a request.
 - `admin` access is required for configuration changes. Profiles for executable analysis
   targets remain in the trusted, versioned project registry. The separate onboarding

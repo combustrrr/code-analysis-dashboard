@@ -14,6 +14,7 @@ import {admissionStoreKey,verifyAdmission} from './repository-admission.mjs';
 import {repositoryFor} from './onboarding-api.mjs';
 import {publishPrRatchetFeedback} from './pr-ratchet-feedback.mjs';
 import {EnterpriseTenancyStore,isPlatformAdmin} from './enterprise-tenancy.mjs';
+import {allowsRole} from './authorization-policy.mjs';
 // Credential boundary: this Worker calls GitHub APIs only; it never runs source code.
 const encoder = new TextEncoder();
 const b64 = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
@@ -23,7 +24,7 @@ const digest = async value => b64(new Uint8Array(await crypto.subtle.digest('SHA
 const authorizationChecks=new Map();
 const projectRegisters=new Map();
 export const PROJECT_REGISTER_CACHE_MS=15_000;
-const projectRegisterKey=(session,row)=>`${session.handle}:${row.authorization?.repository_id||0}:${row.authorization?.verified_at||0}`;
+const projectRegisterKey=(session,row,organizationId='')=>`${session.handle}:${organizationId}:${row.authorization?.repository_id||0}:${row.authorization?.verified_at||0}`;
 function clearProjectRegisters(handle){for(const key of projectRegisters.keys())if(key.startsWith(handle+':'))projectRegisters.delete(key);}
 export async function seal(value, secret) {
   const key = await crypto.subtle.importKey('raw', bytes(secret), 'AES-GCM', false, ['encrypt']);
@@ -205,8 +206,9 @@ async function enterpriseRequest(env,path,body){
  return stub.fetch(new Request(`https://enterprise${path}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
 }
 const helpersFor=env=>({github,githubGraphql,githubRequest,githubWrite,json,Failure,seal,unseal,pages,installationToken:(...args)=>installationToken(...args),onboardingStore:(key,path,body)=>onboardingStoreRequest(env,key,path,body),serviceToken:()=>reportToken(env,env.ANALYSIS_REPOSITORY,{contents:'read',actions:'read'}),wakeCoordinator:(requestId,sourceSha,scanSlot,toolingSha)=>wakeCoordinator(env,requestId,sourceSha,scanSlot,toolingSha),queue:async(path,body)=>controlRequest(env,'control-plane',path,body),aiGovernance:(tenantId,path,body)=>aiGovernanceRequest(env,tenantId,path,body)});
-const enterpriseContext=async(env,session,legacyAuthorized=false)=>{
- const response=await enterpriseRequest(env,'/context',{user_id:session.user_id,login:session.login,session_handle:session.handle,is_platform_admin:isPlatformAdmin(env,session.user_id),legacy_authorized:legacyAuthorized});
+const legacyInstallationIds=env=>env.LEGACY_GITHUB_INSTALLATION_IDS?String(env.LEGACY_GITHUB_INSTALLATION_IDS).split(',').map(value=>Number(value.trim())).filter(value=>Number.isSafeInteger(value)&&value>0):[];
+const enterpriseContext=async(env,session,legacyAuthorized=false,legacyLaunchAuthorized=false,legacyAdminAuthorized=false)=>{
+ const response=await enterpriseRequest(env,'/context',{user_id:session.user_id,login:session.login,session_handle:session.handle,is_platform_admin:isPlatformAdmin(env,session.user_id),legacy_authorized:legacyAuthorized,legacy_launch_authorized:legacyLaunchAuthorized,legacy_admin_authorized:legacyAdminAuthorized,legacy_installation_ids:legacyInstallationIds(env)});
  if(!response.ok)throw new Failure(503,'Tenant authorization could not be verified.','enterprise_store_unavailable');
  return response.json();
 };
@@ -232,11 +234,15 @@ async function authorizeSessionUncached(env,session,row){
 async function authorizeSession(env,session,row){const key=session.handle;if(authorizationChecks.has(key))return authorizationChecks.get(key);const task=authorizeSessionUncached(env,session,row).finally(()=>authorizationChecks.delete(key));authorizationChecks.set(key,task);return task;}
 async function bootstrapSession(env,session,row){
  const repositoryId=Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID),authorized=authorizationFresh(row,repositoryId)?row:await authorizeSession(env,session,row),helpers=helpersFor(env);let registry;
- const organization=await enterpriseContext(env,session,authorized.authorization.capabilities.read);
- const cacheKey=projectRegisterKey(session,authorized),cached=projectRegisters.get(cacheKey);
- if(cached&&cached.until>Date.now()&&organization.active_organization_id)registry=cached.value;
+ const organization=await enterpriseContext(env,session,authorized.authorization.capabilities.read,authorized.authorization.capabilities.write,authorized.authorization.capabilities.admin);
+ session.organization_id=organization.active_organization_id;session.organization_is_seed=organization.active_organization_id==='org-code-analysis-dashboard';session.github_installation_ids=organization.active_organization?.github_installation_ids||[];
+ const cacheKey=projectRegisterKey(session,authorized,organization.active_organization_id),cached=projectRegisters.get(cacheKey);
+ const platformProjectOrg=organization.active_organization_id==='org-code-analysis-dashboard';
+ if(!platformProjectOrg)registry={schema_version:'project-register-v1',checked_at:new Date().toISOString(),refresh_after_seconds:90,summary:{projects:0,preparing:0,analyzing:0,needs_attention:0},execution_repository:{id:Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID),full_name:env.ANALYSIS_REPOSITORY},can_launch:false,can_configure:false,capabilities:{launch:false,configure:false},projects:[]};
+ else if(cached&&cached.until>Date.now()&&organization.active_organization_id)registry=cached.value;
  else if(authorized.authorization.capabilities.read&&organization.active_organization_id){const registryResponse=await applicationApi(new Request('https://worker/api/projects',{headers:{Authorization:`Bearer ${session.handle}`}}),env,{...session,capabilities:authorized.authorization.capabilities},helpers);if(!registryResponse?.ok)throw new Failure(registryResponse?.status||503,'Configured projects could not be loaded.','target_registry_unavailable');registry=await registryResponse.json();projectRegisters.set(cacheKey,{value:registry,until:Date.now()+PROJECT_REGISTER_CACHE_MS});if(projectRegisters.size>64)projectRegisters.delete(projectRegisters.keys().next().value);}
  else registry={schema_version:'project-register-v1',checked_at:new Date().toISOString(),refresh_after_seconds:90,summary:{projects:0,preparing:0,analyzing:0,needs_attention:0},execution_repository:{id:Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID),full_name:env.ANALYSIS_REPOSITORY},can_launch:false,can_configure:false,capabilities:{launch:false,configure:false},projects:[]};
+ if(registry&&!organization.is_platform_admin){const launchAllowed=allowsRole(organization.role,'launch');registry={...registry,can_launch:launchAllowed,capabilities:{...registry.capabilities,launch:launchAllowed}};}
  return bootstrapDocument(session.handle,{...authorized,authorization:{...authorized.authorization,role:authorized.authorization.role}}, {id:Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID),full_name:env.ANALYSIS_REPOSITORY},registry,{is_platform_admin:organization.is_platform_admin,organizations:organization.organizations,active_organization_id:organization.active_organization_id,active_organization:organization.active_organization,organization_role:organization.role});
 }
 export function coordinatorDispatchRequest(requestId,sourceSha,scanSlot,toolingSha){
@@ -511,7 +517,7 @@ async function route(request, env, executionContext) {
   const platformAdmin=isPlatformAdmin(env,session.user_id);let legacyAuthorized=Boolean(sessionRow.authorization?.capabilities?.read&&authorizationFresh(sessionRow,Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID)));
   if(url.pathname==='/api/session/organizations'&&request.method==='GET'){
     const current=authorizationFresh(sessionRow,Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID))?sessionRow:await authorizeSession(env,session,sessionRow);legacyAuthorized=Boolean(current.authorization?.capabilities?.read);
-    const result=await enterpriseRequest(env,'/context',{user_id:session.user_id,login:session.login,session_handle:session.handle,is_platform_admin:platformAdmin,legacy_authorized:legacyAuthorized});
+    const result=await enterpriseRequest(env,'/context',{user_id:session.user_id,login:session.login,session_handle:session.handle,is_platform_admin:platformAdmin,legacy_authorized:legacyAuthorized,legacy_launch_authorized:Boolean(current.authorization?.capabilities?.write),legacy_admin_authorized:Boolean(current.authorization?.capabilities?.admin),legacy_installation_ids:legacyInstallationIds(env)});
     if(!result.ok)throw new Failure(503,'Tenant authorization could not be verified.','enterprise_store_unavailable');
     return json(await result.json(),200,{'Cache-Control':'no-store'});
   }
@@ -522,24 +528,44 @@ async function route(request, env, executionContext) {
     return json(await result.json(),200,{'Cache-Control':'no-store'});
   }
   if(url.pathname.startsWith('/api/admin/')){
-    if(!platformAdmin)throw new Failure(403,'Platform Admin access is required.','platform_admin_required');
+    const memberMatch=url.pathname.match(/^\/api\/admin\/organizations\/([^/]+)\/members(?:\/(invite|assign|role|revoke))?$/);
+    if(!platformAdmin&&!memberMatch)throw new Failure(403,'Platform Admin access is required.','platform_admin_required');
+    if(memberMatch&&!platformAdmin){const current=authorizationFresh(sessionRow,Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID))?sessionRow:await authorizeSession(env,session,sessionRow);legacyAuthorized=Boolean(current.authorization?.capabilities?.read);const memberTenant=await enterpriseContext(env,session,legacyAuthorized,Boolean(current.authorization?.capabilities?.write),Boolean(current.authorization?.capabilities?.admin));if(memberTenant.active_organization_id!==memberMatch[1]||memberTenant.role!=='org_admin')throw new Failure(403,'Organization administrator access is required.','org_admin_required');}
     let body={};if(request.method!=='GET'){try{body=JSON.parse(new TextDecoder().decode(await readBody(request,16384)));}catch{throw new Failure(400,'Invalid administration request.','invalid_request');}}
-    const path=url.pathname==='/api/admin/organizations'&&request.method==='POST'?'/admin/organizations/create':url.pathname==='/api/admin/organizations'&&request.method==='GET'?'/admin/organizations':url.pathname==='/api/admin/audit-events'?'/admin/audit-events':url.pathname.match(/^\/api\/admin\/organizations\/([^/]+)\/status$/)&&request.method==='PATCH'?'/admin/organizations/status':null;
+    const path=url.pathname==='/api/admin/organizations'&&request.method==='POST'?'/admin/organizations/create':url.pathname==='/api/admin/organizations'&&request.method==='GET'?'/admin/organizations':url.pathname==='/api/admin/audit-events'?'/admin/audit-events':url.pathname.match(/^\/api\/admin\/organizations\/([^/]+)\/status$/)&&request.method==='PATCH'?'/admin/organizations/status':memberMatch?(memberMatch[2]?`/members/${memberMatch[2]}`:'/members'):null;
     if(!path)throw new Failure(404,'Unknown administration endpoint.','not_found');
     if(path==='/admin/organizations/create'){
       const adminId=Number(body.initial_org_admin_github_user_id);if(!Number.isSafeInteger(adminId)||adminId<=0||typeof body.initial_org_admin_github_login!=='string')throw new Failure(400,'A numeric GitHub user ID and login are required.','invalid_request');
       const verified=await github(`user/${adminId}`,session.token);if(verified.id!==adminId||verified.login?.toLowerCase()!==body.initial_org_admin_github_login.trim().toLowerCase())throw new Failure(400,'The initial Org Admin GitHub ID and login do not match.','github_identity_mismatch');
     }
-    const organizationPathId=path==='/admin/organizations/status'?url.pathname.split('/')[4]:undefined;
+    if(path==='/members/invite'){
+      const targetId=Number(body.github_user_id);if(!Number.isSafeInteger(targetId)||targetId<=0||typeof body.github_login!=='string')throw new Failure(400,'A numeric GitHub user ID and login are required.','invalid_request');
+      const verified=await github(`user/${targetId}`,session.token);if(verified.id!==targetId||verified.login?.toLowerCase()!==body.github_login.trim().toLowerCase())throw new Failure(400,'The invited GitHub ID and login do not match.','github_identity_mismatch');
+    }
+    const organizationPathId=path==='/admin/organizations/status'?url.pathname.split('/')[4]:memberMatch?.[1];
     if(path==='/admin/organizations/status'&&!/^org-[a-z0-9-]+$/.test(organizationPathId||''))throw new Failure(400,'Invalid organization identifier.','invalid_request');
-    const result=await enterpriseRequest(env,path,{...body,...(path==='/admin/organizations/status'?{organization_id:organizationPathId}:{}),actor_user_id:session.user_id,is_platform_admin:true});
+    const result=await enterpriseRequest(env,path,{...body,...((path==='/admin/organizations/status'||path==='/members'||path.startsWith('/members/'))?{organization_id:organizationPathId}:{}),actor_user_id:session.user_id,is_platform_admin:platformAdmin,legacy_installation_ids:legacyInstallationIds(env)});
     const value=await result.json().catch(()=>({}));if(!result.ok)throw new Failure(result.status,value.error==='platform_admin_required'?'Platform Admin access is required.':'Administration request failed.',value.error||'admin_request_failed');
     return json(value,result.status,{'Cache-Control':'no-store'});
   }
   if(request.method==='GET'&&url.pathname==='/api/bootstrap')return json(await bootstrapSession(env,session,sessionRow),200,{'Cache-Control':'no-store'});
   if(!authorizationFresh(sessionRow,Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID))){const current=await authorizeSession(env,session,sessionRow);legacyAuthorized=Boolean(current.authorization?.capabilities?.read);}
-  const tenant=await enterpriseContext(env,session,legacyAuthorized);
+  const effectiveSessionRow=authorizationFresh(sessionRow,Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID))?sessionRow:await authorizeSession(env,session,sessionRow);
+  legacyAuthorized=Boolean(effectiveSessionRow.authorization?.capabilities?.read);
+  const tenant=await enterpriseContext(env,session,legacyAuthorized,Boolean(effectiveSessionRow.authorization?.capabilities?.write),Boolean(effectiveSessionRow.authorization?.capabilities?.admin));
+  session.organization_id=tenant.active_organization_id;session.organization_is_seed=tenant.active_organization_id==='org-code-analysis-dashboard';session.github_installation_ids=tenant.active_organization?.github_installation_ids||[];
   if(!tenant.is_platform_admin&&!tenant.active_organization_id)throw new Failure(403,'Select an active organization before opening the workspace.','organization_context_required');
+  if(reportPath(url.pathname)&&tenant.active_organization_id!=='org-code-analysis-dashboard')throw new Failure(403,'This report is not bound to the active organization.','organization_project_scope_required');
+  if((/^\/api\/(projects?|project-|report-export|reports?)/.test(url.pathname)||reportPath(url.pathname))&&(!tenant.active_organization_id||tenant.active_organization_id!=='org-code-analysis-dashboard'))throw new Failure(403,'This project is not bound to the active organization.','organization_project_scope_required');
+  if(tenant.role==='viewer'&&request.method!=='GET')throw new Failure(403,'Viewer access is read-only.','role_forbidden');
+  if(url.pathname.startsWith('/api/onboarding/')&&!allowsRole(tenant.role,'onboard'))throw new Failure(403,'Organization onboarding requires administrator access.','role_forbidden');
+  if(url.pathname==='/api/project-ai-governance'&&!tenant.is_platform_admin&&!allowsRole(tenant.role,'manageMembers'))throw new Failure(403,'Organization administrator access is required for BYOK access.','role_forbidden');
+  if(url.pathname.startsWith('/api/admission/')){
+    if(!tenant.active_organization_id||tenant.active_organization_id!=='org-code-analysis-dashboard')throw new Failure(403,'Repository admission is not bound to the active organization.','organization_project_scope_required');
+    if(url.pathname==='/api/admission/lifecycle'&&!allowsRole(tenant.role,'onboard')&&!tenant.is_platform_admin)throw new Failure(403,'Organization administrator access is required for admission changes.','role_forbidden');
+    if(['/api/admission/preview','/api/admission/launch'].includes(url.pathname)&&!allowsRole(tenant.role,'launch')&&!tenant.is_platform_admin)throw new Failure(403,'Explicit tenant launch authority is required.','role_forbidden');
+  }
+  if(['/api/project-launch','/api/project-launch-fast'].includes(url.pathname)&&!allowsRole(tenant.role,'launch'))throw new Failure(403,'Scan launch requires an active developer or administrator membership.','role_forbidden');
   if(request.method==='GET'&&url.pathname==='/api/report-export'){
     const authorized=authorizationFresh(sessionRow,Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID))?sessionRow:await authorizeSession(env,session,sessionRow);
     if(!authorized.authorization.capabilities.read)throw new Failure(403,'Report access is not available for this session.','report_read_required');
@@ -568,7 +594,7 @@ async function route(request, env, executionContext) {
         return await verifyAdmission(admission,{active:true})&&admission.repository===resolved.repository.full_name?admission:null;
       };
       if (!dynamic&&privateReports(env) && url.searchParams.has('project_id')) {
-        const projectId=url.searchParams.get('project_id'),cached=projectRegisters.get(projectRegisterKey(session,authorizedSessionRow));
+        const projectId=url.searchParams.get('project_id'),cached=projectRegisters.get(projectRegisterKey(session,authorizedSessionRow,tenant.active_organization_id));
         const cachedIdentity=cached&&cached.until>Date.now()&&cached.value?.projects?.some(project=>String(project.id)===projectId);
         if(!cachedIdentity){
           const identityUrl = new URL('/api/project-identity', url);
