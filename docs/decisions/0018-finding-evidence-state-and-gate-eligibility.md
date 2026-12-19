@@ -55,8 +55,9 @@ no valid waiver. Exact provenance includes the run attempt, tooling SHA, profile
 and policy digest. A per-finding provenance mismatch makes an enforcing ratchet
 incomplete, never successful. The retained ratchet distinguishes incomplete finding
 evidence; its credential-owning v1 feedback wire maps that detail to the older
-`incomplete_baseline` value for safe deployment in either order. The report, SARIF, PR
-check, summary, and browser use the same predicate and vocabulary.
+`incomplete_baseline` spelling. The Worker deploys before the promoted producer; feedback
+fails closed as unavailable while their exact identity shapes differ. The report, SARIF,
+PR check, summary, and browser use the same predicate and vocabulary.
 
 When an unchanged observation is reused within the same immutable revision, the retained
 row is marked `evidence_reused`. It keeps its original producer run and attempt while the

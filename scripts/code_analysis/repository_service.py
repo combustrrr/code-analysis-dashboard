@@ -134,8 +134,9 @@ def publish_pr_diff_feedback(config, published):
         'admission': published.get('admission'),
         'identity': wire_identity,
         'mode': ratchet['mode'],
-        # Keep v1 wire compatibility during either deployment order. The retained
-        # ratchet document preserves the more specific per-finding state.
+        # Preserve the older v1 evidence-state spelling. The Worker must deploy
+        # before the promoted producer because the expanded exact identity shape
+        # intentionally fails closed while their contracts differ.
         'evidence_state': ('incomplete_baseline'
                            if ratchet['evidence_state'] == 'incomplete_finding_evidence'
                            else ratchet['evidence_state']),

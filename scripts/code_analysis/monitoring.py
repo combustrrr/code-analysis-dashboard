@@ -394,6 +394,12 @@ def effective_triage(registry: dict[str, Any], now: datetime | None = None) -> d
                     "projection_error": "invalid_expires_at",
                 }
                 continue
+            if reviewed_at is not None and expires <= reviewed_at:
+                result[stable_id] = {
+                    **row, "effective_status": "UNREVIEWED",
+                    "projection_error": "expiry_not_after_review",
+                }
+                continue
             if expires <= now:
                 effective = "UNREVIEWED"
         result[stable_id] = {**row, "effective_status": effective}

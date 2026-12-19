@@ -46,6 +46,19 @@ class TriageRegistryTests(unittest.TestCase):
         self.assertEqual(effective["sid-v1:test"]["effective_status"], "UNREVIEWED")
         self.assertEqual(effective["sid-v1:test"]["projection_error"], "invalid_reviewed_at")
 
+    def test_accepted_risk_expiry_must_follow_the_review(self):
+        decision = {
+            "stable_id": "sid-v1:test", "status": "ACCEPTED_RISK",
+            "reviewed_by": "security-lead:1", "reviewed_at": "2026-11-02T00:00:00Z",
+            "expires_at": "2026-11-01T00:00:00Z", "rationale": "Invalid ordering fixture.",
+        }
+        effective = effective_triage(
+            {"decisions": [decision]}, datetime(2026, 11, 3, tzinfo=UTC),
+        )
+        self.assertEqual(effective["sid-v1:test"]["effective_status"], "UNREVIEWED")
+        self.assertEqual(effective["sid-v1:test"]["projection_error"],
+                         "expiry_not_after_review")
+
 
 if __name__ == "__main__":
     unittest.main()
