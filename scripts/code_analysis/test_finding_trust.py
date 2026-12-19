@@ -55,12 +55,15 @@ class FindingTrustTests(unittest.TestCase):
             evaluation_time({"report_generation_timestamp": "2026-12-18T00:00:00Z"}),
             datetime(2026, 12, 18, tzinfo=UTC),
         )
-        with self.assertRaisesRegex(FindingTrustError, "RFC 3339 timezone"):
-            evaluation_time({})
-        with self.assertRaisesRegex(FindingTrustError, "RFC 3339 timezone"):
-            evaluation_time({"generated_at": "2026-12-18T00:00:00"})
-        with self.assertRaisesRegex(FindingTrustError, "RFC 3339 timezone"):
-            evaluation_time({"generated_at": "2026-12-18T00:00:00+0000"})
+        invalid = [
+            "", "2026-12-18T00:00:00", "2026-12-18T00:00:00+0000",
+            "2026-02-30T00:00:00Z", "2026-01-01T24:00:00Z",
+            "Thu, 01 Jan 2026 00:00:00 Z", "2026-01-01 00:00:00Z",
+            "20260101T000000Z", "2026-01-01T00:00:00.1234567Z",
+        ]
+        for value in invalid:
+            with self.subTest(value=value), self.assertRaisesRegex(FindingTrustError, "strict RFC 3339"):
+                evaluation_time({"generated_at": value})
 
     def test_classifies_production_test_benchmark_canary_and_generated_sources(self):
         self.assertEqual(classify_source("src/app.py"), "production_source")
@@ -155,6 +158,35 @@ class FindingTrustTests(unittest.TestCase):
         self.assertFalse(incomplete["gate_candidate"])
         self.assertIn("incomplete_evidence", incomplete["gate_reasons"])
 
+    def test_malformed_producer_identity_becomes_explicit_incomplete_evidence(self):
+        base_run = {"commit_sha": "a" * 40, "branch": "main", "workflow_run_id": 10,
+                    "workflow_run_attempt": 1, "tooling_sha": "b" * 40,
+                    "profile_digest": "c" * 64, "policy_digest": "d" * 64,
+                    "generated_at": "2026-12-18T00:00:00Z"}
+        cases = [
+            ("bad-repository", {**base_run}, ["Semgrep"], "unknown/unknown", 10),
+            ("owner/repo", {**base_run, "workflow_run_id": 0}, ["Semgrep"], "owner/repo", None),
+            ("owner/repo", {**base_run, "workflow_run_id": "latest"}, ["Semgrep"], "owner/repo", None),
+            ("owner/repo", {**base_run}, [], "owner/repo", 10),
+        ]
+        for repository, run, families, expected_repository, expected_run in cases:
+            with self.subTest(repository=repository, run_id=run["workflow_run_id"], families=families):
+                trust = initial_trust(
+                    finding_id="sid-v1:" + "4" * 64, repository=repository, path="src/app.py",
+                    evidence_source="DETERMINISTIC", scanner_families=families,
+                    scanner_versions=["1.0"], observation_ids=["obs:1"], run=run,
+                )
+                self.assertEqual(trust["state"], "observed")
+                self.assertFalse(trust["gate_candidate"])
+                self.assertIn("incomplete_evidence", trust["gate_reasons"])
+                self.assertEqual(trust["current_support"]["source_identity"]["repository"],
+                                 expected_repository)
+                self.assertEqual(trust["current_support"]["source_identity"]["workflow_run_id"],
+                                 expected_run)
+                if not families:
+                    self.assertEqual(trust["current_support"]["scanner_identity"]["scanner_families"],
+                                     ["Unknown"])
+
     def test_fixture_and_ai_observations_are_not_gate_candidates(self):
         fixture = observed("tests/scanner_fixtures/insecure.py")
         ai = observed(evidence_source="AI_ADVISORY")
@@ -201,7 +233,7 @@ class FindingTrustTests(unittest.TestCase):
             validate_trust(confirmed)
         bad_time = observed()
         bad_time["transition_history"][0]["occurred_at"] = "not-a-date"
-        with self.assertRaisesRegex(FindingTrustError, "timestamp must use an RFC 3339 timezone"):
+        with self.assertRaisesRegex(FindingTrustError, "timestamp must use strict RFC 3339"):
             validate_trust(bad_time)
         foreign = transition(observed(), to_state="fixed", actor="system:reconciler",
                              occurred_at="2026-12-18T01:00:00Z", reason="Absent from rerun",
@@ -299,6 +331,17 @@ class FindingTrustTests(unittest.TestCase):
         self.assertEqual(latest["actor"], "system:triage-projection")
         self.assertIn("security-lead:7", latest["reason"])
         self.assertTrue(reviewed["gate_candidate"])
+
+    def test_future_review_decision_cannot_be_projected(self):
+        decision = {
+            "stable_id": "sid-v1:" + "1" * 64, "status": "CONFIRMED",
+            "effective_status": "CONFIRMED", "reviewed_by": "security-lead:7",
+            "reviewed_at": "2027-01-01T00:00:00Z", "rationale": "Future decision.",
+            "source_sha": "a" * 40, "scope": "Exact stable finding and source revision.",
+            "impact": "Production impact.",
+        }
+        with self.assertRaisesRegex(FindingTrustError, "later than its application"):
+            apply_review_decision(observed(), decision, applied_at="2026-12-18T00:00:00Z")
 
     def test_legacy_or_other_revision_review_is_not_projected(self):
         legacy = {

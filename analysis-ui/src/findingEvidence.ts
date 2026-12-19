@@ -26,7 +26,16 @@ const record=(value:unknown):value is Record<string,unknown>=>value!==null&&type
 const exact=(value:Record<string,unknown>,keys:string[])=>Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
 const strings=(value:unknown):value is string[]=>Array.isArray(value)&&value.every(item=>typeof item==='string'&&item.length>0);
 const boundedUniqueStrings=(value:unknown,min:number,max:number,itemMax:number):value is string[]=>strings(value)&&value.length>=min&&value.length<=max&&new Set(value).size===value.length&&value.every(item=>item.length<=itemMax);
-const timestamp=(value:unknown)=>typeof value==='string'&&value.length>0&&Number.isFinite(Date.parse(value))&&/(?:Z|[+-]\d\d:\d\d)$/.test(value);
+const rfc3339=/^([0-9]{4})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$/;
+const timestamp=(value:unknown)=>{
+ if(typeof value!=='string')return false;
+ const match=rfc3339.exec(value);if(!match)return false;
+ const year=Number(match[1]),month=Number(match[2]),day=Number(match[3]);
+ if(year<1)return false;
+ const leap=year%4===0&&(year%100!==0||year%400===0);
+ const days=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31];
+ return day<=days[month-1]&&Number.isFinite(Date.parse(value));
+};
 const digest=(value:unknown,length:number)=>value===null||typeof value==='string'&&new RegExp(`^[0-9a-f]{${length}}$`).test(value);
 
 function validSource(value:unknown):value is SourceIdentity{

@@ -17,11 +17,13 @@ incomplete or unverified record appear more authoritative than its retained evid
 
 Every newly canonicalized scanner row carries strict `finding-evidence-state-v1`
 metadata. Its initial state is `observed`. The contract records source classification,
-gate candidacy, gate reasons, current scanner support, and a continuous transition history with actor, time,
+gate candidacy, gate reasons, current scanner support, and a continuous transition history
+with actor, time,
 reason, exact source identity, scanner and tooling identity, policy identity, expiry, and
 supporting evidence references. Review transitions also retain an authorization evidence
 reference. Unknown fields, illegal transitions, discontinuous or non-monotonic history,
-cross-repository identity changes, and malformed timestamps are rejected.
+cross-repository identity changes, and malformed timestamps are rejected. Python producers
+and browser readers use the same strict RFC 3339 calendar and precision rules.
 
 The allowed lifecycle is explicit: `observed`, `reproduced`, `confirmed`, `disputed`,
 `false_positive`, `accepted_risk`, `incomplete`, `fixed`, and `regressed`. Review states
@@ -33,6 +35,7 @@ the exact current source SHA and an explicit review scope. Confirmation and acce
 also require recorded impact. The transition retains a digest of the exact review record,
 the projection time, and the original reviewer and review time in its reason. Legacy or
 other-revision decisions remain triage context but do not become current evidence.
+Future-dated review decisions cannot be projected before their recorded review time.
 Expired decisions evaluate as their prior state. A `DEFERRED` scheduling decision does
 not infer confirmation or another evidence state.
 
@@ -79,6 +82,8 @@ reconciler does not rewrite or discard a reviewer-authorized transition after th
 When a replaced scanner no longer supports a retained row, its observation references and
 family are removed from `current_support`. Malformed retained metadata is converted to an
 explicit historical `incomplete` state instead of aborting the other valid channel evidence.
+Malformed producer identity fields are normalized to non-authoritative placeholders and
+recorded as `incomplete_evidence`; they never become candidates or silently stop sibling rows.
 
 ## Alternatives considered
 

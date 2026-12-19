@@ -23,6 +23,11 @@ SOURCE_CLASSIFICATIONS = {
     "security_canary", "third_party_artifact", "unknown",
 }
 MAX_SUPPORTING_EVIDENCE_REFS = 100
+RFC3339_PATTERN = re.compile(
+    r"^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"
+    r"T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]"
+    r"(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$"
+)
 TRANSITIONS = {
     "observed": {"reproduced", "confirmed", "disputed", "false_positive", "incomplete", "fixed"},
     "reproduced": {"confirmed", "disputed", "false_positive", "incomplete", "fixed"},
@@ -137,12 +142,12 @@ def validate_trust(value: object) -> dict[str, Any]:
 
 
 def _timestamp(value: object, label: str) -> datetime:
-    if not isinstance(value, str) or not re.search(r"(?:Z|[+-]\d\d:\d\d)$", value):
-        raise FindingTrustError(f"{label} must use an RFC 3339 timezone")
+    if not isinstance(value, str) or not RFC3339_PATTERN.fullmatch(value):
+        raise FindingTrustError(f"{label} must use strict RFC 3339 date-time syntax")
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError as exc:
-        raise FindingTrustError(f"{label} is invalid") from exc
+        raise FindingTrustError(f"{label} must use a valid strict RFC 3339 date-time") from exc
     if parsed.tzinfo is None:
         raise FindingTrustError(f"{label} must include a timezone")
     return parsed
@@ -220,8 +225,9 @@ def _run_number(value: object) -> int | str | None:
     if value in (None, ""):
         return None
     if isinstance(value, int) and not isinstance(value, bool):
-        return value
-    return str(value)[:100]
+        return value if value > 0 else None
+    rendered = str(value)
+    return rendered if re.fullmatch(r"[1-9][0-9]{0,99}", rendered) else None
 
 
 def bounded_observation_evidence_refs(observation_ids: list[str], fallback: str) -> list[str]:
@@ -253,9 +259,23 @@ def initial_trust(*, finding_id: str, repository: str, path: object,
         reasons.append("non_production_source")
     if not re.fullmatch(r"(?:sid-v1|ai-finding-v1|external-sarif-v1):[0-9a-f]{64}", finding_id):
         reasons.append("missing_stable_identity")
+    repository_valid = bool(re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository))
+    branch = str(run.get("branch") or "")
+    family_values = scanner_families if isinstance(scanner_families, list) else []
+    version_values = scanner_versions if isinstance(scanner_versions, list) else []
+    scanner_metadata_valid = (
+        bool(family_values)
+        and all(isinstance(value, str) and 0 < len(value.strip()) <= 200 for value in family_values)
+        and all(isinstance(value, str) and 0 < len(value.strip()) <= 200 for value in version_values)
+    )
+    normalized_families = sorted({value.strip() for value in family_values
+                                  if isinstance(value, str) and 0 < len(value.strip()) <= 200}) or ["Unknown"]
+    normalized_versions = sorted({value.strip() for value in version_values
+                                  if isinstance(value, str) and 0 < len(value.strip()) <= 200})
     complete_provenance = (
-        bool(re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository))
-        and bool(str(run.get("branch") or "").strip())
+        repository_valid
+        and bool(branch.strip()) and len(branch) <= 255
+        and scanner_metadata_valid
         and bool(re.fullmatch(r"[0-9a-f]{40}", str(run.get("commit_sha") or "")))
         and _run_number(run.get("workflow_run_id")) is not None
         and isinstance(run.get("workflow_run_attempt"), int)
@@ -273,7 +293,7 @@ def initial_trust(*, finding_id: str, repository: str, path: object,
     pr_number = run.get("pr_number")
     run_attempt = run.get("workflow_run_attempt")
     source_identity = {
-        "repository": repository,
+        "repository": repository if repository_valid else "unknown/unknown",
         "branch_name": str(run.get("branch") or "unknown")[:255],
         "pr_number": pr_number if isinstance(pr_number, int) and not isinstance(pr_number, bool) and pr_number > 0 else None,
         "head_sha": str(run.get("commit_sha") or "unknown")[:40],
@@ -281,8 +301,8 @@ def initial_trust(*, finding_id: str, repository: str, path: object,
         "workflow_run_attempt": run_attempt if isinstance(run_attempt, int) and not isinstance(run_attempt, bool) and run_attempt > 0 else None,
     }
     scanner_identity = {
-        "scanner_families": sorted(set(scanner_families)),
-        "scanner_versions": sorted(set(scanner_versions)),
+        "scanner_families": normalized_families,
+        "scanner_versions": normalized_versions,
         "tooling_sha": run.get("tooling_sha") if re.fullmatch(r"[0-9a-f]{40}", str(run.get("tooling_sha") or "")) else None,
         "profile_digest": run.get("profile_digest") if re.fullmatch(r"[0-9a-f]{64}", str(run.get("profile_digest") or "")) else None,
     }
@@ -384,7 +404,10 @@ def apply_review_decision(trust: dict[str, Any], decision: dict[str, Any], *,
     reviewed_at = str(decision.get("reviewed_at") or "").strip()
     if not reviewed_by or not rationale or not reviewed_at:
         raise FindingTrustError("review decisions require reviewer, time, and rationale")
-    _timestamp(reviewed_at, "review decision timestamp")
+    reviewed_time = _timestamp(reviewed_at, "review decision timestamp")
+    applied_time = _timestamp(applied_at, "review application timestamp")
+    if reviewed_time > applied_time:
+        raise FindingTrustError("review decision timestamp cannot be later than its application time")
     current = validate_trust(deepcopy(trust))
     latest = current["transition_history"][-1]
     expires_at = str(decision.get("expires_at") or "").strip()
@@ -490,15 +513,7 @@ def effective_state(trust: dict[str, Any], *, now: datetime | None = None) -> st
 def evaluation_time(report: dict[str, Any]) -> datetime:
     """Return the immutable report evaluation time or reject ambiguous evidence."""
     raw = str(report.get("report_generation_timestamp") or report.get("generated_at") or "")
-    if not re.search(r"(?:Z|[+-]\d\d:\d\d)$", raw):
-        raise FindingTrustError("report evidence evaluation timestamp must use an RFC 3339 timezone")
-    try:
-        value = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    except ValueError as exc:
-        raise FindingTrustError("report evidence requires a valid evaluation timestamp") from exc
-    if value.tzinfo is None:
-        raise FindingTrustError("report evidence evaluation timestamp must include a timezone")
-    return value
+    return _timestamp(raw, "report evidence evaluation timestamp")
 
 
 def gate_eligibility(row: dict[str, Any], *, report_complete: bool, exact_source: bool,

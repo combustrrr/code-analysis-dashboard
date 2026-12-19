@@ -27,7 +27,11 @@ describe('finding evidence reader',()=>{
   expect(normalizeFindingEvidence(crossSupport,'id').state).toBe('incomplete');
   const longReason=valid();longReason.transition_history[0].reason='x'.repeat(2001);
   expect(normalizeFindingEvidence(longReason,'id').state).toBe('incomplete');
-  expect(findingEvidenceEvaluationTime('2026-12-18T00:00:00')).toBe(Number.POSITIVE_INFINITY);
+  for(const value of ['', '2026-12-18T00:00:00','2026-12-18T00:00:00+0000','2026-02-30T00:00:00Z','2026-01-01T24:00:00Z','Thu, 01 Jan 2026 00:00:00 Z','2026-01-01 00:00:00Z','20260101T000000Z','2026-01-01T00:00:00.1234567Z']){
+   expect(findingEvidenceEvaluationTime(value)).toBe(Number.POSITIVE_INFINITY);
+   const malformed=valid();malformed.transition_history[0].occurred_at=value;
+   expect(normalizeFindingEvidence(malformed,'id').state).toBe('incomplete');
+  }
  });
  it('treats an expired accepted risk as its prior confirmed state',()=>{
   const value=valid() as any;
