@@ -61,9 +61,10 @@ onboarding, BYOK, settings mutations, and administration return `403`.
 
 The Worker is the authoritative tenant-role boundary: it resolves the active membership
 and returns `403 role_forbidden` before `applicationApi` runs. `repositoryApi` and
-`admissionApi` are lower-level facades that verify GitHub repository access and identity,
-and enforce the installation allowlist (see Installation scope); their collaborator-based
-tests do not claim end-user authorization. As defense in
+`admissionApi` are lower-level facades that verify GitHub repository access and identity;
+their collaborator-based tests do not claim end-user authorization. `admissionApi` and
+`onboardingApi` additionally enforce the installation allowlist (see Installation scope);
+`repositoryApi` has no installation check and only honors the tenant launch denial. As defense in
 depth the Worker passes its decision as `session.tenant_launch_allowed` and
 `session.tenant_onboard_allowed`; an explicit `false` makes the facades return
 `role_forbidden`, report `can_launch:false` from `/api/projects`, and is never overridden by

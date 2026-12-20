@@ -577,7 +577,7 @@ async function route(request, env, executionContext) {
   if(reportPath(url.pathname)){const requestedInstallation=Number(url.searchParams.get('installation_id'));if(Number.isSafeInteger(requestedInstallation)&&requestedInstallation>0&&!installationAllowed(session,requestedInstallation))throw new Failure(403,'This installation is not bound to the active organization.','organization_installation_scope_required');}
   if(['/api/project-launch','/api/project-launch-fast'].includes(url.pathname)&&!allowsRole(tenantRole,'launch'))throw new Failure(403,'Scan launch requires an active developer or administrator membership.','role_forbidden');
   if(request.method==='GET'&&url.pathname==='/api/report-export'){
-    const authorized=authorizationFresh(sessionRow,Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID))?sessionRow:await authorizeSession(env,session,sessionRow);
+    const authorized=authorizationFresh(effectiveSessionRow,Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID))?effectiveSessionRow:await authorizeSession(env,session,effectiveSessionRow);
     if(!authorized.authorization.capabilities.read)throw new Failure(403,'Report access is not available for this session.','report_read_required');
     const identityUrl=new URL('/api/project-identity',url);identityUrl.search=new URLSearchParams({project_id:url.searchParams.get('project_id')||''});
     const identity=await applicationApi(new Request(identityUrl,{headers:{Authorization:request.headers.get('Authorization')||''}}),env,session,helpersFor(env));
