@@ -80,3 +80,14 @@ test('repository access observation is idempotent, never applies to platform row
  await post(d,'/members/invite',{organization_id:orgId,actor_user_id:80,github_user_id:81,github_login:'plain-two',role:'org_admin',is_platform_admin:false});await post(d,'/members/assign',{organization_id:orgId,actor_user_id:80,github_user_id:81,role:'org_admin',is_platform_admin:false});
  assert.equal((await post(d,'/members/role',{organization_id:orgId,actor_user_id:80,github_user_id:80,role:'viewer',is_platform_admin:false})).status,200);
  assert.equal((await post(d,'/members/revoke',{organization_id:orgId,actor_user_id:81,github_user_id:81,is_platform_admin:false})).status,409);});
+
+test('installation ownership is resolved from organization records that predate the ownership index',async()=>{
+ const legacy={id:'org-legacy-one',slug:'legacy-one',name:'Legacy',status:'active',github_installation_ids:[10],created_at:'2026-12-18T00:00:00.000Z',updated_at:'2026-12-18T00:00:00.000Z',created_by_user_id:1};
+ const first=store();await first.storage.put('org:id:org-legacy-one',legacy);await first.storage.put('org:slug:legacy-one','org-legacy-one');
+ await post(first.do,'/context',{user_id:73,login:'owner',session_handle:'s',is_platform_admin:false,legacy_authorized:true,legacy_installation_ids:[9,10,11]});
+ const seed=await first.storage.get('org:id:org-code-analysis-dashboard');assert.deepEqual([...seed.github_installation_ids].sort((a,b)=>a-b),[9,11]);assert.equal(await first.storage.get('installation:10'),'org-legacy-one');
+ const second=store();await second.storage.put('org:id:org-legacy-one',legacy);await second.storage.put('org:slug:legacy-one','org-legacy-one');
+ const conflict=await post(second.do,'/admin/organizations/create',{is_platform_admin:true,actor_user_id:1,slug:'claims-ten',name:'Claims Ten',github_installation_ids:[10],initial_org_admin_github_user_id:74,initial_org_admin_github_login:'member'});
+ assert.equal(conflict.status,409);assert.equal((await conflict.json()).error,'installation_exists');assert.equal(await second.storage.get('installation:10'),'org-legacy-one');
+ const free=await post(second.do,'/admin/organizations/create',{is_platform_admin:true,actor_user_id:1,slug:'claims-eleven',name:'Claims Eleven',github_installation_ids:[11],initial_org_admin_github_user_id:74,initial_org_admin_github_login:'member'});assert.equal(free.status,201);
+});

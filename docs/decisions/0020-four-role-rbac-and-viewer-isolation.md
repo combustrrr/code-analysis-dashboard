@@ -86,7 +86,9 @@ When a numeric ID is removed from the allowlist:
 3. A removed user without repository read access is demoted the same way but remains hidden
    from the seed organization.
 4. Re-adding the ID restores Platform authority from the allowlist, not from the stored row.
-   The row stays `viewer` and no event is written.
+   The row stays `viewer` and no event is written. The session still reports the stored role
+   `viewer`, so the UI treats `is_platform_admin` as authoritative for Settings and Members
+   navigation.
 
 A user who never makes another request keeps an inert `platform_admin` row until they do.
 It confers no authority.
@@ -141,6 +143,11 @@ the caller's own token against the execution repository, which resolves the call
 role, and the identity or inventory reads named above can occur earlier. None names a
 denied installation.
 
+Installation ownership is resolved from the `installation:{id}` index or, for organizations
+created before that index existed (PR 1A), from the organization record itself, and the index
+is repaired on first use. Creating an organization, or backfilling the seed allowlist, therefore
+never claims an installation another organization already holds.
+
 The seed organization keeps its explicit legacy migration: `LEGACY_GITHUB_INSTALLATION_IDS`
 is backfilled into the seed allowlist and never takes an installation already owned by
 another organization.
@@ -185,9 +192,13 @@ is not deleted or migrated back.
 
 - Repository `pull` access again grants launch (`can_launch` is computed from `pull`) and
   every collaborator is treated as able to launch.
+- Project, report, and admission routes are no longer bound to the seed organization. The only
+  tenant gate left is `organization_context_required`, which needs some active organization.
+  An active member of any organization, including a newly created one, regains the seed
+  registry, reports, and admission routes.
 - Any signed-in user with GitHub access to an installation can again use the onboarding,
-  admission, and dynamic report routes of the seed organization without an installation
-  allowlist, which is the exposure the installation-scope check removes.
+  admission, and dynamic report routes without an installation allowlist, which is the
+  exposure the installation-scope check removes.
 - A new seed member is created as `developer`.
 - A non-allowlisted user with a stored `platform_admin` row is rewritten to `developer`, and an
   allowlisted Platform Admin's row is rewritten to `platform_admin`.
@@ -197,7 +208,9 @@ is not deleted or migrated back.
 - the central role policy and every Worker role gate, so Viewer isolation and
   developer-only launch disappear, `role_forbidden` is no longer returned, and a `viewer`
   membership is displayed but not enforced;
-- the facade tenant denials and the installation-scope binding;
+- the facade tenant denials, the installation-scope binding, and the fail-closed
+  seed-organization binding of project, report, and admission routes
+  (`organization_project_scope_required`);
 - the member invite, assign, role, and revoke routes and the Members page. Memberships can
   no longer be managed, and a `pending` invitation is simply not active;
 - the last-admin and Platform Admin demotion logic.
@@ -209,7 +222,8 @@ records.
 
 There is no in-repository control that preserves Viewer isolation or the installation
 binding on the 1A Worker. If a rollback cannot be avoided, treat every collaborator with
-`pull` access to the execution repository as able to launch, and limit that GitHub
-collaborator list for the duration. Prefer rolling forward with a fix over rolling back.
+`pull` access to the execution repository as able to launch, treat every member of any
+organization as able to read the seed registry and reports, and limit that GitHub
+collaborator list and organization membership for the duration. Prefer rolling forward with a fix over rolling back.
 After a rollback, re-run the role-policy, cross-tenant, installation-scope, suspension,
 and revocation tests before re-enabling this change.
