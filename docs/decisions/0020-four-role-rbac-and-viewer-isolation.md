@@ -130,7 +130,8 @@ allowlist. A denied installation returns `403 organization_installation_scope_re
 Enforcement points differ by route family:
 
 - **Admission routes and report reads that carry `installation_id`:** the Worker checks
-  after the role gates and before the live GitHub re-authorization, any installation-token
+  after the role gates and before the live GitHub re-authorization of mutating requests, any
+  installation-token
   mint, any GitHub read or write for the installation, any admission Durable Object read,
   and any R2 read, delete, or publication. For a POST the Worker parses the installation
   from a clone of the request body. The admission facade repeats the check before its own
@@ -176,9 +177,11 @@ leading-zero value are ignored rather than interpreted as another number.
 Before deploying the Worker to the existing seed tenant, set it to every installation that
 already serves that tenant, including the installation of every already-admitted repository.
 Installation IDs appear in the GitHub App installation settings URL. If it is unset or
-incomplete, the seed organization's onboarding, admission, and dynamic report routes return
-`403 organization_installation_scope_required` for each missing installation, including for
-repositories that were admitted earlier. After deploying, verify one onboarding listing and one
+incomplete, the seed organization's admission and dynamic report routes, and the onboarding
+policy, preview, and setup routes, return `403 organization_installation_scope_required` for
+each missing installation, including for repositories that were admitted earlier. The onboarding
+repository listing does not return `403`: it silently omits the missing installations, so an
+empty or short list is the symptom. After deploying, verify one onboarding listing and one
 admitted repository's status for each installation, using a Worker-first, frontend-second order.
 The value is read on each context resolution and added to the stored seed allowlist; removing an
 ID later does not release it.
@@ -205,9 +208,12 @@ separately.
   configuration is not declared in this repository yet (see Rollout prerequisite).
 - Membership audit events are readable only through the Platform Admin audit route; Org
   Admins have no audit view.
-- Memberships written by the earlier foundation keep their stored role, and every seed
-  member it created is `developer`. Review seed memberships after rollout and demote
-  read-only users through the audited role route.
+- Memberships written by the earlier foundation keep their stored role. It created every
+  non-allowlisted seed member as `developer`, including repository administrators, and stored
+  allowlisted Platform Admins as `platform_admin` (handled by the Platform Admin lifecycle
+  above). After rollout, demote read-only users through the audited role route, and have a
+  Platform Admin promote the intended seed administrators to `org_admin`: until then no seed
+  member except a Platform Admin can onboard, change admission, use BYOK, or manage members.
 - Last-admin protection depends on the last observed repository access, as described above.
 - Internal Worker-token routes that resolve a stored admission are outside the user-session
   boundary and are unchanged.
@@ -228,9 +234,11 @@ is not deleted or migrated back.
   tenant gate left is `organization_context_required`, which needs some active organization.
   An active member of any organization, including a newly created one, regains the seed
   registry, reports, and admission routes.
-- Any signed-in user with GitHub access to an installation can again use the onboarding,
-  admission, and dynamic report routes without an installation allowlist, which is the
-  exposure the installation-scope check removes.
+- An active member of any organization, including a Viewer or a user whose GitHub access
+  reaches an installation, can again reach the seed organization's onboarding, admission, and
+  dynamic report routes without an installation allowlist, which is the exposure the
+  installation-scope check removes. A user with no active organization is still refused by
+  `organization_context_required`.
 - A new seed member is created as `developer`.
 - A non-allowlisted user with a stored `platform_admin` row is rewritten to `developer`, and an
   allowlisted Platform Admin's row is rewritten to `platform_admin`.

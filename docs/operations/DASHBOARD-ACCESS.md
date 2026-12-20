@@ -135,7 +135,9 @@ users. The membership routes under `/api/admin/organizations/{id}/members` are a
 available to an active `org_admin` of that same active organization; every other caller
 receives `403`. Rollout prerequisite: set `LEGACY_GITHUB_INSTALLATION_IDS` (numeric installation IDs, not
 credentials) for every installation that already serves the seed tenant before deploying, or those
-routes return `403` for the missing installation; see
+routes return `403` for the missing installation (the onboarding repository list silently omits
+it instead). Also have a Platform Admin promote the intended seed administrators to `org_admin`
+after deploying, because earlier seed members were stored as `developer`; see
 [ADR-0020](../decisions/0020-four-role-rbac-and-viewer-isolation.md). Installation-scoped routes (onboarding, admission, and report reads that carry
 `installation_id`) additionally require the installation to be in the active organization's
 server-resolved allowlist and otherwise return `403 organization_installation_scope_required`

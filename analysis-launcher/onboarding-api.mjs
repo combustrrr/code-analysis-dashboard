@@ -144,6 +144,8 @@ export function publicRepository(repository){return{id:repository.id,full_name:r
 export async function onboardingApi(request,env,session,helpers){
   const {github,githubGraphql,githubRequest,githubWrite,json,Failure,seal,unseal,installationToken,onboardingStore,serviceToken}=helpers,url=new URL(request.url);
   if(!url.pathname.startsWith('/api/onboarding/'))return null;
+  // The Worker is the authoritative tenant-role gate; honor its explicit denial here before any GitHub call.
+  if(session.tenant_onboard_allowed===false)throw new Failure(403,'Organization onboarding requires administrator access.','role_forbidden');
   const actor=await github('user',session.token);
   if(actor?.id!==session.user_id||actor.login?.toLowerCase()!==session.login.toLowerCase())throw new Failure(401,'Sign in again; the session identity changed.','session_identity_changed');
   const installationScoped=id=>installationAllowed(session,id);
