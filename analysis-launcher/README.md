@@ -25,7 +25,10 @@ development variables are generated or ignored and must not be committed.
 Repository mode fixes the execution host to `combustrrr/code-analysis-dashboard` and
 validates the three centrally configured public projects by repository ID, name,
 relationship, branch, and native-feedback policy. Read access lists and inspects
-targets; current collaborator `pull` access is required to launch; `admin` is required for configuration changes.
+targets; launch requires an active `developer`, `org_admin`, or `platform_admin` tenant
+membership (collaborator `pull` access alone does not grant it, and `viewer` is read-only;
+see [ADR-0020](../docs/decisions/0020-four-role-rbac-and-viewer-isolation.md)); `admin` is required for configuration changes.
+The Worker applies the tenant role before the repository and admission facades, which re-check only an explicit tenant denial.
 Target profiles are managed in the versioned central registry. A setup PR does not admit
 an installed repository as an executable target.
 

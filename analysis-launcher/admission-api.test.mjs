@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {channelChoices,resolveTarget} from './admission-api.mjs';
+import {admissionApi,channelChoices,resolveTarget} from './admission-api.mjs';
 
 class Failure extends Error{constructor(status,message,code){super(message);this.status=status;this.code=code;}}
 const repository={id:42,full_name:'Acme/outside-registry',default_branch:'main'};
@@ -40,4 +40,12 @@ test('private repository usage tiers remain an organization guardrail',()=>{
  assert.equal(choice.selectable,false);
  assert.equal(choice.blocker,'usage_tier');
  assert.match(choice.reason,/does not allow commercial_or_byok/i);
+});
+
+test('admission facade honors explicit tenant denials before any GitHub call',async()=>{
+  const calls=[],helpers={Failure,github:async()=>{calls.push('github');throw new Error('must not be reached');}};
+  const request=path=>new Request(`https://worker.example${path}`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  for(const path of ['/api/admission/preview','/api/admission/launch'])await assert.rejects(()=>admissionApi(request(path),{},{token:'t',user_id:1,login:'u',tenant_launch_allowed:false},helpers),error=>error.status===403&&error.code==='role_forbidden');
+  await assert.rejects(()=>admissionApi(request('/api/admission/lifecycle'),{},{token:'t',user_id:1,login:'u',tenant_launch_allowed:true,tenant_onboard_allowed:false},helpers),error=>error.status===403&&error.code==='role_forbidden');
+  assert.deepEqual(calls,[]);
 });

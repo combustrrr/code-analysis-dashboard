@@ -28,8 +28,11 @@ validates IDs, names, relationships, branches, and native-feedback policy and fa
 closed on mismatch. Native feedback is disabled for self-analysis and observer targets
 alike; all configured targets remain read-only analysis sources.
 
-Current execution-host collaborators with `pull` access can list, select, inspect, and explicitly
-launch analysis for configured projects. Configuration changes require `admin` and are
+Current execution-host collaborators with `pull` access can list, select, and inspect configured
+projects. Launch requires an active `developer`, `org_admin`, or `platform_admin`
+membership in the active organization; `pull` access alone is not launch authority and a
+`viewer` membership is read-only (see
+[ADR-0020](../decisions/0020-four-role-rbac-and-viewer-isolation.md)). Configuration changes require `admin` and are
 made through the trusted versioned registry. Project selection
 does not create workflow runs. Application and report routes accept the fixed execution
 repository plus a configured project ID, never a user-selected source repository.
@@ -127,6 +130,9 @@ collaborator live test is deferred by the owner. See
 The Worker binds every authenticated workspace request to a durable active organization
 membership. `PLATFORM_ADMIN_GITHUB_IDS` is the only Platform Admin bootstrap authority;
 repository permissions and browser-supplied organization or role values are not used.
-Administration routes are server-blocked with `403` for non-Platform users. See
+Organization and audit administration routes are server-blocked with `403` for non-Platform
+users. The membership routes under `/api/admin/organizations/{id}/members` are also
+available to an active `org_admin` of that same active organization; every other caller
+receives `403`. See
 [ADR-0019](../decisions/0019-enterprise-tenancy-and-platform-admin-control-plane.md)
 for migration and rollback.

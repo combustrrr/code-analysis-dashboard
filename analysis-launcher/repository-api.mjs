@@ -124,6 +124,9 @@ export async function repositoryApi(request, env, session, helpers, executionCon
   const {github,githubGraphql,json,Failure,pages,serviceToken,seal,unseal,queue,wakeCoordinator,aiGovernance} = helpers;
   const url = new URL(request.url);
   const token = session?.token;
+  // The Worker resolves the tenant role first and passes an explicit decision; an explicit false is never overridden by repository `pull` access.
+  const tenantLaunchDenied = session?.tenant_launch_allowed === false;
+  const requireTenantLaunch = () => { if (tenantLaunchDenied) throw new Failure(403, 'Scan launch requires an active developer or administrator membership.', 'role_forbidden'); };
   const requestedRepository = url.searchParams.get('repository');
   if (requestedRepository && requestedRepository.toLowerCase() !== EXECUTION_REPOSITORY.toLowerCase()) throw new Failure(400, 'Routes are bound to the configured execution repository.', 'repository_not_configurable');
   async function admit(intent){
@@ -363,9 +366,9 @@ export async function repositoryApi(request, env, session, helpers, executionCon
       refresh_after_seconds:projects.some(value=>['Preparing','Analyzing'].includes(value.lifecycle))?8:90,
       summary,
       execution_repository: {id:repository.id, full_name:repository.full_name},
-      can_launch: repository.permissions.pull === true,
+      can_launch: repository.permissions.pull === true && !tenantLaunchDenied,
       can_configure: repository.permissions.admin === true,
-      capabilities:{launch:repository.permissions.pull===true,configure:repository.permissions.admin===true},
+      capabilities:{launch:repository.permissions.pull===true&&!tenantLaunchDenied,configure:repository.permissions.admin===true},
       projects,
     });
   }
@@ -395,6 +398,7 @@ export async function repositoryApi(request, env, session, helpers, executionCon
   }
 
   if (request.method === 'POST' && url.pathname === '/api/project-launch-fast') {
+    requireTenantLaunch();
     const input=await requestBody();
     if(!input||Object.keys(input).sort().join(',')!=='projectId,strategy'||input.strategy!=='LAST_USED_OR_PREFERRED')throw new Failure(400,'Fast analysis accepts only the last-used selection strategy.','invalid_fast_path_intent');
     const idempotencyKey=request.headers.get('Idempotency-Key')||'';
@@ -601,6 +605,7 @@ export async function repositoryApi(request, env, session, helpers, executionCon
   }
 
   if (request.method === 'POST' && url.pathname === '/api/project-launch') {
+    requireTenantLaunch();
     const input = await requestBody(resolveLimit(env.MAX_PROJECT_LAUNCH_BYTES, DEFAULT_LIMITS.projectLaunch));
     const {repository,configuration} = await context('pull');
     const {project,source} = await projectFor(configuration,input.project_id);

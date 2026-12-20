@@ -52,6 +52,41 @@ protected membership route, while `/members/role` cannot activate a pending invi
 GitHub App installation IDs are globally unique across organizations. Viewer exports and evidence reads remain available, while launch,
 onboarding, BYOK, settings mutations, and administration return `403`.
 
+A server-allowlisted Platform Admin is evaluated as `platform_admin` by every Worker gate,
+even when an earlier seed membership stored a lower role that the store intentionally does
+not rewrite.
+
+## Authorization layering
+
+The Worker is the authoritative tenant-role boundary: it resolves the active membership
+and returns `403 role_forbidden` before `applicationApi` runs. `repositoryApi` and
+`admissionApi` are lower-level facades that verify GitHub repository access and identity
+only; their collaborator-based tests do not claim end-user authorization. As defense in
+depth the Worker passes its decision as `session.tenant_launch_allowed` and
+`session.tenant_onboard_allowed`; an explicit `false` makes the facades return
+`role_forbidden`, report `can_launch:false` from `/api/projects`, and is never overridden by
+repository `pull` access. A facade call that carries no tenant decision is unsupported
+outside the Worker and must not be exposed directly.
+
+## Limitations of this slice
+
+- Membership `suspended` is a recognized, fail-closed state (excluded from context, from
+  role resolution, and from role changes), but this slice exposes no route that suspends or
+  reactivates an individual membership. Organization-level suspension is available to
+  Platform Admins. Individual access removal uses revoke.
+- Invitations have no invitee-acceptance step: an administrator activates a pending
+  invitation through `/members/assign`.
+- Only the migrated seed organization has projects, reports, and repository admission. A
+  newly created organization receives `403 organization_project_scope_required` for those
+  routes until organization-scoped admission is delivered under issue #254.
+- `LEGACY_GITHUB_INSTALLATION_IDS` backfill is additive. Removing an ID from the binding
+  does not release an installation already claimed by the seed organization.
+- Membership audit events are readable only through the Platform Admin audit route; Org
+  Admins have no audit view in this slice.
+- A membership created by the earlier PR 1A foundation keeps its stored role (PR 1A stored
+  `developer` for every seed member). Review seed memberships after rollout and demote
+  read-only users through the audited role route.
+
 ## Rollback
 
 Stop the new UI/API rollout and revert to the last known-good PR 1A merge

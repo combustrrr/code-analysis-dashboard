@@ -92,6 +92,9 @@ const snapshotIdentity=value=>({project_id:value.project_id,source_repository:va
 export async function admissionApi(request,env,session,helpers){
  const {github,githubGraphql,githubRequest,json,Failure,seal,unseal,installationToken,onboardingStore,serviceToken,queue,aiGovernance}=helpers,url=new URL(request.url);
  if(!url.pathname.startsWith('/api/admission/'))return null;
+ // Defense in depth: the Worker resolves the tenant role first; an explicit false is never overridden by repository permissions.
+ if(url.pathname==='/api/admission/lifecycle'&&request.method==='POST'&&session.tenant_onboard_allowed===false)throw new Failure(403,'Organization administrator access is required for admission changes.','role_forbidden');
+ if(['/api/admission/preview','/api/admission/launch'].includes(url.pathname)&&request.method==='POST'&&session.tenant_launch_allowed===false)throw new Failure(403,'Explicit tenant launch authority is required.','role_forbidden');
  const actor=await github('user',session.token);if(actor?.id!==session.user_id||actor.login?.toLowerCase()!==session.login.toLowerCase())throw new Failure(401,'Sign in again; the session identity changed.','session_identity_changed');
 
  if(request.method==='POST'&&url.pathname==='/api/admission/lifecycle'){
