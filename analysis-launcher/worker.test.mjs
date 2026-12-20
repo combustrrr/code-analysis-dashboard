@@ -3,7 +3,7 @@ import {allowsRole} from './authorization-policy.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import worker,{GITHUB_SETUP_WRITE_TIMEOUT_MS,PROJECT_REGISTER_CACHE_MS,coordinatorDispatchRequest,githubGraphql,githubWrite,seal,unseal} from './worker.mjs';
+import worker,{GITHUB_SETUP_WRITE_TIMEOUT_MS,PROJECT_REGISTER_CACHE_MS,coordinatorDispatchRequest,githubGraphql,githubWrite,legacyInstallationIds,seal,unseal} from './worker.mjs';
 import {AuthExchangeStore} from './auth-exchange.mjs';
 import {EnterpriseTenancyStore} from './enterprise-tenancy.mjs';
 import {authorizationFresh} from './auth-routes.mjs';
@@ -89,6 +89,8 @@ test('admission and dynamic report routes reject another organization installati
  const allowed=await worker.fetch(new Request('https://worker.example/api/admission/status?installation_id=9&repository_id=77',{headers:headers.developer}),testEnv),allowedValue=await allowed.json();
  assert.notEqual(allowedValue.code,'organization_installation_scope_required');assert.ok(allowedCalls>0,'the seed organization migrated legacy installation 9 must remain usable');
 });
+
+test('the legacy installation allowlist accepts only plain decimal installation ids',async()=>{assert.deepEqual(legacyInstallationIds({LEGACY_GITHUB_INSTALLATION_IDS:'1e3, 0x10, 12abc, 007, ,-4,5,5, 9007199254740993,7'}),[5,7]);assert.deepEqual(legacyInstallationIds({}),[]);});
 
 test('a stale session is re-authorized against GitHub exactly once per request',async t=>{const testEnv={...env,AUTH_EXCHANGES:binding(),ENTERPRISE_TENANCY:enterpriseBinding(),PLATFORM_ADMIN_GITHUB_IDS:'76'},store=testEnv.AUTH_EXCHANGES.get('control-plane').store,handle=random(),grant=await seal({type:'grant',token:'user-token',exp:Date.now()+60000},testEnv.SESSION_KEY);await post(store,'/session/create',{handle,grant,user_id:76,login:'root',grant_expires_at:Date.now()+60000});let authorizations=0;const originalFetch=store.fetch.bind(store);store.fetch=async request=>{if(new URL(request.url).pathname==='/session/authorize')authorizations++;return originalFetch(request);};t.mock.method(globalThis,'fetch',async input=>String(input?.url||input).endsWith('/user')?Response.json({id:76,login:'root'}):new Response('{}',{status:503}));await worker.fetch(new Request('https://worker.example/api/projects',{headers:{Origin:testEnv.DASHBOARD_ORIGIN,Authorization:`Bearer ${handle}`}}),testEnv);assert.equal(authorizations,1);});
 

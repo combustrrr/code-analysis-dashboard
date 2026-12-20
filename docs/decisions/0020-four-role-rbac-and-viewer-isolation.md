@@ -158,7 +158,12 @@ another organization.
 allowlist. It is a Worker environment binding holding a comma-separated list of positive
 numeric GitHub App installation IDs. These are identifiers, not credentials, so it is not
 in `config/secret-manifest-v1.json`. This change does not declare it in
-`analysis-launcher/wrangler.jsonc`, so confirm how the deployment supplies it before cutover.
+`analysis-launcher/wrangler.jsonc`, and `.github/workflows/worker-deploy.yml` runs a plain
+`wrangler deploy` without `--keep-vars`. This slice did not verify whether a deploy removes a
+plaintext variable that was set only in the Cloudflare dashboard, so the operator must choose a
+mechanism that persists across deploys and confirm after the deploy that the value is still set.
+Only decimal digits are accepted: entries such as `1e3`, `0x10`, `12abc`, an empty entry, or a
+leading-zero value are ignored rather than interpreted as another number.
 
 Before deploying the Worker to the existing seed tenant, set it to every installation that
 already serves that tenant, including the installation of every already-admitted repository.
