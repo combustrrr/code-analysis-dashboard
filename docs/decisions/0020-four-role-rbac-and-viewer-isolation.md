@@ -61,8 +61,9 @@ onboarding, BYOK, settings mutations, and administration return `403`.
 
 The Worker is the authoritative tenant-role boundary: it resolves the active membership
 and returns `403 role_forbidden` before `applicationApi` runs. `repositoryApi` and
-`admissionApi` are lower-level facades that verify GitHub repository access and identity
-only; their collaborator-based tests do not claim end-user authorization. As defense in
+`admissionApi` are lower-level facades that verify GitHub repository access and identity,
+and enforce the installation allowlist (see Installation scope); their collaborator-based
+tests do not claim end-user authorization. As defense in
 depth the Worker passes its decision as `session.tenant_launch_allowed` and
 `session.tenant_onboard_allowed`; an explicit `false` makes the facades return
 `role_forbidden`, report `can_launch:false` from `/api/projects`, and is never overridden by
@@ -238,10 +239,14 @@ is not deleted or migrated back.
   reaches an installation, can again reach the seed organization's onboarding, admission, and
   dynamic report routes without an installation allowlist, which is the exposure the
   installation-scope check removes. A user with no active organization is still refused by
-  `organization_context_required`.
+  `organization_context_required`, except an allowlisted Platform Admin, who is not refused
+  without an active organization and so reaches those routes with no installation allowlist.
 - A new seed member is created as `developer`.
-- A non-allowlisted user with a stored `platform_admin` row is rewritten to `developer`, and an
-  allowlisted Platform Admin's row is rewritten to `platform_admin`.
+- A non-allowlisted user with a stored active `platform_admin` row is rewritten to `developer`,
+  and an allowlisted Platform Admin's active row is rewritten to `platform_admin`. The rewrite
+  runs only on a request where the user is allowlisted or currently has repository read access;
+  without that, the stored row is left as it is and is inert because the user is excluded from
+  the context.
 
 **Reverting removes**:
 
