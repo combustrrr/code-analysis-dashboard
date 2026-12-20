@@ -116,19 +116,34 @@ authorized request; until then the protection is stricter than necessary, not we
 Installation IDs, repository IDs, organization IDs, and roles supplied by the browser are
 never trusted. Every installation-scoped route requires the installation to be in the
 ACTIVE organization's allowlist resolved by the Worker from the tenancy store. That covers
-onboarding, `/api/admission/{lifecycle,preview,launch,status,targets,activity}`, and
+onboarding (enforced in its facade), `/api/admission/{lifecycle,preview,launch,status,targets,activity}`, and
 report reads that carry `installation_id`. The Platform Admin role is bound by the same
 allowlist. A denied installation returns `403 organization_installation_scope_required`.
 
-The Worker performs this check after role gates and before the live GitHub
-re-authorization, any installation-token mint, any GitHub read or write for the installation,
-any admission Durable Object read, and any R2 read, delete, or publication. The admission
-facade repeats it before its identity read. The seed organization keeps its explicit legacy
-migration: `LEGACY_GITHUB_INSTALLATION_IDS` is backfilled into the seed allowlist and
-never takes an installation already owned by another organization.
+Enforcement points differ by route family:
 
-The session's own freshness check against the execution repository, which resolves the
-caller's tenant role, can still occur earlier. It names no installation.
+- **Admission routes and report reads that carry `installation_id`:** the Worker checks
+  after the role gates and before the live GitHub re-authorization, any installation-token
+  mint, any GitHub read or write for the installation, any admission Durable Object read,
+  and any R2 read, delete, or publication. For a POST the Worker parses the installation
+  from a clone of the request body. The admission facade repeats the check before its own
+  identity read.
+- **Onboarding routes:** the check lives only in the onboarding facade. It runs after the
+  caller's own identity read (`GET /user`). `GET /api/onboarding/repositories` first reads
+  the caller's installation inventory, then returns only allowlisted installations instead of
+  denying. The other onboarding routes are denied with `403` before any installation-scoped
+  read or token mint.
+
+The guarantee is therefore: a denied installation reaches no installation-scoped GitHub
+read or write, no installation-token mint, no admission Durable Object read, and no R2
+access. It is not a claim that no GitHub call occurs at all. The session's freshness check of
+the caller's own token against the execution repository, which resolves the caller's tenant
+role, and the identity or inventory reads named above can occur earlier. None names a
+denied installation.
+
+The seed organization keeps its explicit legacy migration: `LEGACY_GITHUB_INSTALLATION_IDS`
+is backfilled into the seed allowlist and never takes an installation already owned by
+another organization.
 
 ## Limitations of this slice
 

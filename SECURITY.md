@@ -12,7 +12,7 @@ permissions and client-supplied role or organization values cannot grant launch 
 mutation authority; suspended and revoked memberships fail closed. Viewer sessions are
 read-only for evidence and sanitized exports, and every membership lifecycle mutation
 is appended to the tenant audit stream. Installation-scoped routes are bound to the active
-organization's installation allowlist before any GitHub or storage access, and the last
+organization's installation allowlist before any installation-scoped GitHub, token, or storage access, and the last
 actionable Org Admin cannot be removed. See [ADR-0020](docs/decisions/0020-four-role-rbac-and-viewer-isolation.md).
 
 ## Supported versions

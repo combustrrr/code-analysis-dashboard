@@ -568,7 +568,8 @@ async function route(request, env, executionContext) {
     if(['/api/admission/preview','/api/admission/launch'].includes(url.pathname)&&!allowsRole(tenant.role,'launch')&&!tenant.is_platform_admin)throw new Failure(403,'Explicit tenant launch authority is required.','role_forbidden');
   }
   if(ADMISSION_SCOPED_ROUTES.has(`${request.method} ${url.pathname}`)){
-    // Bind the installation to the ACTIVE organization before the live GitHub re-authorization, any token mint, any Durable Object admission read, or any R2 access.
+    // Bind the installation to the ACTIVE organization before the live GitHub re-authorization of mutating requests, any installation token mint, any installation-scoped GitHub access, any Durable Object admission read, or any R2 access.
+    // The caller's own execution-repository authorization (resolving the tenant role) may already have run; it names no installation.
     let requestedInstallation=url.searchParams.get('installation_id');
     if(request.method==='POST'){try{requestedInstallation=JSON.parse(new TextDecoder().decode(await readBody(request.clone(),resolveLimit(env.MAX_ONBOARDING_BYTES,DEFAULT_LIMITS.onboarding))))?.installation_id;}catch{requestedInstallation=undefined;}}
     if(!installationAllowed(session,requestedInstallation))throw new Failure(403,'This installation is not bound to the active organization.','organization_installation_scope_required');
