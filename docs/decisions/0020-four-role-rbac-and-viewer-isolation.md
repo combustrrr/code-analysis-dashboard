@@ -152,6 +152,24 @@ The seed organization keeps its explicit legacy migration: `LEGACY_GITHUB_INSTAL
 is backfilled into the seed allowlist and never takes an installation already owned by
 another organization.
 
+## Rollout prerequisite
+
+`LEGACY_GITHUB_INSTALLATION_IDS` is the only source of the seed organization's installation
+allowlist. It is a Worker environment binding holding a comma-separated list of positive
+numeric GitHub App installation IDs. These are identifiers, not credentials, so it is not
+in `config/secret-manifest-v1.json`. This change does not declare it in
+`analysis-launcher/wrangler.jsonc`, so confirm how the deployment supplies it before cutover.
+
+Before deploying the Worker to the existing seed tenant, set it to every installation that
+already serves that tenant, including the installation of every already-admitted repository.
+Installation IDs appear in the GitHub App installation settings URL. If it is unset or
+incomplete, the seed organization's onboarding, admission, and dynamic report routes return
+`403 organization_installation_scope_required` for each missing installation, including for
+repositories that were admitted earlier. After deploying, verify one onboarding listing and one
+admitted repository's status for each installation, using a Worker-first, frontend-second order.
+The value is read on each context resolution and added to the stored seed allowlist; removing an
+ID later does not release it.
+
 ## Limitations of this slice
 
 This slice does not deliver complete enterprise tenancy or private-evidence isolation.
@@ -170,7 +188,8 @@ separately.
 - Invitations have no invitee-acceptance step: an administrator activates a pending
   invitation through `/members/assign`.
 - `LEGACY_GITHUB_INSTALLATION_IDS` backfill is additive. Removing an ID from the binding
-  does not release an installation already claimed by the seed organization.
+  does not release an installation already claimed by the seed organization. Its deployment
+  configuration is not declared in this repository yet (see Rollout prerequisite).
 - Membership audit events are readable only through the Platform Admin audit route; Org
   Admins have no audit view.
 - Memberships written by the earlier foundation keep their stored role, and every seed

@@ -87,7 +87,8 @@ After the managed setup workflow is merged, an installation administrator may ex
 admit the repository. The Worker re-fetches numeric installation and repository IDs,
 requires live admin authority, and creates a signed `repository-admission-v1` scope.
 Before any of that, the installation must be in the active organization's server-resolved
-allowlist (`403 organization_installation_scope_required` otherwise; see
+allowlist (`403 organization_installation_scope_required` otherwise; the seed organization's
+allowlist comes from `LEGACY_GITHUB_INSTALLATION_IDS`, which must be set before deploying; see
 [ADR-0020](../decisions/0020-four-role-rbac-and-viewer-isolation.md)).
 That scope is separate from the static registry and is the only authority for dynamic
 strict-v6 dispatch and report access.

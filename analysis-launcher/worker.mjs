@@ -549,7 +549,7 @@ async function route(request, env, executionContext) {
     return json(value,result.status,{'Cache-Control':'no-store'});
   }
   if(request.method==='GET'&&url.pathname==='/api/bootstrap')return json(await bootstrapSession(env,session,sessionRow),200,{'Cache-Control':'no-store'});
-  if(!authorizationFresh(sessionRow,Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID))){const current=await authorizeSession(env,session,sessionRow);legacyAuthorized=Boolean(current.authorization?.capabilities?.read);}
+  // Re-authorize a stale session exactly once per request; the result feeds the tenant context below.
   const effectiveSessionRow=authorizationFresh(sessionRow,Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID))?sessionRow:await authorizeSession(env,session,sessionRow);
   legacyAuthorized=Boolean(effectiveSessionRow.authorization?.capabilities?.read);
   const tenant=await enterpriseContext(env,session,legacyAuthorized,Boolean(effectiveSessionRow.authorization?.capabilities?.write),Boolean(effectiveSessionRow.authorization?.capabilities?.admin));
@@ -589,7 +589,7 @@ async function route(request, env, executionContext) {
   }
   let authorizedSessionRow=sessionRow;
   if (restricted(env) || url.pathname === '/api/session' || (reportPath(url.pathname) && privateReports(env))) {
-    const live=request.method!=='GET'||url.pathname==='/api/session';authorizedSessionRow=live||!authorizationFresh(sessionRow,Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID))?await authorizeSession(env,session,sessionRow):sessionRow;
+    const live=request.method!=='GET'||url.pathname==='/api/session';authorizedSessionRow=live||!authorizationFresh(effectiveSessionRow,Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID))?await authorizeSession(env,session,effectiveSessionRow):effectiveSessionRow;
     if (request.method === 'GET' && url.pathname === '/api/session') {const value=authorizedSessionRow.authorization;return json({login:value.login,user_id:value.user_id,role:value.role,capabilities:value.capabilities,verified_at:new Date(value.verified_at).toISOString()});}
   }
   const helpers = helpersFor(env);

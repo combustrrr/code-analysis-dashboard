@@ -133,7 +133,10 @@ repository permissions and browser-supplied organization or role values are not 
 Organization and audit administration routes are server-blocked with `403` for non-Platform
 users. The membership routes under `/api/admin/organizations/{id}/members` are also
 available to an active `org_admin` of that same active organization; every other caller
-receives `403`. Installation-scoped routes (onboarding, admission, and report reads that carry
+receives `403`. Rollout prerequisite: set `LEGACY_GITHUB_INSTALLATION_IDS` (numeric installation IDs, not
+credentials) for every installation that already serves the seed tenant before deploying, or those
+routes return `403` for the missing installation; see
+[ADR-0020](../decisions/0020-four-role-rbac-and-viewer-isolation.md). Installation-scoped routes (onboarding, admission, and report reads that carry
 `installation_id`) additionally require the installation to be in the active organization's
 server-resolved allowlist and otherwise return `403 organization_installation_scope_required`
 before any installation-scoped GitHub, token, admission-store, or report-storage access (the
