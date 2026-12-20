@@ -8,8 +8,9 @@ uses only the server-side `PLATFORM_ADMIN_GITHUB_IDS` numeric GitHub-ID allowlis
 
 The Worker applies one explicit four-role policy (`platform_admin`, `org_admin`,
 `developer`, `viewer`) after resolving the active membership. Repository `pull`/`push`
-permissions and client-supplied role or organization values cannot grant launch or
-mutation authority; suspended and revoked memberships fail closed. Viewer sessions are
+permissions and client-supplied role or organization values cannot change an existing
+member's role (the seed organization enrolls a first-seen user once, from their repository
+permission, and the stored role governs afterwards); suspended and revoked memberships fail closed. Viewer sessions are
 read-only for evidence and sanitized exports, and every membership lifecycle mutation
 is appended to the tenant audit stream. Installation-scoped routes are bound to the active
 organization's installation allowlist before any installation-scoped GitHub, token, or storage access, and the last

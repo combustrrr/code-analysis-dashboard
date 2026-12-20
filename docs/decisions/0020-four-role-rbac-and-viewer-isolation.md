@@ -23,7 +23,8 @@ The Worker evaluates one centralized policy matrix for the explicit membership r
 
 The active organization and role are resolved from the signed server session and the
 Durable Object membership record. Client headers, route parameters, and repository
-`pull`/`push` permissions cannot elevate a role. Every member mutation is serialized
+`pull`/`push` permissions cannot change the role of an existing member. The one exception is
+the seed organization's first-observation role seeding described below. Every member mutation is serialized
 and appended to the immutable audit stream. Revocation and suspension are checked on
 the next request, and an active organization is never accepted across tenants.
 
@@ -32,7 +33,10 @@ managed-registry tenant retains its existing project set; a newly created tenant
 no project set until a future organization-scoped admission provisions one. The Worker
 fails closed rather than exposing the managed registry to another tenant.
 
-The managed-registry seed is a one-time compatibility migration: a fresh explicit
+The managed-registry seed is a compatibility migration that stays active for every user the
+seed organization has not seen before, not only a one-time pass. A user with no seed membership
+row is enrolled on first authorized request, and from then on the stored role governs: a later
+change in GitHub permission never changes it. A fresh explicit
 repository-administrator migration creates an `org_admin` membership, a fresh
 write-capable migration creates `developer`, while read-only migration creates
 `viewer`. The optional server-side `LEGACY_GITHUB_INSTALLATION_IDS` binding supplies
@@ -49,7 +53,8 @@ changing tenant policy from a transient collaborator-cache result.
 An organization cannot demote or revoke its sole actionable `org_admin` (defined below). Invitations are
 created as `pending`; `/members/assign` activates the membership only through the
 protected membership route, while `/members/role` cannot activate a pending invite.
-GitHub App installation IDs are globally unique across organizations. Viewer exports and evidence reads remain available, while launch,
+GitHub App installation IDs are unique across organizations for every create and backfill made
+by this code (see Installation scope for the one exception). Viewer exports and evidence reads remain available, while launch,
 onboarding, BYOK, settings mutations, and administration return `403`.
 
 ## Authorization layering
@@ -146,7 +151,10 @@ denied installation.
 Installation ownership is resolved from the `installation:{id}` index or, for organizations
 created before that index existed (PR 1A), from the organization record itself, and the index
 is repaired on first use. Creating an organization, or backfilling the seed allowlist, therefore
-never claims an installation another organization already holds.
+never claims an installation another organization already holds. Duplicates already stored
+before this change (PR 1A did not check ownership on create), or created by a later rollback to
+that version, are not reconciled: each organization holding the ID stays authorized for it
+until a Platform Admin removes the duplicate, and the index records only the first owner found.
 
 The seed organization keeps its explicit legacy migration: `LEGACY_GITHUB_INSTALLATION_IDS`
 is backfilled into the seed allowlist and never takes an installation already owned by
