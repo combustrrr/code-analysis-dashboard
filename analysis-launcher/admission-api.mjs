@@ -1,4 +1,5 @@
 import {readBody,BodyLimitError,resolveLimit,DEFAULT_LIMITS} from './request-limits.mjs';
+import {ADMISSION_SCOPED_ROUTES,installationAllowed,INSTALLATION_SCOPE_ERROR} from './authorization-policy.mjs';
 import {analysisPlan} from './repo-profiler.mjs';
 import {REPO_POLICY_PATH,resolveScannerPolicy,validateRequestedPolicyChannels} from './scanner-policy.mjs';
 import {SCANNER_PORTFOLIO} from './scanner-portfolio.mjs';
@@ -95,10 +96,16 @@ export async function admissionApi(request,env,session,helpers){
  // Defense in depth: the Worker resolves the tenant role first; an explicit false is never overridden by repository permissions.
  if(url.pathname==='/api/admission/lifecycle'&&request.method==='POST'&&session.tenant_onboard_allowed===false)throw new Failure(403,'Organization administrator access is required for admission changes.','role_forbidden');
  if(['/api/admission/preview','/api/admission/launch'].includes(url.pathname)&&request.method==='POST'&&session.tenant_launch_allowed===false)throw new Failure(403,'Explicit tenant launch authority is required.','role_forbidden');
+ // Tenant installation scope is enforced from the Worker-resolved active-organization allowlist BEFORE the identity read, any installation token mint,
+ // any GitHub read or write, any Durable Object admission read, and any R2 access. Browser-supplied installation IDs are never trusted on their own.
+ const routeKey=`${request.method} ${url.pathname}`;
+ if(!ADMISSION_SCOPED_ROUTES.has(routeKey))return null;
+ const scopedBody=request.method==='POST'?await requestBody(request,env,Failure):undefined;
+ if(!installationAllowed(session,request.method==='POST'?scopedBody?.installation_id:url.searchParams.get('installation_id')))throw new Failure(INSTALLATION_SCOPE_ERROR.status,INSTALLATION_SCOPE_ERROR.message,INSTALLATION_SCOPE_ERROR.code);
  const actor=await github('user',session.token);if(actor?.id!==session.user_id||actor.login?.toLowerCase()!==session.login.toLowerCase())throw new Failure(401,'Sign in again; the session identity changed.','session_identity_changed');
 
  if(request.method==='POST'&&url.pathname==='/api/admission/lifecycle'){
-  const input=await requestBody(request,env,Failure);if(!exact(input,ADMISSION_FIELDS)||!['admit','revoke','delete'].includes(input.operation))throw new Failure(400,'A valid repository lifecycle operation is required.','invalid_request');
+  const input=scopedBody;if(!exact(input,ADMISSION_FIELDS)||!['admit','revoke','delete'].includes(input.operation))throw new Failure(400,'A valid repository lifecycle operation is required.','invalid_request');
   const resolved=await repositoryFor(github,session.token,Number(input.installation_id),Number(input.repository_id),{admin:true});if(!resolved)throw new Failure(403,'Live repository administration through this installation is required.','repository_admin_required');
   const {installation,repository}=resolved;if(!(await canManageInstallation(github,session.token,session,installation)))throw new Failure(403,'Installation administration is required.','organization_admin_required');
   const key=admissionStoreKey(installation.id,repository.id),stored=await onboardingStore(key,'/admission/get',{}),state=await stored.json(),current=state.admission;
@@ -146,7 +153,7 @@ export async function admissionApi(request,env,session,helpers){
  }
 
  if(request.method==='POST'&&url.pathname==='/api/admission/preview'){
-  const input=await requestBody(request,env,Failure);if(!exact(input,PREVIEW_FIELDS))throw new Failure(400,'Preview accepts only the verified repository scope and target selection.','invalid_request');
+  const input=scopedBody;if(!exact(input,PREVIEW_FIELDS))throw new Failure(400,'Preview accepts only the verified repository scope and target selection.','invalid_request');
   const admission=await activeScope(onboardingStore,Number(input.installation_id),Number(input.repository_id),Failure),resolved=await repositoryFor(github,session.token,Number(input.installation_id),Number(input.repository_id));if(!resolved||resolved.repository.full_name!==admission.repository)throw new Failure(403,'Repository installation access was removed.','repository_revoked');
   const token=await installationToken(env,admission.installation_id,admission.repository_id,{contents:'read',metadata:'read',pull_requests:'read'}),configuration=await approvedConfiguration(env,github,serviceToken,Failure),policy=await policyFor(onboardingStore,resolved.installation),value=await snapshot({configuration,repository:resolved.repository,policy,admission,selection:input.selection,token,github,githubGraphql,Failure}),actorId=actor.id;
   const sealed={type:'admission-preview',exp:Date.now()+10*60*1000,actor_id:actorId,installation_id:admission.installation_id,repository_id:admission.repository_id,admission_digest:admission.digest,snapshot_digest:await sha256(snapshotIdentity(value)),snapshot:{requested_target:value.requested_target}};
@@ -154,7 +161,7 @@ export async function admissionApi(request,env,session,helpers){
  }
 
  if(request.method==='POST'&&url.pathname==='/api/admission/launch'){
-  const input=await requestBody(request,env,Failure);if(!exact(input,LAUNCH_FIELDS)||typeof input.preview_token!=='string'||input.preview_token.length>8192||!UUID.test(input.idempotency_key||'')||!Array.isArray(input.requested_channels)||!input.requested_channels.length||input.requested_channels.length>SUPPORTED_SCANNERS.length||new Set(input.requested_channels).size!==input.requested_channels.length)throw new Failure(400,'A valid preview, channel selection, and idempotency key are required.','invalid_request');
+  const input=scopedBody;if(!exact(input,LAUNCH_FIELDS)||typeof input.preview_token!=='string'||input.preview_token.length>8192||!UUID.test(input.idempotency_key||'')||!Array.isArray(input.requested_channels)||!input.requested_channels.length||input.requested_channels.length>SUPPORTED_SCANNERS.length||new Set(input.requested_channels).size!==input.requested_channels.length)throw new Failure(400,'A valid preview, channel selection, and idempotency key are required.','invalid_request');
   let sealed;try{sealed=await unseal(input.preview_token,env.SESSION_KEY,'admission-preview');}catch{throw new Failure(409,'The repository preview expired or is invalid.','preview_expired');}
   if(sealed.actor_id!==actor.id||sealed.installation_id!==Number(input.installation_id)||sealed.repository_id!==Number(input.repository_id))throw new Failure(400,'The preview does not match this repository or actor.','preview_required');
   const admission=await activeScope(onboardingStore,sealed.installation_id,sealed.repository_id,Failure);if(admission.digest!==sealed.admission_digest)throw new Failure(409,'Repository admission changed after preview.','stale_preview');

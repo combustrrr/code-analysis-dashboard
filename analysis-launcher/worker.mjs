@@ -14,7 +14,7 @@ import {admissionStoreKey,verifyAdmission} from './repository-admission.mjs';
 import {repositoryFor} from './onboarding-api.mjs';
 import {publishPrRatchetFeedback} from './pr-ratchet-feedback.mjs';
 import {EnterpriseTenancyStore,isPlatformAdmin} from './enterprise-tenancy.mjs';
-import {allowsRole} from './authorization-policy.mjs';
+import {ADMISSION_SCOPED_ROUTES,allowsRole,installationAllowed} from './authorization-policy.mjs';
 // Credential boundary: this Worker calls GitHub APIs only; it never runs source code.
 const encoder = new TextEncoder();
 const b64 = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
@@ -567,6 +567,13 @@ async function route(request, env, executionContext) {
     if(url.pathname==='/api/admission/lifecycle'&&!allowsRole(tenant.role,'onboard')&&!tenant.is_platform_admin)throw new Failure(403,'Organization administrator access is required for admission changes.','role_forbidden');
     if(['/api/admission/preview','/api/admission/launch'].includes(url.pathname)&&!allowsRole(tenant.role,'launch')&&!tenant.is_platform_admin)throw new Failure(403,'Explicit tenant launch authority is required.','role_forbidden');
   }
+  if(ADMISSION_SCOPED_ROUTES.has(`${request.method} ${url.pathname}`)){
+    // Bind the installation to the ACTIVE organization before the live GitHub re-authorization, any token mint, any Durable Object admission read, or any R2 access.
+    let requestedInstallation=url.searchParams.get('installation_id');
+    if(request.method==='POST'){try{requestedInstallation=JSON.parse(new TextDecoder().decode(await readBody(request.clone(),resolveLimit(env.MAX_ONBOARDING_BYTES,DEFAULT_LIMITS.onboarding))))?.installation_id;}catch{requestedInstallation=undefined;}}
+    if(!installationAllowed(session,requestedInstallation))throw new Failure(403,'This installation is not bound to the active organization.','organization_installation_scope_required');
+  }
+  if(reportPath(url.pathname)){const requestedInstallation=Number(url.searchParams.get('installation_id'));if(Number.isSafeInteger(requestedInstallation)&&requestedInstallation>0&&!installationAllowed(session,requestedInstallation))throw new Failure(403,'This installation is not bound to the active organization.','organization_installation_scope_required');}
   if(['/api/project-launch','/api/project-launch-fast'].includes(url.pathname)&&!allowsRole(tenantRole,'launch'))throw new Failure(403,'Scan launch requires an active developer or administrator membership.','role_forbidden');
   if(request.method==='GET'&&url.pathname==='/api/report-export'){
     const authorized=authorizationFresh(sessionRow,Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID))?sessionRow:await authorizeSession(env,session,sessionRow);

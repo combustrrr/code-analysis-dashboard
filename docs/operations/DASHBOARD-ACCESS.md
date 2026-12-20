@@ -133,6 +133,11 @@ repository permissions and browser-supplied organization or role values are not 
 Organization and audit administration routes are server-blocked with `403` for non-Platform
 users. The membership routes under `/api/admin/organizations/{id}/members` are also
 available to an active `org_admin` of that same active organization; every other caller
-receives `403`. See
+receives `403`. Installation-scoped routes (onboarding, admission, and report reads that carry
+`installation_id`) additionally require the installation to be in the active organization's
+server-resolved allowlist and otherwise return `403 organization_installation_scope_required`
+before any GitHub, token, or storage access. A Platform Admin removed from the allowlist loses
+authority on the next request, and the stored seed role is demoted once to `viewer` with an audit
+event. See
 [ADR-0019](../decisions/0019-enterprise-tenancy-and-platform-admin-control-plane.md)
 for migration and rollback.

@@ -46,15 +46,11 @@ assigned `developer` membership. The supported revocation action is an audited r
 change or membership revoke; this explicit-membership limitation avoids silently
 changing tenant policy from a transient collaborator-cache result.
 
-An organization cannot demote or revoke its sole active `org_admin`. Invitations are
+An organization cannot demote or revoke its sole actionable `org_admin` (defined below). Invitations are
 created as `pending`; `/members/assign` activates the membership only through the
 protected membership route, while `/members/role` cannot activate a pending invite.
 GitHub App installation IDs are globally unique across organizations. Viewer exports and evidence reads remain available, while launch,
 onboarding, BYOK, settings mutations, and administration return `403`.
-
-A server-allowlisted Platform Admin is evaluated as `platform_admin` by every Worker gate,
-even when an earlier seed membership stored a lower role that the store intentionally does
-not rewrite.
 
 ## Authorization layering
 
@@ -68,29 +64,137 @@ depth the Worker passes its decision as `session.tenant_launch_allowed` and
 repository `pull` access. A facade call that carries no tenant decision is unsupported
 outside the Worker and must not be exposed directly.
 
+## Platform Admin lifecycle
+
+Platform authority is evaluated live from `PLATFORM_ADMIN_GITHUB_IDS` on every request and
+is never read from a stored role. A server-allowlisted Platform Admin is therefore treated
+as `platform_admin` by every Worker gate even if the stored seed membership row holds a
+lower role.
+
+When a numeric ID is removed from the allowlist:
+
+1. Authority fails closed on the very next request: the stored `platform_admin` row is hidden
+   from context, rejected by `/active-organization`, and grants no member or administration
+   route.
+2. The next time the tenancy store sees that user (any context, bootstrap, or member-route
+   check), it demotes the durable seed row once to `viewer`, stamps
+   `platform_admin_demoted_at`, and appends a `platform_admin_membership_demoted` audit event
+   (actor `0`, reason `allowlist_removed`). Repeating the call changes nothing and writes no
+   second event. `viewer` is chosen for least privilege and so the result does not depend on
+   transient GitHub permission state. An Org Admin can promote the member through the audited
+   role route.
+3. A removed user without repository read access is demoted the same way but remains hidden
+   from the seed organization.
+4. Re-adding the ID restores Platform authority from the allowlist, not from the stored row.
+   The row stays `viewer` and no event is written.
+
+A user who never makes another request keeps an inert `platform_admin` row until they do.
+It confers no authority.
+
+## Actionable Org Admin and last-admin protection
+
+The last-admin rule counts only **actionable** Org Admins, so an administrator who cannot
+act never satisfies it. An actionable Org Admin is an `active` membership with role
+`org_admin`. In a non-seed organization nothing further is required. In the seed
+organization, where access also requires repository read access, the member must also have
+been observed with usable repository read access on their most recent authenticated
+request (`repository_access.usable`). A member who has never been observed, such as a
+freshly invited administrator, does not count until their first authorized request.
+
+A demotion or revocation is refused with `409 last_org_admin` when the target is actionable
+and is the only actionable Org Admin, whoever the actor is. Removing a non-actionable
+administrator is allowed.
+
+The store sees only what each member's own requests show. An administrator who loses
+repository access and never returns stays counted until they next sign in. A Platform Admin
+can recover an organization left without an effective administrator. Seed memberships that
+existed before this change have no observation, so they count only after that member's next
+authorized request; until then the protection is stricter than necessary, not weaker.
+
+## Installation scope
+
+Installation IDs, repository IDs, organization IDs, and roles supplied by the browser are
+never trusted. Every installation-scoped route requires the installation to be in the
+ACTIVE organization's allowlist resolved by the Worker from the tenancy store. That covers
+onboarding, `/api/admission/{lifecycle,preview,launch,status,targets,activity}`, and
+report reads that carry `installation_id`. The Platform Admin role is bound by the same
+allowlist. A denied installation returns `403 organization_installation_scope_required`.
+
+The Worker performs this check after role gates and before the live GitHub
+re-authorization, any installation-token mint, any GitHub read or write for the installation,
+any admission Durable Object read, and any R2 read, delete, or publication. The admission
+facade repeats it before its identity read. The seed organization keeps its explicit legacy
+migration: `LEGACY_GITHUB_INSTALLATION_IDS` is backfilled into the seed allowlist and
+never takes an installation already owned by another organization.
+
+The session's own freshness check against the execution repository, which resolves the
+caller's tenant role, can still occur earlier. It names no installation.
+
 ## Limitations of this slice
 
-- Membership `suspended` is a recognized, fail-closed state (excluded from context, from
-  role resolution, and from role changes), but this slice exposes no route that suspends or
-  reactivates an individual membership. Organization-level suspension is available to
-  Platform Admins. Individual access removal uses revoke.
-- Invitations have no invitee-acceptance step: an administrator activates a pending
-  invitation through `/members/assign`.
+This slice does not deliver complete enterprise tenancy or private-evidence isolation.
+Evidence confidentiality, per-organization storage partitioning, and retention are tracked
+separately.
+
 - Only the migrated seed organization has projects, reports, and repository admission. A
   newly created organization receives `403 organization_project_scope_required` for those
-  routes until organization-scoped admission is delivered under issue #254.
+  routes until organization-scoped admission is delivered under issue #254. Reports and
+  evidence are not partitioned per organization in storage.
+- Seed-organization access also requires current repository read access. An invited seed
+  member without it does not see the organization until that access exists.
+- Membership `suspended` is recognized and fails closed, but no route suspends or
+  reactivates an individual member. Organization-level suspension is a Platform Admin
+  action; individual access removal uses revoke.
+- Invitations have no invitee-acceptance step: an administrator activates a pending
+  invitation through `/members/assign`.
 - `LEGACY_GITHUB_INSTALLATION_IDS` backfill is additive. Removing an ID from the binding
   does not release an installation already claimed by the seed organization.
 - Membership audit events are readable only through the Platform Admin audit route; Org
-  Admins have no audit view in this slice.
-- A membership created by the earlier PR 1A foundation keeps its stored role (PR 1A stored
-  `developer` for every seed member). Review seed memberships after rollout and demote
+  Admins have no audit view.
+- Memberships written by the earlier foundation keep their stored role, and every seed
+  member it created is `developer`. Review seed memberships after rollout and demote
   read-only users through the audited role route.
+- Last-admin protection depends on the last observed repository access, as described above.
+- Internal Worker-token routes that resolve a stored admission are outside the user-session
+  boundary and are unchanged.
+- No hosted CI, SonarQube, dependency-review, or live Worker and frontend evidence exists
+  for this change yet.
 
 ## Rollback
 
-Stop the new UI/API rollout and revert to the last known-good PR 1A merge
-`e0efddd2f84420ed7169a21eaeaf6b3989c9577d`. Keep the v4 Durable Object migration,
-membership records, and audit events intact. Re-enable PR 1B only after replaying the
-role-policy, cross-tenant, suspension, and revocation tests; no tenant data deletion is
-part of rollback.
+Roll back by redeploying the last known-good foundation, PR 1A merge commit
+`e0efddd2f84420ed7169a21eaeaf6b3989c9577d`, Worker first and then the frontend. Stored data
+is not deleted or migrated back.
+
+**Reverting restores** the 1A authorization behavior:
+
+- Repository `pull` access again grants launch (`can_launch` is computed from `pull`) and
+  every collaborator is treated as able to launch.
+- Any signed-in user with GitHub access to an installation can again use the onboarding,
+  admission, and dynamic report routes of the seed organization without an installation
+  allowlist, which is the exposure the installation-scope check removes.
+- A new seed member is created as `developer`.
+- A non-allowlisted user with a stored `platform_admin` row is rewritten to `developer`, and an
+  allowlisted Platform Admin's row is rewritten to `platform_admin`.
+
+**Reverting removes**:
+
+- the central role policy and every Worker role gate, so Viewer isolation and
+  developer-only launch disappear, `role_forbidden` is no longer returned, and a `viewer`
+  membership is displayed but not enforced;
+- the facade tenant denials and the installation-scope binding;
+- the member invite, assign, role, and revoke routes and the Members page. Memberships can
+  no longer be managed, and a `pending` invitation is simply not active;
+- the last-admin and Platform Admin demotion logic.
+
+**Left in place and ignored by 1A**: memberships (including `pending`, `org_admin`, and
+`viewer`), the new audit event types, `repository_access`, `platform_admin_demoted_at`, and
+installation ownership keys. Nothing is lost, so a later roll-forward resumes from the same
+records.
+
+There is no in-repository control that preserves Viewer isolation or the installation
+binding on the 1A Worker. If a rollback cannot be avoided, treat every collaborator with
+`pull` access to the execution repository as able to launch, and limit that GitHub
+collaborator list for the duration. Prefer rolling forward with a fix over rolling back.
+After a rollback, re-run the role-policy, cross-tenant, installation-scope, suspension,
+and revocation tests before re-enabling this change.
