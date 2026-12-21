@@ -57,11 +57,15 @@ a separate data deletion is approved; repository owners control existing branche
 
 The enterprise tenant gate runs before workspace operations. An onboarding-only GitHub
 identity without an active organization cannot open the shared workspace until a Platform
-Admin or organization administrator provisions membership; member CRUD is part of PR 1B.
+Admin or organization administrator provisions membership. PR 1B adds explicit pending
+membership invitation, role-change, and revocation routes with immutable audit events.
 This fails closed rather than exposing an unbound project context.
 
-- A current service-repository collaborator with `pull` access can list, select, inspect,
-  and explicitly launch analysis for configured targets.
+- `platform_admin`, `org_admin`, and `developer` memberships can launch configured
+  targets; repository `pull` access alone is not launch authority.
+- A `viewer` membership can list, select, inspect, and download sanitized evidence, but
+  receives `403` for launch, onboarding, BYOK, settings mutations, and membership or
+  organization administration.
 - Target selection and report refreshes are read-only and never submit a request.
 - `admin` access is required for configuration changes. Profiles for executable analysis
   targets remain in the trusted, versioned project registry. The separate onboarding
@@ -82,6 +86,11 @@ launch/setup capabilities.
 After the managed setup workflow is merged, an installation administrator may explicitly
 admit the repository. The Worker re-fetches numeric installation and repository IDs,
 requires live admin authority, and creates a signed `repository-admission-v1` scope.
+After the caller's identity is established and before any installation-scoped token mint,
+repository access, admission mutation, or report access, the installation must be in the active
+organization's server-resolved allowlist (`403 organization_installation_scope_required` otherwise; the seed organization's
+allowlist comes from `LEGACY_GITHUB_INSTALLATION_IDS`, which must be set before deploying; see
+[ADR-0020](../decisions/0020-four-role-rbac-and-viewer-isolation.md)).
 That scope is separate from the static registry and is the only authority for dynamic
 strict-v6 dispatch and report access.
 

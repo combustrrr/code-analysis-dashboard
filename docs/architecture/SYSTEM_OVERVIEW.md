@@ -108,6 +108,8 @@ sequenceDiagram
 | Boundary | Allowed | Prohibited |
 |---|---|---|
 | Browser to Worker | Opaque session handle and bounded API requests | GitHub access token, vendor secrets, raw service credentials |
+| Tenant role boundary | Active organization and role resolved by the Worker from an active `EnterpriseTenancyStore` membership and applied through the central policy in `authorization-policy.mjs` before application routing; Platform Admin authority evaluated live from `PLATFORM_ADMIN_GITHUB_IDS` | Trusting browser-supplied role, organization, installation, or repository IDs; repository `pull` or `push` permission as launch or mutation authority; a stored `platform_admin` role as authority; any Viewer mutation |
+| Installation scope | Onboarding, admission, and dynamic report reads for an installation in the active organization's server-resolved allowlist, checked after the caller's identity is established and before any installation-scoped token mint, repository access, admission mutation, or report or R2 access (the onboarding repository list reads the caller's own installation inventory and filters it) | Another organization's installation; project, report, or admission routes for a non-seed organization |
 | Worker to GitHub | OAuth identity checks, App-backed registry reads, workflow wake | Source execution |
 | Worker onboarding write | One repository token; one dedicated setup ref, one managed workflow path, and one pull request after live admin reauthorization | Direct default-branch writes, arbitrary paths/refs, workflow overwrite, scanner execution, or client-supplied repository claims |
 | Source scanner job | Read exact source SHA and approved tooling | Vendor credentials, publication credentials, source writes |
@@ -184,6 +186,7 @@ matches the recorded workflow-definition digest.
 |---|---|---|
 | Project configuration | `.github/code-analysis/projects.json` | Reviewed Git history |
 | Organization onboarding defaults and setup receipts | `OnboardingStore` Durable Object, keyed by installation/repository ID | Retained until a separately approved deletion; no token or source content |
+| Organizations, memberships, active-organization pointers, installation ownership, and tenant audit events | `EnterpriseTenancyStore` Durable Object | Retained until a separately approved deletion; audit events have no update/delete API; no OAuth grant or source content |
 | Dynamic repository admissions and tombstones | `OnboardingStore` plus queue scope keyed by installation/repository tuple | Active until revoke; deletion clears metadata and retains a value-free tombstone |
 | OAuth exchange and session metadata | Durable Object | Short-lived exchange, idle/grant expiry, explicit logout deletion |
 | Analysis requests and leases | Durable Object | Bounded operational ledger and terminal history |
@@ -221,6 +224,8 @@ matches the recorded workflow-definition digest.
 | Browser application | `analysis-ui/` |
 | Worker routing and OAuth | `analysis-launcher/worker.mjs` |
 | Repository application API | `analysis-launcher/repository-api.mjs` |
+| Tenant roles, route gates, and installation allowlist check | `analysis-launcher/authorization-policy.mjs` and the gates in `analysis-launcher/worker.mjs` |
+| Organizations, memberships, installation ownership, and tenant audit stream | `analysis-launcher/enterprise-tenancy.mjs` |
 | Organization discovery and setup PR API | `analysis-launcher/onboarding-api.mjs`, `onboarding-workflow.mjs`, and `onboarding-store.mjs` |
 | Arbitrary repository admission, target resolution, and lifecycle | `analysis-launcher/admission-api.mjs`, `repository-admission.mjs`, and `scripts/code_analysis/repository_admission.py` |
 | Three-layer scanner policy | `analysis-launcher/scanner-policy.mjs`, `config/code-analysis/repo-policy-v1.schema.json`, and `scripts/code_analysis/source_identity.py` |
@@ -250,3 +255,4 @@ matches the recorded workflow-definition digest.
 - [Authenticated launching](../current/AUTHENTICATED_LAUNCHING.md)
 - [Read-only analysis runbook](../operations/READ_ONLY_ANALYSIS.md)
 - [Migration boundaries](../MIGRATION.md)
+- [Four-role RBAC and Viewer isolation (ADR-0020)](../decisions/0020-four-role-rbac-and-viewer-isolation.md)

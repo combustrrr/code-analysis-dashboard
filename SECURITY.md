@@ -6,6 +6,18 @@ Tenant membership, active organization, and Platform Admin authority are resolve
 the Worker from the `EnterpriseTenancyStore` Durable Object. Platform Admin bootstrap
 uses only the server-side `PLATFORM_ADMIN_GITHUB_IDS` numeric GitHub-ID allowlist.
 
+The Worker applies one explicit four-role policy (`platform_admin`, `org_admin`,
+`developer`, `viewer`) after resolving the active membership. Repository `pull`/`push`
+permissions and client-supplied role or organization values cannot change an existing
+member's role (the seed organization enrolls a first-seen user once, from their repository
+permission, and the stored role governs afterwards); suspended and revoked memberships fail closed. Viewer sessions are
+read-only for evidence and sanitized exports, and every membership lifecycle mutation
+is appended to the tenant audit stream. Installation-scoped routes are checked against the active
+organization's installation allowlist after the caller's identity is established and before any
+installation-scoped token mint, repository access, admission mutation, or report or storage access
+(the onboarding repository list only filters the caller's own installation inventory), and the last
+actionable Org Admin cannot be removed. See [ADR-0020](docs/decisions/0020-four-role-rbac-and-viewer-isolation.md).
+
 ## Supported versions
 
 The current support windows, end-of-life rules, and security remediation targets are

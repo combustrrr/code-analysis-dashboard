@@ -28,8 +28,11 @@ validates IDs, names, relationships, branches, and native-feedback policy and fa
 closed on mismatch. Native feedback is disabled for self-analysis and observer targets
 alike; all configured targets remain read-only analysis sources.
 
-Current execution-host collaborators with `pull` access can list, select, inspect, and explicitly
-launch analysis for configured projects. Configuration changes require `admin` and are
+Current execution-host collaborators with `pull` access can list, select, and inspect configured
+projects. Launch requires an active `developer`, `org_admin`, or `platform_admin`
+membership in the active organization; `pull` access alone is not launch authority and a
+`viewer` membership is read-only (see
+[ADR-0020](../decisions/0020-four-role-rbac-and-viewer-isolation.md)). Configuration changes require `admin` and are
 made through the trusted versioned registry. Project selection
 does not create workflow runs. Application and report routes accept the fixed execution
 repository plus a configured project ID, never a user-selected source repository.
@@ -127,6 +130,23 @@ collaborator live test is deferred by the owner. See
 The Worker binds every authenticated workspace request to a durable active organization
 membership. `PLATFORM_ADMIN_GITHUB_IDS` is the only Platform Admin bootstrap authority;
 repository permissions and browser-supplied organization or role values are not used.
-Administration routes are server-blocked with `403` for non-Platform users. See
+Organization and audit administration routes are server-blocked with `403` for non-Platform
+users. The membership routes under `/api/admin/organizations/{id}/members` are also
+available to an active `org_admin` of that same active organization; every other caller
+receives `403`. Rollout prerequisite: set `LEGACY_GITHUB_INSTALLATION_IDS` (numeric installation IDs, not
+credentials) for every installation that already serves the seed tenant before deploying, or those
+routes return `403` for the missing installation (the onboarding repository list silently omits
+it instead). Also have a Platform Admin promote the intended seed administrators to `org_admin`
+after deploying, because earlier seed members were stored as `developer`; see
+[ADR-0020](../decisions/0020-four-role-rbac-and-viewer-isolation.md). Installation-scoped routes (onboarding, admission, and report reads that carry
+`installation_id`) additionally require the installation to be in the active organization's
+server-resolved allowlist and otherwise return `403 organization_installation_scope_required`.
+The caller's identity is established first (the session, and for onboarding the caller's own GitHub
+identity read); the installation scope is checked after that and before any installation-scoped
+token mint, repository access, admission mutation, or report or R2 access. The onboarding repository
+list is the one exception in shape: it reads only the caller's own installation inventory and filters
+it to the allowlist. A Platform Admin removed from the allowlist loses
+authority on the next request, and the stored seed role is demoted once to `viewer` with an audit
+event. See
 [ADR-0019](../decisions/0019-enterprise-tenancy-and-platform-admin-control-plane.md)
 for migration and rollback.

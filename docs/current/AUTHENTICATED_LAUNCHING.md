@@ -113,6 +113,11 @@ headers, tokens, and credential material are never included in the diagnostic.
 
 ## Report and completion semantics
 
+Before any workspace or launch operation, the Worker resolves the signed session's
+active organization and explicit membership role. `developer` may launch, while
+`viewer` is limited to report, findings, coverage, and sanitized export reads; viewer
+mutation and launch requests fail closed with `403`. See [ADR-0020](../decisions/0020-four-role-rbac-and-viewer-isolation.md).
+
 - A request is **Ready** when its validated report was published. Individual scanner
   failures remain explicit channel limitations and do not turn a successfully published
   partial report into a failed request.

@@ -148,7 +148,9 @@ test('browser BYOK facade rejects oversized or ambiguous scanner mutations befor
   assert.equal(invoked,false);
 });
 
-test('pull-only collaborators can list and launch from the exact fixed target registry',async()=>{
+// repositoryApi is a lower-level facade: it enforces only GitHub collaborator access to the execution repository.
+// Tenant role authorization (viewer/pull-only denial) is applied by the Worker before this facade and is covered in worker.test.mjs.
+test('repository facade: a pull collaborator lists the exact fixed target registry when no tenant denial is supplied',async()=>{
   const h=helpers({permissions:{pull:true,push:false,admin:false}});
   const response=await repositoryApi(get('/api/projects'),env,session,h);
   const result=await response.json();
@@ -422,7 +424,7 @@ test('confirmation rejects refs that move after the signed preview',async()=>{
   await assert.rejects(()=>repositoryApi(post('/api/project-launch',{project_id:source.id,preview_token:preview.preview_token,requested_channels:['gitleaks'],idempotency_key:'11111111-1111-4111-8111-111111111111'}),env,session,h),error=>error.status===409&&error.code==='stale_preview');
 });
 
-test('pull-only collaborator launch persists a pinned v6 profile and idempotent request identity',async()=>{
+test('repository facade: launch after Worker tenant authorization persists a pinned v6 profile and idempotent request identity',async()=>{
   const source=CONFIGURED_TARGETS[0];
   const h=helpers({permissions:{pull:true,push:false,admin:false},overrides:{[`repos/${source.repository}/pulls/7`]:{number:7,title:'Fix',draft:true,head:{ref:'topic',sha:'d'.repeat(40),repo:{id:999,full_name:'fork/repo'}},base:{ref:'Testing',sha:'e'.repeat(40),repo:{full_name:source.repository}}}}});
   const preview=await (await repositoryApi(post('/api/project-preview',{project_id:source.id,selection:{kind:'pr',ref:'7'}}),env,session,h)).json();
@@ -568,7 +570,7 @@ test('dashboard live request builder remains accepted by the Python queue contra
   assert.equal(validation.status,0,validation.stderr);
 });
 
-test('Fast Path allows a pull-only collaborator and admits every available channel',async()=>{
+test('repository facade: Fast Path after Worker tenant authorization admits every available channel',async()=>{
   const source=CONFIGURED_TARGETS[0],key='44444444-4444-4444-8444-444444444444';
   const h=helpers({permissions:{pull:true,push:false,admin:false},overrides:{[`repos/${source.repository}/branches/${source.branch}`]:{commit:{sha:'f'.repeat(40)}}}});
   const response=await repositoryApi(postWithKey('/api/project-launch-fast',{projectId:source.id,strategy:'LAST_USED_OR_PREFERRED'},key),env,session,h);
@@ -666,4 +668,17 @@ test('identity drift or an incomplete target registry fails closed',async()=>{
   const listMismatch=helpers({overrides:{[`repos/${CONFIGURED_TARGETS[0].repository}`]:{id:99,full_name:CONFIGURED_TARGETS[0].repository,private:false}}});
   assert.equal((await repositoryApi(get('/api/projects'),env,session,listMismatch)).status,200);
   await assert.rejects(()=>repositoryApi(get(`/api/project-identity?project_id=${CONFIGURED_TARGETS[0].id}`),env,session,listMismatch),error=>error.status===409&&error.code==='project_identity');
+});
+
+test('repository facade honors an explicit tenant launch denial even for a pull collaborator',async()=>{
+  const source=CONFIGURED_TARGETS[0],denied={...session,tenant_launch_allowed:false};
+  const h=helpers({permissions:{pull:true,push:true,admin:true}});
+  const registry=await (await repositoryApi(get('/api/projects'),env,denied,h)).json();
+  assert.equal(registry.can_launch,false);assert.equal(registry.capabilities.launch,false);
+  for(const [path,value] of [['/api/project-launch',{project_id:source.id}],['/api/project-launch-fast',{projectId:source.id,strategy:'LAST_USED_OR_PREFERRED'}]]){
+    await assert.rejects(()=>repositoryApi(post(path,value),env,denied,h),error=>error.status===403&&error.code==='role_forbidden');
+  }
+  assert.equal(h.queueCalls.some(call=>call.path==='/queue/admit'),false);
+  const allowed=await (await repositoryApi(get('/api/projects'),env,{...session,tenant_launch_allowed:true},helpers({permissions:{pull:true,push:false,admin:false}}))).json();
+  assert.equal(allowed.can_launch,true);
 });

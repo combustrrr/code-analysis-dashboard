@@ -1,4 +1,5 @@
 import {readBody,BodyLimitError,resolveLimit,DEFAULT_LIMITS} from './request-limits.mjs';
+import {installationAllowed} from './authorization-policy.mjs';
 import {analysisPlan,profileEntries,repoProfile} from './repo-profiler.mjs';
 import {SCANNER_PORTFOLIO} from './scanner-portfolio.mjs';
 import {BASELINE_SCANNERS,SCANNER_CAPABILITIES,SUPPORTED_SCANNERS,UNAVAILABLE_SCANNERS,VENDOR_SCANNERS,validateTargetRegistry} from './target-registry.mjs';
@@ -143,12 +144,15 @@ export function publicRepository(repository){return{id:repository.id,full_name:r
 export async function onboardingApi(request,env,session,helpers){
   const {github,githubGraphql,githubRequest,githubWrite,json,Failure,seal,unseal,installationToken,onboardingStore,serviceToken}=helpers,url=new URL(request.url);
   if(!url.pathname.startsWith('/api/onboarding/'))return null;
+  // The Worker is the authoritative tenant-role gate; honor its explicit denial here before any GitHub call.
+  if(session.tenant_onboard_allowed===false)throw new Failure(403,'Organization onboarding requires administrator access.','role_forbidden');
   const actor=await github('user',session.token);
   if(actor?.id!==session.user_id||actor.login?.toLowerCase()!==session.login.toLowerCase())throw new Failure(401,'Sign in again; the session identity changed.','session_identity_changed');
+  const installationScoped=id=>installationAllowed(session,id);
 
   if(request.method==='GET'&&url.pathname==='/api/onboarding/repositories'){
     const inventory=await installations(github,session.token),result=[];
-    for(const installation of inventory.installations){
+    for(const installation of inventory.installations.filter(row=>installationScoped(row.id))){
       const inventory=await installationRepositories(github,session.token,installation.id),can_manage_policy=await canManageInstallation(github,session.token,session,installation);
       result.push({id:installation.id,account:{id:installation.account.id,login:installation.account.login,type:installation.account.type},repository_selection:installation.repository_selection,can_manage_policy,repository_inventory_truncated:inventory.truncated,repositories:inventory.repositories.map(publicRepository)});
     }
@@ -157,6 +161,7 @@ export async function onboardingApi(request,env,session,helpers){
 
   if(url.pathname==='/api/onboarding/policy'&&['GET','POST'].includes(request.method)){
     const input=request.method==='POST'?await body(request,resolveLimit(env.MAX_ONBOARDING_BYTES,DEFAULT_LIMITS.onboarding),Failure):{installation_id:Number(url.searchParams.get('installation_id'))};
+    if(!installationScoped(input?.installation_id))throw new Failure(403,'This installation is not bound to the active organization.','organization_installation_scope_required');
     const installation=await installationFor(github,session.token,Number(input?.installation_id));
     if(!installation)throw new Failure(403,'This GitHub App installation is not available to the signed-in user.','installation_not_authorized');
     if(request.method==='POST'&&!(await canManageInstallation(github,session.token,session,installation)))throw new Failure(403,'Organization or account administration access is required to change onboarding defaults.','organization_admin_required');
@@ -170,6 +175,7 @@ export async function onboardingApi(request,env,session,helpers){
 
   if(request.method==='POST'&&url.pathname==='/api/onboarding/preview'){
     const input=await body(request,resolveLimit(env.MAX_ONBOARDING_BYTES,DEFAULT_LIMITS.onboarding),Failure);
+    if(!installationScoped(input?.installation_id))throw new Failure(403,'This installation is not bound to the active organization.','organization_installation_scope_required');
     if(!permittedKeys(input,PREVIEW_FIELDS)||!['off','advisory','enforcing'].includes(input.pr_diff_ratchet_mode||'off'))throw new Failure(400,'Preview accepts only bounded repository setup options.','invalid_request');
     const resolved=await repositoryFor(github,session.token,Number(input.installation_id),Number(input.repository_id),{admin:true});
     if(!resolved)throw new Failure(403,'Repository administration through this GitHub App installation is required.','repository_admin_required');
@@ -191,6 +197,7 @@ export async function onboardingApi(request,env,session,helpers){
     const input=await body(request,resolveLimit(env.MAX_ONBOARDING_BYTES,DEFAULT_LIMITS.onboarding),Failure);
     if(!permittedKeys(input,SETUP_FIELDS)||typeof input.preview_token!=='string'||input.preview_token.length>4096)throw new Failure(400,'A valid setup preview is required.','preview_required');
     let preview;try{preview=await unseal(input.preview_token,env.SESSION_KEY,'onboarding-preview');}catch{throw new Failure(409,'The setup preview expired or is invalid. Refresh it before creating a pull request.','preview_expired');}
+    if(!installationScoped(input?.installation_id))throw new Failure(403,'This installation is not bound to the active organization.','organization_installation_scope_required');
     if(preview.actor_id!==session.user_id||preview.installation_id!==Number(input.installation_id)||preview.repository_id!==Number(input.repository_id))throw new Failure(400,'The setup preview does not match this user or repository.','preview_required');
     const resolved=await repositoryFor(github,session.token,preview.installation_id,preview.repository_id,{admin:true});if(!resolved)throw new Failure(403,'Repository administration through this GitHub App installation is required.','repository_admin_required');
     const {installation,repository}=resolved;if(repository.full_name!==preview.repository||repository.default_branch!==preview.default_branch||repository.private===true&&preview.private_repository_consent!==true||repository.private===false&&preview.repository_private===true)throw new Failure(409,'Repository identity, visibility, consent, or default branch changed after preview.','stale_preview');
