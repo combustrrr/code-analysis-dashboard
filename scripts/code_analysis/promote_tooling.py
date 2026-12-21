@@ -31,6 +31,24 @@ def ensure_approved_ref(api,matching_refs,pin):
     if not exact:api('git/refs',{'ref':'refs/tags/'+name,'sha':pin})
     return name
 
+def rollout_pin(pr):
+    """Return the immutable pin named by a rollout branch, rejecting any other branch shape."""
+    pin=pr['head']['ref'][len(PREFIX):]
+    if not re.fullmatch('[a-f0-9]{40}',pin):raise ValueError('Unrecognized rollout branch')
+    return pin
+
+def supersede_stale_rollouts(api,pending,current):
+    """Close rollout PRs pinned to a revision that is no longer the default-branch head.
+
+    A rollout PR is pinned to the head it was created from. Once the default branch advances
+    its managed files can never match the regenerated candidate, so leaving it open wedges every
+    later reconciliation behind a review-required error. Only the PR is closed; the immutable
+    branch and every approved tooling tag stay in place, and a fresh PR is created for the head.
+    """
+    stale=[pr for pr in pending if rollout_pin(pr)!=current]
+    for pr in stale:api(f'pulls/{pr["number"]}',{'state':'closed'},'PATCH')
+    return [pr for pr in pending if pr not in stale]
+
 def replacement(files,candidate,workflow_definition,scanner_catalog):
     if not re.fullmatch('[a-f0-9]{40}',candidate):raise ValueError('Immutable tooling required')
     old=json.loads(files[PROJECTS_FILE])['tooling_sha']
@@ -97,9 +115,9 @@ def main():
         print('Active tooling already contains the current scanner implementation.');return
     pulls=github.pages(f'repos/{repo}/pulls?state=open')
     pending=[p for p in pulls if p['head']['ref'].startswith(PREFIX) and p['head']['repo'] and p['head']['repo']['full_name']==repo]
+    pending=supersede_stale_rollouts(api,pending,current)
     if pending:
-        pr=pending[0];head=pr['head']['sha'];pin=pr['head']['ref'][len(PREFIX):]
-        if not re.fullmatch('[a-f0-9]{40}',pin):raise ValueError('Unrecognized rollout branch')
+        pr=pending[0];head=pr['head']['sha'];pin=rollout_pin(pr)
         # The candidate must remain an ancestor of the trusted default branch.
         subprocess.run([git,'merge-base','--is-ancestor',pin,current],check=True)
         actual=contents(repo,head);expected=replacement(files,pin,workflow_definition,scanner_catalog)
