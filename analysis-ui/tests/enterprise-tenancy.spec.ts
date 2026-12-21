@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 
 const handle='h'.repeat(43),headers={'Access-Control-Allow-Origin':'http://127.0.0.1:4178','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Allow-Methods':'GET, POST, PATCH, OPTIONS'};
 const registry={execution_repository:{id:1360051890,full_name:'combustrrr/code-analysis-dashboard'},projects:[]};
@@ -83,4 +84,175 @@ test('US-05 explains an organization with no admitted repositories and reports a
  await context.route('https://launcher.example/**',async route=>{const url=new URL(route.request().url());if(url.pathname==='/api/bootstrap')return route.fulfill({headers,json:bootstrap([organization('org-one','One Org','developer')])});if(url.pathname==='/api/organization-projects')return unavailable?route.fulfill({status:503,headers,json:{error:'Organization projects are unavailable.',code:'organization_projects_unavailable'}}):route.fulfill({headers,json:{schema_version:'organization-projects-v1',organization_id:'org-one',projects:[]}});throw new Error(`Unexpected request ${url.pathname}`);});
  await page.goto('/#/projects');await expect(page.getByText(/No repositories are admitted for this organization yet/)).toBeVisible();
  unavailable=true;await page.reload();await expect(page.getByRole('region',{name:'Organization repositories'}).getByRole('alert')).toBeVisible();
+});
+
+const admittedRow=(id:string,repository:string,status:'active'|'revoked'='active')=>({id,repository,installation_id:9,admission_status:status,updated_at:'2026-12-21T00:00:00Z'});
+const publishedRegistry={execution_repository:{id:1360051890,full_name:'combustrrr/code-analysis-dashboard'},can_launch:false,can_configure:false,projects:[{id:'42',source_repository:'Acme/app',source_repository_id:42,relationship:'observer',preferred_branch:'main',native_feedback_enabled:false,current_report:{status:'complete',analyzed_sha:'a'.repeat(40)}}]};
+type Mock={role?:'org_admin'|'developer'|'viewer';orgName?:string;bootstrapRegistry?:unknown;projectsDenied?:boolean;projectsFailure?:{status:number;body:Record<string,unknown>};admitted?:boolean;rows?:ReturnType<typeof admittedRow>[]};
+async function mockOrganization(context:import('@playwright/test').BrowserContext,{role='org_admin',orgName='Code Analysis Dashboard Engineering',bootstrapRegistry=registry,projectsDenied=false,projectsFailure,admitted=false,rows=[]}:Mock={}){
+ const value=bootstrap([organization('org-one',orgName,role)]);(value as {registry:unknown}).registry=bootstrapRegistry;
+ await context.route('https://launcher.example/**',async route=>{const url=new URL(route.request().url());if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+  if(url.pathname==='/api/bootstrap')return route.fulfill({headers,json:value});
+  if(url.pathname==='/api/organization-projects')return route.fulfill({headers,json:{schema_version:'organization-projects-v1',organization_id:'org-one',truncated:false,projects:rows}});
+  if(url.pathname==='/api/projects'&&projectsFailure)return route.fulfill({status:projectsFailure.status,headers,json:projectsFailure.body});
+  if(url.pathname==='/api/projects')return projectsDenied?route.fulfill({status:403,headers,json:{error:'This project is not bound to the active organization.',code:'organization_project_scope_required'}}):route.fulfill({headers,json:bootstrapRegistry});
+  if(url.pathname==='/api/onboarding/repositories')return route.fulfill({headers,json:{schema_version:'onboarding-repository-catalog-v1',installation_inventory_truncated:false,installations:[{id:9,account:{id:73,login:'example',type:'Organization'},can_manage_policy:true,repository_inventory_truncated:false,repositories:[{id:77,full_name:'example/secure-service',private:false,archived:false,disabled:false,default_branch:'main',permissions:{pull:true,push:true,admin:true}}]}]}});
+  if(url.pathname==='/api/onboarding/policy')return route.fulfill({headers,json:{policy:{schema_version:'organization-onboarding-policy-v1',installation_id:9,revision:1,default_enabled_channels:['ext-a','ext-b'],mandatory_scanner_channels:['ext-a'],private_repo_usage_tiers:['free_oss'],ai_default_enabled:false,updated_at:null},available_default_channels:['ext-a','ext-b']}});
+  if(url.pathname==='/api/admission/status')return route.fulfill({headers,json:{schema_version:'repository-admission-status-v1',repository:{id:77,full_name:'example/secure-service'},admission:admitted?{schema_version:'repository-admission-v1',status:'active',scope_key:'k',tenant_id:'t',installation_id:9,repository_id:77,repository:'example/secure-service',generation:3,digest:'d'.repeat(64)}:null,tombstone:null}});
+  if(url.pathname==='/api/admission/targets')return route.fulfill({headers,json:{default_branch:'main',branches:[{name:'main',sha:'a'.repeat(40)}],pull_requests:[]}});
+  throw new Error(`Unexpected request ${url.pathname}`);});
+}
+
+test('US-10 an admitted repository without a published report reads as one coherent state',async({page,context})=>{
+ await mockOrganization(context,{rows:[admittedRow('77','example/secure-service')]});
+ await page.goto('/#/projects');
+ const section=page.getByRole('region',{name:'Organization repositories'});
+ await expect(section.getByText('Admitted',{exact:true})).toBeVisible();
+ await expect(section.getByText('Repository admitted. No report published yet.')).toBeVisible();
+ await expect(page.getByRole('heading',{name:'No reviewed project reports yet'})).toBeVisible();
+ await expect(page.getByText('Admitted repositories are listed above.')).toBeVisible();
+ for(const contradictory of ['No repositories are connected','Configured projects','not bound'])await expect(page.getByText(contradictory)).toHaveCount(0);
+ await expect(page.locator('.portfolio-context')).toContainText('Code Analysis Dashboard Engineering');
+ await expect(page.locator('.portfolio-context .role-pill')).toHaveText('org admin');
+ const accessibility=await new AxeBuilder({page}).include('.portfolio').withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+ expect(accessibility.violations).toEqual([]);
+ await page.evaluate(()=>{document.documentElement.dataset.theme='light';});
+ const light=await new AxeBuilder({page}).include('.portfolio').include('.shell-header').withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+ expect(light.violations).toEqual([]);
+});
+
+test('US-10 an organization with nothing admitted says so instead of claiming nothing is connected',async({page,context})=>{
+ await mockOrganization(context,{rows:[]});
+ await page.goto('/#/projects');
+ await expect(page.getByRole('heading',{name:'No repositories are admitted yet'})).toBeVisible();
+ await expect(page.getByText(/No repositories are admitted for this organization yet/)).toBeVisible();
+ await expect(page.getByText('No repositories are connected')).toHaveCount(0);
+});
+
+test('US-10 a published reviewed report is reachable from its admitted repository and a revoked admission is explicit',async({page,context})=>{
+ await mockOrganization(context,{bootstrapRegistry:publishedRegistry,rows:[admittedRow('42','acme/app'),admittedRow('43','acme/old','revoked')]});
+ await page.goto('/#/projects');
+ const section=page.getByRole('region',{name:'Organization repositories'});
+ await expect(section.getByText('Repository admitted. A report is published.')).toBeVisible();
+ await expect(section.getByRole('link',{name:'Open report'})).toHaveAttribute('href',/42/);
+ await expect(section.getByText('Admission revoked. New analyses cannot start until it is admitted again.')).toBeVisible();
+ await expect(section.getByRole('link',{name:'Open report'})).toHaveCount(1);
+});
+
+test('US-11 an organization without reviewed projects gets an explanation, not a project-scope error',async({page,context})=>{
+ await mockOrganization(context,{projectsDenied:true,rows:[admittedRow('77','example/secure-service')]});
+ await page.goto('/#/projects');
+ await page.getByRole('button',{name:'Refresh'}).click();
+ await expect(page.getByText('Repositories this organization admitted for analysis.')).toBeVisible();
+ await expect(page.getByText('Repository admitted. Reports for organization repositories are not listed on this page yet.')).toBeVisible();
+ for(const hidden of ['not bound','Reviewed projects','Showing the last verified project list'])await expect(page.getByText(hidden)).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Refresh'})).toHaveCount(0);
+ await expect(page.getByText('Last checked')).toHaveCount(0);
+ await expect(page.locator('.project-alert')).toHaveCount(0);
+});
+
+test('US-12 the organization and role stay readable in the full sidebar and the narrow rail',async({page,context})=>{
+ await mockOrganization(context,{orgName:'Code Analysis Dashboard Engineering',rows:[admittedRow('77','example/secure-service')]});
+ await page.setViewportSize({width:1280,height:800});await page.goto('/#/projects');
+ const org=page.getByRole('link',{name:/^Code Analysis Dashboard Engineering, org admin\. Switch organization/});
+ await expect(org).toBeVisible();await expect(org).toHaveAttribute('title',/Code Analysis Dashboard Engineering · org admin/);
+ await expect(org.locator('small')).toHaveText('org admin');
+ const box=await org.boundingBox();expect(box!.width).toBeLessThanOrEqual(230);
+ const lines=await org.locator('strong').evaluate(element=>Math.round(element.getBoundingClientRect().height/parseFloat(getComputedStyle(element).lineHeight)));expect(lines).toBeLessThanOrEqual(2);
+ await expect(page.getByRole('link',{name:'Projects'})).toHaveAttribute('aria-current','page');
+ await page.setViewportSize({width:960,height:800});
+ await expect(page.locator('.shell-links a.active span')).toBeVisible();await expect(page.locator('.shell-links a.active span')).toHaveText('Projects');
+ await expect(page.getByRole('link',{name:'Members and roles'}).locator('span')).toBeVisible();
+ await expect(org.locator('.shell-organization-mark')).toHaveText('CA');await expect(org.locator('.shell-organization-text')).toBeHidden();
+ await expect(org).toHaveAttribute('title',/Code Analysis Dashboard Engineering · org admin/);
+ for(const width of [960,390]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);}
+});
+
+test('US-13 onboarding is staged, gated by the selection, and keeps one persistent summary',async({page,context})=>{
+ await mockOrganization(context);
+ await page.goto('/#/projects');
+ await page.getByRole('button',{name:'Onboard repository'}).click();
+ const dialog=page.getByRole('dialog',{name:'Onboard a GitHub repository'});await expect(dialog).toBeVisible();
+ const summary=dialog.getByLabel('Onboarding summary');
+ await expect(summary).toContainText('Not selected');await expect(summary).toContainText('Not admitted');
+ await expect(dialog.getByRole('button',{name:'Repository',exact:true})).toHaveAttribute('aria-current','step');
+ for(const locked of ['Setup pull request','Admission','Analysis'])await expect(dialog.getByRole('button',{name:locked,exact:true})).toBeDisabled();
+ await expect(dialog.getByRole('button',{name:'Continue to setup'})).toBeDisabled();
+ await expect(dialog.getByText(/2 baseline channels \/ 1 mandatory/)).toBeVisible();
+ await expect(dialog.getByText('Mandatory organization guardrails')).toBeHidden();
+ await dialog.getByText('Organization defaults',{exact:true}).click();
+ await expect(dialog.getByText('Mandatory organization guardrails')).toBeVisible();
+ await expect(dialog.getByRole('button',{name:'Save organization defaults'})).toBeVisible();
+ await dialog.getByRole('combobox',{name:'Repository'}).fill('example/secure-service');
+ await expect(summary).toContainText('example/secure-service');
+ await expect(dialog.getByRole('button',{name:'Analysis',exact:true})).toBeDisabled();
+ await dialog.getByRole('button',{name:'Continue to setup'}).click();
+ await expect(dialog.getByRole('button',{name:'Setup pull request',exact:true})).toHaveAttribute('aria-current','step');
+ await expect(dialog.getByText('No direct pushes')).toBeVisible();
+ await expect(dialog.getByText('Organization defaults',{exact:true})).toHaveCount(0);
+ await expect(summary).toContainText('example/secure-service');
+ await dialog.getByRole('button',{name:'Continue to admission'}).click();
+ await expect(dialog.getByRole('button',{name:'Admit merged setup for analysis'})).toBeVisible();
+ for(const lifecycleControl of ['Revoke admission','Delete repository data'])await expect(dialog.getByRole('button',{name:lifecycleControl})).toHaveCount(0);
+ await expect(dialog.getByText(/I understand deletion purges/)).toHaveCount(0);
+ await expect(dialog.getByRole('button',{name:'Continue to analysis'})).toBeDisabled();
+ await expect(dialog.getByRole('button',{name:'Analysis',exact:true})).toBeDisabled();
+ await dialog.getByRole('button',{name:'Back'}).click();
+ await expect(dialog.getByRole('button',{name:'Setup pull request',exact:true})).toHaveAttribute('aria-current','step');
+ const accessibility=await new AxeBuilder({page}).include('.onboarding-modal').withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+ expect(accessibility.violations).toEqual([]);
+ await page.setViewportSize({width:390,height:844});
+ const modal=await page.locator('.onboarding-modal .ant-modal').boundingBox();expect(modal!.x+modal!.width).toBeLessThanOrEqual(390);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('US-13 onboarding error codes become plain language',async({page,context})=>{
+ await mockOrganization(context);
+ await context.route('https://launcher.example/api/onboarding/repositories',route=>route.fulfill({status:403,headers,json:{error:'This installation is not bound to the active organization.',code:'organization_installation_scope_required'}}));
+ await page.goto('/#/projects');
+ await page.getByRole('button',{name:'Onboard repository'}).click();
+ const alert=page.getByRole('dialog',{name:'Onboard a GitHub repository'}).getByText(/not connected to the active organization/);
+ await expect(alert).toBeVisible();
+ await expect(page.getByText('This installation is not bound to the active organization.')).toHaveCount(0);
+});
+
+test('US-13 an admitted repository exposes lifecycle controls only in the admission step and unlocks analysis',async({page,context})=>{
+ await mockOrganization(context,{admitted:true});
+ await page.goto('/#/projects');
+ await page.getByRole('button',{name:'Onboard repository'}).click();
+ const dialog=page.getByRole('dialog',{name:'Onboard a GitHub repository'});
+ await expect(dialog.getByLabel('Installed organization or account')).toContainText('example / 1 repositories');
+ await dialog.getByRole('combobox',{name:'Repository'}).fill('example/secure-service');
+ await expect(dialog.getByLabel('Onboarding summary')).toContainText('Active · generation 3');
+ await expect(dialog.getByRole('button',{name:'Analysis',exact:true})).toBeEnabled();
+ for(const control of ['Revoke admission','Delete repository data'])await expect(dialog.getByRole('button',{name:control})).toHaveCount(0);
+ await dialog.getByRole('button',{name:'Continue to setup'}).click();await dialog.getByRole('button',{name:'Continue to admission'}).click();
+ await expect(dialog.getByRole('button',{name:'Revoke admission'})).toBeVisible();
+ await expect(dialog.getByRole('button',{name:'Delete repository data'})).toBeDisabled();
+ await dialog.getByRole('checkbox',{name:/I understand deletion purges/}).check();
+ await expect(dialog.getByRole('button',{name:'Delete repository data'})).toBeEnabled();
+ await expect(dialog.getByRole('button',{name:'Admit merged setup for analysis'})).toHaveCount(0);
+ await dialog.getByRole('button',{name:'Continue to analysis'}).click();
+ await expect(dialog.getByRole('button',{name:'Resolve exact target'})).toBeVisible();
+ await expect(dialog.getByRole('button',{name:'Revoke admission'})).toHaveCount(0);
+});
+
+test('US-11 only the project-scope denial is softened; real registry failures still show an alert',async({page,context})=>{
+ await mockOrganization(context,{bootstrapRegistry:publishedRegistry,projectsFailure:{status:500,body:{error:'Registry service unavailable.',code:'registry_unavailable'}},rows:[admittedRow('42','Acme/app')]});
+ await page.goto('/#/projects');
+ await page.getByRole('button',{name:'Refresh'}).click();
+ await expect(page.locator('.project-alert')).toContainText('Registry service unavailable.');
+ await expect(page.getByText('Repositories this organization admitted for analysis.')).toHaveCount(0);
+ await expect(page.getByText('Repository admitted. A report is published.')).toBeVisible();
+});
+
+test('US-13 viewers and developers still get no onboarding entry point from the new listing',async({page,context})=>{
+ for(const role of ['viewer','developer'] as const){
+  await mockOrganization(context,{role,rows:[admittedRow('77','example/secure-service')]});
+  await page.goto('/#/projects');
+  await expect(page.getByRole('region',{name:'Organization repositories'}).getByText('Admitted',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Onboard repository'})).toHaveCount(0);
+  await expect(page.getByText('Organization onboarding')).toHaveCount(0);
+  await context.unroute('https://launcher.example/**');
+ }
 });

@@ -14,6 +14,8 @@ import {navigateAppHash,parseAppRoute,routeHash,type ProjectView} from './appRou
 import {InstitutionalMarks} from './InstitutionalMarks';
 import type {useLaunchAuth} from './useLaunchAuth';
 import {message} from './ui';
+import {organizationInitials,roleLabel} from './organizationCopy';
+import './organization-experience.css';
 
 type Auth=ReturnType<typeof useLaunchAuth>;
 
@@ -82,7 +84,7 @@ export function AppShell({auth,children,status,canRun}:{auth?:Auth;children:Reac
     {canManageMembers&&<a aria-label="Members and roles" title="Members and roles" className={route.kind==='organization-members'?'active':''} aria-current={route.kind==='organization-members'?'page':undefined} href={routeHash({kind:'organization-members'})} onClick={follow(routeHash({kind:'organization-members'}))}><UserOutlined/><span>Members</span></a>}
     {settingsAllowed&&<a aria-label="Settings" title="Settings" className={route.kind==='settings'?'active':''} aria-current={route.kind==='settings'?'page':undefined} href={routeHash({kind:'settings',section:'overview',projectId,target})} onClick={follow(routeHash({kind:'settings',section:'overview',projectId,target}))}><SettingOutlined/><span>Settings</span></a>}
    </nav>
-   <div className="shell-actions">{auth?.session&&<a className="shell-organization" href={routeHash({kind:'organization-selector'})} onClick={follow(routeHash({kind:'organization-selector'}))}><strong>{activeOrganization?.name||'Organization access'}</strong><small>{auth.session.organization_role?.replace('_',' ')||'Select organization'}</small></a>}<span className="shell-user"><UserOutlined/><span>{auth?.session?.login||`${configuredProjects??0} projects`}</span>{auth?.session?.organization_role&&<small>{auth.session.organization_role.replace('_',' ')}</small>}</span>{auth?.session&&<button type="button" className="shell-native-button" aria-label="Sign out" title="Sign out" onClick={signOut}><LogoutOutlined/><span>Sign out</span></button>}</div>
+   <div className="shell-actions">{auth?.session&&<a className="shell-organization" title={`${activeOrganization?.name||'Organization access'}${auth.session.organization_role?` · ${roleLabel(auth.session.organization_role)}`:''} — switch organization`} aria-label={`${activeOrganization?.name||'Organization access'}, ${roleLabel(auth.session.organization_role)||'select organization'}. Switch organization`} href={routeHash({kind:'organization-selector'})} onClick={follow(routeHash({kind:'organization-selector'}))}><i className="shell-organization-mark" aria-hidden="true">{organizationInitials(activeOrganization?.name)}</i><span className="shell-organization-text"><strong>{activeOrganization?.name||'Organization access'}</strong><small>{roleLabel(auth.session.organization_role)||'Select organization'}</small></span></a>}<span className="shell-user" title={auth?.session?.login}><UserOutlined/><span>{auth?.session?.login||`${configuredProjects??0} projects`}</span></span>{auth?.session&&<button type="button" className="shell-native-button" aria-label="Sign out" title="Sign out" onClick={signOut}><LogoutOutlined/><span>Sign out</span></button>}</div>
   </aside>
   <header className="shell-mobile-target"><i aria-hidden="true"/><strong>{repositoryName}</strong><span>{projectId?(activeView==='run'?'Run':projectViews.find(item=>item.key===activeView)?.shortLabel||'Workspace'):'Projects'}</span></header>
   {status&&<div className="shell-status">{status}</div>}

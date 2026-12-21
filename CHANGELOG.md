@@ -104,6 +104,11 @@ uses Semantic Versioning.
 
 ### Changed
 
+- Present organization onboarding, admission, repository listing, and reports as one coherent flow: an admitted repository
+  is never shown beside "no repositories are connected", a non-seed organization's project-scope denial becomes an
+  explanation instead of an error, the sidebar shows a readable organization mark, name and role with labelled narrow
+  navigation, and onboarding is a four-step dialog (repository, setup pull request, admission, analysis) with a
+  persistent summary and collapsed organization defaults and scanner lists. No route, role gate, or API contract changed.
 - Deploying the RBAC change requires setting `LEGACY_GITHUB_INSTALLATION_IDS` to every installation
   that serves the seed tenant, confirming it persists across the Worker deploy, and having a
   Platform Admin promote the intended seed administrators to `org_admin`, because the earlier
