@@ -34,9 +34,14 @@ test('organization onboarding previews the exact workflow and creates only a set
  await expect(page.getByRole('heading',{name:'Projects'})).toBeVisible();
  await page.getByRole('button',{name:'Onboard repository'}).click();
  await expect(page.getByRole('dialog',{name:'Onboard a GitHub repository'})).toBeVisible();
- await expect(page.getByText('Mandatory organization guardrails')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Continue to setup'})).toBeDisabled();
  await expect(page.getByText(/1 baseline channels \/ 1 mandatory/)).toBeVisible();
+ await expect(page.getByText('Mandatory organization guardrails')).toBeHidden();
+ await page.getByText('Organization defaults',{exact:true}).click();
+ await expect(page.getByText('Mandatory organization guardrails')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Save organization defaults'})).toBeVisible();
  await page.getByRole('combobox',{name:'Repository'}).fill('example/secure-service / private');
+ await page.getByRole('button',{name:'Continue to setup'}).click();
  await expect(page.getByRole('button',{name:'Generate exact diff preview'})).toBeDisabled();
  await page.getByRole('checkbox',{name:/I authorize bounded server-side metadata/}).check();
  await page.getByRole('button',{name:'Generate exact diff preview'}).click();
