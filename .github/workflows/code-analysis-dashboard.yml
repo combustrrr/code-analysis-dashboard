@@ -1,0 +1,22 @@
+# Managed by Code Analysis Dashboard setup-pr-v1
+name: Code Analysis Dashboard profile
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches:
+      - 'main'
+
+permissions:
+  contents: read
+
+jobs:
+  repository-profile:
+    uses: combustrrr/code-analysis-dashboard/.github/workflows/reusable-onboarding.yml@cf3087746dc576ce4ca72da97928e9cc3291add7
+    with:
+      repository_id: '1360051890'
+      tooling_sha: 'cf3087746dc576ce4ca72da97928e9cc3291add7'
+      baseline_profile_digest: '2e035908f742e1d302594eb6aa504e7d075a11d16ee3c4287622d250cf36e608'
+      enabled_channels_json: '["ext-detect-secrets","ext-github-security-advisories","ext-yamllint","gitleaks","openssf-scorecard","owasp-iac-secrets","trivy"]'
+      pr_diff_ratchet_mode: 'off'
