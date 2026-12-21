@@ -197,6 +197,24 @@ do not work around it with a branch name. Roll back UI/routes and revoke the two
 write permissions before reverting application code; retain the Durable Object class
 while stored policies or receipts exist.
 
+Four-role RBAC and Viewer isolation spans the Worker policy and route gates, the
+`EnterpriseTenancyStore` records, and the Pages UI. It adds no Durable Object class or
+migration. Deploy the Worker first and the UI last. This change touches both `analysis-launcher/` and `analysis-ui/`, so one merge to `main` starts `worker-deploy.yml` and `pages.yml` together, and the two workflows do not wait for each other. To keep the Worker first, land the Worker and UI changes as two sequential merges (or run the Worker deploy first), and merge the UI only after the Worker deployment has finished and been verified. Before the Worker deploy, set
+`LEGACY_GITHUB_INSTALLATION_IDS` (comma-separated decimal GitHub App installation IDs, not
+credentials) to every installation that already serves the seed tenant, including the
+installation of each admitted repository; otherwise the seed organization's admission,
+dynamic report, and onboarding policy, preview, and setup routes return
+`403 organization_installation_scope_required` and the onboarding repository list omits the
+missing installation. `worker-deploy.yml` runs a plain `wrangler deploy` without
+`--keep-vars`, and whether a deploy removes a variable that exists only in the Cloudflare
+dashboard has not been verified, so confirm after the deploy that the value is still set.
+After the Worker deploy, a Platform Admin must promote the intended seed administrators to
+`org_admin` and demote read-only members, because the earlier foundation stored every
+non-allowlisted seed member as `developer`. Verify the deployed Worker first, then deploy the
+UI and verify it against that Worker; a build or merge is not live verification. Rollback and
+its consequences are in
+[ADR-0020](../decisions/0020-four-role-rbac-and-viewer-isolation.md).
+
 ## Scheduled maintenance health
 
 `maintenance-health.yml` is an operational monitor rather than a deployment path. It
@@ -232,9 +250,21 @@ monitoring never merges a pull request or weakens branch protection.
 - A failed tooling or workflow-definition validation retains the previously adopted
   compatible pair. New admissions never substitute the unapproved main definition.
 - Roll back application or Worker changes by reverting the responsible commit and
-  allowing the corresponding scoped CD workflow to validate and redeploy it.
+  allowing the corresponding scoped CD workflow to validate and redeploy it. A revert touching both
+  `analysis-launcher/` and `analysis-ui/` starts both workflows together and `worker-deploy.yml` has
+  no manual trigger, so for the RBAC change use two sequential merges (Worker, then UI) or an
+  operator-run deploy to keep the Worker first, and merge the UI only after the Worker deployment
+  has finished and been verified, because the two workflows do not wait for each other.
 - Roll back scanner tooling through the documented procedure in
   [scanner maintenance](SCANNER-MAINTENANCE.md); never relabel old evidence.
+- Rolling the Worker back to the pre-RBAC foundation (`e0efddd2f84420ed7169a21eaeaf6b3989c9577d`)
+  removes the role gates and Viewer isolation, the facade denials, the installation binding, and
+  the member routes, while leaving the stored tenancy and audit records in place; no seed-organization
+  or installation binding remains, so the registry and static reports are limited only by read
+  access to the execution repository, and onboarding, dynamic reports, and admission only by the
+  user's live GitHub installation and repository permissions, including repository administration. Prefer rolling
+  forward with a fix; see [ADR-0020](../decisions/0020-four-role-rbac-and-viewer-isolation.md)
+  for the exact behavior and interim precautions.
 
 ## Verification
 

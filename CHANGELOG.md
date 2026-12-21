@@ -8,6 +8,11 @@ uses Semantic Versioning.
 
 ### Added
 
+- Added four-role RBAC (`platform_admin`, `org_admin`, `developer`, `viewer`) evaluated by one
+  central Worker policy, an Organization Admin member lifecycle (invite, assign, change role,
+  revoke) with immutable audit events, last-actionable-Org-Admin protection, an audited demotion
+  of a removed Platform Admin's stored seed row, and a Members page. Platform Admin authority
+  remains live from `PLATFORM_ADMIN_GITHUB_IDS`. See ADR-0020.
 - Added strict `finding-evidence-state-v1` lifecycle metadata, deterministic source
   classification, authorization-evidence-backed transition validation, repository triage
   projection, expiring accepted-risk decisions, and one fail-closed gate predicate shared
@@ -48,6 +53,12 @@ uses Semantic Versioning.
 
 ### Security
 
+- Viewer sessions are read-only: every non-GET application request is denied server-side
+  (sign-out and active-organization selection stay available), as are launch, onboarding,
+  admission changes, and BYOK access, and repository `pull` permission no longer grants launch.
+  Onboarding, admission, and dynamic report reads are bound to the active organization's
+  server-resolved installation allowlist (`403 organization_installation_scope_required`), and
+  project, report, and admission routes fail closed for non-seed organizations.
 - Hardened browser navigation by rejecting non-HTTPS or credential-bearing scanner
   attribution URLs and invalid GitHub sign-in service endpoints. Fork pull requests can no
   longer enter the secret-backed hosted Claude review job, maintenance `workflow_run`
@@ -79,6 +90,11 @@ uses Semantic Versioning.
 
 ### Changed
 
+- Deploying the RBAC change requires setting `LEGACY_GITHUB_INSTALLATION_IDS` to every installation
+  that serves the seed tenant, confirming it persists across the Worker deploy, and having a
+  Platform Admin promote the intended seed administrators to `org_admin`, because the earlier
+  foundation stored non-allowlisted seed members as `developer`. Bootstrap now reports launch
+  capability from the member's role and actual project scope. See ADR-0020.
 - Codified security-alert triage in the authoritative engineering procedure: changes must
   reconcile live alerts with resolved locks and executable paths, retain fail-closed
   scanner quarantines, repair stale dependency-graph evidence, govern fixture and platform

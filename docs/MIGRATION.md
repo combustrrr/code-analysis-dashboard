@@ -126,6 +126,55 @@ and reverting UI/workflows/Worker in reverse order. Keep the Durable Object clas
 tombstones deployed. Do not delete reports as part of rollback; deletion is a separate
 administrator-confirmed destructive operation.
 
+## Four-role RBAC and Viewer isolation deployment and rollback
+
+This change adds no Durable Object class and no storage migration. The existing
+`EnterpriseTenancyStore` gains fields on first observation: a seed-organization member's
+`repository_access` is written at enrollment and, for an existing member, on the next
+tenant-context resolution (any request or bootstrap) that observes a different value of that
+member's own read access to the execution repository, so a seed administrator stored before
+this change has none until then and does not count as an actionable Org Admin for last-admin
+protection until `usable:true` is recorded; a removed Platform Admin's stored seed row is
+demoted once to `viewer` with `platform_admin_demoted_at` and a
+`platform_admin_membership_demoted` audit event; and `installation:{id}` ownership keys are
+written on organization creation and on the seed backfill, with the index healed from
+organization records created before it existed. Roles already stored are never re-derived: the
+earlier foundation stored every non-allowlisted seed member as `developer`, and a first-seen
+seed user is enrolled once from their repository permission (administrator to `org_admin`,
+write to `developer`, otherwise `viewer`).
+
+Deploy the Worker before the Pages UI. This change touches both `analysis-launcher/` and `analysis-ui/`, so one merge to `main` starts `worker-deploy.yml` and `pages.yml` together, and the two workflows do not wait for each other. To keep the Worker first, land the Worker and UI changes as two sequential merges (or run the Worker deploy first), and merge the UI only after the Worker deployment has finished and been verified. Set `LEGACY_GITHUB_INSTALLATION_IDS` to every
+installation that already serves the seed tenant before the Worker deploy, confirm it persists
+across the deploy, and afterwards have a Platform Admin promote the intended seed
+administrators and demote read-only members through the audited member routes. See
+[CI/CD](operations/CI-CD.md) for the order and
+[ADR-0020](decisions/0020-four-role-rbac-and-viewer-isolation.md) for the contract.
+
+Rollback is a revert of this change to the pre-RBAC foundation (`e0efddd2f84420ed7169a21eaeaf6b3989c9577d`),
+Worker first and then the UI. `worker-deploy.yml` deploys only on a push to `main` (validation also
+runs on pull requests) and has no manual trigger, while `pages.yml` has a manual trigger, so a single
+revert touching both areas starts both workflows together; use two sequential merges (Worker, then
+UI) or an operator-run deploy of that SHA to keep the order, and merge the UI only after the Worker
+deployment has finished and been verified, because the two workflows do not wait for each other. That restores `pull`-based launch and removes the role gates,
+Viewer isolation, the facade denials, the installation and seed-organization bindings, the
+member routes, and the last-admin and demotion logic. Stored organizations, memberships,
+`repository_access`, `platform_admin_demoted_at`, installation ownership keys, and audit events
+are left in place and not interpreted (the earlier audit listing returns the new event types as stored), except that the earlier Worker's seed enrollment rewrites the role
+of an active seed row (an allowlisted Platform Admin becomes `platform_admin` whatever role it held,
+and a non-allowlisted `platform_admin` row becomes `developer`; see ADR-0020), so re-check those
+members' roles after a roll-forward, and review any member first seen during the rollback, who is
+stored as `developer` and is not re-derived (a repository administrator needs promotion to
+`org_admin`, a read-only user demotion to `viewer`). Do not delete the records as part of rollback, so a later
+roll-forward resumes from them. No in-repository control preserves Viewer isolation on the
+earlier Worker, so prefer rolling forward with a fix. On the earlier Worker any collaborator with
+`pull` access can launch, and an active member of any organization, including a Viewer, is no longer
+refused the seed routes by organization (the registry and static reports still require read access to
+the execution repository, while onboarding, dynamic reports, and admission are bounded only by
+that user's live GitHub installation and repository permissions, including repository
+administration, with no execution-repository requirement); until you roll forward, limit the
+execution repository's collaborator list, installation access and administration rights, and
+organization membership as ADR-0020 describes.
+
 ## Frontend route cutover
 
 The authenticated information architecture uses `#/projects`, `#/projects/:projectId`,

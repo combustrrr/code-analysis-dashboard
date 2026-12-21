@@ -10,6 +10,23 @@ legacy capability flags could still be mistaken for authority to mutate or launc
 Enterprise members need explicit role semantics, immediate revocation checks, and a
 safe invariant for the last active Org Admin.
 
+## Alternatives considered
+
+Recorded under section 3 of `docs/governance/ENGINEERING-CHANGES.md`:
+
+- **Keep repository permission as authority (the PR 1A behavior):** rejected. GitHub `pull` and
+  `push` permission cannot express a read-only Viewer, and it let pull-only collaborators launch,
+  which is the inconsistency this decision removes.
+- **A central in-repository policy enforced by the Worker, with the role stored in the
+  `EnterpriseTenancyStore` membership (chosen):** it reuses the existing Durable Object and audit
+  stream, adds no dependency, secret, or Durable Object migration, and enforces at the one boundary
+  that already resolves the tenant context.
+- **A native platform capability or an external identity provider (for example Cloudflare Access
+  or an enterprise IdP) for roles and member management:** not evaluated in this slice, so no
+  conclusion about their suitability is recorded. Section 3 prefers a supported existing capability
+  when it meets the need; whether one does is an open question for the maintainers, to be recorded
+  here when answered.
+
 ## Decision
 
 The Worker evaluates one centralized policy matrix for the explicit membership roles:
@@ -217,6 +234,10 @@ separately.
   Platform Admin promote the intended seed administrators to `org_admin`: until then no seed
   member except a Platform Admin can onboard, change admission, use BYOK, or manage members.
 - Last-admin protection depends on the last observed repository access, as described above.
+- Rollout order is not enforced by the pipeline: this change touches both `analysis-launcher/`
+  and `analysis-ui/`, so one merge starts the Worker and Pages deployments together, and they
+  do not wait for each other. Use two sequential merges (or run the Worker deploy first) and
+  merge the UI only after the Worker deployment has finished and been verified.
 - Internal Worker-token routes that resolve a stored admission are outside the user-session
   boundary and are unchanged.
 - No hosted CI, SonarQube, dependency-review, or live Worker and frontend evidence exists
@@ -234,15 +255,21 @@ is not deleted or migrated back.
   every collaborator is treated as able to launch.
 - Project, report, and admission routes are no longer bound to the seed organization. The only
   tenant gate left is `organization_context_required`, which needs some active organization.
-  An active member of any organization, including a newly created one, regains the seed
-  registry, reports, and admission routes.
+  An active member of any organization, including a newly created one, is no longer refused
+  the seed project, report, and admission routes by organization. The registry and static reports
+  still require read access to the execution repository; dynamic reports and admission follow live
+  GitHub installation and repository access plus the admission record, with no execution-repository
+  read requirement.
 - An active member of any organization, including a Viewer or a user whose GitHub access
   reaches an installation, can again reach the seed organization's onboarding, admission, and
   dynamic report routes without an installation allowlist, which is the exposure the
   installation-scope check removes. A user with no active organization is still refused by
   `organization_context_required`, except an allowlisted Platform Admin, who is not refused
   without an active organization and so reaches those routes with no installation allowlist.
-- A new seed member is created as `developer`.
+- A new seed member is created as `developer`. Because stored roles are never re-derived, a
+  member first seen during a rollback keeps `developer` after roll-forward, where the new code
+  would have enrolled a repository administrator as `org_admin` and a read-only user as
+  `viewer`; review each such member and promote or demote them through the audited role route.
 - A non-allowlisted user with a stored active `platform_admin` row is rewritten to `developer`,
   and an allowlisted Platform Admin's active row is rewritten to `platform_admin`. The rewrite
   runs only on a request where the user is allowlisted or currently has repository read access;
@@ -261,7 +288,7 @@ is not deleted or migrated back.
   no longer be managed, and a `pending` invitation is simply not active;
 - the last-admin and Platform Admin demotion logic.
 
-**Left in place and ignored by 1A**: memberships (including `pending`, `org_admin`, and
+**Left in place and not interpreted by 1A**: memberships (including `pending`, `org_admin`, and
 `viewer`), the new audit event types, `repository_access`, `platform_admin_demoted_at`, and
 installation ownership keys. Nothing is lost, so a later roll-forward resumes from the same
 records.
@@ -269,7 +296,12 @@ records.
 There is no in-repository control that preserves Viewer isolation or the installation
 binding on the 1A Worker. If a rollback cannot be avoided, treat every collaborator with
 `pull` access to the execution repository as able to launch, treat every member of any
-organization as able to read the seed registry and reports, and limit that GitHub
-collaborator list and organization membership for the duration. Prefer rolling forward with a fix over rolling back.
+organization who has read access to the execution repository as able to read the seed registry
+and static reports, treat every member of any organization as able to use the onboarding,
+admission, and dynamic report routes bounded only by that user's live GitHub installation and
+repository permissions (including repository administration for onboarding setup and admission
+lifecycle), treat an allowlisted Platform Admin with no active organization the same way, and
+limit that GitHub collaborator list, installation access and administration rights, and
+organization membership for the duration. Prefer rolling forward with a fix over rolling back.
 After a rollback, re-run the role-policy, cross-tenant, installation-scope, suspension,
 and revocation tests before re-enabling this change.

@@ -89,6 +89,20 @@ usage settlement, advisory-only report publication, and Coverage telemetry for t
 scan identity. The deterministic CI fixture proves contracts and failure behavior; it is
 not evidence that a provider key, endpoint, billing account, or live model works.
 
+Four-role RBAC and Viewer isolation is covered locally by the launcher, Worker, facade,
+tenancy, and Playwright access and enterprise suites against mocked GitHub and Durable Object
+bindings. That is not live evidence. Before claiming production acceptance, an authorized owner
+must verify the merged SHA with real accounts, Worker first and then the frontend: a Viewer can
+read evidence but is denied every non-GET application request (sign-out and active-organization
+selection remain available), launch, onboarding, settings, and member
+action; a developer can launch but not onboard or manage members; an Org Admin can run the
+member lifecycle and cannot demote the last actionable Org Admin; a Platform Admin removed from
+`PLATFORM_ADMIN_GITHUB_IDS` loses authority on the next request; each installation that serves
+the seed tenant lists in onboarding and returns the status of an admitted repository, which
+also confirms `LEGACY_GITHUB_INSTALLATION_IDS` survived the deploy; and a member of another
+organization is denied the seed organization's projects, reports, and admission. Record the SHA,
+accounts' roles, and observed results.
+
 External deployment verification remains outstanding where it requires credentials or
 provider state: an authorized owner must validate the installed GitHub App, Worker
 secrets and R2/KV bindings, Pages-to-Worker routing, and a real launch through
