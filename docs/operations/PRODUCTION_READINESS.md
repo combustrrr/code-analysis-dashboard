@@ -100,7 +100,13 @@ member lifecycle and cannot demote the last actionable Org Admin; a Platform Adm
 `PLATFORM_ADMIN_GITHUB_IDS` loses authority on the next request; each installation that serves
 the seed tenant lists in onboarding and returns the status of an admitted repository, which
 also confirms `LEGACY_GITHUB_INSTALLATION_IDS` survived the deploy; and a member of another
-organization is denied the seed organization's projects, reports, and admission. Record the SHA,
+organization is denied the seed organization's projects and reviewed-registry reports. For
+organization-scoped admission ([ADR-0021](../decisions/0021-organization-scoped-projects-reports-and-admission.md)),
+also verify in a non-seed organization that an Org Admin admits a repository on the
+organization's own installation, a Viewer and a developer list it through
+`GET /api/organization-projects` and cannot admit, an installation of another organization is
+refused with `403 organization_installation_scope_required`, and a dynamic report for the admitted
+repository opens only through the organization's own installation. Record the SHA,
 accounts' roles, and observed results.
 
 External deployment verification remains outstanding where it requires credentials or

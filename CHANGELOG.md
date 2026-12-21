@@ -11,6 +11,12 @@ uses Semantic Versioning.
 
 ### Added
 
+- Scope repository admission, dynamic reports, and project listing to the active organization's
+  own GitHub App installations: `GET /api/organization-projects` lists the repositories an
+  organization admitted that the caller can still reach, admission requests are recorded in a
+  bounded, audited, tenant-bound index, and the Projects page shows an "Organization repositories"
+  section. See ADR-0021.
+
 - Added four-role RBAC (`platform_admin`, `org_admin`, `developer`, `viewer`) evaluated by one
   central Worker policy, an Organization Admin member lifecycle (invite, assign, change role,
   revoke) with immutable audit events, last-actionable-Org-Admin protection, an audited demotion
@@ -55,6 +61,11 @@ uses Semantic Versioning.
   external provider mode remains disabled by default; CI uses a deterministic fixture.
 
 ### Security
+
+- Non-seed organizations reach dynamic reports and admission only through their own installation;
+  a project ID that also exists in the reviewed registry is authorized as an admission and is
+  never served from the registry path, and the reviewed registry and its static reports stay
+  seed-only.
 
 - Viewer sessions are read-only: every non-GET application request is denied server-side
   (sign-out and active-organization selection stay available), as are launch, onboarding,

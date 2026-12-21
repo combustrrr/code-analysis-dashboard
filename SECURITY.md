@@ -15,7 +15,7 @@ read-only for evidence and sanitized exports, and every membership lifecycle mut
 is appended to the tenant audit stream. Installation-scoped routes are checked against the active
 organization's installation allowlist after the caller's identity is established and before any
 installation-scoped token mint, repository access, admission mutation, or report or storage access
-(the onboarding repository list only filters the caller's own installation inventory), and the last
+(the onboarding repository list only filters the caller's own installation inventory). Every organization uses repository admission and dynamic reports only through its own installation, and the reviewed registry and its static reports stay seed-only; a project ID in the reviewed registry is never served through the dynamic path. The last
 actionable Org Admin cannot be removed. See [ADR-0020](docs/decisions/0020-four-role-rbac-and-viewer-isolation.md).
 
 ## Supported versions

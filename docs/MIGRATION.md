@@ -190,6 +190,21 @@ administration, with no execution-repository requirement); until you roll forwar
 execution repository's collaborator list, installation access and administration rights, and
 organization membership as ADR-0020 describes.
 
+## Organization-scoped admission and reports
+
+No storage migration or Durable Object class is added. The admission index
+(`admitted:{organization}:{installation}:{repository}`) is written on the first admission
+request of an organization, so a repository admitted before this change is not listed in
+`GET /api/organization-projects`. Re-admitting it is not a harmless backfill: `admit` creates a
+new admission generation with a new digest, and stored reports carry the earlier digest, so they
+stay unreadable until the repository is scanned again. The production construction-state reset
+removed earlier admissions, so no backfill is planned; admit repositories after this change and
+the index is written with the admission. Existing admissions, their reports, and the seed
+organization's reviewed registry are otherwise unchanged. Deploy the Worker and verify before the UI. Rolling back restores the seed-only
+project, report, and admission gates, which is the safe direction; the index and its audit
+events are left in place and ignored. See
+[ADR-0021](decisions/0021-organization-scoped-projects-reports-and-admission.md).
+
 ## Frontend route cutover
 
 The authenticated information architecture uses `#/projects`, `#/projects/:projectId`,

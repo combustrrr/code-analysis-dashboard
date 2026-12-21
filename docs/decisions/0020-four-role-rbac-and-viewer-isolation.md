@@ -211,10 +211,11 @@ This slice does not deliver complete enterprise tenancy or private-evidence isol
 Evidence confidentiality, per-organization storage partitioning, and retention are tracked
 separately.
 
-- Only the migrated seed organization has projects, reports, and repository admission. A
-  newly created organization receives `403 organization_project_scope_required` for those
-  routes until organization-scoped admission is delivered under issue #254. Reports and
-  evidence are not partitioned per organization in storage.
+- At the time of this ADR only the migrated seed organization had projects, reports, and
+  repository admission; [ADR-0021](0021-organization-scoped-projects-reports-and-admission.md)
+  later scoped repository admission, dynamic reports, and project listing to every
+  organization's own installations. The reviewed registry stays seed-only, and reports and
+  evidence are still not partitioned per organization in storage.
 - Seed-organization access also requires current repository read access. An invited seed
   member without it does not see the organization until that access exists.
 - Membership `suspended` is recognized and fails closed, but no route suspends or

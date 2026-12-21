@@ -69,7 +69,7 @@ async function body(request,limit,Failure){
   catch(error){if(error instanceof BodyLimitError)throw new Failure(413,error.message,'request_too_large');throw new Failure(400,'Invalid JSON.','invalid_json');}
 }
 
-async function installations(github,token){
+export async function installations(github,token){
   const rows=[];
   for(let page=1;page<=Math.ceil(MAX_INSTALLATIONS/100)||page===1;page++){
     const value=await github(`user/installations?per_page=100&page=${page}`,token),batch=value?.installations;
@@ -79,7 +79,7 @@ async function installations(github,token){
   return{installations:rows.slice(0,MAX_INSTALLATIONS).filter(row=>Number.isSafeInteger(row?.id)&&Number.isSafeInteger(row?.account?.id)&&typeof row?.account?.login==='string'&&['Organization','User'].includes(row?.account?.type)),truncated:rows.length>MAX_INSTALLATIONS};
 }
 
-async function installationRepositories(github,token,installationId){
+export async function installationRepositories(github,token,installationId){
   const rows=[];
   for(let page=1;page<=MAX_REPOSITORY_PAGES;page++){
     const value=await github(`user/installations/${installationId}/repositories?per_page=100&page=${page}`,token),batch=value?.repositories;

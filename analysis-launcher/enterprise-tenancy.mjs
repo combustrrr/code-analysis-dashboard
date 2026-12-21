@@ -6,6 +6,8 @@ const ORG_STATUSES=new Set(['active','suspended']);
 const MEMBERSHIP_STATUSES=new Set(['pending','active','suspended','revoked']);
 const now=()=>new Date().toISOString();
 const SEED_ORGANIZATION_ID='org-code-analysis-dashboard';
+export const MAX_ORGANIZATION_ADMISSIONS=200;
+const ADMISSION_OPERATIONS=new Set(['admit','revoke','delete','forget']);
 
 const seedOrganization=(github_installation_ids=[])=>({id:'org-code-analysis-dashboard',slug:'code-analysis-dashboard',name:'Code Analysis Dashboard',status:'active',github_installation_ids,created_at:now(),updated_at:now(),created_by_user_id:0});
 const validUserId=value=>USER_ID.test(String(value||''))&&Number.isSafeInteger(Number(value))?Number(value):undefined;
@@ -110,6 +112,27 @@ export class EnterpriseTenancyStore{
       if(path==='/admin/audit-events'){
         if(!body.is_platform_admin)return json({error:'platform_admin_required'},403);
         const rows=await storage.list({prefix:'audit:event:'});return json({events:[...rows.entries()].sort(([left],[right])=>left.localeCompare(right)).map(([,value])=>value)});
+      }
+      if(path==='/admission-index/list'||path==='/admission-index/record'){
+        // Tenant-bound index of repositories an organization admitted. The Worker supplies the organization and actor; the stored admission remains the source of truth.
+        const orgId=typeof body.organization_id==='string'?body.organization_id:'';if(!/^org-[a-z0-9-]+$/.test(orgId))return json({error:'invalid_request'},400);
+        const org=await storage.get(`org:id:${orgId}`);if(!org||org.status!=='active')return json({error:'organization_not_found'},404);
+        const allowed=new Set(Array.isArray(org.github_installation_ids)?org.github_installation_ids:[]);
+        if(path==='/admission-index/list'){
+          const rows=await storage.list({prefix:`admitted:${orgId}:`,limit:MAX_ORGANIZATION_ADMISSIONS});
+          return json({entries:[...rows.values()].filter(row=>allowed.has(row.installation_id)).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))||a.repository_id-b.repository_id)});
+        }
+        const actor=validUserId(body.actor_user_id),installation_id=body.installation_id,repository_id=body.repository_id;
+        if(!actor||!ADMISSION_OPERATIONS.has(body.operation)||![installation_id,repository_id].every(value=>Number.isSafeInteger(value)&&value>0))return json({error:'invalid_request'},400);
+        if(!allowed.has(installation_id))return json({error:'installation_not_bound'},403);
+        const key=`admitted:${orgId}:${installation_id}:${repository_id}`,prior=await storage.get(key),timestamp=now();
+        if(body.operation==='forget'){if(prior){await storage.delete(key);await this.audit(storage,'organization_admission_removed',orgId,actor,{installation_id,repository_id});}return json({ok:true});}
+        if(body.operation==='admit'){
+          if(!prior&&(await storage.list({prefix:`admitted:${orgId}:`,limit:MAX_ORGANIZATION_ADMISSIONS})).size>=MAX_ORGANIZATION_ADMISSIONS)return json({error:'admission_limit_reached'},409);
+          await storage.put(key,{organization_id:orgId,installation_id,repository_id,created_at:prior?.created_at||timestamp,updated_at:timestamp,created_by_user_id:prior?.created_by_user_id||actor});
+        }else if(prior)await storage.put(key,{...prior,updated_at:timestamp});
+        await this.audit(storage,'organization_admission_requested',orgId,actor,{operation:body.operation,installation_id,repository_id});
+        return json({ok:true});
       }
       return json({error:'not_found'},404);
     });
