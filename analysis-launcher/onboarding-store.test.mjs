@@ -4,7 +4,7 @@ import {OnboardingStore} from './onboarding-store.mjs';
 
 function store(){
  const values=new Map();
- const storage={get:key=>values.get(key),put:(key,value)=>values.set(key,value),transaction:fn=>fn(storage)};
+ const storage={get:key=>values.get(key),put:(key,value)=>values.set(key,value),deleteAll:()=>values.clear(),deleteAlarm:()=>{},transaction:fn=>fn(storage)};
  return new OnboardingStore({storage});
 }
 const post=(instance,path,body)=>instance.fetch(new Request(`https://store${path}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
@@ -37,4 +37,14 @@ test('repository setup receipt can be purged independently during offboarding',a
  await post(instance,'/setup/put',{setup});
  assert.equal((await post(instance,'/setup/delete',{})).status,200);
  assert.deepEqual(await (await post(instance,'/setup/get',{})).json(),{setup:null});
+});
+
+test('owner reset deletes every onboarding field and requires explicit confirmation',async()=>{
+ const instance=store(),policy={schema_version:'organization-onboarding-policy-v1',installation_id:9},setup={schema_version:'setup-pr-receipt-v1',repository_id:77};
+ await post(instance,'/policy/set',{policy});await post(instance,'/setup/put',{setup});
+ assert.equal((await post(instance,'/operator-reset',{confirm:'wrong'})).status,400);
+ assert.deepEqual(await (await post(instance,'/operator-reset',{confirm:'DELETE_ALL_ONBOARDING_DATA'})).json(),{ok:true,deleted:true});
+ assert.deepEqual(await (await post(instance,'/policy/get',{})).json(),{policy:null});
+ assert.deepEqual(await (await post(instance,'/setup/get',{})).json(),{setup:null});
+ assert.deepEqual(await (await post(instance,'/admission/get',{})).json(),{admission:null,tombstone:null});
 });

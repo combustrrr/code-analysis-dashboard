@@ -62,6 +62,21 @@ the [system overview](architecture/SYSTEM_OVERVIEW.md), with acceptance evidence
 - `OnboardingStore` (migration `v3`) stores installation-level default policies and
   repository-level setup receipts. It stores no installation token or source content.
 
+### Construction-state deletion
+
+When the owner explicitly chooses to discard construction-state onboarding and pending
+analysis work, use the manual `Execution backbone cutover` workflow. The
+`clear-onboarding` operation requires the exact 64-character Durable Object ID from the
+Cloudflare `OnboardingStore` namespace and deletes that object's complete storage after
+an explicit confirmation. It does not delete GitHub setup branches or pull requests,
+R2 reports, Actions artifacts, Worker secrets, sessions, or unrelated Durable Objects.
+
+Use `clear-scheduled-runs` separately. It pauses admission, resets queued/active
+control-plane work and its deduplication indexes, then resumes admission. Completed
+analysis history and published reports remain available; the operation does not delete
+R2 or GitHub Actions artifacts. Do not use the broader `reset` cutover operation unless
+current reports are also intentionally being deleted.
+
 ## Change Rules
 
 1. Change service code, workflows, profiles, or documentation only in this repository.

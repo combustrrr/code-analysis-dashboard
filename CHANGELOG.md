@@ -6,6 +6,9 @@ uses Semantic Versioning.
 
 ## [Unreleased]
 
+- Add owner-confirmed construction-state cleanup for onboarding Durable Object data and
+  queued/active analysis runs without deleting published reports or Actions artifacts.
+
 ### Added
 
 - Added four-role RBAC (`platform_admin`, `org_admin`, `developer`, `viewer`) evaluated by one

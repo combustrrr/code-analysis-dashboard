@@ -272,3 +272,13 @@ For each change, retain the CI run URL and any applicable Pages, Worker, or tool
 promotion run. After deployment, verify the public Pages response and the relevant
 application health/readiness behavior rather than treating a successful build alone as
 production proof.
+
+## Construction-state reset
+
+The manual `Execution backbone cutover` workflow has two owner-approved cleanup
+operations. `clear-onboarding` deletes the complete storage of the exact
+`OnboardingStore` Durable Object ID supplied to the run. `clear-scheduled-runs` pauses
+admission, clears queued/active control-plane work and deduplication indexes, and
+resumes admission. Neither operation deletes published R2 reports or GitHub Actions
+artifacts. The existing `reset` operation is broader and also deletes current reports;
+do not use it for onboarding or pending-run cleanup alone.

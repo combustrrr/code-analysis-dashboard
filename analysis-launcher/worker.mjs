@@ -402,6 +402,17 @@ async function route(request, env, executionContext) {
     return json({schema_version:'source-token-v1',token,repository:admission.repository,repository_id:admission.repository_id,head_sha:row.intent.source_sha});
   }
 
+  if(url.pathname==='/api/internal/onboarding/reset'){
+    if(!workerApiAuthorized(request,env))throw new Failure(401,'Unauthorized onboarding reset access.','unauthorized');
+    if(request.method!=='POST')throw new Failure(405,'Method not allowed.','method_not_allowed');
+    let body;try{body=await request.json();}catch{throw new Failure(400,'Invalid onboarding reset request.','invalid_request');}
+    if(body?.confirm!=='DELETE_ALL_ONBOARDING_DATA'||!/^[0-9a-f]{64}$/i.test(body?.object_id||''))throw new Failure(400,'An exact onboarding object ID and explicit reset confirmation are required.','invalid_request');
+    if(!env.ONBOARDING_STORE)throw new Failure(503,'Onboarding policy storage is unavailable.','onboarding_store_unavailable');
+    const stub=env.ONBOARDING_STORE.get(env.ONBOARDING_STORE.idFromString(body.object_id));
+    const response=await stub.fetch(new Request('https://onboarding/operator-reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:body.confirm})}));
+    return response;
+  }
+
   if(url.pathname.startsWith('/api/internal/queue/')){
     if(!workerApiAuthorized(request,env))throw new Failure(401,'Unauthorized queue access.','unauthorized');
     if(request.method!=='POST')throw new Failure(405,'Method not allowed.','method_not_allowed');

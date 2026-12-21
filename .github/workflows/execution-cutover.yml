@@ -11,6 +11,12 @@ on:
           - pause
           - reset
           - resume
+          - clear-scheduled-runs
+          - clear-onboarding
+      onboarding_object_id:
+        description: Exact 64-character OnboardingStore object ID for clear-onboarding
+        required: false
+        type: string
 permissions: {}
 concurrency:
   group: execution-backbone-cutover
@@ -26,6 +32,7 @@ jobs:
           OPERATION: ${{ inputs.operation }}
           WORKER_API_TOKEN: ${{ secrets.WORKER_API_TOKEN }}
           WORKER_URL: ${{ vars.WORKER_URL }}
+          ONBOARDING_OBJECT_ID: ${{ inputs.onboarding_object_id }}
         run: |
           set -euo pipefail
           case "$OPERATION" in
@@ -47,6 +54,24 @@ jobs:
               curl --fail --silent --show-error --request POST \
                 --header "Authorization: Bearer ${WORKER_API_TOKEN}" --header 'Content-Type: application/json' \
                 --data '{}' "${WORKER_URL}/api/internal/queue/resume" | tee operation-result.json
+              ;;
+            clear-scheduled-runs)
+              body='{"reason":"Owner-requested construction-state reset: queued and active analysis runs are being cleared. Reports and GitHub Actions artifacts remain untouched."}'
+              curl --fail --silent --show-error --request POST \
+                --header "Authorization: Bearer ${WORKER_API_TOKEN}" --header 'Content-Type: application/json' \
+                --data "$body" "${WORKER_URL}/api/internal/queue/pause" | tee queue-pause.json
+              curl --fail --silent --show-error --request POST \
+                --header "Authorization: Bearer ${WORKER_API_TOKEN}" --header 'Content-Type: application/json' \
+                --data '{}' "${WORKER_URL}/api/internal/queue/reset" | tee queue-reset.json
+              curl --fail --silent --show-error --request POST \
+                --header "Authorization: Bearer ${WORKER_API_TOKEN}" --header 'Content-Type: application/json' \
+                --data '{}' "${WORKER_URL}/api/internal/queue/resume" | tee queue-resume.json
+              ;;
+            clear-onboarding)
+              body=$(jq -n --arg object_id "$ONBOARDING_OBJECT_ID" '{confirm:"DELETE_ALL_ONBOARDING_DATA",object_id:$object_id}')
+              curl --fail --silent --show-error --request POST \
+                --header "Authorization: Bearer ${WORKER_API_TOKEN}" --header 'Content-Type: application/json' \
+                --data "$body" "${WORKER_URL}/api/internal/onboarding/reset" | tee onboarding-reset.json
               ;;
             *) exit 2 ;;
           esac
