@@ -9,6 +9,7 @@ Runbooks and maintenance procedures for the deployed service.
 | Repository setup and launch | [Repository application](REPOSITORY_APPLICATION.md) |
 | Continuous integration and delivery | [CI and CD](CI-CD.md) |
 | Acceptance state and remaining limitations | [Production readiness](PRODUCTION_READINESS.md) |
+| Enterprise tenancy handover, live-check status, and priorities | [Post-merge handoff](POST_MERGE_HANDOFF.md) |
 | Versioned releases, attestations, and rollback | [Releases](RELEASES.md) |
 | Scanner updates, maintenance outcomes, SLOs, and triage | [Scanner maintenance](SCANNER-MAINTENANCE.md) |
 | Secret management and rotation | [Secret management](SECRET-MANAGEMENT.md) |
