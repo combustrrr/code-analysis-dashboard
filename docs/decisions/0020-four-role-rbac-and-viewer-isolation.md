@@ -275,6 +275,10 @@ is not deleted or migrated back.
   runs only on a request where the user is allowlisted or currently has repository read access;
   without that, the stored row is left as it is and is inert because the user is excluded from
   the context.
+- After rolling forward again, re-check every active member's role and repair it through the
+  audited role route where necessary. In particular, re-check `platform_admin` rows and every
+  member first observed during the rollback; do not assume the new Worker has retroactively
+  corrected rows that received no request while 1A was active.
 
 **Reverting removes**:
 
@@ -287,6 +291,9 @@ is not deleted or migrated back.
 - the member invite, assign, role, and revoke routes and the Members page. Memberships can
   no longer be managed, and a `pending` invitation is simply not active;
 - the last-admin and Platform Admin demotion logic.
+- the new role protection on BYOK slot-status reads. A collaborator with `pull` access to the
+  execution repository may read slot status again under 1A, so disable or restrict BYOK before
+  rollback and keep that precaution in place until the role gates are restored and re-checked.
 
 **Left in place and not interpreted by 1A**: memberships (including `pending`, `org_admin`, and
 `viewer`), the new audit event types, `repository_access`, `platform_admin_demoted_at`, and
