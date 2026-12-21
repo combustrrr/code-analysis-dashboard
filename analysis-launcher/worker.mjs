@@ -242,7 +242,7 @@ async function bootstrapSession(env,session,row){
  else if(cached&&cached.until>Date.now()&&organization.active_organization_id)registry=cached.value;
  else if(authorized.authorization.capabilities.read&&organization.active_organization_id){const registryResponse=await applicationApi(new Request('https://worker/api/projects',{headers:{Authorization:`Bearer ${session.handle}`}}),env,{...session,capabilities:authorized.authorization.capabilities,tenant_launch_allowed:allowsRole(organization.is_platform_admin?'platform_admin':organization.role,'launch')},helpers);if(!registryResponse?.ok)throw new Failure(registryResponse?.status||503,'Configured projects could not be loaded.','target_registry_unavailable');registry=await registryResponse.json();projectRegisters.set(cacheKey,{value:registry,until:Date.now()+PROJECT_REGISTER_CACHE_MS});if(projectRegisters.size>64)projectRegisters.delete(projectRegisters.keys().next().value);}
  else registry={schema_version:'project-register-v1',checked_at:new Date().toISOString(),refresh_after_seconds:90,summary:{projects:0,preparing:0,analyzing:0,needs_attention:0},execution_repository:{id:Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID),full_name:env.ANALYSIS_REPOSITORY},can_launch:false,can_configure:false,capabilities:{launch:false,configure:false},projects:[]};
- if(registry&&!organization.is_platform_admin){const launchAllowed=allowsRole(organization.role,'launch');registry={...registry,can_launch:launchAllowed,capabilities:{...registry.capabilities,launch:launchAllowed}};}
+ if(registry&&!organization.is_platform_admin&&platformProjectOrg&&authorized.authorization.capabilities.read){const launchAllowed=allowsRole(organization.role,'launch');registry={...registry,can_launch:launchAllowed,capabilities:{...registry.capabilities,launch:launchAllowed}};}
  return bootstrapDocument(session.handle,{...authorized,authorization:{...authorized.authorization,role:authorized.authorization.role}}, {id:Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID),full_name:env.ANALYSIS_REPOSITORY},registry,{is_platform_admin:organization.is_platform_admin,organizations:organization.organizations,active_organization_id:organization.active_organization_id,active_organization:organization.active_organization,organization_role:organization.role});
 }
 export function coordinatorDispatchRequest(requestId,sourceSha,scanSlot,toolingSha){
@@ -587,7 +587,7 @@ async function route(request, env, executionContext) {
     if(!limited.ok)throw new Failure(503,'Audit download limits are temporarily unavailable.','audit_export_unavailable');
     return auditReportExport(request,env);
   }
-  let authorizedSessionRow=sessionRow;
+  let authorizedSessionRow=effectiveSessionRow;
   if (restricted(env) || url.pathname === '/api/session' || (reportPath(url.pathname) && privateReports(env))) {
     const live=request.method!=='GET'||url.pathname==='/api/session';authorizedSessionRow=live||!authorizationFresh(effectiveSessionRow,Number(env.ANALYSIS_REPOSITORY_ID||EXECUTION_REPOSITORY_ID))?await authorizeSession(env,session,effectiveSessionRow):effectiveSessionRow;
     if (request.method === 'GET' && url.pathname === '/api/session') {const value=authorizedSessionRow.authorization;return json({login:value.login,user_id:value.user_id,role:value.role,capabilities:value.capabilities,verified_at:new Date(value.verified_at).toISOString()});}

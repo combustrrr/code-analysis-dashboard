@@ -12,8 +12,10 @@ permissions and client-supplied role or organization values cannot change an exi
 member's role (the seed organization enrolls a first-seen user once, from their repository
 permission, and the stored role governs afterwards); suspended and revoked memberships fail closed. Viewer sessions are
 read-only for evidence and sanitized exports, and every membership lifecycle mutation
-is appended to the tenant audit stream. Installation-scoped routes are bound to the active
-organization's installation allowlist before any installation-scoped GitHub, token, or storage access, and the last
+is appended to the tenant audit stream. Installation-scoped routes are checked against the active
+organization's installation allowlist after the caller's identity is established and before any
+installation-scoped token mint, repository access, admission mutation, or report or storage access
+(the onboarding repository list only filters the caller's own installation inventory), and the last
 actionable Org Admin cannot be removed. See [ADR-0020](docs/decisions/0020-four-role-rbac-and-viewer-isolation.md).
 
 ## Supported versions

@@ -140,9 +140,12 @@ it instead). Also have a Platform Admin promote the intended seed administrators
 after deploying, because earlier seed members were stored as `developer`; see
 [ADR-0020](../decisions/0020-four-role-rbac-and-viewer-isolation.md). Installation-scoped routes (onboarding, admission, and report reads that carry
 `installation_id`) additionally require the installation to be in the active organization's
-server-resolved allowlist and otherwise return `403 organization_installation_scope_required`
-before any installation-scoped GitHub, token, admission-store, or report-storage access (the
-caller's own identity and execution-repository authorization checks can occur earlier). A Platform Admin removed from the allowlist loses
+server-resolved allowlist and otherwise return `403 organization_installation_scope_required`.
+The caller's identity is established first (the session, and for onboarding the caller's own GitHub
+identity read); the installation scope is checked after that and before any installation-scoped
+token mint, repository access, admission mutation, or report or R2 access. The onboarding repository
+list is the one exception in shape: it reads only the caller's own installation inventory and filters
+it to the allowlist. A Platform Admin removed from the allowlist loses
 authority on the next request, and the stored seed role is demoted once to `viewer` with an audit
 event. See
 [ADR-0019](../decisions/0019-enterprise-tenancy-and-platform-admin-control-plane.md)
