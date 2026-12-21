@@ -9,6 +9,12 @@ export class OnboardingStore{
     if(request.method!=='POST')return json({error:'not_found'},404);
     let body;try{body=await request.json();}catch{return json({error:'invalid_request'},400);}
     const path=new URL(request.url).pathname;
+    if(path==='/operator-reset'){
+      if(body?.confirm!=='DELETE_ALL_ONBOARDING_DATA')return json({error:'confirmation_required'},400);
+      await this.state.storage.deleteAll();
+      await this.state.storage.deleteAlarm();
+      return json({ok:true,deleted:true});
+    }
     return this.state.storage.transaction(async storage=>{
       const current=(await storage.get(KEY))||empty();
       if(path==='/policy/get')return json({policy:current.policy});
