@@ -102,6 +102,13 @@ uses Semantic Versioning.
   bypass strict validation, and ensured retained model text passes the same zero-leakage
   sanitizer used for prompts and logs.
 
+### Fixed
+
+- Install the hash-locked scanner dependency set in the coordinator `publish` job before it runs the publication
+  service. `finding_trust` began importing `jsonschema` (#524), so publication crashed with `ModuleNotFoundError`
+  and every otherwise valid analysis was recorded as `publication_status: failure` and never published. A regression
+  test now pins the install step and that every third-party import reachable from the publication entrypoint is locked.
+
 ### Changed
 
 - Present organization onboarding, admission, repository listing, and reports as one coherent flow: an admitted repository
