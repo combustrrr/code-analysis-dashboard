@@ -157,6 +157,9 @@ uses Semantic Versioning.
 
 ### Fixed
 
+- Close a tooling rollout PR once the default branch has advanced past its pin and open a fresh
+  one, so a left-over rollout no longer blocks every later promotion; the blocked promotion
+  left analyses failing with `workflow_provenance_invalid`.
 - Allowed the protected tooling-promotion reconciler to accept a one-file managed update
   when regenerated portfolio audit files are already byte-identical.
 

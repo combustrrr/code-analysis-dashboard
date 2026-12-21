@@ -153,6 +153,13 @@ digest. Scanner, source-snapshot, and publisher checkouts remain pinned to the r
 immutable `tooling_sha`. A configuration-only promotion can advance the default-branch
 SHA without changing executable identity; an unpromoted executable change leaves the
 durable request unexecuted for recovery rather than weakening provenance.
+A rollout PR is pinned to the default-branch head it was created from. When the default
+branch advances before that PR merges (for example when the 30-minute wait expires), the
+reconciler closes the superseded PR and opens a fresh one for the new head; it never merges
+or edits a rollout whose pin is not the current head, and the immutable rollout branch and
+approved tags are left in place. Before this behavior a left-over rollout PR stopped every
+later reconciliation with a review-required error, so executable changes were never promoted
+and analyses failed with `workflow_provenance_invalid`.
 The isolated `approved_ref` reconciliation job verifies the already-adopted pin before
 candidate scanner benchmarks run, so a failed candidate cannot remove or advance the
 last known-good runtime ref. It may create a missing lightweight tag but never updates or

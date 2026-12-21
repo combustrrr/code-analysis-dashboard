@@ -15,6 +15,7 @@ from scripts.code_analysis.promote_tooling import (
     expected_changed_files,
     ensure_approved_ref,
     replacement,
+    supersede_stale_rollouts,
 )
 from scripts.code_analysis.scanner_catalog import identity as scanner_catalog_identity
 
@@ -47,6 +48,24 @@ class PromotionTests(unittest.TestCase):
             PROJECTS_FILE: '{"tooling_sha":"new"}\n',
         }
         self.assertEqual(expected_changed_files(current, expected), {PROJECTS_FILE})
+
+    def test_a_rollout_pinned_to_an_older_head_is_closed_not_left_to_wedge_reconciliation(self):
+        current,older='c'*40,'a'*40
+        stale={'number':527,'head':{'ref':'tooling-rollout/'+older}}
+        fresh={'number':540,'head':{'ref':'tooling-rollout/'+current}}
+        calls=[]
+        def api(path,body=None,method=None):
+            calls.append((path,body,method))
+            return {}
+        self.assertEqual(supersede_stale_rollouts(api,[stale,fresh],current),[fresh])
+        self.assertEqual(calls,[('pulls/527',{'state':'closed'},'PATCH')])
+        calls.clear()
+        self.assertEqual(supersede_stale_rollouts(api,[fresh],current),[fresh])
+        self.assertEqual(supersede_stale_rollouts(api,[],current),[])
+        self.assertEqual(calls,[])
+        with self.assertRaisesRegex(ValueError,'Unrecognized rollout branch'):
+            supersede_stale_rollouts(api,[{'number':1,'head':{'ref':'tooling-rollout/main'}}],current)
+        self.assertEqual(calls,[])
 
     def test_managed_file_comparison_rejects_incomplete_inputs(self):
         with self.assertRaises(ValueError):
