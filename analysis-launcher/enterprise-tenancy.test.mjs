@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {EnterpriseTenancyStore,platformAdminIds} from './enterprise-tenancy.mjs';
+import {EnterpriseTenancyStore,MAX_ORGANIZATION_ADMISSIONS,platformAdminIds} from './enterprise-tenancy.mjs';
 import {allowsRole,ROLE_POLICY} from './authorization-policy.mjs';
 
 function store(){const values=new Map(),storage={get:key=>values.get(key),put:(key,value)=>values.set(key,value),delete:key=>values.delete(key),list:async({prefix}={})=>new Map([...values].filter(([key])=>!prefix||key.startsWith(prefix))),transaction:async fn=>fn(storage)};return {do:new EnterpriseTenancyStore({storage}),storage};}
@@ -90,4 +90,27 @@ test('installation ownership is resolved from organization records that predate 
  const conflict=await post(second.do,'/admin/organizations/create',{is_platform_admin:true,actor_user_id:1,slug:'claims-ten',name:'Claims Ten',github_installation_ids:[10],initial_org_admin_github_user_id:74,initial_org_admin_github_login:'member'});
  assert.equal(conflict.status,409);assert.equal((await conflict.json()).error,'installation_exists');assert.equal(await second.storage.get('installation:10'),'org-legacy-one');
  const free=await post(second.do,'/admin/organizations/create',{is_platform_admin:true,actor_user_id:1,slug:'claims-eleven',name:'Claims Eleven',github_installation_ids:[11],initial_org_admin_github_user_id:74,initial_org_admin_github_login:'member'});assert.equal(free.status,201);
+});
+
+test('the organization admission index is tenant-bound, installation-bound, audited, and bounded',async()=>{
+ const {do:d}=store(),create=async(slug,installation,admin)=>(await(await post(d,'/admin/organizations/create',{is_platform_admin:true,actor_user_id:1,slug,name:slug,github_installation_ids:[installation],initial_org_admin_github_user_id:admin,initial_org_admin_github_login:`owner-${admin}`})).json()).organization.id;
+ const orgA=await create('acme',501,74),orgB=await create('beta',502,84),record=(org,body)=>post(d,'/admission-index/record',{organization_id:org,actor_user_id:74,installation_id:501,repository_id:42,operation:'admit',...body}),list=async org=>(await(await post(d,'/admission-index/list',{organization_id:org})).json()).entries;
+ assert.equal((await record(orgA,{})).status,200);assert.deepEqual((await list(orgA)).map(row=>[row.organization_id,row.installation_id,row.repository_id,row.created_by_user_id]),[[orgA,501,42,74]]);
+ assert.deepEqual(await list(orgB),[],'another organization never sees the entry');
+ assert.equal((await record(orgB,{})).status,403,'an installation outside the organization allowlist is refused');assert.deepEqual(await list(orgB),[]);
+ for(const bad of [{installation_id:'501'},{repository_id:0},{repository_id:1.5},{operation:'admin'},{actor_user_id:0}])assert.equal((await record(orgA,bad)).status,400,JSON.stringify(bad));
+ assert.equal((await post(d,'/admission-index/record',{organization_id:'org-missing',actor_user_id:74,installation_id:501,repository_id:42,operation:'admit'})).status,404);
+ const before=(await list(orgA))[0];assert.equal((await record(orgA,{operation:'revoke'})).status,200);const after=(await list(orgA))[0];assert.equal(after.created_at,before.created_at);assert.equal(after.created_by_user_id,74);
+ assert.equal((await record(orgA,{operation:'forget'})).status,200);assert.deepEqual(await list(orgA),[]);
+ const audit=(await(await post(d,'/admin/audit-events',{is_platform_admin:true})).json()).events.filter(event=>event.type.startsWith('organization_admission_'));
+ assert.deepEqual(audit.map(event=>[event.type,event.organization_id,event.actor_user_id,event.details.operation||null]),[['organization_admission_requested',orgA,74,'admit'],['organization_admission_requested',orgA,74,'revoke'],['organization_admission_removed',orgA,74,null]]);
+});
+
+test('the organization admission index is bounded and refuses a suspended organization',async()=>{
+ const {do:d}=store(),created=await(await post(d,'/admin/organizations/create',{is_platform_admin:true,actor_user_id:1,slug:'acme',name:'Acme',github_installation_ids:[501],initial_org_admin_github_user_id:74,initial_org_admin_github_login:'owner'})).json(),org=created.organization.id;
+ for(let repository=1;repository<=MAX_ORGANIZATION_ADMISSIONS;repository++)assert.equal((await post(d,'/admission-index/record',{organization_id:org,actor_user_id:74,installation_id:501,repository_id:repository,operation:'admit'})).status,200);
+ const full=await post(d,'/admission-index/record',{organization_id:org,actor_user_id:74,installation_id:501,repository_id:MAX_ORGANIZATION_ADMISSIONS+1,operation:'admit'});assert.equal(full.status,409);assert.equal((await full.json()).error,'admission_limit_reached');
+ assert.equal((await post(d,'/admission-index/record',{organization_id:org,actor_user_id:74,installation_id:501,repository_id:7,operation:'admit'})).status,200,'an already indexed repository is idempotent at the limit');
+ assert.equal((await post(d,'/admin/organizations/status',{is_platform_admin:true,actor_user_id:1,organization_id:org,status:'suspended'})).status,200);
+ assert.equal((await post(d,'/admission-index/list',{organization_id:org})).status,404);assert.equal((await post(d,'/admission-index/record',{organization_id:org,actor_user_id:74,installation_id:501,repository_id:7,operation:'admit'})).status,404);
 });

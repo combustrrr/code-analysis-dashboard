@@ -55,7 +55,7 @@ export function canonicalReportTarget(manifest) {
     (id && manifest.targets.find(target => target.canonical_target_id === id)) ||
     (manifest.targets.length === 1 ? manifest.targets[0] : null);
 }
-export async function publicReports(request,env,{authorizeProject}={}) {
+export async function publicReports(request,env,{authorizeProject,admissionOnly=false}={}) {
   const url = new URL(request.url);
   if (request.method !== 'GET' || !['/api/public/scans','/api/public/manifest','/api/public/asset','/api/public/threat-report','/api/public/report-bootstrap'].includes(url.pathname)) return null;
   const repository = url.searchParams.get('repository');
@@ -68,7 +68,7 @@ export async function publicReports(request,env,{authorizeProject}={}) {
     if(document!==null&&!['project-overview.json','coverage.json','findings-catalog.json','report.json'].includes(document))return Response.json({error:'Invalid initial report document.'},{status:400});
     let admission,admissionChecked=false;
     const authorizeOnce=authorizeProject?async value=>{if(!admissionChecked){admission=await authorizeProject(value);admissionChecked=true;}return admission;}:undefined;
-    const options={authorizeProject:authorizeOnce};
+    const options={authorizeProject:authorizeOnce,admissionOnly};
     const nested=pathname=>{const nestedUrl=new URL(url);nestedUrl.pathname=pathname;nestedUrl.searchParams.delete('initial_document');return new Request(nestedUrl);};
     const scansUrl=nested('/api/public/scans');
     const scansResponse=await publicReports(scansUrl,env,options);if(!scansResponse?.ok)return scansResponse;
@@ -136,7 +136,7 @@ export async function publicReports(request,env,{authorizeProject}={}) {
     const token=await mintToken();if(token)headers.Authorization=`Bearer ${token}`;
     const repo = await github('repos/'+repository);
     if(repo.private) return Response.json({error:'Private reports are not supported.'},{status:403});
-    const config=await projectConfig(repo),configured=config.projects.some(p=>String(p.id)===project),admission=configured?null:await authorizeProject?.({project,repository:repo.full_name});
+    const config=await projectConfig(repo),configured=!admissionOnly&&config.projects.some(p=>String(p.id)===project),admission=configured?null:await authorizeProject?.({project,repository:repo.full_name});
     if(!configured&&!admission) return Response.json({error:'Report project is unavailable.'},{status:404,headers:{'Cache-Control':'no-store'}});
     
     if (!env.ANALYSIS_REPORTS) throw new ReportFailure('Storage binding not configured.', 500, 'storage_not_configured');

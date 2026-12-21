@@ -92,7 +92,11 @@ organization's server-resolved allowlist (`403 organization_installation_scope_r
 allowlist comes from `LEGACY_GITHUB_INSTALLATION_IDS`, which must be set before deploying; see
 [ADR-0020](../decisions/0020-four-role-rbac-and-viewer-isolation.md)).
 That scope is separate from the static registry and is the only authority for dynamic
-strict-v6 dispatch and report access.
+strict-v6 dispatch and report access. Every organization reaches admission and dynamic reports
+through its own installation only ([ADR-0021](../decisions/0021-organization-scoped-projects-reports-and-admission.md));
+the reviewed registry and its static reports stay with the seed organization, and
+`GET /api/organization-projects` lists the active organization's admitted repositories that the
+caller can still reach through GitHub.
 
 Targets are selected as default branch, named branch, open same-repository pull request,
 or full 40-character commit SHA. GitHub resolves each value under the selected

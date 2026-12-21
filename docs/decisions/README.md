@@ -26,6 +26,7 @@ current structure.
 | [ADR-0018](0018-finding-evidence-state-and-gate-eligibility.md) | Accepted | Separate scanner observations from reviewed findings and use one fail-closed gate predicate |
 | [ADR-0019](0019-enterprise-tenancy-and-platform-admin-control-plane.md) | Accepted | Bind sessions to durable tenant membership and bootstrap Platform Admin only from numeric GitHub IDs |
 | [ADR-0020](0020-four-role-rbac-and-viewer-isolation.md) | Accepted | Centralize four-role authorization, revoke pull-based launch authority, and isolate viewers |
+| [ADR-0021](0021-organization-scoped-projects-reports-and-admission.md) | Accepted | Scope repository admission, dynamic reports, and project listing to the active organization's installations |
 
 Use [ADR-0000](0000-template.md) as the template for new decisions. Follow the process
 in [documentation governance](../governance/DOCUMENTATION.md).

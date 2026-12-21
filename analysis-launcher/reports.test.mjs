@@ -98,3 +98,14 @@ test('report project IDs must exist in the execution configuration',async()=>{
  const original=globalThis.fetch;let reads=0;globalThis.fetch=githubFor('owner/configured');
  try{const response=await publicReports(new Request(`https://worker.example/api/public/manifest?repository=owner/configured&project_id=2&scan_key=${scanKey}`),{ANALYSIS_REPORTS:{get:async()=>{reads++;return null;}}});assert.equal(response.status,404);assert.equal(reads,0);}finally{globalThis.fetch=original;}
 });
+
+test('an admission-only caller can never read a configured registry project through the dynamic report path',async()=>{
+ const original=globalThis.fetch;globalThis.fetch=githubFor('owner/configured');
+ try{
+  for(const admissionOnly of [false,true]){
+   let reads=0,authorized=0;const response=await publicReports(new Request(`https://worker.example/api/public/manifest?repository=owner/configured&project_id=1&scan_key=${scanKey}`),{ANALYSIS_REPORTS:{get:async()=>{reads++;return null;}}},{authorizeProject:async()=>{authorized++;return null;},admissionOnly});
+   if(admissionOnly){assert.equal(response.status,404);assert.equal(authorized,1,'a configured project id is authorized as an admission, never as registry');assert.equal(reads,0);}
+   else assert.equal(authorized,0,'the seed registry path is unchanged');
+  }
+ }finally{globalThis.fetch=original;}
+});

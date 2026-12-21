@@ -11,7 +11,7 @@ import {OnboardingStore} from './onboarding-store.mjs';
 import {EXECUTION_REPOSITORY, EXECUTION_REPOSITORY_ID} from './target-registry.mjs';
 import {authErrorDocument,authRoutePaths,authorizationFresh,bootstrapDocument} from './auth-routes.mjs';
 import {admissionStoreKey,verifyAdmission} from './repository-admission.mjs';
-import {repositoryFor} from './onboarding-api.mjs';
+import {installationRepositories,installations,repositoryFor} from './onboarding-api.mjs';
 import {publishPrRatchetFeedback} from './pr-ratchet-feedback.mjs';
 import {EnterpriseTenancyStore,isPlatformAdmin} from './enterprise-tenancy.mjs';
 import {ADMISSION_SCOPED_ROUTES,allowsRole,installationAllowed} from './authorization-policy.mjs';
@@ -199,6 +199,42 @@ async function onboardingStoreRequest(env,key,path,body){
  if(!env.ONBOARDING_STORE)throw new Failure(503,'Onboarding policy storage is unavailable.','onboarding_store_unavailable');
  const stub=env.ONBOARDING_STORE.get(env.ONBOARDING_STORE.idFromName(key));
  return stub.fetch(new Request(`https://onboarding${path}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
+}
+// A Worker request may make at most 50 subrequests. A stale session spends up to about nine before this function runs (session,
+// tenant context, index list, and re-authorization), and a GitHub retry costs one more, so the listing budget leaves that headroom. One request lists the caller's installations, each distinct installation
+// costs one to three inventory pages, and each repository costs one live read plus one admission read, so the list is bounded
+// by a subrequest budget and says when it was truncated instead of silently dropping entries.
+const MAX_ORGANIZATION_PROJECTS=100,ORGANIZATION_PROJECT_SUBREQUESTS=36;
+async function organizationProjects(env,session,organizationId){
+  const listed=await enterpriseRequest(env,'/admission-index/list',{organization_id:organizationId});
+  if(!listed.ok)throw new Failure(503,'Organization projects are unavailable.','organization_projects_unavailable');
+  const candidates=((await listed.json().catch(()=>({}))).entries||[]).filter(entry=>installationAllowed(session,entry.installation_id)).slice(0,MAX_ORGANIZATION_PROJECTS);
+  let budget=ORGANIZATION_PROJECT_SUBREQUESTS,truncated=false;const inventories=new Map(),selected=[];
+  if(candidates.length){
+    let accessible;budget-=1;try{accessible=(await installations(github,session.token)).installations;}catch{throw new Failure(503,'Organization projects are unavailable.','organization_projects_unavailable');}
+    for(const entry of candidates){
+      if(!inventories.has(entry.installation_id)){
+        if(!accessible.some(value=>value.id===entry.installation_id)){inventories.set(entry.installation_id,null);}
+        else if(budget<5){truncated=true;continue;}
+        else{try{const value=await installationRepositories(github,session.token,entry.installation_id);budget-=3;inventories.set(entry.installation_id,new Map(value.repositories.map(repository=>[repository.id,repository])));}catch{budget-=3;inventories.set(entry.installation_id,null);}}
+      }
+      if(!inventories.get(entry.installation_id)?.has(entry.repository_id))continue;
+      if(budget<2){truncated=true;continue;}
+      budget-=2;selected.push(entry);
+    }
+  }
+  const projects=[];let failed=false;
+  for(let index=0;index<selected.length;index+=8)projects.push(...await Promise.all(selected.slice(index,index+8).map(async entry=>{
+    try{
+      const known=inventories.get(entry.installation_id).get(entry.repository_id),live=await github(`repositories/${entry.repository_id}`,session.token);
+      if(live?.id!==entry.repository_id||live.full_name?.toLowerCase()!==known.full_name?.toLowerCase()||!live.permissions?.pull)return null;
+      const stored=await onboardingStoreRequest(env,admissionStoreKey(entry.installation_id,entry.repository_id),'/admission/get',{}),admission=(await stored.json()).admission;
+      if(!admission||!(await verifyAdmission(admission))||admission.repository_id!==live.id||admission.repository!==live.full_name)return null;
+      return{id:String(live.id),repository:live.full_name,installation_id:entry.installation_id,admission_status:admission.status,updated_at:entry.updated_at};
+    }catch{failed=true;return null;}
+  })));
+  if(failed)truncated=true;
+  return{schema_version:'organization-projects-v1',organization_id:organizationId,truncated,projects:projects.filter(Boolean)};
 }
 async function enterpriseRequest(env,path,body){
  if(!env.ENTERPRISE_TENANCY)throw new Failure(503,'Tenant control-plane storage is unavailable.','enterprise_store_unavailable');
@@ -568,13 +604,15 @@ async function route(request, env, executionContext) {
   const tenantRole=tenant.is_platform_admin?'platform_admin':tenant.role;
   session.tenant_launch_allowed=allowsRole(tenantRole,'launch');session.tenant_onboard_allowed=allowsRole(tenantRole,'onboard');
   if(!tenant.is_platform_admin&&!tenant.active_organization_id)throw new Failure(403,'Select an active organization before opening the workspace.','organization_context_required');
-  if(reportPath(url.pathname)&&tenant.active_organization_id!=='org-code-analysis-dashboard')throw new Failure(403,'This report is not bound to the active organization.','organization_project_scope_required');
-  if((/^\/api\/(projects?|project-|report-export|reports?)/.test(url.pathname)||reportPath(url.pathname))&&(!tenant.active_organization_id||tenant.active_organization_id!=='org-code-analysis-dashboard'))throw new Failure(403,'This project is not bound to the active organization.','organization_project_scope_required');
+  const seedOrganization=tenant.active_organization_id==='org-code-analysis-dashboard';
+  // The reviewed project registry and its static reports belong to the seed organization. Every other organization reaches reports only through an admitted repository on its own installation.
+  if(reportPath(url.pathname)&&!seedOrganization&&!/^[1-9][0-9]{0,15}$/.test(url.searchParams.get('installation_id')||''))throw new Failure(403,'This report is not bound to the active organization.','organization_project_scope_required');
+  if(/^\/api\/(projects?|project-|report-export|reports?)/.test(url.pathname)&&!seedOrganization)throw new Failure(403,'This project is not bound to the active organization.','organization_project_scope_required');
   if(tenantRole==='viewer'&&request.method!=='GET')throw new Failure(403,'Viewer access is read-only.','role_forbidden');
   if(url.pathname.startsWith('/api/onboarding/')&&!allowsRole(tenantRole,'onboard'))throw new Failure(403,'Organization onboarding requires administrator access.','role_forbidden');
   if(url.pathname==='/api/project-ai-governance'&&!tenant.is_platform_admin&&!allowsRole(tenant.role,'manageMembers'))throw new Failure(403,'Organization administrator access is required for BYOK access.','role_forbidden');
   if(url.pathname.startsWith('/api/admission/')){
-    if(!tenant.active_organization_id||tenant.active_organization_id!=='org-code-analysis-dashboard')throw new Failure(403,'Repository admission is not bound to the active organization.','organization_project_scope_required');
+    if(!tenant.active_organization_id)throw new Failure(403,'Select an active organization before using repository admission.','organization_context_required');
     if(url.pathname==='/api/admission/lifecycle'&&!allowsRole(tenant.role,'onboard')&&!tenant.is_platform_admin)throw new Failure(403,'Organization administrator access is required for admission changes.','role_forbidden');
     if(['/api/admission/preview','/api/admission/launch'].includes(url.pathname)&&!allowsRole(tenant.role,'launch')&&!tenant.is_platform_admin)throw new Failure(403,'Explicit tenant launch authority is required.','role_forbidden');
   }
@@ -584,6 +622,22 @@ async function route(request, env, executionContext) {
     let requestedInstallation=url.searchParams.get('installation_id');
     if(request.method==='POST'){try{requestedInstallation=JSON.parse(new TextDecoder().decode(await readBody(request.clone(),resolveLimit(env.MAX_ONBOARDING_BYTES,DEFAULT_LIMITS.onboarding))))?.installation_id;}catch{requestedInstallation=undefined;}}
     if(!installationAllowed(session,requestedInstallation))throw new Failure(403,'This installation is not bound to the active organization.','organization_installation_scope_required');
+  }
+  let lifecycleIndex;
+  if(request.method==='POST'&&url.pathname==='/api/admission/lifecycle'){
+    // Record the organization's admission request (audited, bounded) before the repository-administration check inside the facade; the stored admission stays the source of truth for what is listed.
+    let input;try{input=JSON.parse(new TextDecoder().decode(await readBody(request.clone(),resolveLimit(env.MAX_ONBOARDING_BYTES,DEFAULT_LIMITS.onboarding))));}catch{input=undefined;}
+    const installation_id=Number(input?.installation_id),repository_id=Number(input?.repository_id);
+    if(['admit','revoke','delete'].includes(input?.operation)&&Number.isSafeInteger(installation_id)&&installation_id>0&&Number.isSafeInteger(repository_id)&&repository_id>0){
+      lifecycleIndex={operation:input.operation,installation_id,repository_id};
+      // Revoke and delete are safety actions: a control-plane outage must not block them, so only an admit fails closed on the index.
+      const recorded=await enterpriseRequest(env,'/admission-index/record',{organization_id:tenant.active_organization_id,actor_user_id:session.user_id,...lifecycleIndex}).catch(error=>{if(lifecycleIndex.operation==='admit')throw error;return{ok:true};});
+      if(!recorded.ok&&lifecycleIndex.operation==='admit'){const value=await recorded.json().catch(()=>({}));throw new Failure(recorded.status===409?409:recorded.status===403?403:503,'The organization admission could not be recorded.',value.error||'admission_index_unavailable');}
+    }
+  }
+  if(request.method==='GET'&&url.pathname==='/api/organization-projects'){
+    if(!tenant.active_organization_id)throw new Failure(403,'Select an active organization before listing projects.','organization_context_required');
+    return json(await organizationProjects(env,session,tenant.active_organization_id),200,{'Cache-Control':'no-store'});
   }
   if(reportPath(url.pathname)){const requestedInstallation=Number(url.searchParams.get('installation_id'));if(Number.isSafeInteger(requestedInstallation)&&requestedInstallation>0&&!installationAllowed(session,requestedInstallation))throw new Failure(403,'This installation is not bound to the active organization.','organization_installation_scope_required');}
   if(['/api/project-launch','/api/project-launch-fast'].includes(url.pathname)&&!allowsRole(tenantRole,'launch'))throw new Failure(403,'Scan launch requires an active developer or administrator membership.','role_forbidden');
@@ -626,10 +680,13 @@ async function route(request, env, executionContext) {
         }
       }
   }
-    const report = await protectedReportResponse(request,env,{authorizeProject});
+    const report = await protectedReportResponse(request,env,{authorizeProject,admissionOnly:!seedOrganization});
     if (report) return report;
     const response = await applicationApi(request, env, session, helpers, executionContext);
-    if (response) return response;
+    if (response) {
+      if(lifecycleIndex?.operation==='delete'&&response.ok)await enterpriseRequest(env,'/admission-index/record',{organization_id:tenant.active_organization_id,actor_user_id:session.user_id,...lifecycleIndex,operation:'forget'}).catch(()=>{});
+      return response;
+    }
   throw new Failure(404, 'Unknown application endpoint.', 'not_found');
 }
 export default { async fetch(request, env, executionContext) {
