@@ -14,7 +14,8 @@ export function decodeBootstrap(value:unknown):AuthBootstrap{
 export function decodeAuthError(value:unknown,status=0):AuthError{
  const candidate=value as {error?:Partial<AuthError>|string;code?:string;message?:string}|null;
  if(candidate?.error&&typeof candidate.error==='object'&&typeof candidate.error.code==='string'&&typeof candidate.error.message==='string')return{code:candidate.error.code,message:candidate.error.message,recoverable:candidate.error.recoverable!==false,action:candidate.error.action||'RETRY',...(Number.isFinite(candidate.error.retry_after_seconds)?{retry_after_seconds:candidate.error.retry_after_seconds}: {})};
- const code=candidate?.code||'AUTH_UNAVAILABLE';
+ // An uncoded server failure is not a sign-in problem; only say so when the status is about identity.
+ const code=candidate?.code||([0,401,403].includes(status)?'AUTH_UNAVAILABLE':'request_failed');
  const message=candidate?.message||(typeof candidate?.error==='string'?candidate.error:`Authentication failed (${status}).`);
  return{code,message,recoverable:!['viewer_not_authorized','session_invalid'].includes(code),action:['viewer_not_authorized','session_invalid'].includes(code)?'SIGN_OUT':'RETRY'};
 }

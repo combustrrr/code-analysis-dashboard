@@ -77,6 +77,11 @@ out remains reachable on medium and small screens. Mutation actions are omitted 
 session or project capability does not authorize them; a disabled decorative action is not used
 as a substitute for authorization.
 
+Every page inside the authenticated shell takes its layout styles from one ordered bundle,
+`analysis-ui/src/shell-styles.css`, imported by the shell. A page must not import those
+stylesheets itself: the cascade would then depend on which route was opened first. Layout
+changes are tested by opening the route directly, not only by navigating to it.
+
 ## Interaction and feedback states
 
 - Primary buttons identify the single recommended action in a region; secondary buttons retain

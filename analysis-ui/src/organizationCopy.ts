@@ -5,6 +5,13 @@ const SCOPE_COPY=new Map<string,string>(Object.entries({
  organization_project_scope_required:'Reviewed project reports are not enabled for this organization. Repositories you admit appear under Organization repositories.',
  organization_context_required:'Choose an organization before continuing.',
  role_forbidden:'Your role in this organization does not allow this action.',
+ last_org_admin:'This is the last active Org Admin. Give another member the org_admin role first.',
+ membership_exists:'That GitHub account already has a membership in this organization.',
+ membership_not_found:'That membership no longer exists. Reload the page.',
+ membership_pending:'This invitation is still pending. Assign a role to activate it.',
+ membership_suspended:'This membership is suspended and cannot be changed here.',
+ organization_exists:'An organization with that slug already exists.',
+ installation_exists:'One of those installation IDs already belongs to another organization.',
 }));
 
 export function errorCode(reason:unknown){const code=(reason as {code?:unknown}|null)?.code;return typeof code==='string'?code:undefined;}

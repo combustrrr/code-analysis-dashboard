@@ -1,0 +1,6 @@
+/* One ordered bundle for every page rendered inside AppShell. The order is the cascade:
+ * importing these separately per page let the bundler load the older header rules after
+ * the sidebar rules, depending on which page was opened first. */
+@import './workspace.css';
+@import './responsive-workspace.css';
+@import './projects-light.css';

@@ -1,4 +1,5 @@
 import base64
+import contextlib
 import hashlib
 import io
 import json
@@ -550,6 +551,73 @@ class PortfolioScannerAdapterTests(unittest.TestCase):
                 [call.kwargs['allowed_hosts'] for call in request.call_args_list],
                 [{'repo.maven.apache.org'}, {'repo.maven.apache.org'}, {'repo1.maven.org'}],
             )
+
+    @contextlib.contextmanager
+    def _maven_outage(self, channel, maven_payload, release, **verified_behaviour):
+        """Pin a fixture jar, make Maven unreachable and stub the upstream release."""
+        pin = ('fixture/group', 'fixture-cli', '1.2.3', hashlib.sha256(maven_payload).hexdigest())
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            release_scanners.KOTLIN_JARS, {channel: pin}
+        ), patch.dict(
+            release_scanners.KOTLIN_GITHUB_RELEASES, {channel: release}
+        ), patch.object(
+            release_scanners, 'open_url', side_effect=URLError('Maven unavailable')
+        ) as request, patch.object(
+            release_scanners, 'verified_release', **verified_behaviour
+        ) as verified, patch.object(release_scanners.time, 'sleep'):
+            yield Path(directory), request, verified
+
+    @staticmethod
+    def _fixture_release(asset, jar, prefix_bytes=0):
+        return ('fixture/scanner', '1.2.3', 'fixture-asset', hashlib.sha256(asset).hexdigest(),
+                prefix_bytes, hashlib.sha256(jar).hexdigest())
+
+    def test_kotlin_scanner_falls_back_to_normalized_pinned_upstream_release(self):
+        payload, prefix = b'pinned-kotlin-jar-fixture', b'fixed-shell-prefix'
+        launcher = prefix + payload
+        release = self._fixture_release(launcher, payload, len(prefix))
+        with self._maven_outage('ext-ktlint', payload, release, return_value=launcher) as (
+                directory, request, verified):
+            jar, version = release_scanners.install_kotlin_scanner(directory, 'ext-ktlint')
+            self.assertEqual(jar.read_bytes(), payload)
+            self.assertEqual(version, '1.2.3')
+            self.assertEqual(request.call_count, 4)
+            verified.assert_called_once_with(
+                'fixture/scanner', '1.2.3', 'fixture-asset',
+                hashlib.sha256(launcher).hexdigest(), max_bytes=80_000_018,
+            )
+
+    def test_kotlin_scanner_accepts_separately_pinned_upstream_release_jar(self):
+        published = b'github-release-kotlin-jar'
+        release = self._fixture_release(published, published)
+        with tempfile.TemporaryDirectory() as cache, patch.dict(
+            'os.environ', {'SCANNER_BENCHMARK_KOTLIN_CACHE': cache}
+        ), self._maven_outage('ext-detekt', b'maven-kotlin-jar', release, return_value=published) as (
+                directory, _, verified):
+            first, version = release_scanners.install_kotlin_scanner(directory, 'ext-detekt')
+            second, repeated_version = release_scanners.install_kotlin_scanner(directory, 'ext-detekt')
+            self.assertEqual(first, second)
+            self.assertEqual(first.read_bytes(), published)
+            self.assertEqual((version, repeated_version), ('1.2.3', '1.2.3'))
+            verified.assert_called_once()
+
+    def test_kotlin_scanner_rejects_invalid_normalized_release_bytes(self):
+        payload, prefix = b'pinned-kotlin-jar-fixture', b'fixed-shell-prefix'
+        launcher = prefix + b'tampered-jar'
+        release = self._fixture_release(launcher, payload, len(prefix))
+        with self._maven_outage('ext-ktlint', payload, release, return_value=launcher) as (directory, _, _):
+            with self.assertRaisesRegex(ValueError, 'checksum or size'):
+                release_scanners.install_kotlin_scanner(directory, 'ext-ktlint')
+
+    def test_kotlin_scanner_fails_closed_when_every_pinned_source_is_unavailable(self):
+        payload = b'pinned-kotlin-jar-fixture'
+        release = self._fixture_release(payload, payload)
+        with self._maven_outage('ext-ktlint', payload, release,
+                                side_effect=URLError('release unavailable')) as (directory, request, verified):
+            with self.assertRaisesRegex(URLError, 'release unavailable'):
+                release_scanners.install_kotlin_scanner(directory, 'ext-ktlint')
+            self.assertEqual(request.call_count, 4)
+            verified.assert_called_once()
 
     def test_kotlin_benchmark_reuses_verified_cache_without_per_run_jar_copies(self):
         payload = b'pinned-kotlin-jar-fixture'

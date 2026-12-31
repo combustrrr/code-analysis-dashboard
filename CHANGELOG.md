@@ -6,6 +6,23 @@ uses Semantic Versioning.
 
 ## [Unreleased]
 
+- Fix repository revoke and delete, which failed with "BYOK slots could not be revoked" when no
+  key had ever been stored. Explain refused membership and organization changes, and stop reporting
+  server errors as an interrupted GitHub sign-in.
+
+- Fall back to pinned, checksum-verified GitHub releases when the Maven mirrors cannot serve the
+  Kotlin scanners.
+- Update UI development dependencies and the IBM Plex Mono font; separate the organization name,
+  role and initials in the switcher so its accessible name matches what is visible.
+- Make two organization journeys completable from the UI. A Platform Admin can bind GitHub App
+  installation IDs when creating an organization (without one, onboarding was always refused), and
+  Org Admins and developers can start an analysis of an admitted repository from Projects (developers
+  previously had no way to start one).
+- Fix signed-in layouts that depended on which page was opened first: Members, Organizations and
+  report pages keep the navigation sidebar on direct load and reload, the onboarding dialog dims
+  the whole page and is centred, the administration forms are styled, and revision details no
+  longer overlap.
+
 - Add owner-confirmed construction-state cleanup for onboarding Durable Object data and
   queued/active analysis runs without deleting published reports or Actions artifacts.
 

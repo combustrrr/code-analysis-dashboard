@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useState,type ReactNode} from 'react';
 import type {useLaunchAuth} from './useLaunchAuth';
 import {routeHash} from './appRoutes';
 import type {ProjectRegister} from './projectRegister';
@@ -8,18 +8,18 @@ type Auth=ReturnType<typeof useLaunchAuth>;
 export type OrganizationProjectsState={projects?:AdmittedRepository[];truncated:boolean;error:string};
 
 // Repositories the active organization admitted on its own GitHub App installation. The Worker resolves the organization; the browser never names one.
-export function useOrganizationProjects(auth:Auth):OrganizationProjectsState|undefined{
+export function useOrganizationProjects(auth:Auth,revision=0):OrganizationProjectsState|undefined{
  const organizationId=auth.session?.active_organization_id||'';
  const [state,setState]=useState<OrganizationProjectsState>({truncated:false,error:''});
  useEffect(()=>{
-  if(!organizationId)return;let current=true;setState({truncated:false,error:''});
+  if(!organizationId)return;let current=true;if(!revision)setState({truncated:false,error:''});
   auth.api<{projects:AdmittedRepository[];truncated?:boolean}>('organization-projects').then(value=>{if(current)setState({projects:value.projects,truncated:value.truncated===true,error:''});}).catch(reason=>{if(current)setState({truncated:false,error:tenancyMessage(reason,'Organization repositories are unavailable.')});});
   return()=>{current=false;};
- },[organizationId]);
+ },[organizationId,revision]);
  return organizationId?state:undefined;
 }
 
-export function OrganizationRepositories({state,registry,reviewedAvailable}:{state?:OrganizationProjectsState;registry?:ProjectRegister;reviewedAvailable:boolean}){
+export function OrganizationRepositories({state,registry,reviewedAvailable,analyze}:{state?:OrganizationProjectsState;registry?:ProjectRegister;reviewedAvailable:boolean;analyze?:(project:AdmittedRepository)=>ReactNode}){
  if(!state)return null;
  const {projects,truncated,error}=state;
  return <section className="organization-repositories" aria-labelledby="organization-repositories-title">
@@ -34,6 +34,7 @@ export function OrganizationRepositories({state,registry,reviewedAvailable}:{sta
     <div className="organization-repository-head"><strong>{project.repository}</strong><span className={`admission-badge ${project.admission_status}`}>{project.admission_status==='active'?'Admitted':'Revoked'}</span></div>
     <p>{admissionSummary(project.admission_status,{published},reviewedAvailable)}</p>
     {match&&published&&<a className="project-action" href={routeHash({kind:'project',projectId:match.id,view:'issues'})}>Open report</a>}
+    {project.admission_status==='active'&&analyze?.(project)}
    </li>;})}</ul>}
  </section>;
 }

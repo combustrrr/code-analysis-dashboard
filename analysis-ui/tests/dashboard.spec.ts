@@ -60,6 +60,18 @@ test.describe('production shell',()=>{
   expect(await shell.evaluate(element=>element.scrollHeight>element.clientHeight)).toBe(true);
  });
 
+ test('a report page opened directly keeps the fixed spine and revision text inside its cells',async({page})=>{
+  for(const width of [1440,1280,960,390]){
+   await page.setViewportSize({width,height:800});
+   await page.goto(PROJECT+'/issues');await page.reload();
+   await expect(page.getByRole('heading',{name:'Evidence to investigate'})).toBeVisible();
+   if(width>=768)await expect(page.locator('.shell-header')).toHaveCSS('position','fixed');
+   else await expect(page.locator('.shell-header')).toBeHidden();
+   const spilled=await page.locator('.revision-ribbon > *').evaluateAll(cells=>cells.flatMap(cell=>{const edge=cell.getBoundingClientRect().right+1;return[...cell.querySelectorAll('*')].filter(node=>{if(!node.textContent?.trim()||getComputedStyle(node).overflow==='hidden')return false;const range=document.createRange();range.selectNodeContents(node);return range.getBoundingClientRect().right>edge;}).map(node=>node.textContent);}));
+   expect(spilled,`revision text at ${width}px`).toEqual([]);
+  }
+ });
+
  test('medium shell keeps its compact target header on short-content pages',async({page})=>{
   await page.setViewportSize({width:1024,height:900});
   await page.goto('/#/projects');
