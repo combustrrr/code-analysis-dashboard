@@ -427,6 +427,12 @@
   white-space: nowrap;
 }
 
+/* A revision is evidence: on wider fallback fonts it wraps rather than being cut off. */
+.application-shell .revision-fact strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .application-shell .revision-fact .ui-icon {
   width: 15px;
   height: 15px;
