@@ -6,6 +6,10 @@ uses Semantic Versioning.
 
 ## [Unreleased]
 
+- Fix repository revoke and delete, which failed with "BYOK slots could not be revoked" when no
+  key had ever been stored. Explain refused membership and organization changes, and stop reporting
+  server errors as an interrupted GitHub sign-in.
+
 - Fall back to pinned, checksum-verified GitHub releases when the Maven mirrors cannot serve the
   Kotlin scanners.
 - Update UI development dependencies and the IBM Plex Mono font; separate the organization name,

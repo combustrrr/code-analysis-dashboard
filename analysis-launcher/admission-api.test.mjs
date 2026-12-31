@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {admissionApi,channelChoices,resolveTarget} from './admission-api.mjs';
 import {installationAllowed} from './authorization-policy.mjs';
+import {AiGovernanceStore} from './ai-governance.mjs';
+import {createAdmission} from './repository-admission.mjs';
 
 class Failure extends Error{constructor(status,message,code){super(message);this.status=status;this.code=code;}}
 const repository={id:42,full_name:'Acme/outside-registry',default_branch:'main'};
@@ -68,4 +70,17 @@ test('installationAllowed accepts only a safe positive integer present in the ac
  assert.equal(installationAllowed(session,9),true);assert.equal(installationAllowed(session,'12'),true);
  for(const value of [10,'10',0,'0','09',true,null,undefined,{},[9],'9.0',-9,NaN])assert.equal(installationAllowed(session,value),false,String(value));
  assert.equal(installationAllowed({github_installation_ids:[9]},9),false);assert.equal(installationAllowed(undefined,9),false);
+});
+
+test('revoke and delete succeed for a repository that never stored a BYOK key',async()=>{
+ const values=new Map(),storage={get:key=>values.get(key),put:(key,value)=>values.set(key,value),transaction:fn=>fn(storage)},vault=new AiGovernanceStore({storage},{});
+ const installation={id:9,account:{id:1,login:'u',type:'User'}},live={...repository,permissions:{pull:true,admin:true}},actor={id:1,login:'u'};
+ const admission=await createAdmission({installation,repository:live,actor,policy:{revision:1},profile:{digest:'a'.repeat(64)},setup:{schema_version:'setup-pr-receipt-v1'}});
+ const github=async path=>path==='user'?actor:path.startsWith('user/installations?')?{installations:[installation]}:path.startsWith('user/installations/')?{repositories:[live]}:live;
+ const helpers={Failure,json:Response.json,github,queue:async()=>Response.json({}),onboardingStore:async(_,path)=>Response.json(path==='/admission/get'?{admission}:{}),
+  aiGovernance:(tenant_id,path,body)=>vault.fetch(new Request(`https://ai-governance${path}`,{method:'POST',body:JSON.stringify(body)}))};
+ for(const operation of ['revoke','delete']){
+  const response=await admissionApi(new Request('https://worker.example/api/admission/lifecycle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({installation_id:9,repository_id:42,operation})}),{},{token:'t',user_id:1,login:'u',organization_id:'org-acme',github_installation_ids:[9]},helpers);
+  assert.equal(response.status,200,operation);
+ }
 });

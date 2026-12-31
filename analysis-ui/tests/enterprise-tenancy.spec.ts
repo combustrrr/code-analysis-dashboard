@@ -18,7 +18,7 @@ test('US-01 routes multiple organizations through a visible selector and keeps t
 
 test('US-01 shows an actionable no-membership state instead of an empty Projects table',async({page,context})=>{
  await context.route('https://launcher.example/**',async route=>{const url=new URL(route.request().url());if(url.pathname==='/api/bootstrap')return route.fulfill({headers,json:bootstrap([],null,false)});throw new Error(`Unexpected request ${url.pathname}`);});
- await page.goto('/#/projects');await expect(page.getByRole('heading',{name:'No organization membership yet'})).toBeVisible();await expect(page.getByText(/must invite your GitHub account/)).toBeVisible();await expect(page.getByRole('heading',{name:'Projects'})).toHaveCount(0);
+ await page.goto('/#/projects');await expect(page.getByRole('heading',{name:'No organization membership yet'})).toBeVisible();await expect(page.getByText(/no active membership/)).toBeVisible();await expect(page.getByRole('heading',{name:'Projects'})).toHaveCount(0);
 });
 
 test('US-02 exposes organization administration only to Platform Admin and preserves navigation',async({page,context})=>{
@@ -286,4 +286,15 @@ test('US-06 developers analyze an admitted repository from Projects and viewers 
  await page.reload();
  await expect(page.getByRole('region',{name:'Organization repositories'}).getByText('Admitted',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:/^Analyze /})).toHaveCount(0);
+});
+
+test('US-03 a refused membership change says why',async({page,context})=>{
+ await context.route('https://launcher.example/**',async route=>{const url=new URL(route.request().url()),method=route.request().method();if(method==='OPTIONS')return route.fulfill({status:204,headers});
+  if(url.pathname==='/api/bootstrap')return route.fulfill({headers,json:bootstrap([organization('org-one','One Org','org_admin')])});
+  if(method==='GET')return route.fulfill({headers,json:{members:[{github_user_id:73,github_login:'developer',role:'org_admin',status:'active',updated_at:'2026-12-21T00:00:00Z'}]}});
+  return route.fulfill({status:409,headers,json:{error:'Administration request failed.',code:'last_org_admin'}});});
+ page.on('dialog',dialog=>void dialog.accept('viewer'));
+ await page.goto('/#/organizations/current/members');
+ await page.getByRole('button',{name:'Change role'}).click();
+ await expect(page.getByRole('alert')).toContainText('last active Org Admin');
 });
