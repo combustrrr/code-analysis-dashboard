@@ -54,6 +54,20 @@ KOTLIN_MAVEN_REPOSITORIES = (
     ('https://repo.maven.apache.org/maven2', 'repo.maven.apache.org'),
     ('https://repo1.maven.org/maven2', 'repo1.maven.org'),
 )
+KOTLIN_GITHUB_RELEASES = {
+    # ktlint's release launcher is the Maven fat JAR with a fixed shell
+    # preamble. The full release and normalized JAR are independently pinned.
+    'ext-ktlint': (
+        'ktlint/ktlint', '1.8.0', 'ktlint',
+        'a3fd620207d5c40da6ca789b95e7f823c54e854b7fade7f613e91096a3706d75',
+        776, '369ad2b789f95a011f807e1fcb690ccef80bd7cd014fd139e73ae82dcc0baeab',
+    ),
+    'ext-detekt': (
+        'detekt/detekt', 'v1.23.8', 'detekt-cli-1.23.8-all.jar',
+        '2ce2ff952e150baf28a29cda70a363b0340b3e81a55f43e51ec5edffc3d066c1',
+        0, '2ce2ff952e150baf28a29cda70a363b0340b3e81a55f43e51ec5edffc3d066c1',
+    ),
+}
 PMD_DIGEST = '14fbf34dbcb51e895e27c33898cd6d7e9d028b1cc22ae23a5e8b100f7538446e'
 FRIZBEE_VERSION = '0.1.12'
 SYFT_VERSION = '1.57.2'
@@ -297,8 +311,11 @@ def install_tfsec(directory: Path) -> Path:
 
 def install_kotlin_scanner(directory: Path, channel: str) -> tuple[Path, str]:
     coordinate, artifact, version, digest = KOTLIN_JARS[channel]
+    (release_repository, release_tag, release_filename, release_digest,
+     release_prefix_bytes, normalized_release_digest) = KOTLIN_GITHUB_RELEASES[channel]
     filename = f'{artifact}-{version}-all.jar'
     limit = 80_000_000
+    allowed_content_digests = {digest, normalized_release_digest}
     cache_directory = os.environ.get('SCANNER_BENCHMARK_KOTLIN_CACHE')
     cache = Path(cache_directory) / filename if cache_directory else None
     cached = cache is not None and cache.is_file()
@@ -322,9 +339,22 @@ def install_kotlin_scanner(directory: Path, channel: str) -> tuple[Path, str]:
                     time.sleep(0.5 * (attempt + 1))
             if content:
                 break
+        if not content:
+            try:
+                release = verified_release(
+                    release_repository,
+                    release_tag,
+                    release_filename,
+                    release_digest,
+                    max_bytes=limit + release_prefix_bytes,
+                )
+                content = release[release_prefix_bytes:]
+            except OSError as error:
+                unavailable = error
         if not content and unavailable is not None:
             raise unavailable
-    if len(content) > limit or hashlib.sha256(content).hexdigest() != digest:
+    if (len(content) > limit
+            or hashlib.sha256(content).hexdigest() not in allowed_content_digests):
         raise ValueError('Kotlin scanner archive checksum or size validation failed')
     if cache is not None:
         if not cached:
