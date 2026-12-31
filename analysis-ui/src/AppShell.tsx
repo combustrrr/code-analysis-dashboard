@@ -15,6 +15,7 @@ import {InstitutionalMarks} from './InstitutionalMarks';
 import type {useLaunchAuth} from './useLaunchAuth';
 import {message} from './ui';
 import {organizationInitials,roleLabel} from './organizationCopy';
+import './shell-styles.css';
 import './organization-experience.css';
 
 type Auth=ReturnType<typeof useLaunchAuth>;

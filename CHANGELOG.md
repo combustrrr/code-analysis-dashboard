@@ -6,6 +6,15 @@ uses Semantic Versioning.
 
 ## [Unreleased]
 
+- Make two organization journeys completable from the UI. A Platform Admin can bind GitHub App
+  installation IDs when creating an organization (without one, onboarding was always refused), and
+  Org Admins and developers can start an analysis of an admitted repository from Projects (developers
+  previously had no way to start one).
+- Fix signed-in layouts that depended on which page was opened first: Members, Organizations and
+  report pages keep the navigation sidebar on direct load and reload, the onboarding dialog dims
+  the whole page and is centred, the administration forms are styled, and revision details no
+  longer overlap.
+
 - Add owner-confirmed construction-state cleanup for onboarding Durable Object data and
   queued/active analysis runs without deleting published reports or Actions artifacts.
 

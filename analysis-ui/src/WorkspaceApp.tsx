@@ -1,12 +1,10 @@
+import './style.css';
 import {getProjectRegistry,markProjectPreparing} from './projectRegistry';
 import {EVIDENCE_REFRESH_EVENT,invalidateEvidenceCaches} from './evidenceRefresh';
 import { applicationEndpoint, repositoryJson } from './repositoryReports';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Collapse, ConfigProvider, Grid, Input, Progress, Select, Space, Table, Tabs, Tag, message } from './ui';
 import { SearchOutlined } from './icons';
-import './style.css';
-import './workspace.css';
-import './responsive-workspace.css';
 import { useLaunchAuth } from './useLaunchAuth';
 import { safeGithubUrl } from './safeUrls';
 import type { ProjectRunRequest } from './ProjectRunTracker';

@@ -24,7 +24,7 @@ test('US-01 shows an actionable no-membership state instead of an empty Projects
 test('US-02 exposes organization administration only to Platform Admin and preserves navigation',async({page,context})=>{
  let status:'active'|'suspended'='active',created=false;
  await context.route('https://launcher.example/**',async route=>{const url=new URL(route.request().url()),method=route.request().method();if(url.pathname==='/api/bootstrap')return route.fulfill({headers,json:bootstrap([],null,true)});if(url.pathname==='/api/admin/organizations'&&method==='GET')return route.fulfill({headers,json:{organizations:created?[{id:'org-acme',slug:'acme',name:'Acme',status}]:[]}});if(url.pathname==='/api/admin/audit-events')return route.fulfill({headers,json:{events:[]}});if(url.pathname==='/api/admin/organizations'&&method==='POST'){created=true;return route.fulfill({status:201,headers,json:{organization:{id:'org-acme'}}});}if(url.pathname.endsWith('/status')&&method==='PATCH'){status=route.request().postDataJSON().status;return route.fulfill({headers,json:{organization:{id:'org-acme',status}}});}throw new Error(`Unexpected request ${method} ${url.pathname}`);});
- await page.on('dialog',dialog=>void dialog.accept());await page.goto('/#/admin/organizations');await expect(page.getByRole('heading',{name:'Organizations',level:1})).toBeVisible();await page.getByLabel('Organization name').fill('Acme');await page.getByLabel('Slug').fill('acme');await page.getByLabel('Initial Org Admin GitHub user ID').fill('73');await page.getByLabel('Initial Org Admin GitHub login').fill('developer');await page.getByRole('button',{name:'Create organization'}).click();await expect(page.getByText('Organization created and initial Org Admin assigned.')).toBeVisible();await expect(page.getByText('Acme',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Suspend'}).click();await expect.poll(()=>status).toBe('suspended');await page.goBack();await page.goForward();await expect(page).toHaveURL(/#\/admin\/organizations$/);
+ await page.on('dialog',dialog=>void dialog.accept());await page.goto('/#/admin/organizations');await expect(page.getByRole('heading',{name:'Organizations',level:1})).toBeVisible();await page.getByLabel('Organization name').fill('Acme');await page.getByLabel('Slug').fill('acme');await page.getByLabel('Initial Org Admin GitHub user ID').fill('73');await page.getByLabel('Initial Org Admin GitHub login').fill('developer');await page.getByLabel('GitHub App installation IDs').fill('501, 502');const sent=page.waitForRequest(request=>request.method()==='POST'&&request.url().endsWith('/api/admin/organizations'));await page.getByRole('button',{name:'Create organization'}).click();expect((await sent).postDataJSON().github_installation_ids).toEqual([501,502]);await expect(page.getByText('Organization created and initial Org Admin assigned.')).toBeVisible();await expect(page.getByText('Acme',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Suspend'}).click();await expect.poll(()=>status).toBe('suspended');await page.goBack();await page.goForward();await expect(page).toHaveURL(/#\/admin\/organizations$/);
 });
 
 test('US-03 org admins invite, assign, change, and revoke members and cannot demote the last Org Admin',async({page,context})=>{
@@ -255,4 +255,35 @@ test('US-13 viewers and developers still get no onboarding entry point from the 
   await expect(page.getByText('Organization onboarding')).toHaveCount(0);
   await context.unroute('https://launcher.example/**');
  }
+});
+
+test('US-14 administration pages opened directly keep the sidebar, styled forms and a full-page dialog overlay',async({page,context})=>{
+ await mockOrganization(context);
+ await context.route('https://launcher.example/api/admin/organizations/org-one/members',route=>route.fulfill({headers,json:{members:[]}}));
+ await page.setViewportSize({width:1280,height:800});
+ await page.goto('/#/organizations/org-one/members');
+ await expect(page.getByRole('heading',{name:'Members & Roles'})).toBeVisible();
+ await expect(page.locator('.shell-header')).toHaveCSS('position','fixed');
+ await expect(page.locator('.shell-mobile-nav')).toBeHidden();
+ expect((await page.getByRole('button',{name:'Invite member'}).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+ await page.goto('/#/projects');await page.reload();
+ await page.getByRole('button',{name:'Onboard repository'}).click();
+ await expect(page.getByRole('dialog',{name:'Onboard a GitHub repository'})).toBeVisible();
+ const overlay=await page.locator('.ant-modal-mask').boundingBox();expect(overlay!.width).toBe(1280);
+ const modal=await page.locator('.ant-modal').boundingBox();expect(Math.abs(modal!.x*2+modal!.width-1280)).toBeLessThanOrEqual(2);
+});
+
+test('US-06 developers analyze an admitted repository from Projects and viewers get no action',async({page,context})=>{
+ await mockOrganization(context,{role:'developer',admitted:true,rows:[admittedRow('77','example/secure-service'),admittedRow('78','example/revoked-service','revoked')]});
+ await page.goto('/#/projects');
+ await expect(page.getByRole('button',{name:'Analyze example/revoked-service'})).toHaveCount(0);
+ await page.getByRole('button',{name:'Analyze example/secure-service'}).click();
+ const dialog=page.getByRole('dialog',{name:'Analyze example/secure-service'});
+ await expect(dialog.getByRole('button',{name:'Resolve exact target'})).toBeVisible();
+ await expect(dialog.getByRole('button',{name:/Admission|Setup pull request|Revoke/})).toHaveCount(0);
+ await context.unroute('https://launcher.example/**');
+ await mockOrganization(context,{role:'viewer',rows:[admittedRow('77','example/secure-service')]});
+ await page.reload();
+ await expect(page.getByRole('region',{name:'Organization repositories'}).getByText('Admitted',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:/^Analyze /})).toHaveCount(0);
 });
