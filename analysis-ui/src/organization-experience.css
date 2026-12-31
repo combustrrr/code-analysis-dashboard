@@ -211,3 +211,5 @@
 .admin-workspace article { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px; border: 1px solid var(--workspace-line); border-radius: 8px; }
 .admin-workspace article > span { margin-right: auto; color: var(--workspace-muted); }
 .admin-workspace form > p { grid-column: 1 / -1; margin: 0; color: var(--workspace-muted); }
+/* Drawn, not typed: the initials are decoration and must not count as the link's visible label. */
+.shell-organization-mark::before { content: attr(data-initials); }

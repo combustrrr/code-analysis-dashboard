@@ -6,6 +6,10 @@ uses Semantic Versioning.
 
 ## [Unreleased]
 
+- Fall back to pinned, checksum-verified GitHub releases when the Maven mirrors cannot serve the
+  Kotlin scanners.
+- Update UI development dependencies and the IBM Plex Mono font; separate the organization name,
+  role and initials in the switcher so its accessible name matches what is visible.
 - Make two organization journeys completable from the UI. A Platform Admin can bind GitHub App
   installation IDs when creating an organization (without one, onboarding was always refused), and
   Org Admins and developers can start an analysis of an admitted repository from Projects (developers

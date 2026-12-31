@@ -163,7 +163,7 @@ test('US-12 the organization and role stay readable in the full sidebar and the 
  await page.setViewportSize({width:960,height:800});
  await expect(page.locator('.shell-links a.active span')).toBeVisible();await expect(page.locator('.shell-links a.active span')).toHaveText('Projects');
  await expect(page.getByRole('link',{name:'Members and roles'}).locator('span')).toBeVisible();
- await expect(org.locator('.shell-organization-mark')).toHaveText('CA');await expect(org.locator('.shell-organization-text')).toBeHidden();
+ await expect(org.locator('.shell-organization-mark')).toHaveAttribute('data-initials','CA');await expect(org.locator('.shell-organization-text')).toBeHidden();
  await expect(org).toHaveAttribute('title',/Code Analysis Dashboard Engineering · org admin/);
  for(const width of [960,390]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);}
 });
