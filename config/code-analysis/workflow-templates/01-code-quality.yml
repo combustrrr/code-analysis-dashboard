@@ -26,7 +26,7 @@ concurrency:
 jobs:
   sonarqube-cloud:
     name: SonarQube Cloud (Optional)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -167,7 +167,7 @@ jobs:
         \ https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com"
   python-ruff:
     name: Ruff (Python Lint + Format)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
     - name: Checkout
@@ -228,7 +228,7 @@ jobs:
         --recursive --endpoint-url https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
   python-bandit:
     name: Bandit (Python Security)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -290,7 +290,7 @@ jobs:
         \ }/${ github.run_attempt }/bandit-results --recursive --endpoint-url https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com"
   python-types:
     name: Pyright (Python Type Checking)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
     - name: Checkout
@@ -325,7 +325,7 @@ jobs:
         --recursive --endpoint-url https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
   typescript-quality:
     name: ESLint + tsc (TypeScript/React)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     defaults:
       run:
